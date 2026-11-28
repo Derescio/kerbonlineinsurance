@@ -1,8 +1,23 @@
+import { longDay } from "#/features/account/overview-model";
 import { CANT_CHANGE_ONLINE } from "#/features/policy-changes/copy";
+import { addDays } from "#/features/policy-changes/money";
 import type { CancellationChange } from "#/features/policy-changes/request";
-import { paidForPolicyPence, type StoredPolicy } from "#/server/data/policy-change-rows";
+import { todayIso } from "#/features/quote/schemas/dates";
+import { formatPounds } from "#/features/rating/money";
+import { audit } from "#/server/audit/audit";
+import type { Actor } from "#/server/auth/actor";
+import { authUrls } from "#/server/auth/origins";
+import {
+  paidForPolicyPence,
+  setPolicyCancelled,
+  updatePolicyChange,
+  type StoredPolicy,
+} from "#/server/data/policy-change-rows";
+import { latestVersion, writeVersion } from "#/server/data/policy-version-rows";
 import { getRatingTables } from "#/server/data/reference";
 import type { Tx } from "#/server/db/tx";
+import { getAuthEnv } from "#/server/env";
+import { queueEmail } from "#/server/jobs/email";
 
 import {
   cancellationLine,
@@ -14,7 +29,8 @@ import { cancellationRefusal } from "./eligibility";
 import { currentYearPence } from "./price";
 
 // Cancelling a policy (6.3d): quoted from the policy's rows when it's priced, again when it's
-// confirmed, and again when the daily job applies it.
+// confirmed, and again when the daily job applies it. A cooling-off cancellation is applied in
+// Confirm's request; any other waits, scheduled, for the daily job the morning after its day.
 
 export interface QuotedCancellation {
   facts: CancellationFacts;
@@ -54,4 +70,113 @@ export async function quoteCancellation(
   const quote = cancellationQuote(facts, change.endsOn, today);
   if ("refused" in quote) return quote;
   return { facts, quote, line: cancellationLine(facts, quote) };
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Midnight in London at the start of `iso` */
+export function londonMidnight(iso: string): Date {
+  const utc = Date.parse(`${iso}T00:00:00Z`);
+  // In summer time London's midnight is 23:00 UTC the day before
+  const summer = new Date(utc - HOUR_MS);
+  return todayIso(summer) === iso ? summer : new Date(utc);
+}
+
+/** The audit row's changes for a cancellation: codes, a day and pence, never names */
+const auditChanges = (change: CancellationChange, quote: CancellationQuote) => ({
+  reason: change.reason,
+  ends_on: quote.endsOn,
+  refund_pence: quote.refundPence,
+  cooling_off: quote.coolingOff,
+});
+
+const policyUrl = (reference: string) =>
+  `${authUrls(getAuthEnv()).baseURL}/account/policies/${reference}`;
+
+interface CancellationInput {
+  stored: StoredPolicy;
+  change: CancellationChange;
+  quote: CancellationQuote;
+  changeId: string;
+  actor: Actor | null;
+  now: Date;
+}
+
+/** A confirmed cancellation waiting for its day (decision 5): no money moves yet */
+export async function scheduleCancellation(tx: Tx, input: CancellationInput): Promise<number> {
+  const { stored, change, quote, changeId, actor, now } = input;
+  await updatePolicyChange(tx, changeId, { status: "scheduled" });
+  await audit(tx, {
+    actor,
+    action: "policy.cancellation_scheduled",
+    entityId: stored.policy.id,
+    changes: auditChanges(change, quote),
+  });
+  return queueEmail(
+    tx,
+    {
+      to: stored.customer.email,
+      template: "cancellation_scheduled",
+      params: {
+        name: stored.customer.firstName,
+        policyReference: stored.policy.reference,
+        endsOn: longDay(quote.endsOn),
+        refundLine:
+          quote.refundPence > 0
+            ? `We’ll refund ${formatPounds(quote.refundPence)} to your card then.`
+            : "",
+        url: policyUrl(stored.policy.reference),
+      },
+    },
+    now,
+  );
+}
+
+/**
+ * The cancellation applied (decisions 3, 5, 10 to 12): the policy cancelled, a version with the
+ * cancellation part and the money as it was, audit, the email, and the change marked applied. The
+ * caller settles Stripe in the same transaction (settleCancellation). Cover stops at the end of
+ * the last day, so cancelled_at is the next London midnight; in cooling-off it stops now.
+ */
+export async function cancelPolicy(
+  tx: Tx,
+  input: CancellationInput,
+): Promise<{ version: number; emailJobId: number }> {
+  const { stored, change, quote, changeId, actor, now } = input;
+  const version = stored.policy.version + 1;
+  const cancelledAt = quote.coolingOff ? now : londonMidnight(addDays(quote.endsOn, 1));
+  await setPolicyCancelled(tx, stored.policy.id, cancelledAt, version);
+  const { money } = (await latestVersion(tx, stored.policy.id)).snapshot;
+  await writeVersion(tx, stored.policy.id, version, changeId, now, money, {
+    reason: change.reason,
+    endsOn: quote.endsOn,
+    refundPence: quote.refundPence,
+    coolingOff: quote.coolingOff,
+  });
+  await audit(tx, {
+    actor,
+    action: "policy.cancelled",
+    entityId: stored.policy.id,
+    changes: auditChanges(change, quote),
+  });
+  await updatePolicyChange(tx, changeId, { status: "applied", toVersion: version, appliedAt: now });
+  const emailJobId = await queueEmail(
+    tx,
+    {
+      to: stored.customer.email,
+      template: "policy_cancelled",
+      params: {
+        name: stored.customer.firstName,
+        policyReference: stored.policy.reference,
+        endsOn: longDay(quote.endsOn),
+        refundLine:
+          quote.refundPence > 0
+            ? `We’ve refunded ${formatPounds(quote.refundPence)} to your card.`
+            : "",
+        url: policyUrl(stored.policy.reference),
+      },
+    },
+    now,
+  );
+  return { version, emailJobId };
 }

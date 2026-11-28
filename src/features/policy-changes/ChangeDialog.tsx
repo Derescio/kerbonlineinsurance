@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Button } from "#/components/actions/Button";
 import { Alert } from "#/components/feedback/Alert";
 import { Dialog } from "#/components/feedback/Dialog";
-import type { PriceChangeResult } from "#/server/policy-changes/writes";
+import type { ConfirmChangeResult, PriceChangeResult } from "#/server/policy-changes/writes";
 
 import { APPLIES_FROM_TODAY } from "./copy";
 import { abandonMyPolicyChangeFn, confirmMyPolicyChangeFn } from "./server";
@@ -18,6 +18,8 @@ const StripeCheckout = lazy(() =>
 );
 
 export type Priced = Extract<PriceChangeResult, { status: "priced" }>;
+/** A confirmed change: made now, or (a cancellation, 6.3d) waiting for its day */
+export type Done = Extract<ConfirmChangeResult, { status: "applied" | "scheduled" }>;
 
 /** A cover change's levels and add-ons, from the last answer that had them */
 export type CoverOptions = Pick<Priced, "levels" | "addons">;
@@ -42,7 +44,7 @@ export function ChangeDialog({
   change: unknown;
   confirmLabel?: string;
   danger?: boolean;
-  onApplied: () => void;
+  onApplied: (done: Done) => void;
   children?: ReactNode;
   /**
    * Fields that need the price's options (Change cover's levels and add-ons). They get the last
@@ -87,8 +89,8 @@ export function ChangeDialog({
       });
       if (!answer.ok) {
         setRefusal(answer.error.message);
-      } else if (answer.data.status === "applied") {
-        onApplied();
+      } else if (answer.data.status === "applied" || answer.data.status === "scheduled") {
+        onApplied(answer.data);
       } else if (answer.data.status === "pay") {
         setClientSecret(answer.data.clientSecret);
       } else {

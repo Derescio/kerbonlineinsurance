@@ -8,12 +8,16 @@ import {
   loadPolicyForChange,
   lockChangeBySession,
   refundablePaymentIntents,
+  hasOtherLivePolicyOnQuote,
   shiftScheduledInstalments,
   stripeCustomerOf,
   updatePolicyChange,
   type StoredPolicy,
 } from "#/server/data/policy-change-rows";
 import { getRatingTables } from "#/server/data/reference";
+import { subscriptionForQuote } from "#/server/data/checkout-rows";
+import { instalmentChange } from "#/features/policy-changes/money";
+import { Tables } from "#/features/rating/tables";
 import { withTx, type Tx } from "#/server/db/tx";
 import { getAuthEnv } from "#/server/env";
 import { kerbEnv } from "#/server/payments/kerb-env";
@@ -21,6 +25,7 @@ import type { JobDeps } from "#/server/jobs/types";
 import type { StripeClient } from "#/server/payments/stripe";
 
 import { changePolicy, sendChangeEmail } from "./apply";
+import type { CancellationQuote } from "./cancellation";
 import { ineligible, refusedChange } from "./eligibility";
 import { priceChange, type PricedChange } from "./price";
 import { resolveChange, type ResolvedChange } from "./resolve";
@@ -128,11 +133,18 @@ async function refund(
   stored: StoredPolicy,
   pence: number,
   stripe: StripeClient,
+  { newestFirst = false, keyPrefix = "policy-change-refund" } = {},
 ): Promise<void> {
   let left = pence;
   let refundId: string | null = null;
   const metadata = { policy_change_id: changeId };
-  for (const id of await refundablePaymentIntents(tx, stored.policy.quoteId, stored.policy.id)) {
+  const [purchase, ...topUps] = await refundablePaymentIntents(
+    tx,
+    stored.policy.quoteId,
+    stored.policy.id,
+  );
+  const intents = newestFirst ? [...topUps, purchase] : [purchase, ...topUps];
+  for (const id of intents.filter((i): i is string => Boolean(i))) {
     if (left <= 0) break;
     const intent = await stripe.paymentIntents.retrieve(id, { expand: ["latest_charge.refunds"] });
     const charge = intent.latest_charge as Stripe.Charge | string | null;
@@ -145,7 +157,7 @@ async function refund(
     const amount = Math.min(left, available);
     const made = await stripe.refunds.create(
       { payment_intent: id, amount, metadata },
-      { idempotencyKey: `policy-change-refund:${changeId}:${id}` },
+      { idempotencyKey: `${keyPrefix}:${changeId}:${id}` },
     );
     refundId ??= made.id;
     left -= amount;
@@ -201,6 +213,52 @@ export async function settleApplied(
   } else if (priced.settlement === "instalments") {
     await moveInstalments(tx, changeId, stored, priced.amountPence, deps.stripe);
   }
+}
+
+/**
+ * A cancellation applied (6.3d, decision 6), in the transaction that set the policy cancelled, so
+ * the customer.subscription.deleted that follows waits on its lock and then finds nothing to
+ * cancel: the refund, newest payment first; then a monthly policy's subscription is cancelled, or,
+ * while another policy on it is active or lapsed, its instalments drop by this policy's share.
+ */
+export async function settleCancellation(
+  tx: Tx,
+  changeId: string,
+  stored: StoredPolicy,
+  quote: CancellationQuote,
+  ownYearPence: number,
+  deps: SettleDeps,
+): Promise<void> {
+  const { stripe, now } = deps;
+  if (quote.refundPence > 0) {
+    await refund(tx, changeId, stored, quote.refundPence, stripe, {
+      newestFirst: true,
+      keyPrefix: "policy-cancel-refund",
+    });
+  }
+  if (stored.quote.paymentPlan !== "monthly") return;
+  const subscriptionId = await subscriptionForQuote(tx, stored.policy.quoteId);
+  if (!subscriptionId) return;
+  if (!(await hasOtherLivePolicyOnQuote(tx, stored.policy.quoteId, stored.policy.id))) {
+    await stripe.subscriptions.cancel(
+      subscriptionId,
+      { prorate: false, invoice_now: false },
+      { idempotencyKey: `policy-cancel-sub:${changeId}` },
+    );
+    return;
+  }
+  // The bundle carries on: each remaining instalment loses this policy's share, as a change
+  // costing minus its year would move it (6.3c's instalment move, on a fresh active price)
+  const tables = await getRatingTables(tx, stored.ratingVersionId);
+  const each = instalmentChange(
+    -ownYearPence,
+    todayIso(now),
+    stored.policy.startsOn,
+    stored.policy.endsOn,
+    new Tables(tables).param("monthly_credit_charge_rate"),
+    stored.scheduledInstalments,
+  );
+  if (each !== 0) await moveInstalments(tx, changeId, stored, each, stripe);
 }
 
 /**

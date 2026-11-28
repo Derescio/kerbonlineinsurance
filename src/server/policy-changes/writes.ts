@@ -7,7 +7,7 @@ import {
   homeWarning,
   PRICE_CHANGED,
 } from "#/features/policy-changes/copy";
-import type { PolicyChangeRequest } from "#/features/policy-changes/request";
+import type { CancellationChange, PolicyChangeRequest } from "#/features/policy-changes/request";
 import { policyChangeSchema } from "#/features/policy-changes/schema";
 import { todayIso } from "#/features/quote/schemas/dates";
 import type { WriteResult } from "#/lib/validation";
@@ -36,12 +36,12 @@ import type { JobDeps } from "#/server/jobs/types";
 import { getStripe, type StripeClient } from "#/server/payments/stripe";
 
 import { changePolicy, sendChangeEmail } from "./apply";
-import { quoteCancellation } from "./cancel";
+import { cancelPolicy, quoteCancellation, scheduleCancellation } from "./cancel";
 import type { CancellationQuote } from "./cancellation";
 import { changesNothing, ineligible, refusedChange } from "./eligibility";
 import { coverLevelLines, offeredAddons, priceChange, type PricedChange } from "./price";
 import { resolveChange } from "./resolve";
-import { completeTopUp, settleApplied, startTopUp } from "./settle";
+import { completeTopUp, settleApplied, settleCancellation, startTopUp } from "./settle";
 
 // A customer's policy changes (6.3b, decisions 6, 7, 14 and 15): price one (writing the priced
 // policy_changes row the dialog confirms), confirm it, or abandon it. Each is built per call, so
@@ -79,6 +79,8 @@ export type PriceChangeResult =
 
 export type ConfirmChangeResult =
   | { status: "applied" }
+  /** A cancellation for a later day (6.3d, decision 5): it waits, and can be undone */
+  | { status: "scheduled"; endsOn: string }
   | { status: "pay"; clientSecret: string }
   | { status: "refused"; message: string; priceLine?: string };
 
@@ -227,9 +229,45 @@ async function confirm(
       const row = await lockMyPolicyChange(tx, changeId, actor.customerId);
       if (!row) throw new AuthzError("NOT_FOUND");
       if (row.status === "applied") return { status: "applied" };
+      if (row.kind === "cancellation" && row.status === "scheduled") {
+        return { status: "scheduled", endsOn: (row.request as CancellationChange).endsOn };
+      }
       if (row.status !== "priced") return { status: "refused", message: CHANGE_GONE };
 
       const stored = await loadPolicyForChange(tx, row.policyId);
+      if (row.kind === "cancellation") {
+        const change = row.request as CancellationChange;
+        const quoted = stored ? await quoteCancellation(tx, stored, change, today) : null;
+        if (!stored || !quoted || "refused" in quoted) {
+          await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
+          const message = quoted && "refused" in quoted ? quoted.refused : CANT_CHANGE_ONLINE;
+          return { status: "refused", message };
+        }
+        const { quote, facts, line } = quoted;
+        // Quoted again under the policy's lock: a refund or day that moved is shown again
+        if (
+          stored.policy.version !== row.fromVersion ||
+          quote.refundPence !== row.amountPence ||
+          quote.endsOn !== change.endsOn
+        ) {
+          await updatePolicyChange(tx, changeId, {
+            status: "abandoned",
+            failureReason: "price_changed",
+          });
+          return { status: "refused", message: PRICE_CHANGED, priceLine: line };
+        }
+        const input = { stored, change, quote, changeId, actor, now };
+        if (!quote.coolingOff) {
+          emailJobId = await scheduleCancellation(tx, input);
+          return { status: "scheduled", endsOn: quote.endsOn };
+        }
+        ({ emailJobId } = await cancelPolicy(tx, input));
+        await settleCancellation(tx, changeId, stored, quote, facts.priceAfterPence, {
+          stripe: deps.stripe ?? getStripe(),
+          now,
+        });
+        return { status: "applied" };
+      }
       // The stored request is resolved again: a catalogue row can be withdrawn since it was priced
       const resolved = await resolveChange(tx, row.request as PolicyChangeRequest);
       const change = "refused" in resolved ? null : resolved;

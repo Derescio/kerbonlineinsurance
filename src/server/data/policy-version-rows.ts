@@ -274,9 +274,14 @@ export async function writeVersion(
   policyChangeId: string | null,
   effectiveFrom: Date,
   money?: SnapshotMoney,
+  cancellation?: PolicySnapshotV2["cancellation"],
 ): Promise<void> {
   const read = await readSnapshot(tx, policyId, effectiveFrom);
-  const snapshot = money ? { ...read.snapshot, money } : read.snapshot;
+  const snapshot = {
+    ...read.snapshot,
+    ...(money ? { money } : {}),
+    ...(cancellation ? { cancellation } : {}),
+  };
   const { personal } = read;
   await tx
     .insert(policyVersions)

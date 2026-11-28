@@ -341,6 +341,29 @@ export async function hasOtherActiveCarPolicy(
   return row !== undefined;
 }
 
+/**
+ * Whether another policy bought on the same quote is still active or lapsed: a monthly bundle's
+ * subscription carries on for it (6.3d, decision 6)
+ */
+export async function hasOtherLivePolicyOnQuote(
+  tx: Tx,
+  quoteId: string,
+  policyId: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: policies.id })
+    .from(policies)
+    .where(
+      and(
+        eq(policies.quoteId, quoteId),
+        ne(policies.id, policyId),
+        inArray(policies.status, ["active", "lapsed"]),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
 /** The first line of the address an active home policy of the customer's insures, if any */
 export async function activeHomeAddressLine(
   tx: Tx,
@@ -391,6 +414,19 @@ export async function updatePolicyChange(
   patch: Partial<NewPolicyChange>,
 ): Promise<void> {
   await tx.update(policyChanges).set(patch).where(eq(policyChanges.id, changeId));
+}
+
+/** A cancellation applied (6.3d): the policy cancelled at `cancelledAt`, its version moved on */
+export async function setPolicyCancelled(
+  tx: Tx,
+  policyId: string,
+  cancelledAt: Date,
+  version: number,
+): Promise<void> {
+  await tx
+    .update(policies)
+    .set({ status: "cancelled", cancelledAt, version })
+    .where(eq(policies.id, policyId));
 }
 
 /** What a change leaves the policy's own columns as */
@@ -631,7 +667,7 @@ export async function paidForPolicyPence(
 
 /**
  * The payment intents a refund can come from, in order: the purchase's, then each applied
- * top-up's, newest first
+ * top-up's, newest first. A cancellation (6.3d) takes them newest first, the purchase's last.
  */
 export async function refundablePaymentIntents(
   tx: Tx,

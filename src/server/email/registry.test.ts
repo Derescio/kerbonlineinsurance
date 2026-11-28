@@ -18,6 +18,7 @@ const params = {
   summary: "Your cover is now Plus.",
   headline: "cover changed to Plus",
   priceLine: "Your price goes up by £4.60 a month",
+  refundLine: "We’ll refund £212.40 to your card.",
 };
 
 describe("renderEmail", () => {
@@ -25,6 +26,8 @@ describe("renderEmail", () => {
     expect(Object.keys(EMAIL_TEMPLATES).sort()).toEqual([
       "account_closed",
       "account_deleted",
+      "cancellation_scheduled",
+      "cancellation_withdrawn",
       "closure_cancelled",
       "closure_held",
       "closure_requested",
@@ -33,6 +36,7 @@ describe("renderEmail", () => {
       "existing_account",
       "payment_failed",
       "payment_refunded",
+      "policy_cancelled",
       "policy_cancelled_unpaid",
       "policy_changed",
       "policy_confirmed",
@@ -150,6 +154,63 @@ describe("renderEmail", () => {
       expect(part).toContain("https://x/account/billing");
     }
     expect(email.html).not.toContain("Patel");
+  });
+
+  it("tells the customer when their policy will end, and the refund due then (6.3d)", () => {
+    const email = renderEmail("cancellation_scheduled", {
+      name: "Maya Patel",
+      policyReference: "KRB-123456",
+      endsOn: "19 May 2027",
+      refundLine: "We’ll refund £212.40 to your card then.",
+      url: "https://x/account/policies/KRB-123456",
+    });
+    expect(email.subject).toBe("Your policy will end on 19 May 2027");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("Maya");
+      expect(part).toContain("KRB-123456");
+      expect(part).toContain("19 May 2027");
+      expect(part).toContain("We’ll refund £212.40 to your card then.");
+      expect(part).toContain("https://x/account/policies/KRB-123456");
+    }
+  });
+
+  it("tells the customer their policy will carry on (6.3d)", () => {
+    const email = renderEmail("cancellation_withdrawn", {
+      name: "Maya Patel",
+      policyReference: "KRB-123456",
+      url: "https://x/account/policies/KRB-123456",
+    });
+    expect(email.subject).toBe("Your policy will carry on");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("KRB-123456");
+      expect(part).toContain("https://x/account/policies/KRB-123456");
+    }
+  });
+
+  it("tells the customer their policy has ended, with the refund and when it reaches the card (6.3d)", () => {
+    const email = renderEmail("policy_cancelled", {
+      name: "Maya Patel",
+      policyReference: "KRB-123456",
+      endsOn: "19 May 2027",
+      refundLine: "We’ve refunded £212.40 to your card.",
+      url: "https://x/account/policies/KRB-123456",
+    });
+    expect(email.subject).toBe("Your policy has ended");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("KRB-123456");
+      expect(part).toContain("19 May 2027");
+      expect(part).toContain("We’ve refunded £212.40 to your card.");
+      expect(part).toContain("It can take 5–10 working days to reach your card.");
+    }
+    // No refund: nothing about a card
+    const none = renderEmail("policy_cancelled", {
+      name: "Maya Patel",
+      policyReference: "KRB-123456",
+      endsOn: "19 May 2027",
+      refundLine: "",
+      url: "https://x/account/policies/KRB-123456",
+    });
+    expect(none.text).not.toContain("working days");
   });
 
   it("refuses missing parameters", () => {
