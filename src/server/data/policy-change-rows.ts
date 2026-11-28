@@ -394,6 +394,34 @@ export async function insertPolicyChange(tx: Tx, values: NewPolicyChange): Promi
   return row!.id;
 }
 
+/**
+ * The scheduled cancellations whose last day of cover is before `today` (6.3d, decision 5), oldest
+ * first: the daily job applies each
+ */
+export async function dueCancellations(db: Db | Tx, today: string): Promise<{ id: string }[]> {
+  return db
+    .select({ id: policyChanges.id })
+    .from(policyChanges)
+    .where(
+      and(
+        eq(policyChanges.kind, "cancellation"),
+        eq(policyChanges.status, "scheduled"),
+        sql`${policyChanges.request} ->> 'endsOn' < ${today}`,
+      ),
+    )
+    .orderBy(asc(policyChanges.createdAt), asc(policyChanges.id));
+}
+
+/** A change, locked, whoever's it is (the daily job's) */
+export async function lockPolicyChange(tx: Tx, changeId: string): Promise<PolicyChangeRow | null> {
+  const [row] = await tx
+    .select()
+    .from(policyChanges)
+    .where(eq(policyChanges.id, changeId))
+    .for("update");
+  return row ?? null;
+}
+
 /** The customer's change, locked; null when it isn't theirs */
 export async function lockMyPolicyChange(
   tx: Tx,

@@ -8,6 +8,9 @@ import { audit } from "#/server/audit/audit";
 import type { Actor } from "#/server/auth/actor";
 import { authUrls } from "#/server/auth/origins";
 import {
+  dueCancellations,
+  loadPolicyForChange,
+  lockPolicyChange,
   paidForPolicyPence,
   setPolicyCancelled,
   updatePolicyChange,
@@ -17,7 +20,12 @@ import { latestVersion, writeVersion } from "#/server/data/policy-version-rows";
 import { getRatingTables } from "#/server/data/reference";
 import type { Tx } from "#/server/db/tx";
 import { getAuthEnv } from "#/server/env";
-import { queueEmail } from "#/server/jobs/email";
+import { logSafeError } from "#/server/auth/errors";
+import type { Db } from "#/server/data/job-rows";
+import { withTx } from "#/server/db/tx";
+import { queueEmail, runSoon } from "#/server/jobs/email";
+import type { JobDeps } from "#/server/jobs/types";
+import { getStripe, type StripeClient } from "#/server/payments/stripe";
 
 import {
   cancellationLine,
@@ -27,6 +35,7 @@ import {
 } from "./cancellation";
 import { cancellationRefusal } from "./eligibility";
 import { currentYearPence } from "./price";
+import { settleCancellation } from "./settle";
 
 // Cancelling a policy (6.3d): quoted from the policy's rows when it's priced, again when it's
 // confirmed, and again when the daily job applies it. A cooling-off cancellation is applied in
@@ -179,4 +188,127 @@ export async function cancelPolicy(
     now,
   );
   return { version, emailJobId };
+}
+
+/** A scheduled cancellation withdrawn with Keep my policy (decision 5): nothing moves in Stripe */
+export async function withdrawCancellation(
+  tx: Tx,
+  input: {
+    stored: StoredPolicy;
+    change: CancellationChange;
+    changeId: string;
+    refundPence: number;
+    actor: Actor | null;
+    now: Date;
+  },
+): Promise<number> {
+  const { stored, change, changeId, refundPence, actor, now } = input;
+  await updatePolicyChange(tx, changeId, { status: "withdrawn" });
+  await audit(tx, {
+    actor,
+    action: "policy.cancellation_withdrawn",
+    entityId: stored.policy.id,
+    changes: {
+      reason: change.reason,
+      ends_on: change.endsOn,
+      refund_pence: refundPence,
+      cooling_off: false,
+    },
+  });
+  return queueEmail(
+    tx,
+    {
+      to: stored.customer.email,
+      template: "cancellation_withdrawn",
+      params: {
+        name: stored.customer.firstName,
+        policyReference: stored.policy.reference,
+        url: policyUrl(stored.policy.reference),
+      },
+    },
+    now,
+  );
+}
+
+// ---- The daily job: apply the cancellations whose day has passed ----------------------------
+
+export interface ScheduledRunResult {
+  applied: number;
+  /** The policy lapsed, was cancelled or ended before the day: nothing to apply */
+  withdrawn: number;
+  failed: number;
+}
+
+type Outcome = { kind: "applied"; emailJob: number } | { kind: "withdrawn" } | { kind: "skipped" };
+
+/**
+ * One due cancellation, in its own transaction: the change locked, then its policy (as Confirm
+ * locks them). Quoted again as of its last day, then applied and settled; already applied (a
+ * second run) is skipped, and a policy that moved on is withdrawn with no Stripe call.
+ */
+async function applyDue(
+  db: Db,
+  changeId: string,
+  now: Date,
+  stripe: () => StripeClient,
+): Promise<Outcome> {
+  return withTx(db, async (tx) => {
+    const row = await lockPolicyChange(tx, changeId);
+    if (!row || row.status !== "scheduled") return { kind: "skipped" };
+    const change = row.request as CancellationChange;
+    const stored = await loadPolicyForChange(tx, row.policyId);
+    if (!stored || stored.policy.status !== "active" || stored.policy.endsOn < change.endsOn) {
+      await updatePolicyChange(tx, changeId, {
+        status: "withdrawn",
+        failureReason: "policy_moved_on",
+      });
+      return { kind: "withdrawn" };
+    }
+    // Quoted on its last day, the day the customer chose: this row isn't a reason to refuse it
+    const facts = await factsFor(tx, stored, change.endsOn);
+    const quote = facts && cancellationQuote(facts, change.endsOn, change.endsOn);
+    if (!facts || !quote || "refused" in quote) {
+      throw new Error(`Scheduled cancellation ${changeId} no longer quotes`);
+    }
+    const input = { stored, change, quote, changeId, actor: null, now };
+    const { emailJobId } = await cancelPolicy(tx, input);
+    await settleCancellation(tx, changeId, stored, quote, facts.priceAfterPence, {
+      stripe: stripe(),
+      now,
+    });
+    return { kind: "applied", emailJob: emailJobId };
+  });
+}
+
+/**
+ * The `policies.scheduled_cancellations` daily job (decision 5): every scheduled cancellation
+ * whose last day is before today (London) is applied, each in its own transaction, so one failure
+ * doesn't stop the rest. A day missed is applied the next, with cancelled_at still the midnight
+ * after its last day. Emails are sent after each commit; the caller throws when any failed.
+ */
+export async function runScheduledCancellations(
+  db: Db,
+  now: Date,
+  deps: JobDeps,
+): Promise<ScheduledRunResult> {
+  const result: ScheduledRunResult = { applied: 0, withdrawn: 0, failed: 0 };
+  let client: StripeClient | undefined;
+  const stripe = () => (client ??= deps.stripe ?? getStripe());
+  for (const { id } of await dueCancellations(db, todayIso(now))) {
+    let outcome: Outcome;
+    try {
+      outcome = await applyDue(db, id, now, stripe);
+    } catch (error) {
+      result.failed++;
+      console.error("[policy-changes] scheduled cancellation failed:", id, logSafeError(error));
+      continue;
+    }
+    if (outcome.kind === "applied") {
+      result.applied++;
+      runSoon(db, outcome.emailJob, deps);
+    } else if (outcome.kind === "withdrawn") {
+      result.withdrawn++;
+    }
+  }
+  return result;
 }

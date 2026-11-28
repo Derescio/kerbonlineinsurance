@@ -36,7 +36,12 @@ import type { JobDeps } from "#/server/jobs/types";
 import { getStripe, type StripeClient } from "#/server/payments/stripe";
 
 import { changePolicy, sendChangeEmail } from "./apply";
-import { cancelPolicy, quoteCancellation, scheduleCancellation } from "./cancel";
+import {
+  cancelPolicy,
+  quoteCancellation,
+  scheduleCancellation,
+  withdrawCancellation,
+} from "./cancel";
 import type { CancellationQuote } from "./cancellation";
 import { changesNothing, ineligible, refusedChange } from "./eligibility";
 import { coverLevelLines, offeredAddons, priceChange, type PricedChange } from "./price";
@@ -350,6 +355,44 @@ async function abandon(
   return write(actor, raw, ctx);
 }
 
+/**
+ * Keep my policy (6.3d, decision 5): a scheduled cancellation is withdrawn, with audit and an
+ * email. Anything else (already withdrawn, applied, or not a cancellation) changes nothing.
+ */
+async function keep(
+  actor: Actor | null,
+  raw: WriteEnvelope,
+  ctx: { headers: Headers },
+  deps: PolicyChangeDeps = {},
+): Promise<WriteResult<{ status: "withdrawn" }>> {
+  const now = deps.now ?? new Date();
+  let emailJobId: number | null = null;
+  const write = defineWrite<{ changeId: string }, { status: "withdrawn" }>(
+    z.object({ changeId: z.uuid() }),
+    { idempotent: { action: "policy.cancellation_withdraw" } },
+    async (actor, { changeId }, tx) => {
+      if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+      const row = await lockMyPolicyChange(tx, changeId, actor.customerId);
+      if (!row) throw new AuthzError("NOT_FOUND");
+      if (row.kind !== "cancellation" || row.status !== "scheduled") return { status: "withdrawn" };
+      const stored = await loadPolicyForChange(tx, row.policyId);
+      if (!stored) return { status: "withdrawn" };
+      emailJobId = await withdrawCancellation(tx, {
+        stored,
+        change: row.request as CancellationChange,
+        changeId,
+        refundPence: row.amountPence,
+        actor,
+        now,
+      });
+      return { status: "withdrawn" };
+    },
+  );
+  const result = await write(actor, raw, ctx);
+  if (result.ok) sendChangeEmail(emailJobId, deps.jobs);
+  return result;
+}
+
 const asWrite = <F>(fn: F) =>
   Object.assign(fn as F & object, { access: "signed_in" as const, kind: "write" as const });
 
@@ -358,6 +401,7 @@ export const confirmMyPolicyChange: DataWrite<ConfirmChangeResult> & typeof conf
   asWrite(confirm);
 export const abandonMyPolicyChange: DataWrite<{ status: "abandoned" }> & typeof abandon =
   asWrite(abandon);
+export const keepMyPolicy: DataWrite<{ status: "withdrawn" }> & typeof keep = asWrite(keep);
 
 /**
  * Back on the policy page with a top-up waiting (decision 7): asks Stripe whether its session is
