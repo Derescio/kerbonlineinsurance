@@ -1,6 +1,6 @@
 # 6.3d Cancel policy
 
-**Status:** spec approved by Damion, 28 Nov 2026
+**Status:** done (spec approved by Damion, 28 Nov 2026; E2E written, pending until 0029 is on `dev`; Damion's manual check pending)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -151,6 +151,29 @@ A customer can cancel a car or home policy from its page. They choose a reason a
 ## Notes for the plan
 
 - `refundablePaymentIntents` returns instalment 1's payment and the top-ups. A second monthly instalment is due a month after purchase, so it can't fall inside cooling-off; a test pins that assumption rather than extending the function.
+
+## Notes from the build
+
+- **Where the code is:**
+  - `cancellation.ts` is the pure maths: cooling-off, end days, the refund and the dialog's line.
+  - `cancel.ts` quotes, schedules, withdraws and applies a cancellation, and holds the daily job, `runScheduledCancellations`.
+  - `settle.ts` gains `settleCancellation`.
+  - `CancelPolicyDialog.tsx` is the dialog. It reuses `ChangeDialog`, which gains `backLabel`, `ready` and a `price` renderer.
+- **Migration 0029** only widens the kind and status checks. It must be applied to `dev` before the E2E or a preview can run, and to `prod` with the release.
+- **A cancellation isn't a `ResolvedChange`.** `resolveChange` refuses it, so `changePolicy` and its switches never see one. The price and confirm branches in `writes.ts` handle it first.
+- **`PolicyChanges`** gains `cancellation`, `owed`, `coolingOff` and `endDays`. With these the dialog opens on the right date control before its first price.
+- **Calls made in the build:**
+  - The dialog prices on open with reason `other` until a reason is chosen. Cancel policy stays disabled until then, and choosing one prices again.
+  - With an instalment owed, the grid shows only the Cancel policy card, and its dialog says to pay first.
+  - A cancellation refund goes back to the top-ups first, newest first, then to the purchase.
+  - The refund is capped at what was paid for the policy.
+  - The daily job quotes as of the last day of cover. It keeps a monthly end day even after Stripe has taken the next instalment (found in the final review).
+  - Cancelling is refused on a policy's last day, as every other change is.
+  - The emails use ’, as the other emails do.
+- **Left for later (final review):**
+  - Two cancels confirmed at the same instant on one monthly bundle could both shrink the subscription. It isn't locked against.
+  - The applied row keeps the refund as quoted, even when the job's re-quote differs.
+  - A monthly cooling-off refund assumes instalment 2 hasn't been taken (the spec's note).
 
 ## Sources
 
