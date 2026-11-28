@@ -8,6 +8,7 @@ import { text, whole } from "#/features/quote/schemas/fields";
 import { homeErrors } from "#/features/quote/schemas/home-steps";
 import {
   alarmTypes,
+  CANCELLATION_REASONS,
   coverLevels,
   lockTypes,
   overnightLocations,
@@ -95,5 +96,11 @@ export const policyChangeSchema = (today: string): z.ZodType<PolicyChangeRequest
       windowLocks: z.enum(windowLockTypes, { error: homeErrors.windowLocks }),
       alarmType: z.enum(alarmTypes, { error: homeErrors.alarm }),
       hasSmokeAlarm: z.boolean(),
+    }),
+    // 6.3d: the range and month-end rules are the server's, which knows the policy
+    z.object({
+      kind: z.literal("cancellation"),
+      reason: z.enum(CANCELLATION_REASONS),
+      endsOn: z.iso.date().refine((day) => day >= today),
     }),
   ]) as z.ZodType<PolicyChangeRequest, unknown>;

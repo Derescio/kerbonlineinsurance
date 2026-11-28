@@ -114,7 +114,8 @@ export const lookupKinds = ["postcode_area", "occupation", "trade"] as const;
 export type LookupKind = (typeof lookupKinds)[number];
 
 export const policyStatuses = ["active", "cancelled", "lapsed"] as const;
-// Policy changes (6.3b, decision 8; car and home kinds added by 6.3c, decision 1)
+// Policy changes (6.3b, decision 8; car and home kinds added by 6.3c, decision 1; cancellation and
+// its scheduled and withdrawn statuses by 6.3d, decisions 1 and 5)
 export const policyChangeKinds = [
   "address",
   "driver_added",
@@ -123,6 +124,7 @@ export const policyChangeKinds = [
   "car_replaced",
   "home_contents",
   "home_security",
+  "cancellation",
 ] as const;
 export type PolicyChangeKind = (typeof policyChangeKinds)[number];
 export const policyChangeStatuses = [
@@ -132,8 +134,19 @@ export const policyChangeStatuses = [
   "failed",
   "abandoned",
   "refused",
+  "scheduled",
+  "withdrawn",
 ] as const;
 export type PolicyChangeStatus = (typeof policyChangeStatuses)[number];
+// Why a customer cancels (6.3d, decision 7), in the dialog's order. Codes only: no free text.
+export const CANCELLATION_REASONS = [
+  "sold_or_moved",
+  "cheaper_elsewhere",
+  "no_longer_needed",
+  "unhappy",
+  "other",
+] as const;
+export type CancellationReason = (typeof CANCELLATION_REASONS)[number];
 export const policyChangeSettlements = ["charge", "refund", "instalments", "none"] as const;
 export type PolicyChangeSettlement = (typeof policyChangeSettlements)[number];
 

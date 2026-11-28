@@ -44,7 +44,7 @@ export interface SettleDeps {
 
 const SESSION_SECONDS = 30 * 60;
 
-const KIND_LABEL: Record<PolicyChangeRequest["kind"], string> = {
+const KIND_LABEL: Record<ResolvedChange["kind"], string> = {
   address: "new address",
   driver_added: "added driver",
   driver_removed: "removed driver",

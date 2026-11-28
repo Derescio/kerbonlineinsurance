@@ -1,4 +1,10 @@
-import type { AlarmType, CoverLevel, LockType, WindowLockType } from "#/server/db/schema/values";
+import type {
+  AlarmType,
+  CancellationReason,
+  CoverLevel,
+  LockType,
+  WindowLockType,
+} from "#/server/db/schema/values";
 
 // What a customer (or Kerbie, 7.5) asks to change on a policy: car changes (6.3b, decisions 11 to
 // 13; change car, 6.3c decision 3) and home changes (6.3c, decisions 5 to 7).
@@ -46,6 +52,12 @@ export type PolicyChangeRequest =
       windowLocks: WindowLockType;
       alarmType: AlarmType;
       hasSmokeAlarm: boolean;
+    }
+  | {
+      kind: "cancellation";
+      reason: CancellationReason;
+      /** The last day of cover, a London ISO day, inclusive as policies.ends_on is */
+      endsOn: string;
     };
 
 /** The changes a car policy takes; `cover` is either product's */
@@ -55,3 +67,5 @@ export type CarChange = Extract<
 >;
 /** The changes a home policy takes; `cover` is either product's */
 export type HomeChange = Extract<PolicyChangeRequest, { kind: "home_contents" | "home_security" }>;
+/** Cancelling either product's policy (6.3d) */
+export type CancellationChange = Extract<PolicyChangeRequest, { kind: "cancellation" }>;

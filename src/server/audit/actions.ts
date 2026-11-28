@@ -72,6 +72,18 @@ export const AUDIT_ACTIONS = {
     entityType: "policy",
     description: "A customer changed their home's locks or alarms",
   },
+  "policy.cancellation_scheduled": {
+    entityType: "policy",
+    description: "A customer chose a day for their policy to end",
+  },
+  "policy.cancellation_withdrawn": {
+    entityType: "policy",
+    description: "A customer kept a policy they had scheduled to end",
+  },
+  "policy.cancelled": {
+    entityType: "policy",
+    description: "A customer's cancellation was applied and their cover ended",
+  },
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

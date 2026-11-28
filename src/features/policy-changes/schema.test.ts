@@ -74,3 +74,25 @@ describe("policyChangeSchema: 6.3c kinds", () => {
     expect(schema.safeParse({ ...good, alarmType: "laser_grid" }).success).toBe(false);
   });
 });
+
+describe("policyChangeSchema: cancellation (6.3d)", () => {
+  it("accepts a cancellation with a listed reason and an end day from today", () => {
+    expect(
+      schema.parse({ kind: "cancellation", reason: "cheaper_elsewhere", endsOn: "2026-11-25" }),
+    ).toEqual({ kind: "cancellation", reason: "cheaper_elsewhere", endsOn: "2026-11-25" });
+    expect(
+      schema.safeParse({ kind: "cancellation", reason: "other", endsOn: "2027-03-01" }).success,
+    ).toBe(true);
+  });
+
+  it("refuses an unknown reason, a past end day and a malformed day", () => {
+    for (const raw of [
+      { kind: "cancellation", reason: "bored", endsOn: "2026-11-25" },
+      { kind: "cancellation", reason: "other", endsOn: "2026-11-24" },
+      { kind: "cancellation", reason: "other", endsOn: "2026-13-01" },
+      { kind: "cancellation", reason: "other", endsOn: "25/11/2026" },
+    ]) {
+      expect(schema.safeParse(raw).success, JSON.stringify(raw)).toBe(false);
+    }
+  });
+});

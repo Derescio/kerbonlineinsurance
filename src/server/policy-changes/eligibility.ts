@@ -30,6 +30,7 @@ export function ineligible(stored: StoredPolicy, today: string): string | null {
 export function kindFits(product: "car" | "home", kind: PolicyChangeRequest["kind"]): boolean {
   switch (kind) {
     case "cover":
+    case "cancellation":
       return true;
     case "home_contents":
     case "home_security":
