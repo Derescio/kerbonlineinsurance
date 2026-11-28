@@ -2,6 +2,7 @@ import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, or } from "driz
 import { z } from "zod";
 
 import { todayIso } from "#/features/quote/schemas/dates";
+import { coolingOffLastDay, monthlyEndDays } from "#/server/policy-changes/cancellation";
 import { AuthzError } from "#/server/auth/errors";
 import {
   payments,
@@ -138,9 +139,20 @@ export type PolicyDetail = PolicySummary & {
 
 /** Whether the policy can be changed online, and its latest change that went past pricing */
 export interface PolicyChanges {
-  /** A car or home policy in force, with no failed instalment (decision 6; home from 6.3c) */
+  /**
+   * A car or home policy in force, with no failed instalment and no scheduled cancellation
+   * (decision 6; home from 6.3c; 6.3d)
+   */
   eligible: boolean;
   latest: { id: string; status: string; failureReason: string | null } | null;
+  /** A cancellation confirmed for a later day (6.3d, decision 5): it can still be kept */
+  cancellation: { changeId: string; endsOn: string } | null;
+  /** A car or home policy in force with an instalment owed: only Cancel policy, which says so */
+  owed: boolean;
+  /** Inside the 14 days, or not started: a cancellation ends today with everything back (6.3d) */
+  coolingOff: boolean;
+  /** A monthly policy's days a cancellation can end on (6.3d, decision 2); null when annual */
+  endDays: string[] | null;
 }
 
 const summaryColumns = {
@@ -432,7 +444,9 @@ export const getMyPolicy = defineRead(
     return {
       ...policy,
       boughtOn: todayIso(createdAt),
-      cancelledOn: cancelledAt ? todayIso(cancelledAt) : null,
+      // The last day of cover: cancelled_at is the midnight after it, or (cooling-off, a lapse)
+      // the moment the cover stopped (6.3d, decision 13)
+      cancelledOn: cancelledAt ? todayIso(new Date(cancelledAt.getTime() - 1)) : null,
       policyholder: customer,
       car: quoteItem.vehicle ?? null,
       drivers: quoteItem.drivers,
@@ -457,25 +471,33 @@ export const getMyPolicy = defineRead(
 /** "Make a change"'s inputs (6.3b, decision 6): the server checks them all again on each change */
 async function changesOf(
   db: Db,
-  policy: { id: string; product: string; status: string; endsOn: string; quoteId: string },
+  policy: {
+    id: string;
+    product: string;
+    status: string;
+    startsOn: string;
+    endsOn: string;
+    quoteId: string;
+    createdAt: Date;
+  },
   paymentPlan: string | null,
   today: string,
 ): Promise<PolicyChanges> {
-  const failed =
-    paymentPlan === "monthly"
-      ? await db
-          .select({ id: payments.id })
-          .from(payments)
-          .where(
-            and(
-              eq(payments.quoteId, policy.quoteId),
-              eq(payments.status, "failed"),
-              // A month voided after a lapse is never owed (isOwed, 5.6b)
-              isNull(payments.voidedAt),
-            ),
-          )
-          .limit(1)
-      : [];
+  const monthly = paymentPlan === "monthly";
+  const instalments = monthly
+    ? await db
+        .select({ dueOn: payments.dueOn, status: payments.status, voidedAt: payments.voidedAt })
+        .from(payments)
+        .where(eq(payments.quoteId, policy.quoteId))
+        .orderBy(asc(payments.dueOn))
+    : [];
+  // A month voided after a lapse is never owed (isOwed, 5.6b)
+  const owes = instalments.some((p) => p.status === "failed" && !p.voidedAt);
+  const [scheduled] = await db
+    .select({ id: policyChanges.id, request: policyChanges.request })
+    .from(policyChanges)
+    .where(and(eq(policyChanges.policyId, policy.id), eq(policyChanges.status, "scheduled")))
+    .limit(1);
   const [latest] = await db
     .select({
       id: policyChanges.id,
@@ -491,12 +513,18 @@ async function changesOf(
     )
     .orderBy(desc(policyChanges.updatedAt))
     .limit(1);
+  const inForce =
+    (policy.product === "car" || policy.product === "home") &&
+    policy.status === "active" &&
+    today < policy.endsOn;
   return {
-    eligible:
-      (policy.product === "car" || policy.product === "home") &&
-      policy.status === "active" &&
-      today < policy.endsOn &&
-      failed.length === 0,
+    eligible: inForce && !owes && !scheduled,
     latest: latest ?? null,
+    cancellation: scheduled
+      ? { changeId: scheduled.id, endsOn: (scheduled.request as { endsOn: string }).endsOn }
+      : null,
+    owed: inForce && owes && !scheduled,
+    coolingOff: today <= coolingOffLastDay(todayIso(policy.createdAt)) || today < policy.startsOn,
+    endDays: monthly ? monthlyEndDays(instalments, today, policy.endsOn) : null,
   };
 }

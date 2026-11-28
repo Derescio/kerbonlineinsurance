@@ -101,7 +101,7 @@ export function ChangeCarDialog({
     <ChangeDialog
       open
       onClose={onClose}
-      onApplied={onApplied}
+      onApplied={() => onApplied()}
       title="Change car"
       reference={policy.reference}
       change={change}

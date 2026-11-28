@@ -44,6 +44,15 @@ export const abandonMyPolicyChangeFn = createServerFn({ method: "POST" })
     return abandonMyPolicyChange(context.actor, data, { headers: getRequestHeaders() });
   });
 
+/** Keep my policy (6.3d): withdraws a scheduled cancellation; one idempotency key per press */
+export const keepMyPolicyFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: ChangeIdEnvelope) => data)
+  .handler(async ({ context, data }): Promise<WriteResult<{ status: "withdrawn" }>> => {
+    const { keepMyPolicy } = await import("#/server/policy-changes/writes");
+    return keepMyPolicy(context.actor, data, { headers: getRequestHeaders() });
+  });
+
 /** Back on the policy page with a top-up waiting: applies it if Stripe has it paid */
 export const checkMyTopUpFn = createServerFn({ method: "POST" })
   .middleware([actorMiddleware])

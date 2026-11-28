@@ -1,7 +1,18 @@
-import type { PolicyDetail } from "#/server/data/policies";
+import type { PolicyChanges, PolicyDetail } from "#/server/data/policies";
 
 // Test data for policy detail (6.2): frame 183:3507's car, Maya Patel's Volkswagen Golf, bought
 // with her home and paid monthly
+
+/** What the page knows about changing the policy: by default, nothing can be changed */
+export const changesFixture = (over: Partial<PolicyChanges> = {}): PolicyChanges => ({
+  eligible: false,
+  latest: null,
+  cancellation: null,
+  owed: false,
+  coolingOff: false,
+  endDays: null,
+  ...over,
+});
 
 export function policyDetail(over: Partial<PolicyDetail> = {}): PolicyDetail {
   return {
@@ -62,7 +73,7 @@ export function policyDetail(over: Partial<PolicyDetail> = {}): PolicyDetail {
     plan: { kind: "monthly", instalmentPence: 4_470 },
     quote: { reference: "KRB-Q-71234", totalPence: 98_760 },
     claims: [],
-    changes: { eligible: false, latest: null },
+    changes: changesFixture(),
     ...over,
   };
 }

@@ -322,7 +322,15 @@ describe("getMyPolicy (6.2)", () => {
       endsOn: "2099-12-31",
     });
     const carDetail = await getMyPolicy(actor, { reference: car.reference });
-    expect(carDetail.changes).toEqual({ eligible: true, latest: null });
+    expect(carDetail.changes).toEqual({
+      eligible: true,
+      latest: null,
+      cancellation: null,
+      owed: false,
+      // Bought just now: inside its 14 days
+      coolingOff: true,
+      endDays: null,
+    });
     expect(carDetail.drivers[0]!.id).toMatch(/^[0-9a-f-]{36}$/);
     expect((await getMyPolicy(actor, { reference: home.reference })).changes.eligible).toBe(true);
     const business = await makePolicy({
@@ -338,6 +346,93 @@ describe("getMyPolicy (6.2)", () => {
       .set({ status: "lapsed", lapsedAt: new Date() })
       .where(eq(policies.id, car.id));
     expect((await getMyPolicy(actor, { reference: car.reference })).changes.eligible).toBe(false);
+  });
+
+  it("a scheduled cancellation makes the policy ineligible and is returned with its end day", async () => {
+    const { customer, actor } = await signedInCustomer();
+    const car = await makePolicy({ customerId: customer.id, endsOn: "2099-12-31" });
+    const [change] = await getDb()
+      .insert(policyChanges)
+      .values({
+        policyId: car.id,
+        customerId: customer.id,
+        kind: "cancellation",
+        request: { kind: "cancellation", reason: "other", endsOn: "2099-06-30" },
+        fromVersion: 1,
+        oldAnnualPence: 50_000,
+        newAnnualPence: 50_000,
+        priceBeforePence: 50_000,
+        priceAfterPence: 50_000,
+        outcome: "quoted",
+        settlement: "none",
+        amountPence: 0,
+        status: "scheduled",
+      })
+      .returning();
+    const { changes } = await getMyPolicy(actor, { reference: car.reference });
+    expect(changes).toMatchObject({
+      eligible: false,
+      cancellation: { changeId: change!.id, endsOn: "2099-06-30" },
+    });
+  });
+
+  it("an owed instalment on a monthly policy is said, and offers its month ends", async () => {
+    const { customer, actor } = await signedInCustomer();
+    const { quote, items } = await makeQuote({ customerId: customer.id, paymentPlan: "monthly" });
+    const car = await makePolicy({
+      customerId: customer.id,
+      quoteId: quote.id,
+      quoteItemId: items[0]!.item.id,
+      startsOn: "2026-01-01",
+      endsOn: "2099-12-31",
+      createdAt: new Date("2026-01-01T09:00:00Z"),
+    });
+    const base = { customerId: customer.id, quoteId: quote.id, plan: "monthly" } as const;
+    await makePayment({ ...base, instalmentNumber: 1, dueOn: "2026-01-01" });
+    await makePayment({
+      ...base,
+      instalmentNumber: 2,
+      dueOn: "2099-02-01",
+      status: "scheduled",
+      paidAt: null,
+    });
+    const open = (await getMyPolicy(actor, { reference: car.reference })).changes;
+    expect(open).toMatchObject({
+      owed: false,
+      coolingOff: false,
+      endDays: ["2099-01-31", "2099-12-31"],
+    });
+    await makePayment({
+      ...base,
+      instalmentNumber: 3,
+      dueOn: "2026-02-01",
+      status: "failed",
+      paidAt: null,
+    });
+    expect((await getMyPolicy(actor, { reference: car.reference })).changes).toMatchObject({
+      eligible: false,
+      owed: true,
+    });
+  });
+
+  it("cancelledOn is the last day of cover", async () => {
+    const { customer, actor } = await signedInCustomer();
+    const car = await makePolicy({
+      customerId: customer.id,
+      status: "cancelled",
+      // Cover ran to the end of 1 March (GMT)
+      cancelledAt: new Date("2027-03-02T00:00:00Z"),
+    });
+    expect((await getMyPolicy(actor, { reference: car.reference })).cancelledOn).toBe("2027-03-01");
+    const summer = await makePolicy({
+      customerId: customer.id,
+      status: "cancelled",
+      // London's midnight on 2 June is 23:00 UTC on 1 June
+      cancelledAt: new Date("2027-06-01T23:00:00Z"),
+    });
+    expect((await getMyPolicy(actor, { reference: summer.reference })).cancelledOn).toBe(
+      "2027-06-01",
+    );
   });
 
   it("gives a home policy with its property and no drivers", async () => {

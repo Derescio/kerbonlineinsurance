@@ -31,10 +31,13 @@ export function ChangeDialog({
   reference,
   change,
   confirmLabel = "Confirm change",
+  backLabel = "Back",
   danger = false,
+  ready = true,
   onApplied,
   children,
   fields,
+  price: showPrice,
 }: {
   open: boolean;
   onClose: () => void;
@@ -43,8 +46,13 @@ export function ChangeDialog({
   /** The whole change, or null while the form is incomplete */
   change: unknown;
   confirmLabel?: string;
+  backLabel?: string;
   danger?: boolean;
-  onApplied: (done: Done) => void;
+  /** False while the form still needs an answer the price doesn't (Cancel policy's reason) */
+  ready?: boolean;
+  onApplied: (done: Done, priced: Priced) => void;
+  /** Shows the priced answer in place of the price line and "applies from today" */
+  price?: (priced: Priced) => ReactNode;
   children?: ReactNode;
   /**
    * Fields that need the price's options (Change cover's levels and add-ons). They get the last
@@ -90,7 +98,7 @@ export function ChangeDialog({
       if (!answer.ok) {
         setRefusal(answer.error.message);
       } else if (answer.data.status === "applied" || answer.data.status === "scheduled") {
-        onApplied(answer.data);
+        onApplied(answer.data, priced);
       } else if (answer.data.status === "pay") {
         setClientSecret(answer.data.clientSecret);
       } else {
@@ -118,11 +126,11 @@ export function ChangeDialog({
         clientSecret ? null : (
           <>
             <Button variant="ghost" onClick={close}>
-              Back
+              {backLabel}
             </Button>
             <Button
               variant={danger ? "danger" : "primary"}
-              disabled={!priced}
+              disabled={!priced || !ready}
               loading={confirming}
               onClick={() => void confirm()}
             >
@@ -141,7 +149,7 @@ export function ChangeDialog({
           <>
             {children}
             {fields?.(options)}
-            <PriceArea price={price} />
+            <PriceArea price={price} show={showPrice} />
             {refusal ? (
               <Alert tone="warning" announce>
                 <p>{refusal}</p>
@@ -154,7 +162,13 @@ export function ChangeDialog({
   );
 }
 
-function PriceArea({ price }: { price: ReturnType<typeof useChangePrice> }) {
+function PriceArea({
+  price,
+  show,
+}: {
+  price: ReturnType<typeof useChangePrice>;
+  show?: (priced: Priced) => ReactNode;
+}) {
   if (price.state === "pricing") return <p className="pc-note">Working out your price…</p>;
   if (price.state === "error") {
     return (
@@ -173,6 +187,7 @@ function PriceArea({ price }: { price: ReturnType<typeof useChangePrice> }) {
       </Alert>
     );
   }
+  if (show) return <>{show(result)}</>;
   return (
     <>
       <Alert

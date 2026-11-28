@@ -5,7 +5,12 @@ import { Button } from "#/components/actions/Button";
 import { Alert } from "#/components/feedback/Alert";
 import { useToast } from "#/components/feedback/Toaster";
 import type { OpenDialog } from "#/features/policy-changes/ChangeDialogs";
-import { POLICY_UPDATED, REFUNDED_AFTER_CHANGE } from "#/features/policy-changes/copy";
+import {
+  endsLine,
+  KEPT_TOAST,
+  POLICY_UPDATED,
+  REFUNDED_AFTER_CHANGE,
+} from "#/features/policy-changes/copy";
 
 import { Badge } from "#/components/display/Badge";
 import { Card } from "#/components/display/Card";
@@ -23,7 +28,9 @@ import { driverLine, excessParts, fullName, insuredName, wholePounds } from "./p
 
 // Policy detail at /account/policies/{reference} (6.2; Figma Policy overview 183:3507). "Make a
 // change" and the Drivers card's "+ Add" and "Remove" (6.3b) show on a car policy that can be
-// changed online. "Start a claim" (6.4) waits for its slice.
+// changed online, with Cancel policy (6.3d) on car and home. While a cancellation waits for its day,
+// the grid gives way to one line and the dates card says when it ends, with Keep my policy. With a
+// payment owed, only Cancel policy shows, and it says to pay first. "Start a claim" (6.4) waits.
 
 // The dialogs load when one opens: they bring the address lookup, the occupation list and Stripe
 const ChangeDialogs = lazy(() =>
@@ -44,13 +51,30 @@ export function PolicyDetailPage({
   const toast = useToast();
   const router = useRouter();
   const canChange = policy.changes.eligible;
+  const { owed, cancellation } = policy.changes;
   const returned =
     returnedChange && policy.changes.latest?.id === returnedChange ? policy.changes.latest : null;
 
-  function applied() {
+  function applied(title: string = POLICY_UPDATED) {
     setDialog(null);
-    toast({ tone: "success", title: POLICY_UPDATED });
+    toast({ tone: "success", title });
     void router.invalidate();
+  }
+
+  const [keeping, setKeeping] = useState(false);
+  async function keepPolicy() {
+    if (!cancellation) return;
+    setKeeping(true);
+    try {
+      const { keepMyPolicyFn } = await import("#/features/policy-changes/server");
+      const answer = await keepMyPolicyFn({
+        data: { input: { changeId: cancellation.changeId }, idempotencyKey: crypto.randomUUID() },
+      });
+      if (answer.ok) toast({ tone: "success", title: KEPT_TOAST });
+      await router.invalidate();
+    } finally {
+      setKeeping(false);
+    }
   }
 
   // A top-up left unpaid blocks other changes until it's cancelled or Stripe expires it (decision 7)
@@ -187,10 +211,33 @@ export function PolicyDetailPage({
         ) : (
           <Stat label="A year" value={formatPounds(policy.annualPremiumPence)} />
         )}
-        <DatesStat policy={policy} today={today} />
+        {cancellation ? (
+          <Stat label="Ends" value={longDay(cancellation.endsOn)} tone="warning">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="pd__stat-action"
+              loading={keeping}
+              onClick={() => void keepPolicy()}
+            >
+              Keep my policy
+            </Button>
+          </Stat>
+        ) : (
+          <DatesStat policy={policy} today={today} />
+        )}
       </div>
 
-      {canChange ? <MakeAChange product={policy.product} onOpen={setDialog} /> : null}
+      {cancellation ? (
+        <section className="pd__changes" aria-labelledby="changes-title">
+          <h2 id="changes-title" className="pd__section-title">
+            Make a change
+          </h2>
+          <p className="pd__changes-note">{endsLine(longDay(cancellation.endsOn))}</p>
+        </section>
+      ) : canChange || owed ? (
+        <MakeAChange product={policy.product} cancelOnly={owed} onOpen={setDialog} />
+      ) : null}
 
       <div className="pd__details">
         {car ? <Drivers policy={policy} canChange={canChange} onOpen={setDialog} /> : null}
@@ -203,10 +250,11 @@ export function PolicyDetailPage({
         </Card>
       </div>
 
-      {canChange && dialog ? (
+      {(canChange || (owed && dialog?.kind === "cancellation")) && dialog ? (
         <Suspense fallback={null}>
           <ChangeDialogs
             dialog={dialog}
+            today={today}
             policy={policy}
             onClose={() => setDialog(null)}
             onApplied={applied}
@@ -234,7 +282,15 @@ const CAR_CHANGE_CARDS = [
   { kind: "cover", icon: "shield", title: "Change cover", line: "Your cover, extras and excess" },
 ] as const;
 
-/** A home's own cards (6.3c, Figma 282:4089); Review renewal and Cancel policy wait for 6.3e and 6.3d */
+/** Cancel policy (6.3d): the car's fifth card, the home's fourth */
+const CANCEL_CARD = {
+  kind: "cancellation",
+  icon: "x-circle",
+  title: "Cancel policy",
+  line: "End your cover",
+} as const;
+
+/** A home's own cards (6.3c, Figma 282:4089); Review renewal waits for 6.3e */
 const HOME_CHANGE_CARDS = [
   { kind: "cover", icon: "shield", title: "Change cover", line: "Cover level and add-ons" },
   {
@@ -246,15 +302,21 @@ const HOME_CHANGE_CARDS = [
   { kind: "home_security", icon: "lock", title: "Update security", line: "Locks and alarms" },
 ] as const;
 
-/** Figma's "Make a change" grid: a car's four changes (6.3b, 6.3c) or a home's three (6.3c) */
+/**
+ * Figma's "Make a change" grid: a car's four changes (6.3b, 6.3c) or a home's three (6.3c), then
+ * Cancel policy (6.3d); only Cancel policy while a payment is owed
+ */
 function MakeAChange({
   product,
+  cancelOnly,
   onOpen,
 }: {
   product: string;
+  cancelOnly: boolean;
   onOpen: (dialog: OpenDialog) => void;
 }) {
-  const cards = product === "home" ? HOME_CHANGE_CARDS : CAR_CHANGE_CARDS;
+  const own = product === "home" ? HOME_CHANGE_CARDS : CAR_CHANGE_CARDS;
+  const cards = cancelOnly ? [CANCEL_CARD] : [...own, CANCEL_CARD];
   return (
     <section className="pd__changes" aria-labelledby="changes-title">
       <h2 id="changes-title" className="pd__section-title">

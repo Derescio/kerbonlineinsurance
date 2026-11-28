@@ -21,6 +21,7 @@ import { formatPounds } from "#/features/rating/money";
 import type { PolicyDetail } from "#/server/data/policies";
 import { coverLevels, type CoverLevel } from "#/server/db/schema/values";
 
+import { CancelPolicyDialog } from "./CancelPolicyDialog";
 import { ChangeCarDialog } from "./ChangeCarDialog";
 import { ChangeDialog } from "./ChangeDialog";
 import { UpdateContentsDialog, UpdateSecurityDialog } from "./HomeDialogs";
@@ -39,15 +40,21 @@ export type OpenDialog =
   | { kind: "cover" }
   | { kind: "car_replaced" }
   | { kind: "home_contents" }
-  | { kind: "home_security" };
+  | { kind: "home_security" }
+  | { kind: "cancellation" };
 
 interface DialogProps {
   policy: PolicyDetail;
   onClose: () => void;
-  onApplied: () => void;
+  /** With the toast to show, when it isn't "Your policy's been updated" */
+  onApplied: (toast?: string) => void;
 }
 
-export function ChangeDialogs({ dialog, ...props }: DialogProps & { dialog: OpenDialog | null }) {
+export function ChangeDialogs({
+  dialog,
+  today,
+  ...props
+}: DialogProps & { dialog: OpenDialog | null; today: string }) {
   // Each dialog mounts fresh, so its form starts empty
   switch (dialog?.kind) {
     case "driver_added":
@@ -64,6 +71,8 @@ export function ChangeDialogs({ dialog, ...props }: DialogProps & { dialog: Open
       return <UpdateContentsDialog {...props} />;
     case "home_security":
       return <UpdateSecurityDialog {...props} />;
+    case "cancellation":
+      return <CancelPolicyDialog {...props} today={today} />;
     default:
       return null;
   }
@@ -110,7 +119,7 @@ function AddDriverDialog({ policy, onClose, onApplied }: DialogProps) {
     <ChangeDialog
       open
       onClose={onClose}
-      onApplied={onApplied}
+      onApplied={() => onApplied()}
       title="Add a driver"
       reference={policy.reference}
       change={change}
@@ -165,7 +174,7 @@ function RemoveDriverDialog({
     <ChangeDialog
       open
       onClose={onClose}
-      onApplied={onApplied}
+      onApplied={() => onApplied()}
       title={`Remove ${name} from your policy?`}
       confirmLabel="Remove driver"
       danger
@@ -219,7 +228,7 @@ function ChangeAddressDialog({ policy, onClose, onApplied }: DialogProps) {
     <ChangeDialog
       open
       onClose={onClose}
-      onApplied={onApplied}
+      onApplied={() => onApplied()}
       title="Change address"
       reference={policy.reference}
       change={change}
@@ -279,7 +288,7 @@ function ChangeCoverDialog({ policy, onClose, onApplied }: DialogProps) {
     <ChangeDialog
       open
       onClose={onClose}
-      onApplied={onApplied}
+      onApplied={() => onApplied()}
       title="Change cover"
       reference={policy.reference}
       change={change}
