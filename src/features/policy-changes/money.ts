@@ -13,6 +13,11 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 }
 
+/** The ISO day `days` after `iso` (before it, when negative) */
+export function addDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
 /**
  * The year's difference for the days of cover left, as a share of the term. `endsOn` is the last
  * day of cover (policyEndDate), so both counts include it, and today too; before cover starts,
