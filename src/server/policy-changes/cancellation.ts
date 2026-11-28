@@ -56,13 +56,19 @@ export type CancellationQuote = {
   unusedDays: number;
 };
 
+/**
+ * `applying`: the daily job, on a day that was checked when it was confirmed. A monthly end day is
+ * kept even once the instalment after it has been taken or failed, so the job never refuses it.
+ */
 export function cancellationQuote(
   facts: CancellationFacts,
   wantedEndsOn: string,
   today: string,
+  { applying = false }: { applying?: boolean } = {},
 ): CancellationQuote | { refused: string } {
   const unused = (endsOn: string) => Math.max(0, daysBetween(endsOn, facts.endsOn));
-  const refund = (pence: number) => (facts.hasClaim ? 0 : pence);
+  // Never more than was paid: the year is re-rated today, and may cost more than it was bought for
+  const refund = (pence: number) => (facts.hasClaim ? 0 : Math.min(pence, facts.paidPence));
 
   // Cooling-off, or not started yet: it ends today with everything back (decisions 2 and 3)
   if (today <= coolingOffLastDay(facts.purchasedOn) || today < facts.startsOn) {
@@ -77,7 +83,7 @@ export function cancellationQuote(
 
   if (facts.plan === "monthly") {
     const endDays = monthlyEndDays(facts.instalments, today, facts.endsOn);
-    if (!endDays.includes(wantedEndsOn)) return { refused: CANT_CHANGE_ONLINE };
+    if (!applying && !endDays.includes(wantedEndsOn)) return { refused: CANT_CHANGE_ONLINE };
     return {
       coolingOff: false,
       endsOn: wantedEndsOn,

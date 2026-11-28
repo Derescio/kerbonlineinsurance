@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Actor } from "#/server/auth/actor";
 import { closeDb, getDb } from "#/server/db/client";
-import { auditLog, jobs, policies, policyChanges } from "#/server/db/schema";
+import { auditLog, jobs, payments, policies, policyChanges } from "#/server/db/schema";
 import {
   BOUGHT_AT,
   boughtCarPolicy,
@@ -129,6 +129,21 @@ describe("runScheduledCancellations", () => {
     expect(await audits("policy.cancelled")).toHaveLength(1);
     expect(stripe.calls["refunds.create"]).toHaveLength(1);
     expect((await policyOf(due.policy.id)).version).toBe(2);
+  });
+
+  it("a monthly cancellation applies even when the next instalment was taken first", async () => {
+    const due = await scheduled("monthly", "2027-03-10");
+    await presetSubscription(stripe, due.policy.quoteId);
+    // Stripe billed 11 March before the job ran
+    await getDb()
+      .update(payments)
+      .set({ status: "succeeded", paidAt: new Date("2027-03-11T01:00:00Z") })
+      .where(and(eq(payments.quoteId, due.policy.quoteId), eq(payments.dueOn, "2027-03-11")));
+    expect(
+      await runScheduledCancellations(getDb(), new Date("2027-03-11T03:00:00Z"), jobDeps),
+    ).toEqual({ applied: 1, withdrawn: 0, failed: 0 });
+    expect((await policyOf(due.policy.id)).status).toBe("cancelled");
+    expect(stripe.calls["subscriptions.cancel"]).toHaveLength(1);
   });
 
   it("a policy that lapsed before the day: the row is withdrawn, no Stripe call", async () => {

@@ -266,7 +266,8 @@ async function applyDue(
     }
     // Quoted on its last day, the day the customer chose: this row isn't a reason to refuse it
     const facts = await factsFor(tx, stored, change.endsOn);
-    const quote = facts && cancellationQuote(facts, change.endsOn, change.endsOn);
+    const quote =
+      facts && cancellationQuote(facts, change.endsOn, change.endsOn, { applying: true });
     if (!facts || !quote || "refused" in quote) {
       throw new Error(`Scheduled cancellation ${changeId} no longer quotes`);
     }

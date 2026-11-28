@@ -139,6 +139,32 @@ describe("cancellation maths", () => {
     });
   });
 
+  it("a refund is never more than was paid for the policy", () => {
+    // Re-rated dearer than it was bought (an age band, a change of tables)
+    const dearer = { ...annual, priceAfterPence: 200_000, paidPence: 70_000 };
+    expect(cancellationQuote(dearer, "2026-12-01", "2026-11-20")).toMatchObject({
+      refundPence: 70_000,
+    });
+  });
+
+  it("applying: a monthly end day is honoured once the next instalment has been taken", () => {
+    const taken = {
+      ...monthly,
+      instalments: monthly.instalments.map((i) =>
+        i.dueOn === "2027-01-01" ? { ...i, status: "succeeded" } : i,
+      ),
+    };
+    // Confirmed for 31 Dec; the job runs on 1 Jan, after Stripe has taken January's
+    expect(cancellationQuote(taken, "2026-12-31", "2026-12-31")).toEqual({
+      refused: CANT_CHANGE_ONLINE,
+    });
+    expect(cancellationQuote(taken, "2026-12-31", "2026-12-31", { applying: true })).toMatchObject({
+      coolingOff: false,
+      endsOn: "2026-12-31",
+      refundPence: 0,
+    });
+  });
+
   it("a claim makes every refund 0, cooling-off too", () => {
     const claimed = { ...annual, hasClaim: true };
     expect(cancellationQuote(claimed, "2026-11-05", "2026-11-05")).toMatchObject({
