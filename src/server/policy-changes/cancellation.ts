@@ -1,5 +1,6 @@
 import { CANT_CHANGE_ONLINE } from "#/features/policy-changes/copy";
 import { addDays, daysBetween } from "#/features/policy-changes/money";
+import { shortDay } from "#/features/account/overview-model";
 
 // What cancelling costs and which days it can end on (6.3d, decisions 2 to 4). Days are London ISO
 // days; `endsOn` is the last day of cover, inclusive, as policies.ends_on is. Pure: the caller reads
@@ -44,7 +45,7 @@ export interface CancellationFacts {
   instalments: { dueOn: string; status: string }[];
 }
 
-export interface CancellationQuote {
+export type CancellationQuote = {
   coolingOff: boolean;
   /** The last day of cover */
   endsOn: string;
@@ -53,7 +54,7 @@ export interface CancellationQuote {
   refundPence: number;
   /** The days of the term after the last day of cover */
   unusedDays: number;
-}
+};
 
 export function cancellationQuote(
   facts: CancellationFacts,
@@ -96,4 +97,20 @@ export function cancellationQuote(
     refundPence: refund(Math.round((facts.priceAfterPence * unusedDays) / termDays)),
     unusedDays,
   };
+}
+
+/** The dialog's line under "Refund for unused cover" (6.3d, the box's four lines) */
+export function cancellationLine(facts: CancellationFacts, quote: CancellationQuote): string {
+  if (facts.hasClaim) return "There's no refund because a claim has been made on this policy.";
+  if (quote.coolingOff) {
+    return "You're in your 14-day cooling-off period, so we'll refund everything you've paid.";
+  }
+  if (facts.plan === "monthly") {
+    // The instalment that pays for the month the cover ends in
+    const last = facts.instalments.filter((i) => i.dueOn <= quote.endsOn).at(-1)?.dueOn;
+    return last
+      ? `You pay monthly, so your last payment on ${shortDay(last)} covers you until ${shortDay(quote.endsOn)}.`
+      : `You pay monthly, so you're covered until ${shortDay(quote.endsOn)}.`;
+  }
+  return `For the ${quote.unusedDays} ${quote.unusedDays === 1 ? "day" : "days"} after your cover ends.`;
 }

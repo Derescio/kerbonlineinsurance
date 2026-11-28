@@ -12,3 +12,7 @@ export const APPLIES_FROM_TODAY = "The change applies from today. There's no adm
 
 export const homeWarning = (addressLine1: string) =>
   `Your home insurance isn't changed. It still covers ${addressLine1}.`;
+
+// Cancelling (6.3d, decision 14): a monthly policy with a payment owed pays it first
+export const OWED_BEFORE_CANCEL =
+  "You have a payment due. Pay it in Manage payments, then you can cancel.";

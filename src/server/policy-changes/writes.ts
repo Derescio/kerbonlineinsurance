@@ -36,6 +36,8 @@ import type { JobDeps } from "#/server/jobs/types";
 import { getStripe, type StripeClient } from "#/server/payments/stripe";
 
 import { changePolicy, sendChangeEmail } from "./apply";
+import { quoteCancellation } from "./cancel";
+import type { CancellationQuote } from "./cancellation";
 import { changesNothing, ineligible, refusedChange } from "./eligibility";
 import { coverLevelLines, offeredAddons, priceChange, type PricedChange } from "./price";
 import { resolveChange } from "./resolve";
@@ -64,6 +66,8 @@ export type PriceChangeResult =
       levels: { coverLevel: CoverLevel; available: boolean; priceLine: string | null }[];
       /** A cover change's add-ons on offer, priced for a year */
       addons: { addon: string; annualPricePence: number }[];
+      /** A cancellation's terms (6.3d): its end day, the days on offer and the refund */
+      cancellation: CancellationQuote | null;
     }
   | { status: "refused"; message: string }
   /** Nothing would change (decision 13's dialog opens on the current cover): no row, no Confirm */
@@ -120,6 +124,38 @@ async function price(
       if (!policyId) throw new AuthzError("NOT_FOUND");
       const stored = await loadPolicyForChange(tx, policyId);
       if (!stored) return { status: "refused", message: CANT_CHANGE_ONLINE };
+      if (change.kind === "cancellation") {
+        const quoted = await quoteCancellation(tx, stored, change, today);
+        if ("refused" in quoted) return { status: "refused", message: quoted.refused };
+        const { quote, facts, line } = quoted;
+        const settlement = quote.refundPence > 0 ? "refund" : "none";
+        const changeId = await insertPolicyChange(tx, {
+          policyId: stored.policy.id,
+          customerId: stored.policy.customerId,
+          kind: "cancellation",
+          // The day it really ends: today in cooling-off, whatever was asked
+          request: { ...change, endsOn: quote.endsOn },
+          fromVersion: stored.policy.version,
+          oldAnnualPence: stored.policy.annualPremiumPence,
+          newAnnualPence: stored.policy.annualPremiumPence,
+          priceBeforePence: facts.priceAfterPence,
+          priceAfterPence: facts.priceAfterPence,
+          outcome: "quoted",
+          settlement,
+          amountPence: quote.refundPence,
+        });
+        return {
+          status: "priced",
+          changeId,
+          priceLine: line,
+          settlement,
+          amountPence: quote.refundPence,
+          homeWarning: null,
+          levels: [],
+          addons: [],
+          cancellation: quote,
+        };
+      }
       const tables = await getRatingTables(tx, stored.ratingVersionId);
       const notNow = ineligible(stored, today);
       if (notNow) return { status: "refused", message: notNow };
@@ -167,6 +203,7 @@ async function price(
         homeWarning: home ? homeWarning(home) : null,
         levels: resolved.kind === "cover" ? coverLevelLines(stored, resolved, tables, today) : [],
         addons: change.kind === "cover" ? offeredAddons(stored, tables, today) : [],
+        cancellation: null,
       };
     },
   );

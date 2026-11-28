@@ -1,9 +1,12 @@
 import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 
+import type { CancellationChange } from "#/features/policy-changes/request";
+
 import type { NewDriver } from "#/features/policy-changes/request";
-import { wholeYearsBetween } from "#/features/quote/schemas/dates";
+import { todayIso, wholeYearsBetween } from "#/features/quote/schemas/dates";
 import type { Db } from "#/server/db/client";
 import {
+  claims,
   customers,
   drivers,
   payments,
@@ -57,6 +60,16 @@ interface StoredBase {
   /** Instalments owed: failed and not voided, since a month voided after a lapse is never owed */
   failedInstalments: number;
   scheduledInstalments: number;
+  /** The London day the policy was bought: cooling-off counts from it (6.3d, decision 3) */
+  purchasedOn: string;
+  /** Any claim on the policy other than a draft: no refund on cancelling (6.3d, decision 4) */
+  hasClaim: boolean;
+  /** The quote's instalment rows (one for an annual plan), by due day */
+  instalments: { dueOn: string; status: string }[];
+  /** A confirmed cancellation waiting for its day (6.3d, decision 5) */
+  scheduledCancellation: { changeId: string; endsOn: string } | null;
+  /** A change waiting for its top-up (6.3b, decision 7) */
+  awaitingPayment: boolean;
 }
 
 export type StoredCarPolicy = StoredBase & { product: "car" } & PolicyRatingRows;
@@ -129,9 +142,25 @@ export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<Sto
     )
     .orderBy(asc(quoteItemAddons.addon));
   const instalments = await tx
-    .select({ status: payments.status, voidedAt: payments.voidedAt })
+    .select({ status: payments.status, voidedAt: payments.voidedAt, dueOn: payments.dueOn })
     .from(payments)
-    .where(eq(payments.quoteId, policy.quoteId));
+    .where(eq(payments.quoteId, policy.quoteId))
+    .orderBy(asc(payments.dueOn));
+  const [claim] = await tx
+    .select({ id: claims.id })
+    .from(claims)
+    .where(and(eq(claims.policyId, policy.id), ne(claims.status, "draft")))
+    .limit(1);
+  const waiting = await tx
+    .select({ id: policyChanges.id, status: policyChanges.status, request: policyChanges.request })
+    .from(policyChanges)
+    .where(
+      and(
+        eq(policyChanges.policyId, policy.id),
+        inArray(policyChanges.status, ["scheduled", "awaiting_payment"]),
+      ),
+    );
+  const scheduled = waiting.find((c) => c.status === "scheduled");
 
   const base = {
     policy: {
@@ -167,6 +196,13 @@ export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<Sto
     driverNames: new Map(driverRows.map((d) => [d.id, `${d.firstName} ${d.lastName}`])),
     failedInstalments: instalments.filter((p) => p.status === "failed" && !p.voidedAt).length,
     scheduledInstalments: instalments.filter((p) => p.status === "scheduled").length,
+    purchasedOn: todayIso(policy.createdAt),
+    hasClaim: claim !== undefined,
+    instalments: instalments.map((p) => ({ dueOn: p.dueOn, status: p.status })),
+    scheduledCancellation: scheduled
+      ? { changeId: scheduled.id, endsOn: (scheduled.request as CancellationChange).endsOn }
+      : null,
+    awaitingPayment: waiting.some((c) => c.status === "awaiting_payment"),
   };
   const common = {
     coverLevel: policy.coverLevel as CoverLevel,
@@ -560,6 +596,37 @@ export async function lockChangeBySession(
     .where(eq(policyChanges.stripeSessionId, sessionId))
     .for("update");
   return row ?? null;
+}
+
+/**
+ * What's been paid for the policy (6.3d, decision 3): its share of the quote's payments taken, plus
+ * its applied top-ups, less its applied refunds. A bundle's shared payments are split by
+ * `ownYearPence` (the policy's own year with IPT) over the quote's total (decision 8).
+ */
+export async function paidForPolicyPence(
+  tx: Tx,
+  stored: StoredPolicy,
+  ownYearPence: number,
+): Promise<number> {
+  const [taken] = await tx
+    .select({ pence: sql<number>`coalesce(sum(${payments.amountPence}), 0)::int` })
+    .from(payments)
+    .where(and(eq(payments.quoteId, stored.policy.quoteId), eq(payments.status, "succeeded")));
+  const [quote] = await tx
+    .select({ totalPence: quotes.totalPence })
+    .from(quotes)
+    .where(eq(quotes.id, stored.policy.quoteId));
+  const share =
+    stored.policy.bundleId && quote!.totalPence > 0
+      ? Math.min(1, ownYearPence / quote!.totalPence)
+      : 1;
+  const [moved] = await tx
+    .select({
+      pence: sql<number>`coalesce(sum(case ${policyChanges.settlement} when 'charge' then ${policyChanges.amountPence} when 'refund' then -${policyChanges.amountPence} else 0 end), 0)::int`,
+    })
+    .from(policyChanges)
+    .where(and(eq(policyChanges.policyId, stored.policy.id), eq(policyChanges.status, "applied")));
+  return Math.max(0, Math.round(taken!.pence * share) + moved!.pence);
 }
 
 /**
