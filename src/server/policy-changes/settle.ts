@@ -16,7 +16,6 @@ import {
 } from "#/server/data/policy-change-rows";
 import { getRatingTables } from "#/server/data/reference";
 import { subscriptionForQuote } from "#/server/data/checkout-rows";
-import { instalmentChange } from "#/features/policy-changes/money";
 import { Tables } from "#/features/rating/tables";
 import { withTx, type Tx } from "#/server/db/tx";
 import { getAuthEnv } from "#/server/env";
@@ -229,7 +228,7 @@ export async function settleCancellation(
   ownYearPence: number,
   deps: SettleDeps,
 ): Promise<void> {
-  const { stripe, now } = deps;
+  const { stripe } = deps;
   if (quote.refundPence > 0) {
     await refund(tx, changeId, stored, quote.refundPence, stripe, {
       newestFirst: true,
@@ -247,17 +246,13 @@ export async function settleCancellation(
     );
     return;
   }
-  // The bundle carries on: each remaining instalment loses this policy's share, as a change
-  // costing minus its year would move it (6.3c's instalment move, on a fresh active price)
+  // The bundle carries on: each remaining instalment loses this policy's share of one, its year
+  // with the credit charge over the year's 12 instalments. Not its year over the instalments left:
+  // the months already paid were refunded or used, so that would take them off again (Damion's
+  // manual check, 29 Nov 2026: the car went on paying £4.50 a month too little)
   const tables = await getRatingTables(tx, stored.ratingVersionId);
-  const each = instalmentChange(
-    -ownYearPence,
-    todayIso(now),
-    stored.policy.startsOn,
-    stored.policy.endsOn,
-    new Tables(tables).param("monthly_credit_charge_rate"),
-    stored.scheduledInstalments,
-  );
+  const credit = new Tables(tables).param("monthly_credit_charge_rate");
+  const each = -Math.round((ownYearPence * (1 + credit)) / 12);
   if (each !== 0) await moveInstalments(tx, changeId, stored, each, stripe);
 }
 

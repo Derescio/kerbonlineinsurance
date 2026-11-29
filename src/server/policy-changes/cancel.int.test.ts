@@ -250,7 +250,8 @@ describe("applying a cancellation", () => {
       amount: await paid(home.quoteId),
       latest_charge: { amount_refunded: 0 },
     });
-    await cancel(actor, home.reference, "2026-11-20", IN_COOLING_OFF);
+    const { priced } = await cancel(actor, home.reference, "2026-11-20", IN_COOLING_OFF);
+    if (priced.status !== "priced") throw new Error("not priced");
 
     expect(stripe.calls["subscriptions.cancel"]).toBeUndefined();
     const scheduled = await getDb()
@@ -262,6 +263,9 @@ describe("applying a cancellation", () => {
     expect(now).toBeLessThan(instalment);
     expect(now).toBeGreaterThan(0);
     expect(new Set(scheduled.map((p) => p.amountPence))).toEqual(new Set([now]));
+    // Each instalment loses the home's share of one, the share its first was refunded: the car
+    // goes on paying its own, never less (Damion's manual check: it dropped by 11ths of a year)
+    expect(Math.abs(instalment - now - priced.amountPence)).toBeLessThanOrEqual(1);
     const [priceParams] = stripe.calls["prices.create"]![0]! as [Record<string, unknown>];
     expect(priceParams).toMatchObject({
       unit_amount: now,
