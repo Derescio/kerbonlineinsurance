@@ -167,6 +167,7 @@ A customer can cancel a car or home policy from its page. They choose a reason a
   - With an instalment owed, the grid shows only the Cancel policy card, and its dialog says to pay first.
   - A cancellation refund goes back to the top-ups first, newest first, then to the purchase.
   - The refund is capped at what was paid for the policy.
+  - A bundle's shared payment is split by the premiums it was paid at, each policy's version 1, not today's. Found in Damion's manual check: a bundled home upgraded to Plus after purchase was refunded £516.00 instead of £446.81, because its upgrade was counted in the split and again as its top-up.
   - The daily job quotes as of the last day of cover. It keeps a monthly end day even after Stripe has taken the next instalment (found in the final review).
   - Cancelling is refused on a policy's last day, as every other change is.
   - The emails use ’, as the other emails do.

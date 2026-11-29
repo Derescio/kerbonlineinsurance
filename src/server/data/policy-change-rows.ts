@@ -12,6 +12,7 @@ import {
   payments,
   policies,
   policyChanges,
+  policyVersions,
   properties,
   quoteItemAddons,
   quoteItemOptions,
@@ -664,26 +665,29 @@ export async function lockChangeBySession(
 
 /**
  * What's been paid for the policy (6.3d, decision 3): its share of the quote's payments taken, plus
- * its applied top-ups, less its applied refunds. A bundle's shared payments are split by
- * `ownYearPence` (the policy's own year with IPT) over the quote's total (decision 8).
+ * its applied top-ups, less its applied refunds. A bundle's shared payments are split by the
+ * premiums they were paid at, each policy's version 1 (decision 8): a later change is paid by its
+ * own top-up or instalments, so splitting by today's price would count it twice.
  */
-export async function paidForPolicyPence(
-  tx: Tx,
-  stored: StoredPolicy,
-  ownYearPence: number,
-): Promise<number> {
+export async function paidForPolicyPence(tx: Tx, stored: StoredPolicy): Promise<number> {
   const [taken] = await tx
     .select({ pence: sql<number>`coalesce(sum(${payments.amountPence}), 0)::int` })
     .from(payments)
     .where(and(eq(payments.quoteId, stored.policy.quoteId), eq(payments.status, "succeeded")));
-  const [quote] = await tx
-    .select({ totalPence: quotes.totalPence })
-    .from(quotes)
-    .where(eq(quotes.id, stored.policy.quoteId));
-  const share =
-    stored.policy.bundleId && quote!.totalPence > 0
-      ? Math.min(1, ownYearPence / quote!.totalPence)
-      : 1;
+  let share = 1;
+  if (stored.policy.bundleId) {
+    const sold = await tx
+      .select({
+        policyId: policyVersions.policyId,
+        premium: sql<number>`(${policyVersions.snapshot} ->> 'annualPremiumPence')::int`,
+      })
+      .from(policyVersions)
+      .innerJoin(policies, eq(policies.id, policyVersions.policyId))
+      .where(and(eq(policies.quoteId, stored.policy.quoteId), eq(policyVersions.version, 1)));
+    const all = sold.reduce((sum, v) => sum + v.premium, 0);
+    const own = sold.find((v) => v.policyId === stored.policy.id)?.premium ?? 0;
+    share = all > 0 ? own / all : 1;
+  }
   const [moved] = await tx
     .select({
       pence: sql<number>`coalesce(sum(case ${policyChanges.settlement} when 'charge' then ${policyChanges.amountPence} when 'refund' then -${policyChanges.amountPence} else 0 end), 0)::int`,

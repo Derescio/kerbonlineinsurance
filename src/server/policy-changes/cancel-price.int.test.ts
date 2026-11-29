@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -20,7 +22,8 @@ import {
 } from "#/test/bought-policy";
 import { fakeStripe } from "#/test/stripe-fake";
 
-import { priceMyPolicyChange } from "./writes";
+import { completeTopUp } from "./settle";
+import { confirmMyPolicyChange, priceMyPolicyChange } from "./writes";
 
 // Pricing a cancellation (6.3d, decisions 2 to 4, 8 and 14). Bought on 11 Nov 2026, cover from
 // 20 Nov 2026 to 19 Nov 2027; cooling-off runs to the end of 25 Nov 2026.
@@ -144,7 +147,7 @@ describe("pricing a cancellation", () => {
   });
 
   it("a bundled home's cooling-off refund is its share of the shared payment", async () => {
-    const { actor, home } = await boughtBundle("annual");
+    const { actor, car, home } = await boughtBundle("annual");
     await boughtOn([home.id]);
     const result = await price(actor, home.reference, cancel("2026-11-20"), IN_COOLING_OFF);
     expect(result.status).toBe("priced");
@@ -153,11 +156,70 @@ describe("pricing a cancellation", () => {
       .select()
       .from(policyChanges)
       .where(eq(policyChanges.id, result.changeId));
-    const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, home.quoteId));
     const paid = await paidOn(home.quoteId);
-    expect(result.amountPence).toBe(Math.round((paid * row!.priceAfterPence) / quote!.totalPence));
+    // Split by the premiums it was paid at: each policy's version 1
+    expect(result.amountPence).toBe(
+      Math.round(
+        (paid * home.annualPremiumPence) / (home.annualPremiumPence + car.annualPremiumPence),
+      ),
+    );
+    expect(row!.priceAfterPence).toBeGreaterThan(0);
     expect(result.amountPence).toBeLessThan(paid);
     expect(result.amountPence).toBeGreaterThan(0);
+  });
+
+  it("a bundled home upgraded since: its share at the price it was bought at, plus the top-up, never the new price twice", async () => {
+    const { actor, car, home } = await boughtBundle("annual");
+    await boughtOn([home.id]);
+    const stripe = fakeStripe();
+    const upgradeAt = new Date("2026-11-18T10:00:00Z");
+    const deps = {
+      now: upgradeAt,
+      stripe,
+      jobs: { sendEmail: vi.fn(), defer: () => undefined, holdEmails: true },
+    };
+    const upgrade = await priceMyPolicyChange(
+      actor,
+      {
+        input: {
+          reference: home.reference,
+          change: { kind: "cover", coverLevel: "plus", addons: [], voluntaryExcessPence: 0 },
+        },
+      },
+      ctx,
+      deps,
+    );
+    if (!upgrade.ok || upgrade.data.status !== "priced") throw new Error("not priced");
+    const { changeId, amountPence: topUp } = upgrade.data;
+    expect(upgrade.data.settlement).toBe("charge");
+    const confirmed = await confirmMyPolicyChange(
+      actor,
+      { input: { changeId }, idempotencyKey: randomUUID() },
+      ctx,
+      deps,
+    );
+    expect(confirmed.ok && confirmed.data.status).toBe("pay");
+    const [waiting] = await getDb()
+      .select()
+      .from(policyChanges)
+      .where(eq(policyChanges.id, changeId));
+    stripe.set("checkout.sessions.retrieve", waiting!.stripeSessionId!, {
+      payment_status: "paid",
+      amount_total: topUp,
+      payment_intent: "pi_topup",
+    });
+    await completeTopUp(waiting!.stripeSessionId!, deps);
+    expect(
+      (await getDb().select().from(policyChanges).where(eq(policyChanges.id, changeId)))[0]!.status,
+    ).toBe("applied");
+
+    const result = await price(actor, home.reference, cancel("2026-11-20"), IN_COOLING_OFF);
+    if (result.status !== "priced") throw new Error("not priced");
+    const paid = await paidOn(home.quoteId);
+    const share = Math.round(
+      (paid * home.annualPremiumPence) / (home.annualPremiumPence + car.annualPremiumPence),
+    );
+    expect(result.amountPence).toBe(share + topUp);
   });
 
   it("a monthly policy with an owed instalment is refused with the Manage payments copy, a voided one isn't", async () => {

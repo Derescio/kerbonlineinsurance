@@ -58,7 +58,7 @@ async function factsFor(tx: Tx, stored: StoredPolicy, today: string) {
     endsOn: stored.policy.endsOn,
     plan: stored.quote.paymentPlan === "monthly" ? "monthly" : "annual",
     priceAfterPence,
-    paidPence: await paidForPolicyPence(tx, stored, priceAfterPence),
+    paidPence: await paidForPolicyPence(tx, stored),
     hasClaim: stored.hasClaim,
     instalments: stored.instalments,
   };
