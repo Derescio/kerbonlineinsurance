@@ -31,8 +31,29 @@ function show(props: Partial<Parameters<typeof Overview>[0]> = {}) {
 const stat = (label: string) => page.getByRole("group", { name: label });
 /** Text somewhere in an element, not its whole text */
 
+describe("Overview: a bundle whose home was cancelled (6.3d)", () => {
+  it("names the car's own share of the saving, not the bundle's", async () => {
+    const car = policy({
+      id: "car",
+      bundle: { id: "b1", savingPence: 8_334, ownSavingPence: 5_000 },
+      annualPremiumPence: 69_459,
+    });
+    const home = policy({
+      id: "home",
+      product: "home",
+      status: "cancelled",
+      bundle: { id: "b1", savingPence: 8_334, ownSavingPence: 3_334 },
+      label: { kind: "home", line1: "9 Rosebery Gardens", town: "Hackney" },
+    });
+    await show({ policies: [car, home], nextPayment: due });
+    const policies = page.getByRole("region", { name: "Your policies" });
+    await expect.element(policies.getByText("You save £50.00 a year on your car")).toBeVisible();
+    await expect.element(policies.getByText("You save £83.34 a year")).not.toBeInTheDocument();
+  });
+});
+
 describe("Overview, frame 01: a car + home bundle", () => {
-  const bundle = { id: "b1", savingPence: 9_600 };
+  const bundle = { id: "b1", savingPence: 9_600, ownSavingPence: 4_800 };
   const car = policy({ id: "car", bundle, annualPremiumPence: 53_640 });
   const home = policy({
     id: "home",

@@ -15,6 +15,7 @@ import type { NextPayment, PolicyListItem } from "#/server/data/policies";
 import type { AddOffer } from "./add-product";
 
 import {
+  bundleSaving,
   carAndHome,
   greetingLine,
   groupByBundle,
@@ -289,11 +290,7 @@ export function PolicyList({
                   <p id={`bundle-${group.bundle.id}`} className="ovw__bundle-title">
                     Car + home bundle
                   </p>
-                  {group.bundle.savingPence ? (
-                    <p className="ovw__bundle-saving">
-                      You save {formatPounds(group.bundle.savingPence)} a year
-                    </p>
-                  ) : null}
+                  <BundleSavingLine members={group.policies} today={today} />
                 </div>
               </div>
               <ul className="ovw__list">
@@ -308,6 +305,17 @@ export function PolicyList({
         ),
       )}
     </ul>
+  );
+}
+
+/** "You save £83.34 a year", or once one is cancelled, what the other still saves (6.3d) */
+function BundleSavingLine({ members, today }: { members: PolicyListItem[]; today: string }) {
+  const { pence, on } = bundleSaving(members, today);
+  if (!pence) return null;
+  return (
+    <p className="ovw__bundle-saving">
+      You save {formatPounds(pence)} a year{on ? ` on your ${on}` : ""}
+    </p>
   );
 }
 

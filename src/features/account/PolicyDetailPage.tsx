@@ -206,7 +206,7 @@ export function PolicyDetailPage({
           <Stat
             label="Per month"
             value={formatPounds(policy.plan.instalmentPence)}
-            sub={policy.bundled ? "Car and home together" : null}
+            sub={policy.plan.shared ? "Car and home together" : null}
           />
         ) : (
           <Stat label="A year" value={formatPounds(policy.annualPremiumPence)} />

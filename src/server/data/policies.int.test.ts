@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { resolveActor } from "#/server/auth/actor";
@@ -6,6 +6,7 @@ import { closeDb, getDb } from "#/server/db/client";
 import {
   bundles,
   drivers,
+  payments,
   policies,
   policyChanges,
   policyVersions,
@@ -493,7 +494,79 @@ describe("getMyPolicy (6.2)", () => {
     const detail = await getMyPolicy(actor, { reference: home.reference });
     expect(detail.saving).toEqual({ kind: "bundle", pence: 4_000 });
     expect(detail.bundled).toBe(true);
-    expect(detail.plan).toEqual({ kind: "monthly", instalmentPence: 8_500 });
+    expect(detail.plan).toEqual({ kind: "monthly", instalmentPence: 8_500, shared: false });
+  });
+
+  it("a monthly bundle's per month follows its instalments, and is the car's alone once the home is cancelled (6.3d)", async () => {
+    const { customer, actor } = await signedInCustomer();
+    const { quote, items } = await makeQuote({
+      customerId: customer.id,
+      products: ["car", "home"],
+    });
+    await getDb()
+      .update(quotes)
+      .set({
+        bundleDiscountPence: 8_000,
+        paymentPlan: "monthly",
+        totalPence: quote.totalPence - 8_000,
+      })
+      .where(eq(quotes.id, quote.id));
+    const [bundle] = await getDb()
+      .insert(bundles)
+      .values({ customerId: customer.id, quoteId: quote.id })
+      .returning();
+    const [car, home] = await Promise.all(
+      (["car", "home"] as const).map((product) =>
+        makePolicy({
+          customerId: customer.id,
+          quoteId: quote.id,
+          quoteItemId: items.find((i) => i.item.product === product)!.item.id,
+          product,
+          bundleId: bundle!.id,
+          endsOn: "2099-12-31",
+          // £40 under the tier: each keeps that much of the bundle's saving
+          annualPremiumPence: 46_000,
+        }),
+      ),
+    );
+    const base = { customerId: customer.id, quoteId: quote.id, plan: "monthly" } as const;
+    await makePayment({ ...base, instalmentNumber: 1, amountPence: 9_000 });
+    for (const instalmentNumber of [2, 3]) {
+      await makePayment({
+        ...base,
+        instalmentNumber,
+        amountPence: 9_000,
+        status: "scheduled",
+        paidAt: null,
+        dueOn: `2099-0${instalmentNumber}-01`,
+      });
+    }
+    await rewriteVersionOne(car!.id);
+    await rewriteVersionOne(home!.id);
+
+    const both = await getMyPolicy(actor, { reference: car!.reference });
+    expect(both.plan).toEqual({ kind: "monthly", instalmentPence: 9_000, shared: true });
+
+    // The home cancelled: the subscription carries on for the car, its instalments shrunk
+    await getDb()
+      .update(policies)
+      .set({ status: "cancelled", cancelledAt: new Date() })
+      .where(eq(policies.id, home!.id));
+    await getDb()
+      .update(payments)
+      .set({ amountPence: 5_200 })
+      .where(and(eq(payments.quoteId, quote.id), eq(payments.status, "scheduled")));
+    const alone = await getMyPolicy(actor, { reference: car!.reference });
+    expect(alone.plan).toEqual({ kind: "monthly", instalmentPence: 5_200, shared: false });
+
+    // Each listed policy carries its own share of the bundle's saving
+    const listed = await listMyPolicies(actor, {});
+    for (const p of listed) {
+      const { saving } = await getMyPolicy(actor, { reference: p.reference });
+      expect(p.bundle!.ownSavingPence).toBe(saving!.pence);
+      expect(p.bundle!.ownSavingPence).toBeGreaterThan(0);
+      expect(p.bundle!.savingPence).toBe(8_000);
+    }
   });
 
   it("calls a saving from an earlier policy earned", async () => {

@@ -20,29 +20,56 @@ export function isCovered(p: { status: string; endsOn: string }, today: string):
 export interface OverviewStats {
   held: number;
   yearPence: number;
-  /** The bundles' savings, for a bundle whose policies are all held */
+  /**
+   * The bundles' savings: a whole bundle's while all of it is held, else the held policies' own
+   * shares, which they keep until renewal (6.3d, decision 8)
+   */
   bundleSavingPence: number;
   /** Savings earned by an earlier policy, while this one is held and that one is active (6.1b) */
   earnedSavingPence: number;
 }
 
 /**
+ * What a bundle still saves: its whole saving while every policy in it is held, else the held
+ * policies' own shares (6.3d, decision 8), with the product when only one is left
+ */
+export function bundleSaving(
+  members: PolicyListItem[],
+  today: string,
+): { pence: number; on: "car" | "home" | null } {
+  const held = members.filter((p) => isHeld(p, today));
+  if (held.length === members.length) {
+    return { pence: members[0]?.bundle?.savingPence ?? 0, on: null };
+  }
+  const pence = held.reduce((total, p) => total + (p.bundle?.ownSavingPence ?? 0), 0);
+  const [only] = held;
+  return {
+    pence,
+    on:
+      held.length === 1 && (only!.product === "car" || only!.product === "home")
+        ? only!.product
+        : null,
+  };
+}
+
+/**
  * The stat cards. Each premium is already after its saving (5.7b, 6.1b), so the year is a plain
- * sum; a bundle's saving is named only while the whole bundle is still held, and an earned one
- * only while the policy that earned it is still active.
+ * sum; a bundle's saving is named while any of it is held (bundleSaving), and an earned one only
+ * while the policy that earned it is still active.
  */
 export function overviewStats(policies: PolicyListItem[], today: string): OverviewStats {
   const held = policies.filter((p) => isHeld(p, today));
-  const savings = new Map<string, number>();
+  const bundles = new Map<string, PolicyListItem[]>();
   for (const p of policies) {
-    if (!p.bundle) continue;
-    const whole = isHeld(p, today) && savings.get(p.bundle.id) !== 0;
-    savings.set(p.bundle.id, whole ? p.bundle.savingPence : 0);
+    if (p.bundle) bundles.set(p.bundle.id, [...(bundles.get(p.bundle.id) ?? []), p]);
   }
   return {
     held: held.length,
     yearPence: held.reduce((total, p) => total + p.annualPremiumPence, 0),
-    bundleSavingPence: [...savings.values()].reduce((total, saving) => total + saving, 0),
+    bundleSavingPence: [...bundles.values()].reduce(
+      (total, members) => total + bundleSaving(members, today).pence,
+      0,
+    ),
     earnedSavingPence: earnedSavings(policies, today).reduce(
       (total, p) => total + p.earnedBy.savingPence,
       0,

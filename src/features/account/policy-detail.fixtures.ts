@@ -70,7 +70,7 @@ export function policyDetail(over: Partial<PolicyDetail> = {}): PolicyDetail {
     addons: [{ addon: "breakdown", annualPricePence: 4_500 }],
     saving: { kind: "bundle", pence: 4_300 },
     bundled: true,
-    plan: { kind: "monthly", instalmentPence: 4_470 },
+    plan: { kind: "monthly", instalmentPence: 4_470, shared: true },
     quote: { reference: "KRB-Q-71234", totalPence: 98_760 },
     claims: [],
     changes: changesFixture(),
