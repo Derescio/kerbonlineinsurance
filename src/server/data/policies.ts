@@ -1,12 +1,14 @@
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { todayIso } from "#/features/quote/schemas/dates";
+import { coolingOffLastDay, monthlyEndDays } from "#/server/policy-changes/cancellation";
 import { AuthzError } from "#/server/auth/errors";
 import {
   payments,
   policies,
   policyChanges,
+  policyVersions,
   properties,
   quotes,
   vehicles,
@@ -45,7 +47,11 @@ export type PolicyLabel =
  */
 export type PolicyListItem = PolicySummary & {
   monthly: boolean;
-  bundle: { id: string; savingPence: number } | null;
+  /**
+   * `savingPence` is the bundle's whole saving; `ownSavingPence` this policy's share of it, which it
+   * keeps until renewal when the other policy is cancelled (6.3d, decision 8)
+   */
+  bundle: { id: string; savingPence: number; ownSavingPence: number } | null;
   /** Bought while `policyId`, the other product, was active: 8% off this one (6.1b) */
   earnedBy: { policyId: string; savingPence: number } | null;
   label: PolicyLabel;
@@ -127,8 +133,11 @@ export type PolicyDetail = PolicySummary & {
   /** This policy's part of its quote's saving: a same-quote bundle's share, or one an earlier policy earned (6.1b) */
   saving: { kind: "bundle" | "earned"; pence: number } | null;
   bundled: boolean;
-  /** Monthly: the instalment, which covers every policy on the quote (a bundle's car and home) */
-  plan: { kind: "monthly"; instalmentPence: number } | { kind: "annual" };
+  /**
+   * Monthly: the instalment, which covers every live policy on the quote; `shared` while a bundle's
+   * other policy is still on it (6.3d: a cancelled one's share comes off the instalments)
+   */
+  plan: { kind: "monthly"; instalmentPence: number; shared: boolean } | { kind: "annual" };
   /** The quote it was bought from, with what was paid for it in a year, IPT included */
   quote: { reference: string; totalPence: number };
   claims: ClaimSummary[];
@@ -138,9 +147,20 @@ export type PolicyDetail = PolicySummary & {
 
 /** Whether the policy can be changed online, and its latest change that went past pricing */
 export interface PolicyChanges {
-  /** A car or home policy in force, with no failed instalment (decision 6; home from 6.3c) */
+  /**
+   * A car or home policy in force, with no failed instalment and no scheduled cancellation
+   * (decision 6; home from 6.3c; 6.3d)
+   */
   eligible: boolean;
   latest: { id: string; status: string; failureReason: string | null } | null;
+  /** A cancellation confirmed for a later day (6.3d, decision 5): it can still be kept */
+  cancellation: { changeId: string; endsOn: string } | null;
+  /** A car or home policy in force with an instalment owed: only Cancel policy, which says so */
+  owed: boolean;
+  /** Inside the 14 days, or not started: a cancellation ends today with everything back (6.3d) */
+  coolingOff: boolean;
+  /** A monthly policy's days a cancellation can end on (6.3d, decision 2); null when annual */
+  endDays: string[] | null;
 }
 
 const summaryColumns = {
@@ -200,13 +220,35 @@ export const listMyPolicies = defineRead(
       db,
       rows.map((r) => r.quoteItemId),
     );
+    // Each bundled policy's own share of the saving, from its latest version (6.3d)
+    const bundledIds = rows.filter((r) => r.bundleId).map((r) => r.id);
+    const ownSavings = new Map(
+      bundledIds.length
+        ? (
+            await db
+              .selectDistinctOn([policyVersions.policyId], {
+                policyId: policyVersions.policyId,
+                pence: sql<number>`coalesce((${policyVersions.snapshot} -> 'money' ->> 'savingPence')::int, 0)`,
+              })
+              .from(policyVersions)
+              .where(inArray(policyVersions.policyId, bundledIds))
+              .orderBy(policyVersions.policyId, desc(policyVersions.version))
+          ).map((v) => [v.policyId, v.pence])
+        : [],
+    );
     return rows.map(({ quoteId, quoteItemId, bundleId, createdAt, ...policy }) => {
       const saving = savings.get(quoteId);
       return {
         ...policy,
         boughtOn: todayIso(createdAt),
         monthly: monthlyQuotes.has(quoteId),
-        bundle: bundleId ? { id: bundleId, savingPence: saving?.savingPence ?? 0 } : null,
+        bundle: bundleId
+          ? {
+              id: bundleId,
+              savingPence: saving?.savingPence ?? 0,
+              ownSavingPence: ownSavings.get(policy.id) ?? 0,
+            }
+          : null,
         earnedBy:
           !bundleId && saving?.earnedBy
             ? { policyId: saving.earnedBy, savingPence: saving.savingPence }
@@ -429,10 +471,13 @@ export const getMyPolicy = defineRead(
     // changed policy's tier, add-on prices, saving, total and instalment live in its version
     const { money } = (await latestVersion(db, policy.id)).snapshot;
     const changes = await changesOf(db, row, quote.paymentPlan, todayIso(new Date()));
+    const plan = await planOf(db, row, money.instalmentPence);
     return {
       ...policy,
       boughtOn: todayIso(createdAt),
-      cancelledOn: cancelledAt ? todayIso(cancelledAt) : null,
+      // The last day of cover: cancelled_at is the midnight after it, or (cooling-off, a lapse)
+      // the moment the cover stopped (6.3d, decision 13)
+      cancelledOn: cancelledAt ? todayIso(new Date(cancelledAt.getTime() - 1)) : null,
       policyholder: customer,
       car: quoteItem.vehicle ?? null,
       drivers: quoteItem.drivers,
@@ -444,38 +489,85 @@ export const getMyPolicy = defineRead(
           ? { kind: bundleId ? "bundle" : "earned", pence: money.savingPence }
           : null,
       bundled: bundleId !== null,
-      plan:
-        money.instalmentPence !== null
-          ? { kind: "monthly", instalmentPence: money.instalmentPence }
-          : { kind: "annual" },
+      plan,
       quote: { reference: quote.reference, totalPence: money.quoteTotalPence },
       changes,
     };
   },
 );
 
-/** "Make a change"'s inputs (6.3b, decision 6): the server checks them all again on each change */
-async function changesOf(
+/**
+ * How the policy is paid. Monthly, while it's live, the instalment is the next one still to be
+ * taken: a bundle's instalments drop when its other policy is cancelled (6.3d, decision 6), which
+ * doesn't write a version of this one. Otherwise, the latest version's.
+ */
+async function planOf(
   db: Db,
-  policy: { id: string; product: string; status: string; endsOn: string; quoteId: string },
-  paymentPlan: string | null,
-  today: string,
-): Promise<PolicyChanges> {
-  const failed =
-    paymentPlan === "monthly"
+  policy: { id: string; status: string; quoteId: string; bundleId: string | null },
+  versionInstalment: number | null,
+): Promise<PolicyDetail["plan"]> {
+  if (versionInstalment === null) return { kind: "annual" };
+  const live = policy.status === "active" || policy.status === "lapsed";
+  const [next] = live
+    ? await db
+        .select({ amountPence: payments.amountPence })
+        .from(payments)
+        .where(and(eq(payments.quoteId, policy.quoteId), eq(payments.status, "scheduled")))
+        .orderBy(asc(payments.dueOn))
+        .limit(1)
+    : [];
+  // Only a live policy is paid with the other one: a cancelled one keeps its last figure, alone
+  const [other] =
+    live && policy.bundleId
       ? await db
-          .select({ id: payments.id })
-          .from(payments)
+          .select({ id: policies.id })
+          .from(policies)
           .where(
             and(
-              eq(payments.quoteId, policy.quoteId),
-              eq(payments.status, "failed"),
-              // A month voided after a lapse is never owed (isOwed, 5.6b)
-              isNull(payments.voidedAt),
+              eq(policies.quoteId, policy.quoteId),
+              ne(policies.id, policy.id),
+              inArray(policies.status, ["active", "lapsed"]),
             ),
           )
           .limit(1)
       : [];
+  return {
+    kind: "monthly",
+    instalmentPence: next?.amountPence ?? versionInstalment,
+    shared: other !== undefined,
+  };
+}
+
+/** "Make a change"'s inputs (6.3b, decision 6): the server checks them all again on each change */
+async function changesOf(
+  db: Db,
+  policy: {
+    id: string;
+    product: string;
+    status: string;
+    startsOn: string;
+    endsOn: string;
+    quoteId: string;
+    createdAt: Date;
+  },
+  paymentPlan: string | null,
+  today: string,
+): Promise<PolicyChanges> {
+  const monthly = paymentPlan === "monthly";
+  const instalments = monthly
+    ? await db
+        .select({ dueOn: payments.dueOn, status: payments.status, voidedAt: payments.voidedAt })
+        .from(payments)
+        .where(eq(payments.quoteId, policy.quoteId))
+        .orderBy(asc(payments.dueOn))
+    : [];
+  // A month voided after a lapse is never owed (isOwed, 5.6b)
+  const owes = instalments.some((p) => p.status === "failed" && !p.voidedAt);
+  const [scheduled] = await db
+    .select({ id: policyChanges.id, request: policyChanges.request })
+    .from(policyChanges)
+    .where(and(eq(policyChanges.policyId, policy.id), eq(policyChanges.status, "scheduled")))
+    .limit(1);
   const [latest] = await db
     .select({
       id: policyChanges.id,
@@ -491,12 +583,18 @@ async function changesOf(
     )
     .orderBy(desc(policyChanges.updatedAt))
     .limit(1);
+  const inForce =
+    (policy.product === "car" || policy.product === "home") &&
+    policy.status === "active" &&
+    today < policy.endsOn;
   return {
-    eligible:
-      (policy.product === "car" || policy.product === "home") &&
-      policy.status === "active" &&
-      today < policy.endsOn &&
-      failed.length === 0,
+    eligible: inForce && !owes && !scheduled,
     latest: latest ?? null,
+    cancellation: scheduled
+      ? { changeId: scheduled.id, endsOn: (scheduled.request as { endsOn: string }).endsOn }
+      : null,
+    owed: inForce && owes && !scheduled,
+    coolingOff: today <= coolingOffLastDay(todayIso(policy.createdAt)) || today < policy.startsOn,
+    endDays: monthly ? monthlyEndDays(instalments, today, policy.endsOn) : null,
   };
 }

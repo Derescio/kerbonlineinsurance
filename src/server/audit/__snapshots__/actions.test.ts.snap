@@ -42,6 +42,18 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A customer changed where their car is kept",
     "entityType": "policy",
   },
+  "policy.cancellation_scheduled": {
+    "description": "A customer chose a day for their policy to end",
+    "entityType": "policy",
+  },
+  "policy.cancellation_withdrawn": {
+    "description": "A customer kept a policy they had scheduled to end",
+    "entityType": "policy",
+  },
+  "policy.cancelled": {
+    "description": "A customer's cancellation was applied and their cover ended",
+    "entityType": "policy",
+  },
   "policy.cancelled_unpaid": {
     "description": "A policy was cancelled because its payments couldn't be taken",
     "entityType": "policy",

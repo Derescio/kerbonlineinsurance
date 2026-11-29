@@ -1,6 +1,6 @@
 # 6.3c Change car and home policy changes
 
-**Status:** done (spec approved by Damion, 25 Nov 2026; E2E passed on `dev`, 26 Nov 2026; Damion's manual check pending)
+**Status:** done (spec approved by Damion, 25 Nov 2026; E2E passed on `dev`, 26 Nov 2026; Damion's manual check passed, 27 Nov 2026)
 **Phase:** 06-account-claims
 
 ## Goal

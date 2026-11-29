@@ -158,6 +158,27 @@ describe("Postgres integrity rules", () => {
       }
     });
 
+    it("the kind check accepts cancellation, and the status check accepts scheduled and withdrawn", async () => {
+      const policy = await makePolicy();
+      for (const status of ["scheduled", "withdrawn"] as const) {
+        await db().insert(policyChanges).values({
+          policyId: policy.id,
+          customerId: policy.customerId,
+          kind: "cancellation",
+          request: {},
+          fromVersion: 1,
+          oldAnnualPence: 50_000,
+          newAnnualPence: 50_000,
+          priceBeforePence: 50_000,
+          priceAfterPence: 50_000,
+          outcome: "quoted",
+          settlement: "none",
+          amountPence: 0,
+          status,
+        });
+      }
+    });
+
     it("refuses a duplicate policy version (6.3b)", async () => {
       const policy = await makePolicy();
       await expectRefused(

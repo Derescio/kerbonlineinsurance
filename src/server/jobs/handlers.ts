@@ -6,6 +6,7 @@ import {
   closuresHandler,
   housekeepingHandler,
   lapsedCancellationsHandler,
+  scheduledCancellationsHandler,
 } from "./daily";
 import { emailHandler } from "./email";
 import type { Handlers } from "./runner";
@@ -18,6 +19,7 @@ export const HANDLERS: Handlers = {
   "email.send": emailHandler,
   "account.closures": closuresHandler,
   "payments.lapsed_cancellations": lapsedCancellationsHandler,
+  "policies.scheduled_cancellations": scheduledCancellationsHandler,
   "payments.retry_invoice": retryInvoiceHandler,
   "uploads.cleanup": cleanupHandler,
   "housekeeping.expired_rows": housekeepingHandler,

@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   accountClosedEmail,
   accountDeletedEmail,
+  cancellationScheduledEmail,
+  cancellationWithdrawnEmail,
   closureCancelledEmail,
   closureHeldEmail,
   closureRequestedEmail,
@@ -11,6 +13,7 @@ import {
   existingAccountEmail,
   paymentFailedEmail,
   paymentRefundedEmail,
+  policyCancelledEmail,
   policyCancelledUnpaidEmail,
   policyChangedEmail,
   policyConfirmedEmail,
@@ -24,6 +27,13 @@ import {
 
 const nameAndUrl = z.object({ name: z.string(), url: z.string() });
 const none = z.object({});
+const cancellation = z.object({
+  name: z.string(),
+  policyReference: z.string(),
+  endsOn: z.string(),
+  refundLine: z.string(),
+  url: z.string(),
+});
 
 /** Checks the parameters, then builds the message */
 function entry<S extends z.ZodType>(
@@ -74,6 +84,12 @@ export const EMAIL_TEMPLATES = {
   cover_lapsed: entry(nameAndUrl, coverLapsedEmail),
   cover_resumed: entry(nameAndUrl, coverResumedEmail),
   policy_cancelled_unpaid: entry(nameAndUrl, policyCancelledUnpaidEmail),
+  cancellation_scheduled: entry(cancellation, cancellationScheduledEmail),
+  cancellation_withdrawn: entry(
+    z.object({ name: z.string(), policyReference: z.string(), url: z.string() }),
+    cancellationWithdrawnEmail,
+  ),
+  policy_cancelled: entry(cancellation, policyCancelledEmail),
 };
 
 export type EmailTemplate = keyof typeof EMAIL_TEMPLATES;

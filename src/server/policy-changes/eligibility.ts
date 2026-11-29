@@ -1,4 +1,8 @@
-import { CANT_CHANGE_ONLINE } from "#/features/policy-changes/copy";
+import {
+  CANT_CHANGE_ONLINE,
+  CHANGE_WAITING,
+  OWED_BEFORE_CANCEL,
+} from "#/features/policy-changes/copy";
 import type { PolicyChangeRequest } from "#/features/policy-changes/request";
 import {
   carPolicy,
@@ -23,6 +27,24 @@ export function ineligible(stored: StoredPolicy, today: string): string | null {
   if (stored.quote.paymentPlan === "monthly" && stored.failedInstalments > 0) {
     return CANT_CHANGE_ONLINE;
   }
+  // Nothing changes while a cancellation waits for its day; Keep my policy first (6.3d, decision 5)
+  if (stored.scheduledCancellation) return CANT_CHANGE_ONLINE;
+  return null;
+}
+
+/**
+ * Why the policy can't be cancelled online right now, or null (6.3d, decision 14). An owed
+ * instalment is paid first, or cancelling would write the debt off; a top-up still open is
+ * finished or abandoned first.
+ */
+export function cancellationRefusal(stored: StoredPolicy, today: string): string | null {
+  const { policy } = stored;
+  if (policy.status !== "active" || today >= policy.endsOn) return CANT_CHANGE_ONLINE;
+  if (stored.scheduledCancellation) return CANT_CHANGE_ONLINE;
+  if (stored.quote.paymentPlan === "monthly" && stored.failedInstalments > 0) {
+    return OWED_BEFORE_CANCEL;
+  }
+  if (stored.awaitingPayment) return CHANGE_WAITING;
   return null;
 }
 
@@ -30,6 +52,7 @@ export function ineligible(stored: StoredPolicy, today: string): string | null {
 export function kindFits(product: "car" | "home", kind: PolicyChangeRequest["kind"]): boolean {
   switch (kind) {
     case "cover":
+    case "cancellation":
       return true;
     case "home_contents":
     case "home_security":

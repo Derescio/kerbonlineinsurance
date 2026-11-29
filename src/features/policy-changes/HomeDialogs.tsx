@@ -62,7 +62,7 @@ export function UpdateContentsDialog({ policy, onClose, onApplied }: DialogProps
     <ChangeDialog
       open
       onClose={onClose}
-      onApplied={onApplied}
+      onApplied={() => onApplied()}
       title="Update contents"
       reference={policy.reference}
       change={change}
@@ -109,7 +109,7 @@ export function UpdateSecurityDialog({ policy, onClose, onApplied }: DialogProps
     <ChangeDialog
       open
       onClose={onClose}
-      onApplied={onApplied}
+      onApplied={() => onApplied()}
       title="Update security"
       reference={policy.reference}
       change={change}

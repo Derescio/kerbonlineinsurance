@@ -604,6 +604,8 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
   // quote's postcode) hold the policy's current details; its prices stay as quoted. "As sold" is a
   // policy's policy_versions version 1. 6.3c adds the car (the whole vehicles row, on a change of
   // car) and the home's contents and security (properties) to what a change rewrites in place.
+  // 6.3d adds the cancellation kind and its scheduled and withdrawn statuses; its reason code and
+  // end day reach Phase 9 through the applied cancellation's policy_versions snapshot.
   policy_changes: {
     grain: "one change to a policy that reached a price, applied or not",
     primaryKey: ["id"],

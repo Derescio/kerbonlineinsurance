@@ -345,3 +345,60 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Cancel policy (6.3d): the scheduled line, Keep my policy, and the dialog's refund box */
+.pd__changes-note {
+  margin: 0;
+  color: var(--fg-2);
+  font: 400 16px/24px var(--font-body);
+}
+.pd__stat-action {
+  margin-top: var(--space-3);
+}
+.pc-refund {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+.pc-refund__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.pc-refund__title,
+.pc-refund__amount {
+  margin: 0;
+  color: var(--fg-1);
+  font: 600 16px/24px var(--font-body);
+}
+.pc-refund__line,
+.pc-fixed__label {
+  margin: 0;
+  color: var(--fg-3);
+  font: 400 14px/20px var(--font-body);
+}
+.pc-fixed__label {
+  color: var(--fg-2);
+  font-weight: 600;
+}
+.pc-fixed__value {
+  margin: var(--space-1) 0 0;
+  color: var(--fg-1);
+  font: 400 16px/24px var(--font-body);
+}
+
+/* While a change's price or a cancellation's refund is worked out */
+.pc-pricing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  color: var(--fg-2);
+  font: 400 14px/20px var(--font-body);
+}

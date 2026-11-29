@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Button } from "#/components/actions/Button";
 import { Alert } from "#/components/feedback/Alert";
 import { Dialog } from "#/components/feedback/Dialog";
-import type { PriceChangeResult } from "#/server/policy-changes/writes";
+import type { ConfirmChangeResult, PriceChangeResult } from "#/server/policy-changes/writes";
 
 import { APPLIES_FROM_TODAY } from "./copy";
 import { abandonMyPolicyChangeFn, confirmMyPolicyChangeFn } from "./server";
@@ -18,6 +18,8 @@ const StripeCheckout = lazy(() =>
 );
 
 export type Priced = Extract<PriceChangeResult, { status: "priced" }>;
+/** A confirmed change: made now, or (a cancellation, 6.3d) waiting for its day */
+export type Done = Extract<ConfirmChangeResult, { status: "applied" | "scheduled" }>;
 
 /** A cover change's levels and add-ons, from the last answer that had them */
 export type CoverOptions = Pick<Priced, "levels" | "addons">;
@@ -29,10 +31,14 @@ export function ChangeDialog({
   reference,
   change,
   confirmLabel = "Confirm change",
+  backLabel = "Back",
   danger = false,
+  ready = true,
   onApplied,
   children,
   fields,
+  price: showPrice,
+  pricingLabel = "Working out your price…",
 }: {
   open: boolean;
   onClose: () => void;
@@ -41,8 +47,15 @@ export function ChangeDialog({
   /** The whole change, or null while the form is incomplete */
   change: unknown;
   confirmLabel?: string;
+  backLabel?: string;
   danger?: boolean;
-  onApplied: () => void;
+  /** False while the form still needs an answer the price doesn't (Cancel policy's reason) */
+  ready?: boolean;
+  onApplied: (done: Done, priced: Priced) => void;
+  /** Shows the priced answer in place of the price line and "applies from today" */
+  price?: (priced: Priced) => ReactNode;
+  /** What the box says while the price is worked out */
+  pricingLabel?: string;
   children?: ReactNode;
   /**
    * Fields that need the price's options (Change cover's levels and add-ons). They get the last
@@ -87,8 +100,8 @@ export function ChangeDialog({
       });
       if (!answer.ok) {
         setRefusal(answer.error.message);
-      } else if (answer.data.status === "applied") {
-        onApplied();
+      } else if (answer.data.status === "applied" || answer.data.status === "scheduled") {
+        onApplied(answer.data, priced);
       } else if (answer.data.status === "pay") {
         setClientSecret(answer.data.clientSecret);
       } else {
@@ -116,11 +129,11 @@ export function ChangeDialog({
         clientSecret ? null : (
           <>
             <Button variant="ghost" onClick={close}>
-              Back
+              {backLabel}
             </Button>
             <Button
               variant={danger ? "danger" : "primary"}
-              disabled={!priced}
+              disabled={!priced || !ready}
               loading={confirming}
               onClick={() => void confirm()}
             >
@@ -139,7 +152,7 @@ export function ChangeDialog({
           <>
             {children}
             {fields?.(options)}
-            <PriceArea price={price} />
+            <PriceArea price={price} show={showPrice} pricingLabel={pricingLabel} />
             {refusal ? (
               <Alert tone="warning" announce>
                 <p>{refusal}</p>
@@ -152,8 +165,24 @@ export function ChangeDialog({
   );
 }
 
-function PriceArea({ price }: { price: ReturnType<typeof useChangePrice> }) {
-  if (price.state === "pricing") return <p className="pc-note">Working out your price…</p>;
+function PriceArea({
+  price,
+  show,
+  pricingLabel,
+}: {
+  price: ReturnType<typeof useChangePrice>;
+  show?: (priced: Priced) => ReactNode;
+  pricingLabel: string;
+}) {
+  // A box where the price will be, so the dialog doesn't jump when it arrives
+  if (price.state === "pricing") {
+    return (
+      <div className="pc-pricing" role="status">
+        <span className="kb-spinner" aria-hidden="true" />
+        <span>{pricingLabel}</span>
+      </div>
+    );
+  }
   if (price.state === "error") {
     return (
       <Alert tone="danger" announce>
@@ -171,6 +200,7 @@ function PriceArea({ price }: { price: ReturnType<typeof useChangePrice> }) {
       </Alert>
     );
   }
+  if (show) return <>{show(result)}</>;
   return (
     <>
       <Alert

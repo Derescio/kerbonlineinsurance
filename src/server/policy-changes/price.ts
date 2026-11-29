@@ -202,6 +202,19 @@ export function priceChange(
   };
 }
 
+/**
+ * The policy's own money for a year today, with IPT, as a change's "before" prices it (6.3d,
+ * decision 4); null when it no longer prices
+ */
+export function currentYearPence(
+  stored: StoredPolicy,
+  tables: RatingTables,
+  today: string,
+): number | null {
+  const side = priceSide(stored, tables, today);
+  return side.outcome === "quoted" ? side.price.totalPence : null;
+}
+
 /** Each cover level's price line with the same add-ons and excess (the Change cover dialog) */
 export function coverLevelLines(
   stored: StoredPolicy,

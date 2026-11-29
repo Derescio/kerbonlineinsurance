@@ -357,3 +357,74 @@ export function policyCancelledUnpaidEmail({
     text: `${hello}\n\n${line}\n\nSee your payments:\n${url}\n\n${after}\n\n${DEMO_LINE}\n`,
   };
 }
+
+// Cancelling a policy (6.3d, decision 12). `endsOn` is the last day of cover, as the customer chose
+// it ("19 May 2027"); `refundLine` is the refund's sentence, empty when there's none.
+export interface CancellationParams {
+  name: string;
+  policyReference: string;
+  endsOn: string;
+  refundLine: string;
+  url: string;
+}
+
+function policyEmail(
+  name: string,
+  subject: string,
+  lines: string[],
+  url: string,
+  after: string,
+): EmailContent {
+  const hello = `Hi ${firstName(name)},`;
+  const shown = lines.filter(Boolean);
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${shown.map(escapeHtml).join("<br><br>")}`,
+      link: { cta: "See my policy", url },
+      after,
+    }),
+    text: `${hello}\n\n${shown.join("\n\n")}\n\nSee your policy:\n${url}\n\n${after}\n\n${DEMO_LINE}\n`,
+  };
+}
+
+/** A cancellation confirmed for a later day: it can still be undone until then */
+export function cancellationScheduledEmail(p: CancellationParams): EmailContent {
+  return policyEmail(
+    p.name,
+    `Your policy will end on ${p.endsOn}`,
+    [`Your policy ${p.policyReference} will end at the end of ${p.endsOn}.`, p.refundLine],
+    p.url,
+    "Changed your mind? Choose Keep my policy on your policy page before then.",
+  );
+}
+
+/** A scheduled cancellation undone with Keep my policy */
+export function cancellationWithdrawnEmail(p: {
+  name: string;
+  policyReference: string;
+  url: string;
+}): EmailContent {
+  return policyEmail(
+    p.name,
+    "Your policy will carry on",
+    [`You’ve kept your policy ${p.policyReference}, so your cover carries on as before.`],
+    p.url,
+    "Nothing has changed with your payments.",
+  );
+}
+
+/** The cancellation applied: the cover is over */
+export function policyCancelledEmail(p: CancellationParams): EmailContent {
+  return policyEmail(
+    p.name,
+    "Your policy has ended",
+    [
+      `Your policy ${p.policyReference} has ended. Your last day of cover was ${p.endsOn}.`,
+      p.refundLine ? `${p.refundLine} It can take 5–10 working days to reach your card.` : "",
+    ],
+    p.url,
+    "You won’t be charged again for this policy.",
+  );
+}

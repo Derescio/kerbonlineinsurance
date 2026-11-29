@@ -1,14 +1,18 @@
 import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 
+import type { CancellationChange } from "#/features/policy-changes/request";
+
 import type { NewDriver } from "#/features/policy-changes/request";
-import { wholeYearsBetween } from "#/features/quote/schemas/dates";
+import { todayIso, wholeYearsBetween } from "#/features/quote/schemas/dates";
 import type { Db } from "#/server/db/client";
 import {
+  claims,
   customers,
   drivers,
   payments,
   policies,
   policyChanges,
+  policyVersions,
   properties,
   quoteItemAddons,
   quoteItemOptions,
@@ -57,6 +61,16 @@ interface StoredBase {
   /** Instalments owed: failed and not voided, since a month voided after a lapse is never owed */
   failedInstalments: number;
   scheduledInstalments: number;
+  /** The London day the policy was bought: cooling-off counts from it (6.3d, decision 3) */
+  purchasedOn: string;
+  /** Any claim on the policy other than a draft: no refund on cancelling (6.3d, decision 4) */
+  hasClaim: boolean;
+  /** The quote's instalment rows (one for an annual plan), by due day */
+  instalments: { dueOn: string; status: string }[];
+  /** A confirmed cancellation waiting for its day (6.3d, decision 5) */
+  scheduledCancellation: { changeId: string; endsOn: string } | null;
+  /** A change waiting for its top-up (6.3b, decision 7) */
+  awaitingPayment: boolean;
 }
 
 export type StoredCarPolicy = StoredBase & { product: "car" } & PolicyRatingRows;
@@ -129,9 +143,25 @@ export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<Sto
     )
     .orderBy(asc(quoteItemAddons.addon));
   const instalments = await tx
-    .select({ status: payments.status, voidedAt: payments.voidedAt })
+    .select({ status: payments.status, voidedAt: payments.voidedAt, dueOn: payments.dueOn })
     .from(payments)
-    .where(eq(payments.quoteId, policy.quoteId));
+    .where(eq(payments.quoteId, policy.quoteId))
+    .orderBy(asc(payments.dueOn));
+  const [claim] = await tx
+    .select({ id: claims.id })
+    .from(claims)
+    .where(and(eq(claims.policyId, policy.id), ne(claims.status, "draft")))
+    .limit(1);
+  const waiting = await tx
+    .select({ id: policyChanges.id, status: policyChanges.status, request: policyChanges.request })
+    .from(policyChanges)
+    .where(
+      and(
+        eq(policyChanges.policyId, policy.id),
+        inArray(policyChanges.status, ["scheduled", "awaiting_payment"]),
+      ),
+    );
+  const scheduled = waiting.find((c) => c.status === "scheduled");
 
   const base = {
     policy: {
@@ -167,6 +197,13 @@ export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<Sto
     driverNames: new Map(driverRows.map((d) => [d.id, `${d.firstName} ${d.lastName}`])),
     failedInstalments: instalments.filter((p) => p.status === "failed" && !p.voidedAt).length,
     scheduledInstalments: instalments.filter((p) => p.status === "scheduled").length,
+    purchasedOn: todayIso(policy.createdAt),
+    hasClaim: claim !== undefined,
+    instalments: instalments.map((p) => ({ dueOn: p.dueOn, status: p.status })),
+    scheduledCancellation: scheduled
+      ? { changeId: scheduled.id, endsOn: (scheduled.request as CancellationChange).endsOn }
+      : null,
+    awaitingPayment: waiting.some((c) => c.status === "awaiting_payment"),
   };
   const common = {
     coverLevel: policy.coverLevel as CoverLevel,
@@ -305,6 +342,29 @@ export async function hasOtherActiveCarPolicy(
   return row !== undefined;
 }
 
+/**
+ * Whether another policy bought on the same quote is still active or lapsed: a monthly bundle's
+ * subscription carries on for it (6.3d, decision 6)
+ */
+export async function hasOtherLivePolicyOnQuote(
+  tx: Tx,
+  quoteId: string,
+  policyId: string,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: policies.id })
+    .from(policies)
+    .where(
+      and(
+        eq(policies.quoteId, quoteId),
+        ne(policies.id, policyId),
+        inArray(policies.status, ["active", "lapsed"]),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
 /** The first line of the address an active home policy of the customer's insures, if any */
 export async function activeHomeAddressLine(
   tx: Tx,
@@ -335,6 +395,34 @@ export async function insertPolicyChange(tx: Tx, values: NewPolicyChange): Promi
   return row!.id;
 }
 
+/**
+ * The scheduled cancellations whose last day of cover is before `today` (6.3d, decision 5), oldest
+ * first: the daily job applies each
+ */
+export async function dueCancellations(db: Db | Tx, today: string): Promise<{ id: string }[]> {
+  return db
+    .select({ id: policyChanges.id })
+    .from(policyChanges)
+    .where(
+      and(
+        eq(policyChanges.kind, "cancellation"),
+        eq(policyChanges.status, "scheduled"),
+        sql`${policyChanges.request} ->> 'endsOn' < ${today}`,
+      ),
+    )
+    .orderBy(asc(policyChanges.createdAt), asc(policyChanges.id));
+}
+
+/** A change, locked, whoever's it is (the daily job's) */
+export async function lockPolicyChange(tx: Tx, changeId: string): Promise<PolicyChangeRow | null> {
+  const [row] = await tx
+    .select()
+    .from(policyChanges)
+    .where(eq(policyChanges.id, changeId))
+    .for("update");
+  return row ?? null;
+}
+
 /** The customer's change, locked; null when it isn't theirs */
 export async function lockMyPolicyChange(
   tx: Tx,
@@ -355,6 +443,19 @@ export async function updatePolicyChange(
   patch: Partial<NewPolicyChange>,
 ): Promise<void> {
   await tx.update(policyChanges).set(patch).where(eq(policyChanges.id, changeId));
+}
+
+/** A cancellation applied (6.3d): the policy cancelled at `cancelledAt`, its version moved on */
+export async function setPolicyCancelled(
+  tx: Tx,
+  policyId: string,
+  cancelledAt: Date,
+  version: number,
+): Promise<void> {
+  await tx
+    .update(policies)
+    .set({ status: "cancelled", cancelledAt, version })
+    .where(eq(policies.id, policyId));
 }
 
 /** What a change leaves the policy's own columns as */
@@ -563,8 +664,42 @@ export async function lockChangeBySession(
 }
 
 /**
+ * What's been paid for the policy (6.3d, decision 3): its share of the quote's payments taken, plus
+ * its applied top-ups, less its applied refunds. A bundle's shared payments are split by the
+ * premiums they were paid at, each policy's version 1 (decision 8): a later change is paid by its
+ * own top-up or instalments, so splitting by today's price would count it twice.
+ */
+export async function paidForPolicyPence(tx: Tx, stored: StoredPolicy): Promise<number> {
+  const [taken] = await tx
+    .select({ pence: sql<number>`coalesce(sum(${payments.amountPence}), 0)::int` })
+    .from(payments)
+    .where(and(eq(payments.quoteId, stored.policy.quoteId), eq(payments.status, "succeeded")));
+  let share = 1;
+  if (stored.policy.bundleId) {
+    const sold = await tx
+      .select({
+        policyId: policyVersions.policyId,
+        premium: sql<number>`(${policyVersions.snapshot} ->> 'annualPremiumPence')::int`,
+      })
+      .from(policyVersions)
+      .innerJoin(policies, eq(policies.id, policyVersions.policyId))
+      .where(and(eq(policies.quoteId, stored.policy.quoteId), eq(policyVersions.version, 1)));
+    const all = sold.reduce((sum, v) => sum + v.premium, 0);
+    const own = sold.find((v) => v.policyId === stored.policy.id)?.premium ?? 0;
+    share = all > 0 ? own / all : 1;
+  }
+  const [moved] = await tx
+    .select({
+      pence: sql<number>`coalesce(sum(case ${policyChanges.settlement} when 'charge' then ${policyChanges.amountPence} when 'refund' then -${policyChanges.amountPence} else 0 end), 0)::int`,
+    })
+    .from(policyChanges)
+    .where(and(eq(policyChanges.policyId, stored.policy.id), eq(policyChanges.status, "applied")));
+  return Math.max(0, Math.round(taken!.pence * share) + moved!.pence);
+}
+
+/**
  * The payment intents a refund can come from, in order: the purchase's, then each applied
- * top-up's, newest first
+ * top-up's, newest first. A cancellation (6.3d) takes them newest first, the purchase's last.
  */
 export async function refundablePaymentIntents(
   tx: Tx,

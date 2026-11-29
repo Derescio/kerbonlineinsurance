@@ -153,7 +153,7 @@ export function AddHome({
         >
           <Icon name="house" size={22} />
           <h2 id="home-heading" className="kb-h3">
-            Let&rsquo;s get a home quote
+            Bundle and save: get a home quote
           </h2>
           <Input
             label="Home postcode"

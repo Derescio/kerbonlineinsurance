@@ -2,7 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { homeDetail, policyDetail } from "#/features/account/policy-detail.fixtures";
+import {
+  changesFixture,
+  homeDetail,
+  policyDetail,
+} from "#/features/account/policy-detail.fixtures";
 import { PolicyDetailPage } from "#/features/account/PolicyDetailPage";
 import type { PolicyDetail } from "#/server/data/policies";
 import { renderWithRouter } from "#/test/router";
@@ -15,6 +19,7 @@ const fns = vi.hoisted(() => ({
   confirmMyPolicyChangeFn: vi.fn(),
   abandonMyPolicyChangeFn: vi.fn(),
   checkMyTopUpFn: vi.fn(),
+  keepMyPolicyFn: vi.fn(),
 }));
 vi.mock("./server", () => fns);
 
@@ -29,7 +34,7 @@ vi.mock("#/features/quote/StripeCheckout", () => ({
 
 const today = "2026-11-20";
 const changeable = (over: Partial<PolicyDetail> = {}) =>
-  policyDetail({ changes: { eligible: true, latest: null }, ...over });
+  policyDetail({ changes: changesFixture({ eligible: true }), ...over });
 
 const priced = (over: Record<string, unknown> = {}) => ({
   ok: true,
@@ -266,7 +271,9 @@ describe("Change cover, while it re-prices", () => {
     const legal = dialog().getByRole("checkbox", { name: /Legal/i });
     await expect.element(legal).toBeVisible();
     await userEvent.click(dialog().getByText(/Legal/i).first());
-    await expect.element(dialog().getByText("Working out your price…")).toBeVisible();
+    const working = dialog().getByRole("status").filter({ hasText: "Working out your price…" });
+    await expect.element(working).toBeVisible();
+    expect(working.element().querySelector(".kb-spinner")).not.toBeNull();
     await expect.element(legal).toBeChecked();
   });
 });
@@ -274,10 +281,10 @@ describe("Change cover, while it re-prices", () => {
 describe("A change waiting for payment", () => {
   const waiting = () =>
     changeable({
-      changes: {
+      changes: changesFixture({
         eligible: true,
         latest: { id: "c7", status: "awaiting_payment", failureReason: null },
-      },
+      }),
     });
 
   it("checks with Stripe on load, and says nothing about paying when it's paid", async () => {
@@ -295,10 +302,10 @@ describe("A change waiting for payment", () => {
     fns.abandonMyPolicyChangeFn.mockResolvedValue({ ok: true, data: { status: "abandoned" } });
     await show(
       changeable({
-        changes: {
+        changes: changesFixture({
           eligible: true,
           latest: { id: "c7", status: "awaiting_payment", failureReason: null },
-        },
+        }),
       }),
     );
     await expect
@@ -389,10 +396,10 @@ describe("Confirming", () => {
       <QueryClientProvider client={new QueryClient()}>
         <PolicyDetailPage
           policy={changeable({
-            changes: {
+            changes: changesFixture({
               eligible: true,
               latest: { id: "c9", status: "failed", failureReason: "version_moved" },
-            },
+            }),
           })}
           today={today}
           returnedChange="c9"
@@ -413,7 +420,7 @@ describe("Confirming", () => {
 // 282:4145, 282:4201, 282:4257)
 
 const changeableHome = (over: Partial<PolicyDetail> = {}) =>
-  homeDetail({ changes: { eligible: true, latest: null }, ...over });
+  homeDetail({ changes: changesFixture({ eligible: true }), ...over });
 
 describe("Make a change, 6.3c", () => {
   it("a car policy shows four cards", async () => {
@@ -424,16 +431,16 @@ describe("Make a change, 6.3c", () => {
     }
   });
 
-  it("a home policy shows three cards, and no renewal or cancel yet", async () => {
+  it("a home policy shows its three cards and Cancel policy (6.3d), and no renewal yet", async () => {
     await show(changeableHome());
     const home = page.getByRole("region", { name: "Make a change" });
-    for (const name of [/Change cover/, /Update contents/, /Update security/]) {
+    for (const name of [/Change cover/, /Update contents/, /Update security/, /Cancel policy/]) {
       await expect.element(home.getByRole("button", { name })).toBeVisible();
     }
     await expect
       .element(home.getByRole("button", { name: /Add a driver/ }))
       .not.toBeInTheDocument();
-    await expect.element(page.getByText(/Review renewal|Cancel policy/)).not.toBeInTheDocument();
+    await expect.element(page.getByText(/Review renewal/)).not.toBeInTheDocument();
   });
 });
 
@@ -586,5 +593,201 @@ describe("Change car, before the catalogue is in", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+// Cancel policy (6.3d; Figma 07 Dialog – Cancel policy 183:4409)
+describe("Cancel policy", () => {
+  const cancelQuote = (over: Record<string, unknown> = {}) => ({
+    coolingOff: false,
+    endsOn: today,
+    endDays: null,
+    refundPence: 21_240,
+    unusedDays: 184,
+    ...over,
+  });
+  const pricedCancel = (over: Record<string, unknown> = {}, quote: Record<string, unknown> = {}) =>
+    priced({
+      priceLine: "For the 184 days after your cover ends.",
+      settlement: "refund",
+      amountPence: 21_240,
+      cancellation: cancelQuote(quote),
+      ...over,
+    });
+  const cancelButton = () => dialog().getByRole("button", { name: "Cancel policy" });
+  const openCancel = () =>
+    userEvent.click(
+      page.getByRole("region", { name: "Make a change" }).getByRole("button", {
+        name: /Cancel policy/,
+      }),
+    );
+  const lastChange = () =>
+    (
+      fns.priceMyPolicyChangeFn.mock.calls.at(-1)![0] as {
+        data: { input: { change: { reason: string; endsOn: string } } };
+      }
+    ).data.input.change;
+
+  beforeEach(() => fns.priceMyPolicyChangeFn.mockResolvedValue(pricedCancel()));
+
+  it("car dialog shows the SORN warning, home the info box", async () => {
+    const car = await show(changeable());
+    await openCancel();
+    await expect.element(dialog().getByText("Driving without insurance is illegal")).toBeVisible();
+    await expect.element(dialog().getByText(/declared off the road \(SORN\)/)).toBeVisible();
+    await userEvent.click(dialog().getByRole("button", { name: "Keep my policy" }));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await car.screen.unmount();
+
+    await show(changeableHome());
+    await openCancel();
+    await expect
+      .element(dialog().getByText(/Your home won't be insured from the day after this/))
+      .toBeVisible();
+    await expect
+      .element(dialog().getByText("Driving without insurance is illegal"))
+      .not.toBeInTheDocument();
+    await expect
+      .element(dialog().getByRole("option", { name: "I'm moving house" }))
+      .toBeInTheDocument();
+  });
+
+  it("shows a spinner while the refund is worked out", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    fns.priceMyPolicyChangeFn.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await show(changeable());
+    await openCancel();
+    const working = dialog().getByRole("status").filter({ hasText: "Working out your refund…" });
+    await expect.element(working).toBeVisible();
+    expect(working.element().querySelector(".kb-spinner")).not.toBeNull();
+    await expect.element(cancelButton()).toBeDisabled();
+    // The refund takes the spinner's place
+    answer(pricedCancel());
+    await expect.element(dialog().getByText("Refund for unused cover")).toBeVisible();
+    await expect.element(working).not.toBeInTheDocument();
+  });
+
+  it("Cancel policy is disabled until a reason is chosen", async () => {
+    await show(changeable());
+    await openCancel();
+    // Priced on open, so the refund shows before a reason is picked
+    await expect.element(dialog().getByText("Refund for unused cover")).toBeVisible();
+    await expect.element(dialog().getByText("£212.40")).toBeVisible();
+    await expect
+      .element(dialog().getByText("For the 184 days after your cover ends."))
+      .toBeVisible();
+    await expect.element(cancelButton()).toBeDisabled();
+    await expect.poll(() => fns.priceMyPolicyChangeFn.mock.calls.length).toBeGreaterThan(0);
+    expect(lastChange().endsOn).toBe(today);
+
+    await userEvent.selectOptions(
+      dialog().getByRole("combobox", { name: "Why are you cancelling?" }),
+      "I found cheaper cover",
+    );
+    await expect.element(cancelButton()).toBeEnabled();
+    expect(lastChange()).toMatchObject({ reason: "cheaper_elsewhere", endsOn: today });
+    fns.confirmMyPolicyChangeFn.mockResolvedValue({
+      ok: true,
+      data: { status: "scheduled", endsOn: "2027-05-19" },
+    });
+    await userEvent.click(cancelButton());
+    await expect.element(page.getByText("Your policy will end on 19 May 2027.")).toBeVisible();
+  });
+
+  it("cooling-off fixes the date and shows the full-refund line", async () => {
+    fns.priceMyPolicyChangeFn.mockResolvedValue(
+      pricedCancel(
+        {
+          priceLine:
+            "You're in your 14-day cooling-off period, so we'll refund everything you've paid.",
+          amountPence: 56_000,
+        },
+        { coolingOff: true, refundPence: 56_000 },
+      ),
+    );
+    await show(changeable({ changes: changesFixture({ eligible: true, coolingOff: true }) }));
+    await openCancel();
+    const fixed = dialog().getByRole("group", { name: "End my cover on" });
+    await expect.element(fixed.getByText("20 Nov 2026")).toBeVisible();
+    // Today, as text: nothing to pick
+    expect(fixed.element().querySelector("input, select")).toBeNull();
+    await expect.element(dialog().getByText(/14-day cooling-off period/)).toBeVisible();
+    await userEvent.selectOptions(
+      dialog().getByRole("combobox", { name: "Why are you cancelling?" }),
+      "Something else",
+    );
+    fns.confirmMyPolicyChangeFn.mockResolvedValue({ ok: true, data: { status: "applied" } });
+    await userEvent.click(cancelButton());
+    await expect
+      .element(page.getByText("Your policy is cancelled. We've refunded £560.00."))
+      .toBeVisible();
+  });
+
+  it("monthly offers only its month ends", async () => {
+    const endDays = ["2026-11-30", "2026-12-31", "2027-11-19"];
+    fns.priceMyPolicyChangeFn.mockResolvedValue(
+      pricedCancel(
+        {
+          priceLine: "You pay monthly, so your last payment on 1 Nov covers you until 30 Nov.",
+          settlement: "none",
+          amountPence: 0,
+        },
+        { endsOn: "2026-11-30", endDays, refundPence: 0 },
+      ),
+    );
+    await show(changeable({ changes: changesFixture({ eligible: true, endDays }) }));
+    await openCancel();
+    const field = dialog().getByRole("combobox", { name: "End my cover on" });
+    await expect.element(field).toHaveValue("2026-11-30");
+    const options = [...(field.element() as HTMLSelectElement).options].map((o) => o.text);
+    expect(options).toEqual(["30 Nov 2026", "31 Dec 2026", "19 Nov 2027"]);
+    await expect.poll(() => fns.priceMyPolicyChangeFn.mock.calls.length).toBeGreaterThan(0);
+    expect(lastChange().endsOn).toBe("2026-11-30");
+    await userEvent.selectOptions(field, "31 Dec 2026");
+    await expect.poll(() => lastChange().endsOn).toBe("2026-12-31");
+    await expect.element(dialog().getByText("£0.00")).toBeVisible();
+  });
+
+  it("the scheduled state shows Ends and Keep my policy, and hides the grid", async () => {
+    fns.keepMyPolicyFn.mockResolvedValue({ ok: true, data: { status: "withdrawn" } });
+    await show(
+      policyDetail({
+        changes: changesFixture({ cancellation: { changeId: "c5", endsOn: "2027-05-19" } }),
+      }),
+    );
+    const ends = page.getByRole("group", { name: "Ends" });
+    await expect.element(ends.getByText("19 May 2027")).toBeVisible();
+    await expect
+      .element(page.getByText("Your policy ends on 19 May 2027. Keep your policy to make changes."))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: /Change cover/ }))
+      .not.toBeInTheDocument();
+    await userEvent.click(ends.getByRole("button", { name: "Keep my policy" }));
+    expect(fns.keepMyPolicyFn).toHaveBeenCalledWith({
+      data: { input: { changeId: "c5" }, idempotencyKey: expect.any(String) },
+    });
+    await expect.element(page.getByText("Your policy will carry on.")).toBeVisible();
+  });
+
+  it("an owed payment shows the Manage payments copy", async () => {
+    await show(policyDetail({ changes: changesFixture({ owed: true }) }));
+    const grid = page.getByRole("region", { name: "Make a change" });
+    await expect
+      .element(grid.getByRole("button", { name: /Change cover/ }))
+      .not.toBeInTheDocument();
+    await openCancel();
+    await expect
+      .element(
+        dialog().getByText(
+          "You have a payment due. Pay it in Manage payments, then you can cancel.",
+        ),
+      )
+      .toBeVisible();
+    await expect
+      .element(dialog().getByRole("link", { name: "Manage payments" }))
+      .toHaveAttribute("href", "/account/billing");
+    expect(fns.priceMyPolicyChangeFn).not.toHaveBeenCalled();
+    await expect.element(cancelButton()).toBeDisabled();
   });
 });

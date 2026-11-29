@@ -3,6 +3,7 @@ import { desc, eq } from "drizzle-orm";
 import { ageOn, todayIso } from "#/features/quote/schemas/dates";
 import type { Db } from "#/server/db/client";
 import { policies, policyVersions } from "#/server/db/schema";
+import type { CancellationReason } from "#/server/db/schema/values";
 import type { Tx } from "#/server/db/tx";
 
 // The policy as it stands, as a policy_versions row stores it (6.3b, decision 9; v2 from 6.3c). `snapshot` is
@@ -61,6 +62,17 @@ export interface PolicySnapshotV2 extends Omit<PolicySnapshotV1, "snapshotVersio
     alarmType: string | null;
     hasSmokeAlarm: boolean;
   } | null;
+  /**
+   * 6.3d (decision 10): set only on the version an applied cancellation writes. Readers treat it
+   * as absent on older rows.
+   */
+  cancellation?: {
+    reason: CancellationReason;
+    /** The last day of cover */
+    endsOn: string;
+    refundPence: number;
+    coolingOff: boolean;
+  };
 }
 
 export type PolicySnapshot = PolicySnapshotV1 | PolicySnapshotV2;
@@ -262,9 +274,14 @@ export async function writeVersion(
   policyChangeId: string | null,
   effectiveFrom: Date,
   money?: SnapshotMoney,
+  cancellation?: PolicySnapshotV2["cancellation"],
 ): Promise<void> {
   const read = await readSnapshot(tx, policyId, effectiveFrom);
-  const snapshot = money ? { ...read.snapshot, money } : read.snapshot;
+  const snapshot = {
+    ...read.snapshot,
+    ...(money ? { money } : {}),
+    ...(cancellation ? { cancellation } : {}),
+  };
   const { personal } = read;
   await tx
     .insert(policyVersions)

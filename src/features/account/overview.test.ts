@@ -40,7 +40,7 @@ describe("isHeld and isCovered", () => {
 
 describe("overviewStats", () => {
   it("counts held policies and sums their yearly premiums, with a whole bundle's saving", () => {
-    const bundle = { id: "b1", savingPence: 9_600 };
+    const bundle = { id: "b1", savingPence: 9_600, ownSavingPence: 4_800 };
     const stats = overviewStats(
       [
         policy({ id: "car", bundle, annualPremiumPence: 53_640 }),
@@ -56,19 +56,23 @@ describe("overviewStats", () => {
       earnedSavingPence: 0,
     });
   });
-  it("leaves out a bundle's saving once half of it is cancelled", () => {
-    const bundle = { id: "b1", savingPence: 9_600 };
+  it("keeps only the held policy's share of a bundle's saving once the other is cancelled (6.3d)", () => {
     const stats = overviewStats(
       [
-        policy({ id: "car", bundle }),
-        policy({ id: "home", product: "home", bundle, status: "cancelled" }),
+        policy({ id: "car", bundle: { id: "b1", savingPence: 9_600, ownSavingPence: 4_500 } }),
+        policy({
+          id: "home",
+          product: "home",
+          bundle: { id: "b1", savingPence: 9_600, ownSavingPence: 5_100 },
+          status: "cancelled",
+        }),
       ],
       today,
     );
     expect(stats).toEqual({
       held: 1,
       yearPence: 53_640,
-      bundleSavingPence: 0,
+      bundleSavingPence: 4_500,
       earnedSavingPence: 0,
     });
   });

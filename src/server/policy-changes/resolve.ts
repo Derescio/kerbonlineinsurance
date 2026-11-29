@@ -11,9 +11,12 @@ import type { Tx } from "#/server/db/tx";
 
 type CarReplaced = Extract<PolicyChangeRequest, { kind: "car_replaced" }>;
 
-/** A change as it's priced and applied: a change of car carries its catalogue row */
+/**
+ * A change as it's re-priced and applied: a change of car carries its catalogue row. A
+ * cancellation (6.3d) is never re-priced, so it isn't one: it has its own quote and apply.
+ */
 export type ResolvedChange =
-  | Exclude<PolicyChangeRequest, { kind: "car_replaced" }>
+  | Exclude<PolicyChangeRequest, { kind: "car_replaced" | "cancellation" }>
   | (CarReplaced & { car: CatalogueCar });
 
 /** The catalogue row a demo plate points at, or null for a plate the demo doesn't know */
@@ -32,6 +35,7 @@ export async function resolveChange(
   tx: Tx,
   change: PolicyChangeRequest,
 ): Promise<ResolvedChange | { refused: string }> {
+  if (change.kind === "cancellation") return { refused: CANT_CHANGE_ONLINE };
   if (change.kind !== "car_replaced") return change;
   const car = await catalogueCar(tx, { id: change.catalogueVariantId });
   if (!car) return { refused: CANT_CHANGE_ONLINE };
