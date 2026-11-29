@@ -1,6 +1,6 @@
 # 6.3d Cancel policy
 
-**Status:** done (spec approved by Damion, 28 Nov 2026; E2E passed on `dev`, 29 Nov 2026; Damion's manual check pending)
+**Status:** done (spec approved by Damion, 28 Nov 2026; E2E passed on `dev`, 29 Nov 2026; Damion's manual check passed, 29 Nov 2026)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -171,6 +171,14 @@ A customer can cancel a car or home policy from its page. They choose a reason a
   - The daily job quotes as of the last day of cover. It keeps a monthly end day even after Stripe has taken the next instalment (found in the final review). The applied row records the refund the job made, which can differ from Confirm's (seen in Damion's manual check).
   - Cancelling is refused on a policy's last day, as every other change is.
   - The emails use ’, as the other emails do.
+- **Fixed from Damion's manual check (29 Nov 2026, localhost with `stripe listen`):**
+  - A bundled policy upgraded after purchase was refunded its upgrade twice (£516.00 instead of £446.81). A bundle's payment is now split by the premiums it was paid at.
+  - A monthly bundle's remaining instalments dropped by the cancelled policy's year spread over the months left, so the car went on paying £4.50 a month too little. They now drop by its share of one instalment, the same share its first payment refunded.
+  - After a bundle's home is cancelled, the car's "Per month" is the instalment still to be taken, and "Car and home together" shows only while both are live. The Overview names the car's own share of the saving ("You save £X a year on your car").
+  - An applied cancellation records the refund the job made, not the one quoted at Confirm.
+  - Every change dialog shows a spinner where the price or refund will be.
+  - Dates say "Sep", not en-GB's "Sept".
+  - The bundle journey's copy: "Bundle and save: get a home quote" on the home offer, and "Continue to pay" for a customer already signed in.
 - **Left for later (final review):**
   - Two cancels confirmed at the same instant on one monthly bundle could both shrink the subscription. It isn't locked against.
   - A monthly cooling-off refund assumes instalment 2 hasn't been taken (the spec's note).

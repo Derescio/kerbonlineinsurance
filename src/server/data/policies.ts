@@ -516,19 +516,21 @@ async function planOf(
         .orderBy(asc(payments.dueOn))
         .limit(1)
     : [];
-  const [other] = policy.bundleId
-    ? await db
-        .select({ id: policies.id })
-        .from(policies)
-        .where(
-          and(
-            eq(policies.quoteId, policy.quoteId),
-            ne(policies.id, policy.id),
-            inArray(policies.status, ["active", "lapsed"]),
-          ),
-        )
-        .limit(1)
-    : [];
+  // Only a live policy is paid with the other one: a cancelled one keeps its last figure, alone
+  const [other] =
+    live && policy.bundleId
+      ? await db
+          .select({ id: policies.id })
+          .from(policies)
+          .where(
+            and(
+              eq(policies.quoteId, policy.quoteId),
+              ne(policies.id, policy.id),
+              inArray(policies.status, ["active", "lapsed"]),
+            ),
+          )
+          .limit(1)
+      : [];
   return {
     kind: "monthly",
     instalmentPence: next?.amountPence ?? versionInstalment,

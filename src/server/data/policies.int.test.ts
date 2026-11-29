@@ -558,6 +558,9 @@ describe("getMyPolicy (6.2)", () => {
       .where(and(eq(payments.quoteId, quote.id), eq(payments.status, "scheduled")));
     const alone = await getMyPolicy(actor, { reference: car!.reference });
     expect(alone.plan).toEqual({ kind: "monthly", instalmentPence: 5_200, shared: false });
+    // The cancelled home keeps the figure it last paid, and isn't said to be paid with the car
+    const gone = await getMyPolicy(actor, { reference: home!.reference });
+    expect(gone.plan).toEqual({ kind: "monthly", instalmentPence: 9_000, shared: false });
 
     // Each listed policy carries its own share of the bundle's saving
     const listed = await listMyPolicies(actor, {});
