@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { SecurityEventType } from "#/server/db/schema/values";
+import { ukDateFormat } from "#/lib/uk-date";
 
 // Account settings (6.3): the mobile rule, and how Recent activity names and dates each event.
 
@@ -72,7 +73,7 @@ const LONDON_TIME = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   timeZone: "Europe/London",
 });
-const LONDON_DATE = new Intl.DateTimeFormat("en-GB", {
+const LONDON_DATE = ukDateFormat({
   day: "numeric",
   month: "short",
   year: "numeric",

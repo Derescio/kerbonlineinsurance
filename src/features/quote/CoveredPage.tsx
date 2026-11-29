@@ -11,6 +11,7 @@ import { clearJourney, readJourney } from "./journey-store";
 import { tierName } from "./labels";
 import { buyableProducts, type BuyableProductId } from "./products";
 import { confirmCheckoutFn, getPurchaseFn } from "./server";
+import { ukDateFormat } from "#/lib/uk-date";
 
 // You're covered (5.6, decision 9; screen 18, adapted to 5.4b's frame): the badge, the thanks, a
 // card per policy bought from the quote, the payment line and the email line. "Your policy
@@ -39,7 +40,7 @@ type Shown =
   | { kind: "still_confirming" }
   | { kind: "refunded" };
 
-const DATE = new Intl.DateTimeFormat("en-GB", {
+const DATE = ukDateFormat({
   day: "numeric",
   month: "short",
   year: "numeric",

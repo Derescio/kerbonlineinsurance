@@ -16,13 +16,14 @@ import { licenceOptions } from "./schemas/driver-steps";
 import { HelpCard, JourneyPage, StepNav } from "./page-kit";
 import { StepHeading } from "./step-kit";
 import type { DriverStep } from "./steps";
+import { ukDateFormat } from "#/lib/uk-date";
 
 // The "Your quote" view (5.3, call 17), as Revamp R09 "Your quote is ready" (5.4b, call 10): the
 // price from 5.4 with the pay choice, or screen 19 or 20 when the quote is referred or declined
 // for a reason that isn't a named driver (5.5, decisions 9 and 10), above "Your details at a glance", one short line per step
 // (plan P3), each with an Edit button back to that step.
 
-const longDate = new Intl.DateTimeFormat("en-GB", {
+const longDate = ukDateFormat({
   day: "numeric",
   month: "short",
   year: "numeric",

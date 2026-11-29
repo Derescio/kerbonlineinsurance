@@ -30,6 +30,7 @@ import { todayIso } from "./schemas/dates";
 import { savingRemovedSentence, savingSentence } from "./multi-policy";
 import { startCheckoutFn } from "./server";
 import { StepHeading } from "./step-kit";
+import { ukDateFormat } from "#/lib/uk-date";
 
 // Confirm and pay (5.6, decision 6; the Purchase frame, 157:11256, in 5.4b's frame). It reads the
 // saved quote, never the tab, so it works from Your saved quotes too; the tab only says which plan
@@ -51,7 +52,7 @@ const FORM_FIELDS = ["startsOn", "detailsConfirmed", "coverAcknowledged"];
 
 const whole = (pence: number) => formatPounds(pence).replace(".00", "");
 
-const DATE = new Intl.DateTimeFormat("en-GB", {
+const DATE = ukDateFormat({
   day: "numeric",
   month: "short",
   year: "numeric",

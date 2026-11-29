@@ -18,11 +18,12 @@ import { QuotePrice, usePrice } from "./QuotePrice";
 import { useSignedIn } from "./restart";
 import { alarmOptions, propertyTypeLabel } from "./schemas/home-steps";
 import { StepHeading } from "./step-kit";
+import { ukDateFormat } from "#/lib/uk-date";
 
 // Your quote on the home journey (5.7, decisions 7 and 8), as car's R09: the price with the pay
 // choice above "Your details at a glance", or screen 03 (referred) or the declined screen.
 
-const longDate = new Intl.DateTimeFormat("en-GB", {
+const longDate = ukDateFormat({
   day: "numeric",
   month: "short",
   year: "numeric",

@@ -1,4 +1,5 @@
 import type { PolicyListItem } from "#/server/data/policies";
+import { ukDateFormat } from "#/lib/uk-date";
 
 // The Overview's sums and labels (6.1, decisions 3–5; Figma 258:3608, 258:3635). Dates are the
 // stored YYYY-MM-DD strings, compared with London's today (todayIso), so they never shift by a
@@ -117,8 +118,8 @@ export function carAndHome(
 }
 
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
-const SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-const LONG = new Intl.DateTimeFormat("en-GB", {
+const SHORT = ukDateFormat({ day: "numeric", month: "short", timeZone: "UTC" });
+const LONG = ukDateFormat({
   day: "numeric",
   month: "short",
   year: "numeric",
