@@ -38,6 +38,7 @@ export function ChangeDialog({
   children,
   fields,
   price: showPrice,
+  pricingLabel = "Working out your price…",
 }: {
   open: boolean;
   onClose: () => void;
@@ -53,6 +54,8 @@ export function ChangeDialog({
   onApplied: (done: Done, priced: Priced) => void;
   /** Shows the priced answer in place of the price line and "applies from today" */
   price?: (priced: Priced) => ReactNode;
+  /** What the box says while the price is worked out */
+  pricingLabel?: string;
   children?: ReactNode;
   /**
    * Fields that need the price's options (Change cover's levels and add-ons). They get the last
@@ -149,7 +152,7 @@ export function ChangeDialog({
           <>
             {children}
             {fields?.(options)}
-            <PriceArea price={price} show={showPrice} />
+            <PriceArea price={price} show={showPrice} pricingLabel={pricingLabel} />
             {refusal ? (
               <Alert tone="warning" announce>
                 <p>{refusal}</p>
@@ -165,11 +168,21 @@ export function ChangeDialog({
 function PriceArea({
   price,
   show,
+  pricingLabel,
 }: {
   price: ReturnType<typeof useChangePrice>;
   show?: (priced: Priced) => ReactNode;
+  pricingLabel: string;
 }) {
-  if (price.state === "pricing") return <p className="pc-note">Working out your price…</p>;
+  // A box where the price will be, so the dialog doesn't jump when it arrives
+  if (price.state === "pricing") {
+    return (
+      <div className="pc-pricing" role="status">
+        <span className="kb-spinner" aria-hidden="true" />
+        <span>{pricingLabel}</span>
+      </div>
+    );
+  }
   if (price.state === "error") {
     return (
       <Alert tone="danger" announce>

@@ -389,3 +389,16 @@
   color: var(--fg-1);
   font: 400 16px/24px var(--font-body);
 }
+
+/* While a change's price or a cancellation's refund is worked out */
+.pc-pricing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  color: var(--fg-2);
+  font: 400 14px/20px var(--font-body);
+}

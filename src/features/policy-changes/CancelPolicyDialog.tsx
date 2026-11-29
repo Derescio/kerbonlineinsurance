@@ -83,6 +83,7 @@ export function CancelPolicyDialog({
       danger
       ready={reason !== ""}
       price={(priced) => <RefundBox priced={priced} />}
+      pricingLabel="Working out your refund…"
     >
       {policy.product === "home" ? (
         <Alert tone="info">

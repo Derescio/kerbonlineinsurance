@@ -271,7 +271,9 @@ describe("Change cover, while it re-prices", () => {
     const legal = dialog().getByRole("checkbox", { name: /Legal/i });
     await expect.element(legal).toBeVisible();
     await userEvent.click(dialog().getByText(/Legal/i).first());
-    await expect.element(dialog().getByText("Working out your price…")).toBeVisible();
+    const working = dialog().getByRole("status").filter({ hasText: "Working out your price…" });
+    await expect.element(working).toBeVisible();
+    expect(working.element().querySelector(".kb-spinner")).not.toBeNull();
     await expect.element(legal).toBeChecked();
   });
 });
@@ -648,6 +650,21 @@ describe("Cancel policy", () => {
     await expect
       .element(dialog().getByRole("option", { name: "I'm moving house" }))
       .toBeInTheDocument();
+  });
+
+  it("shows a spinner while the refund is worked out", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    fns.priceMyPolicyChangeFn.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await show(changeable());
+    await openCancel();
+    const working = dialog().getByRole("status").filter({ hasText: "Working out your refund…" });
+    await expect.element(working).toBeVisible();
+    expect(working.element().querySelector(".kb-spinner")).not.toBeNull();
+    await expect.element(cancelButton()).toBeDisabled();
+    // The refund takes the spinner's place
+    answer(pricedCancel());
+    await expect.element(dialog().getByText("Refund for unused cover")).toBeVisible();
+    await expect.element(working).not.toBeInTheDocument();
   });
 
   it("Cancel policy is disabled until a reason is chosen", async () => {
