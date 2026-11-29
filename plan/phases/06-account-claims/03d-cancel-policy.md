@@ -1,6 +1,6 @@
 # 6.3d Cancel policy
 
-**Status:** done (spec approved by Damion, 28 Nov 2026; E2E written, pending until 0029 is on `dev`; Damion's manual check pending)
+**Status:** done (spec approved by Damion, 28 Nov 2026; E2E passed on `dev`, 29 Nov 2026; Damion's manual check pending)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -159,7 +159,7 @@ A customer can cancel a car or home policy from its page. They choose a reason a
   - `cancel.ts` quotes, schedules, withdraws and applies a cancellation, and holds the daily job, `runScheduledCancellations`.
   - `settle.ts` gains `settleCancellation`.
   - `CancelPolicyDialog.tsx` is the dialog. It reuses `ChangeDialog`, which gains `backLabel`, `ready` and a `price` renderer.
-- **Migration 0029** only widens the kind and status checks. It must be applied to `dev` before the E2E or a preview can run, and to `prod` with the release.
+- **Migration 0029** only widens the kind and status checks. Damion applied it to `dev` on 29 Nov 2026; `prod` gets it with the release.
 - **A cancellation isn't a `ResolvedChange`.** `resolveChange` refuses it, so `changePolicy` and its switches never see one. The price and confirm branches in `writes.ts` handle it first.
 - **`PolicyChanges`** gains `cancellation`, `owed`, `coolingOff` and `endDays`. With these the dialog opens on the right date control before its first price.
 - **Calls made in the build:**
