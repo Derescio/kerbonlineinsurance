@@ -117,6 +117,23 @@ describe("runScheduledCancellations", () => {
     expect((await policyOf(due.policy.id)).cancelledAt).toEqual(new Date("2027-06-01T23:00:00Z"));
   });
 
+  it("the applied row records the refund the job made, when it differs from the one scheduled", async () => {
+    const due = await scheduled("annual", "2027-06-01");
+    // A claim, a re-rating or (in a manual check) a moved end day: the job quotes again
+    await getDb()
+      .update(policyChanges)
+      .set({ request: { kind: "cancellation", reason: "unhappy", endsOn: "2027-03-01" } })
+      .where(eq(policyChanges.id, due.changeId));
+    await runScheduledCancellations(getDb(), new Date("2027-03-02T03:00:00Z"), jobDeps);
+    const refunded = (stripe.calls["refunds.create"]![0]![0] as { amount: number }).amount;
+    expect(refunded).not.toBe(due.refund);
+    expect(await changeOf(due.changeId)).toMatchObject({
+      status: "applied",
+      amountPence: refunded,
+      settlement: "refund",
+    });
+  });
+
   it("the job run twice applies once", async () => {
     const due = await scheduled("annual", "2027-03-01");
     const at = new Date("2027-03-02T03:00:00Z");

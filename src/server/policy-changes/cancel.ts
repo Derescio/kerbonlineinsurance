@@ -168,7 +168,14 @@ export async function cancelPolicy(
     entityId: stored.policy.id,
     changes: auditChanges(change, quote),
   });
-  await updatePolicyChange(tx, changeId, { status: "applied", toVersion: version, appliedAt: now });
+  // The refund as applied: the job quotes again on the last day, which can differ from Confirm's
+  await updatePolicyChange(tx, changeId, {
+    status: "applied",
+    toVersion: version,
+    appliedAt: now,
+    amountPence: quote.refundPence,
+    settlement: quote.refundPence > 0 ? "refund" : "none",
+  });
   const emailJobId = await queueEmail(
     tx,
     {
