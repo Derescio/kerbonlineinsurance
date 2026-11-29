@@ -38,6 +38,7 @@ import {
 import { JourneyPage, StepNav } from "./page-kit";
 import { BundlePanel } from "./BundlePanel";
 import { PayChoice } from "./PayChoice";
+import { useSignedIn } from "./restart";
 import { priceQuery } from "./price-query";
 import type { BuyableProductId } from "./products";
 import { StepHeading } from "./step-kit";
@@ -146,6 +147,8 @@ export function ChooseCover({
     },
   });
   const multiPolicy = !bundle && offer.data ? offer.data : null;
+  // Signed in already, the gate goes straight on to pay (Damion's 6.3d check, 29 Nov 2026)
+  const signedIn = useSignedIn();
   // A bundle has one way of paying, the car's to start with (5.7b, decision 4)
   const [payment, setPaymentState] = useState<Payment>(
     (bundle ? bundle.car.payment : undefined) ?? journey.payment ?? "annual",
@@ -353,7 +356,11 @@ export function ChooseCover({
               iconRight="arrow-right"
               onClick={multiPolicy && onContinueWithSaving ? onContinueWithSaving : onContinue}
             >
-              {bundle ? "Continue to sign in" : `Continue with ${name}`}
+              {bundle
+                ? signedIn
+                  ? "Continue to pay"
+                  : "Continue to sign in"
+                : `Continue with ${name}`}
             </Button>
           </span>
         }

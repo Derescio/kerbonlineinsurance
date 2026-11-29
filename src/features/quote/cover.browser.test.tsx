@@ -264,6 +264,10 @@ describe("Choose cover (5.5)", () => {
     await show("cover");
     await page.getByRole("button", { name: "Continue with Comprehensive" }).click();
     await expect.element(heading()).toHaveTextContent("Add home insurance to your car quote?");
+    // Bundle and save, said where the home quote starts (Damion, 29 Nov 2026)
+    await expect
+      .element(page.getByRole("heading", { name: "Bundle and save: get a home quote" }))
+      .toBeVisible();
     expect(moves.at(-1)).toEqual({ step: "add-home", replace: false });
   });
 
