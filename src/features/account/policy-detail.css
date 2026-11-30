@@ -432,12 +432,6 @@
   color: var(--fg-1);
   font: 400 16px/24px var(--font-body);
 }
-.pd__renewal-of {
-  display: inline-block;
-  margin-top: var(--space-1);
-  color: var(--fg-brand);
-  font: 400 14px/20px var(--font-body);
-}
 @media (max-width: 479px) {
   .rn-boxes {
     grid-template-columns: 1fr;

@@ -19,6 +19,7 @@ export function policy(over: Partial<PolicyListItem> = {}): PolicyListItem {
     boughtOn: "2026-03-14",
     renewedStartsOn: null,
     renewalOfPolicyId: null,
+    annualTotalPence: 60_077,
     ...over,
   };
 }

@@ -20,6 +20,10 @@ import {
   greetingLine,
   groupByBundle,
   isCovered,
+  longDay,
+  pairRenewals,
+  type PolicyGroup,
+  type RenewalPair,
   isHeld,
   overviewStats,
   rowStatus,
@@ -263,45 +267,52 @@ export function PolicyList({
   today: string;
   grouped?: boolean;
 }) {
-  const groups = groupByBundle(policies);
-  if (!grouped) {
-    return (
-      <ul className="ovw__list">
-        {groups
-          .flatMap((group) => group.policies)
-          .map((policy) => (
-            <PolicyRow key={policy.id} policy={policy} today={today} />
-          ))}
-      </ul>
-    );
+  // A renewed car or home shows both years under it, grouped or not (6.3e, Damion chose B);
+  // the rest as before. Each entry sits where its first policy falls in the list.
+  const { pairs, rest } = pairRenewals(policies);
+  const pairOf = new Map<string, RenewalPair>();
+  for (const pair of pairs) pairOf.set(pair.thisYear.id, pair).set(pair.nextYear.id, pair);
+  const groups = grouped
+    ? groupByBundle(rest)
+    : groupByBundle(rest).flatMap((group) =>
+        group.policies.map((policy) => ({ bundle: null, policies: [policy] })),
+      );
+  const groupOf = new Map<string, PolicyGroup>();
+  for (const group of groups) for (const p of group.policies) groupOf.set(p.id, group);
+  const entries: (RenewalPair | PolicyGroup)[] = [];
+  for (const policy of policies) {
+    const entry = pairOf.get(policy.id) ?? groupOf.get(policy.id)!;
+    if (!entries.includes(entry)) entries.push(entry);
   }
   return (
     <ul className="ovw__list">
-      {groups.map((group) =>
-        group.bundle ? (
-          <li key={group.bundle.id}>
-            <div role="group" aria-labelledby={`bundle-${group.bundle.id}`} className="ovw__bundle">
+      {entries.map((entry) =>
+        "thisYear" in entry ? (
+          <YearsGroup key={entry.thisYear.id} pair={entry} today={today} />
+        ) : entry.bundle ? (
+          <li key={entry.bundle.id}>
+            <div role="group" aria-labelledby={`bundle-${entry.bundle.id}`} className="ovw__bundle">
               <div className="ovw__bundle-head">
                 <span className="ovw__bundle-icons" aria-hidden="true">
                   <Icon name="car" size={20} />
                   <Icon name="house" size={20} />
                 </span>
                 <div>
-                  <p id={`bundle-${group.bundle.id}`} className="ovw__bundle-title">
+                  <p id={`bundle-${entry.bundle.id}`} className="ovw__bundle-title">
                     Car + home bundle
                   </p>
-                  <BundleSavingLine members={group.policies} today={today} />
+                  <BundleSavingLine members={entry.policies} today={today} />
                 </div>
               </div>
               <ul className="ovw__list">
-                {group.policies.map((policy) => (
+                {entry.policies.map((policy) => (
                   <PolicyRow key={policy.id} policy={policy} today={today} />
                 ))}
               </ul>
             </div>
           </li>
         ) : (
-          <PolicyRow key={group.policies[0]!.id} policy={group.policies[0]!} today={today} />
+          <PolicyRow key={entry.policies[0]!.id} policy={entry.policies[0]!} today={today} />
         ),
       )}
     </ul>
@@ -382,6 +393,85 @@ export function insured(policy: PolicyListItem): { lead: ReactNode; name: string
   }
   if (label?.kind === "home") return { lead: icon("house"), name: `${label.line1}, ${label.town}` };
   return { lead: icon(policy.product === "home" ? "house" : "car"), name: policy.reference };
+}
+
+/**
+ * A renewed car or home (6.3e, Damion chose B): the car or home once, then "This year" and
+ * "Next year", each a link to its own policy page
+ */
+function YearsGroup({ pair, today }: { pair: RenewalPair; today: string }) {
+  const { lead, name } = insured(pair.thisYear);
+  const id = `years-${pair.thisYear.id}`;
+  const thisStatus = rowStatus(pair.thisYear, today);
+  const { nextYear } = pair;
+  return (
+    <li>
+      <div role="group" aria-labelledby={id} className="ovw__bundle">
+        <div className="ovw__bundle-head">
+          <div className="ovw__row-lead">{lead}</div>
+          <div>
+            <p id={id} className="ovw__bundle-title">
+              {name}
+            </p>
+            <p className="ovw__row-meta">{tierName(pair.thisYear.coverLevel)}</p>
+          </div>
+        </div>
+        <ul className="ovw__list">
+          <YearRow
+            policy={pair.thisYear}
+            label="This year"
+            detail={`${longDay(pair.thisYear.startsOn)} – ${longDay(pair.thisYear.endsOn)}`}
+            badge={
+              <Badge tone={thisStatus.tone} dot>
+                {thisStatus.label}
+              </Badge>
+            }
+          />
+          <YearRow
+            policy={nextYear}
+            label="Next year"
+            detail={`from ${longDay(nextYear.startsOn)} · ${formatPounds(nextYear.annualTotalPence)}`}
+            badge={
+              <Badge tone="neutral" dot>
+                Renewed
+              </Badge>
+            }
+          />
+        </ul>
+      </div>
+    </li>
+  );
+}
+
+function YearRow({
+  policy,
+  label,
+  detail,
+  badge,
+}: {
+  policy: PolicyListItem;
+  label: string;
+  detail: string;
+  badge: ReactNode;
+}) {
+  return (
+    <li>
+      <Link
+        to="/account/policies/$reference"
+        params={{ reference: policy.reference }}
+        className="ovw__row ovw__row--year"
+      >
+        <p className="ovw__year-label">{label}</p>
+        <div className="ovw__row-main">
+          <p className="ovw__row-meta">
+            <span className="ovw__year-ref">{policy.reference}</span> · {detail}
+          </p>
+        </div>
+        <div className="ovw__row-status">{badge}</div>
+        <Icon name="chevron-right" size={20} className="ovw__row-chevron" />
+      </Link>
+    </li>
+  );
 }
 
 function PolicyRow({ policy, today }: { policy: PolicyListItem; today: string }) {

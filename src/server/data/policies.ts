@@ -64,6 +64,8 @@ export type PolicyListItem = PolicySummary & {
   renewedStartsOn: string | null;
   /** The policy this one renews (6.3e): the Overview counts the two years as one until it starts */
   renewalOfPolicyId: string | null;
+  /** Its year as paid, with IPT, as the policy page's "A year" (6.3e) */
+  annualTotalPence: number;
 };
 
 /** The insured car, as policy detail and the documents show it (6.2) */
@@ -294,10 +296,17 @@ export const listMyPolicies = defineRead(
                 id: quotes.id,
                 savingPence: quotes.bundleDiscountPence,
                 earnedBy: quotes.bundlePolicyId,
+                subtotalPence: quotes.subtotalPence,
+                iptPence: quotes.iptPence,
               })
               .from(quotes)
               .where(and(eq(quotes.customerId, actor.customerId), inArray(quotes.id, quoteIds)))
-          ).map((q) => [q.id, { savingPence: q.savingPence ?? 0, earnedBy: q.earnedBy }])
+          ).map((q) => {
+            // The quote's IPT rate: its IPT over what it was charged on (as getMyPolicy)
+            const taxed = (q.subtotalPence ?? 0) - (q.savingPence ?? 0);
+            const iptRate = taxed > 0 ? (q.iptPence ?? 0) / taxed : 0;
+            return [q.id, { savingPence: q.savingPence ?? 0, earnedBy: q.earnedBy, iptRate }];
+          })
         : [],
     );
     const labels = await labelsFor(
@@ -329,6 +338,7 @@ export const listMyPolicies = defineRead(
           boughtOn: todayIso(createdAt),
           renewedStartsOn: next && next > today ? next : null,
           renewalOfPolicyId,
+          annualTotalPence: Math.round(policy.annualPremiumPence * (1 + (saving?.iptRate ?? 0))),
           monthly: monthlyQuotes.has(quoteId),
           bundle: bundleId
             ? {

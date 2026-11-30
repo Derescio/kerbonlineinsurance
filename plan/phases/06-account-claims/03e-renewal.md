@@ -105,9 +105,17 @@ A car or home policy renews itself. 30 days before it ends, Kerb prices next yea
    - The mileage change is written to the renewal quote item's `vehicles` row, never the current policy's.
    - The new policy gets a new `KRB-` reference *(my call: the reference is unique, and each year is its own policy)*. Its page links back with "Renewal of KRB-…".
 
-10. **The overview after a renewal**:
-    - The list shows the new policy. The old one, once ended and renewed, drops off the list, so a customer never sees the same car twice. Its page stays reachable from the new policy's link.
-    - Before the new year starts, the old policy's row and page say "Renewed: starts {day}" in place of "Renews".
+10. **The overview after a renewal** (Damion chose layout B after the manual check, 30 Nov 2026):
+    - **While both years are listed,** the car or home shows once, as a group (like a bundle), with two rows:
+      - "This year": `{reference} · {start} – {end}`, with its usual badge
+      - "Next year": `{reference} · from {start} · {price with IPT}`, with a "Renewed" badge
+
+      Each row links to its own page. This applies on the Overview and the Policies page, and takes priority over a bundle group.
+    - **Once this year has ended,** it drops off the list and next year is an ordinary row, so a customer never sees the same car or home twice.
+    - **The Overview's stats** count the two years as one until next year starts.
+    - **The policy pages:**
+      - The old page's dates card says "Renewed / Starts {day}", with "See next year's policy".
+      - The new page's dates card says "Follows {reference}", with "This year's policy" (or "Last year's policy" once it has started) linking back.
 
 11. **Audit and emails**:
     - **Audit:** `policy.renewal_offered`, `policy.renewal_updated` (mileage or auto-renew, before and after), `policy.renewed` and `policy.renewal_lapsed` (ended without renewal, with why: `opted_out` or `unpaid`). Each records amounts in pence and no names.
@@ -209,6 +217,7 @@ A car or home policy renews itself. 30 days before it ends, Kerb prices next yea
 - **Fixed from Damion's manual check (30 Nov 2026, KRB-498281, localhost with `stripe listen`):**
   - **The multi-policy saving.** A renewal dropped it when the earning car ended a few days before the home renewed, though the car auto-renews. It's now kept while the other product's policy is live on the start day or set to auto-renew. That took KRB-498281's renewal from £605.92 to £561.75.
   - **"A year".** The card showed the premium without IPT, beside Review renewal's IPT-inclusive "This year". It now shows what's paid, with "Including IPT".
+  - **Two rows a year apart for one home read as two homes.** Damion chose the grouped layout (decision 10, B) from two mockups.
   - **The renewal email** promised "your new certificate and schedule" for a home. It now names only the schedule.
   - **The Overview** counted a renewed home twice (policies and "A year") until next year started. Next year's policy is now left out of the stats until then, and a start date in another year shows its year ("Starts 1 Dec 2027").
 - **Left for later:**

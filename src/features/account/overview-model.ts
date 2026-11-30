@@ -211,3 +211,30 @@ export function groupByBundle(policies: PolicyListItem[]): PolicyGroup[] {
   }
   return groups;
 }
+
+/** A policy and next year's, both still listed: one car or home, shown as two years (6.3e) */
+export interface RenewalPair {
+  thisYear: PolicyListItem;
+  nextYear: PolicyListItem;
+}
+
+/**
+ * Next year's policies paired with the ones they renew, while both are listed (Damion chose B,
+ * 30 Nov 2026: grouped under the home or car, "This year" and "Next year"). Once this year has
+ * ended it drops off the list, and next year is an ordinary row.
+ */
+export function pairRenewals(policies: PolicyListItem[]): {
+  pairs: RenewalPair[];
+  rest: PolicyListItem[];
+} {
+  const byId = new Map(policies.map((p) => [p.id, p]));
+  const pairs: RenewalPair[] = [];
+  const paired = new Set<string>();
+  for (const nextYear of policies) {
+    const thisYear = nextYear.renewalOfPolicyId ? byId.get(nextYear.renewalOfPolicyId) : undefined;
+    if (!thisYear || paired.has(thisYear.id)) continue;
+    pairs.push({ thisYear, nextYear });
+    paired.add(thisYear.id).add(nextYear.id);
+  }
+  return { pairs, rest: policies.filter((p) => !paired.has(p.id)) };
+}

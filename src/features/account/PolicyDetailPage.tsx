@@ -239,15 +239,6 @@ export function PolicyDetailPage({
             </div>
             <h1 className="account__title">{insuredName(policy)}</h1>
             <p className="pd__reference">{reference}</p>
-            {policy.renewalOf ? (
-              <Link
-                to="/account/policies/$reference"
-                params={{ reference: policy.renewalOf.reference }}
-                className="pd__renewal-of"
-              >
-                Renewal of {policy.renewalOf.reference}
-              </Link>
-            ) : null}
           </div>
           {documents.includes("certificate") ? (
             <a
@@ -295,7 +286,15 @@ export function PolicyDetailPage({
             </Button>
           </Stat>
         ) : renewal?.stage === "renewed" ? (
-          <Stat label="Renewed" value={`Starts ${longDay(renewal.startsOn)}`} />
+          <Stat label="Renewed" value={`Starts ${longDay(renewal.startsOn)}`}>
+            <Link
+              to="/account/policies/$reference"
+              params={{ reference: renewal.reference }}
+              className="pd__stat-link"
+            >
+              See next year’s policy
+            </Link>
+          </Stat>
         ) : renewal?.stage === "needs_payment" ? (
           <Stat label="Ends" value={longDay(renewal.endsOn)} tone="warning">
             <p className="pd__stat-sub">{PAYMENT_FAILED_LINE}</p>
@@ -535,8 +534,31 @@ function DatesStat({ policy, today }: { policy: PolicyDetail; today: string }) {
       </Stat>
     );
   }
-  if (policy.startsOn > today) return <Stat label="Starts" value={longDay(policy.startsOn)} />;
-  return <Stat label="Renews" value={longDay(dayAfter(policy.endsOn))} />;
+  // Next year's policy says whose year it follows, and links back (6.3e, Damion chose B)
+  const previous = policy.renewalOf ? (
+    <>
+      <p className="pd__stat-sub">Follows {policy.renewalOf.reference}</p>
+      <Link
+        to="/account/policies/$reference"
+        params={{ reference: policy.renewalOf.reference }}
+        className="pd__stat-link"
+      >
+        {policy.startsOn > today ? "This year’s policy" : "Last year’s policy"}
+      </Link>
+    </>
+  ) : null;
+  if (policy.startsOn > today) {
+    return (
+      <Stat label="Starts" value={longDay(policy.startsOn)}>
+        {previous}
+      </Stat>
+    );
+  }
+  return (
+    <Stat label="Renews" value={longDay(dayAfter(policy.endsOn))}>
+      {previous}
+    </Stat>
+  );
 }
 
 const initials = (driver: { firstName: string; lastName: string }) =>

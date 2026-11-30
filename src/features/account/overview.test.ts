@@ -6,6 +6,7 @@ import {
   isCovered,
   isHeld,
   overviewStats,
+  pairRenewals,
   rowStatus,
 } from "./overview-model";
 import { policy } from "./overview.fixtures";
@@ -156,6 +157,22 @@ describe("carAndHome (6.1b)", () => {
     ]) {
       expect(carAndHome(policies, overviewStats(policies, today), today)).toBeNull();
     }
+  });
+});
+
+describe("pairRenewals (6.3e, Damion chose B: grouped under the home, 30 Nov 2026)", () => {
+  it("pairs a policy with next year's, both still listed, and leaves the rest", () => {
+    const thisYear = policy({ id: "home", product: "home" });
+    const nextYear = policy({ id: "next", product: "home", renewalOfPolicyId: "home" });
+    const car = policy({ id: "car" });
+    const { pairs, rest } = pairRenewals([nextYear, thisYear, car]);
+    expect(pairs).toEqual([{ thisYear, nextYear }]);
+    expect(rest).toEqual([car]);
+  });
+
+  it("lists next year alone once this year has dropped off", () => {
+    const nextYear = policy({ id: "next", renewalOfPolicyId: "gone" });
+    expect(pairRenewals([nextYear])).toEqual({ pairs: [], rest: [nextYear] });
   });
 });
 

@@ -6,6 +6,8 @@ import {
   homeDetail,
   policyDetail,
 } from "#/features/account/policy-detail.fixtures";
+import { PolicyList } from "#/features/account/Overview";
+import { policy as listed } from "#/features/account/overview.fixtures";
 import { PolicyDetailPage } from "#/features/account/PolicyDetailPage";
 import type { PolicyDetail, PolicyRenewal } from "#/server/data/policies";
 import { renderWithRouter } from "#/test/router";
@@ -174,6 +176,50 @@ describe("the dialog, before next year is priced", () => {
   });
 });
 
+describe("the policies list, a renewed home (Damion chose B, 30 Nov 2026)", () => {
+  const thisYear = listed({
+    id: "home",
+    reference: "KRB-498281",
+    product: "home",
+    startsOn: "2026-12-01",
+    endsOn: "2027-11-30",
+    label: { kind: "home", line1: "12 main street", town: "Boston" },
+    renewedStartsOn: "2027-12-01",
+  });
+  const nextYear = listed({
+    id: "next",
+    reference: "KRB-677220",
+    product: "home",
+    startsOn: "2027-12-01",
+    endsOn: "2028-11-30",
+    label: { kind: "home", line1: "12 main street", town: "Boston" },
+    renewalOfPolicyId: "home",
+    annualTotalPence: 56_175,
+  });
+
+  for (const grouped of [true, false]) {
+    it(`groups both years under the home, each linking to its page (${grouped ? "Policies" : "Overview"})`, async () => {
+      await renderWithRouter(
+        <PolicyList policies={[nextYear, thisYear]} today={today} grouped={grouped} />,
+        "/account",
+      );
+      const home = page.getByRole("group", { name: "12 main street, Boston" });
+      await expect.element(home).toBeVisible();
+      await expect
+        .element(
+          home.getByRole("link", { name: /This year.*KRB-498281.*1 Dec 2026 – 30 Nov 2027/ }),
+        )
+        .toHaveAttribute("href", "/account/policies/KRB-498281");
+      await expect
+        .element(
+          home.getByRole("link", { name: /Next year.*KRB-677220.*from 1 Dec 2027.*£561\.75/ }),
+        )
+        .toHaveAttribute("href", "/account/policies/KRB-677220");
+      expect(page.getByText("12 main street, Boston").all()).toHaveLength(1);
+    });
+  }
+});
+
 describe("the dates card and links", () => {
   it("says Renewed with next year's start once it's bought", async () => {
     await show(withRenewal({ stage: "renewed", startsOn: "2027-03-14", reference: "KRB-654321" }));
@@ -194,11 +240,26 @@ describe("the dates card and links", () => {
     await expect.element(dialog().getByText("Stripe form for cs_secret")).toBeVisible();
   });
 
-  it("links next year's policy back to the one it renews", async () => {
-    await show(policyDetail({ renewalOf: { reference: "KRB-111111" } }));
+  it("links this year's page to next year's", async () => {
+    await show(withRenewal({ stage: "renewed", startsOn: "2027-03-14", reference: "KRB-654321" }));
     await expect
-      .element(page.getByRole("link", { name: "Renewal of KRB-111111" }))
+      .element(stat("Renewed").getByRole("link", { name: "See next year’s policy" }))
+      .toHaveAttribute("href", "/account/policies/KRB-654321");
+  });
+
+  it("links next year's page back to this year's, in its dates card", async () => {
+    await show(
+      policyDetail({
+        startsOn: "2027-03-14",
+        endsOn: "2028-03-13",
+        renewalOf: { reference: "KRB-111111" },
+      }),
+    );
+    await expect.element(stat("Starts").getByText("Follows KRB-111111")).toBeVisible();
+    await expect
+      .element(stat("Starts").getByRole("link", { name: "This year’s policy" }))
       .toHaveAttribute("href", "/account/policies/KRB-111111");
+    await expect.element(page.getByText("Renewal of KRB-111111")).not.toBeInTheDocument();
   });
 
   it("labels an ended policy's schedule as expired", async () => {
