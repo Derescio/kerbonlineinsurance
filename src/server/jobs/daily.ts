@@ -31,14 +31,15 @@ export const DAILY_JOBS = [
 ] as const satisfies readonly JobType[];
 
 /** Queues today's jobs; returns how many were new (0 when today's are already queued) */
-export async function queueDailyJobs(db: Db, now: Date): Promise<number> {
+export async function queueDailyJobs(db: Db, now: Date, asOf?: string): Promise<number> {
   return withTx(db, async (tx) => {
     let queued = 0;
     // One at a time, so the ids, and so the run order, follow DAILY_JOBS
     for (const type of DAILY_JOBS) {
       const id = await enqueue(tx, {
         type,
-        payload: {},
+        // An asOf test day travels with the job, so a retry still runs on it (6.3e)
+        payload: asOf ? { asOf } : {},
         idempotencyKey: `${type}:${dayKey(now)}`,
         runAfter: now,
       });

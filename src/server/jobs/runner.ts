@@ -11,6 +11,7 @@ import {
 import { MAX_ATTEMPTS, nextRunAfter, STALE_AFTER_MS } from "./backoff";
 import { HANDLERS } from "./handlers";
 import type { Handler, JobDeps, JobType } from "./types";
+import { asOfNow } from "./as-of";
 
 // The jobs runner (4.11, spec call 10). runJob takes one job straight after the request that
 // queued it (waitUntil); runDueJobs is the cron's loop. Both claim a row with one atomic UPDATE,
@@ -50,7 +51,8 @@ async function execute(
     // Own keys only: a type such as "constructor" mustn't find an Object.prototype method
     const handler = Object.hasOwn(handlers, job.type) ? handlers[job.type as JobType] : undefined;
     if (!handler) throw new Error("No handler for job type");
-    const result = await handler(job, { db, deps, now });
+    // A daily job queued for an asOf test day runs on that day's clock (6.3e, decision 12)
+    const result = await handler(job, { db, deps, now: asOfNow(job.payload) ?? now });
     const lastError = result ? `skipped: ${result.skipped}` : null;
     await finishJob(db, job.id, finishedAt(), { status: "done", lastError });
     return "done";

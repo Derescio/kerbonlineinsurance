@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { jobsDb } from "#/server/data/job-rows";
+import { parseAsOf } from "#/server/jobs/as-of";
 import { cronRoute } from "#/server/jobs/cron-route";
 import { queueDailyJobs } from "#/server/jobs/daily";
 import { jobDeps } from "#/server/jobs/deps";
@@ -13,8 +14,14 @@ import { runDueJobs } from "#/server/jobs/runner";
 export const Route = createFileRoute("/api/cron/daily")({
   server: {
     handlers: {
-      GET: cronRoute("daily", async (now) => {
-        const queued = await queueDailyJobs(jobsDb(), now);
+      GET: cronRoute("daily", async (realNow, request) => {
+        // Outside production, ?asOf=YYYY-MM-DD runs that day's jobs (6.3e, decision 12)
+        const asOf = parseAsOf(
+          new URL(request.url),
+          process.env.VERCEL_TARGET_ENV === "production",
+        );
+        const now = asOf ? new Date(`${asOf}T03:00:00Z`) : realNow;
+        const queued = await queueDailyJobs(jobsDb(), now, asOf ?? undefined);
         return { queued, ...(await runDueJobs(jobsDb(), jobDeps(), now)) };
       }),
     },

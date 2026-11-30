@@ -32,9 +32,14 @@ const routes = [
   ["daily", handlersOf(DailyRoute)],
 ] as const;
 
-const call = (handlers: Record<string, Handler>, name: string, authorization?: string) =>
+const call = (
+  handlers: Record<string, Handler>,
+  name: string,
+  authorization?: string,
+  query = "",
+) =>
   handlers.GET!({
-    request: new Request(`http://localhost:3000/api/cron/${name}`, {
+    request: new Request(`http://localhost:3000/api/cron/${name}${query}`, {
       headers: authorization ? { authorization } : {},
     }),
   });
@@ -96,6 +101,31 @@ describe("/api/cron/daily", () => {
     expect(await response.json()).toEqual({ queued: 6, ran: 6, done: 6, failed: 0, dead: 0 });
     const rows = await getDb().select().from(jobs).orderBy(jobs.id);
     expect(rows.map((j) => [j.type, j.status])).toEqual(DAILY_JOBS.map((t) => [t, "done"]));
+  });
+
+  it("with ?asOf outside production, queues that day's jobs and runs them (6.3e)", async () => {
+    vi.stubEnv("VERCEL_TARGET_ENV", "preview");
+    const response = await call(
+      handlersOf(DailyRoute),
+      "daily",
+      `Bearer ${SECRET}`,
+      "?asOf=2027-02-11",
+    );
+    expect(await response.json()).toMatchObject({
+      queued: DAILY_JOBS.length,
+      done: DAILY_JOBS.length,
+    });
+    const rows = await getDb().select().from(jobs).orderBy(jobs.id);
+    expect(rows.map((j) => j.idempotencyKey)).toEqual(DAILY_JOBS.map((t) => `${t}:2027-02-11`));
+    expect(rows.every((j) => j.runAfter.toISOString() === "2027-02-11T03:00:00.000Z")).toBe(true);
+  });
+
+  it("ignores ?asOf in production (6.3e)", async () => {
+    vi.stubEnv("VERCEL_TARGET_ENV", "production");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await call(handlersOf(DailyRoute), "daily", `Bearer ${SECRET}`, "?asOf=2027-02-11");
+    const rows = await getDb().select().from(jobs).orderBy(jobs.id);
+    expect(rows.some((j) => j.idempotencyKey.endsWith("2027-02-11"))).toBe(false);
   });
 });
 
