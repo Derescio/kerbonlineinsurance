@@ -14,6 +14,7 @@ import {
   quotes,
   vehicles,
 } from "#/server/db/schema";
+import { todayIso } from "#/features/quote/schemas/dates";
 import type { Db } from "#/server/db/client";
 import type { Tx } from "#/server/db/tx";
 
@@ -351,6 +352,8 @@ export interface OfferedRenewal {
   endsOn: string;
   /** Every renewed policy still wants to renew */
   autoRenew: boolean;
+  /** The London day the renewal was priced (last re-priced) */
+  offeredOn: string;
 }
 
 /** Every renewal quote still waiting for its payment */
@@ -361,6 +364,7 @@ export async function offeredRenewals(db: Db | Tx): Promise<OfferedRenewal[]> {
       validUntil: quotes.validUntil,
       endsOn: policies.endsOn,
       autoRenew: policies.autoRenew,
+      createdAt: quotes.createdAt,
     })
     .from(quotes)
     .innerJoin(quoteItems, eq(quoteItems.quoteId, quotes.id))
@@ -368,10 +372,10 @@ export async function offeredRenewals(db: Db | Tx): Promise<OfferedRenewal[]> {
     .where(eq(quotes.status, "renewal_offered"))
     .orderBy(asc(quotes.validUntil), asc(quotes.id));
   const byQuote = new Map<string, OfferedRenewal>();
-  for (const row of rows) {
+  for (const { createdAt, ...row } of rows) {
     const seen = byQuote.get(row.quoteId);
     if (seen) seen.autoRenew &&= row.autoRenew;
-    else byQuote.set(row.quoteId, { ...row });
+    else byQuote.set(row.quoteId, { ...row, offeredOn: todayIso(createdAt) });
   }
   return [...byQuote.values()];
 }

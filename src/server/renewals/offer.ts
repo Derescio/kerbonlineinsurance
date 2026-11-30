@@ -269,7 +269,12 @@ export async function offerRenewal(
   if (!written) return { status: "skipped", why: "not_quoted" };
 
   const jobIds: number[] = [];
-  const { paymentDay } = renewalDays(stored!.policy.endsOn);
+  // Taken on the payment day, or the day after the offer when that's later (a late offer)
+  const { paymentDay: due } = renewalDays(stored!.policy.endsOn);
+  const nextDay = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const paymentDay = due > today ? due : nextDay;
   for (const s of group) {
     const price = written.prices.get(s.policy.id)!;
     await audit(tx, {

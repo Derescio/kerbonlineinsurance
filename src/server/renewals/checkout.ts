@@ -110,6 +110,13 @@ export async function completeRenewalCheckout(
         }
       : { paymentIntentId: taken.paymentIntentId ?? undefined },
   };
+  // A monthly plan ends after its 12th period, as a bought one does. Set first, so a retry after
+  // any failure sets it again: once the policy is written a retry returns "already" (final review)
+  if (taken.subscription) {
+    await stripe.subscriptions.update(taken.subscription.id, {
+      cancel_at: twelfthPeriodEnd(taken.subscription.periodStart),
+    });
+  }
   const result = await withTx(db, (tx) =>
     purchaseRenewal(tx, { quoteId, paid, consentAt: now, now }),
   );
@@ -118,12 +125,6 @@ export async function completeRenewalCheckout(
     console.warn("[renewals] Pay to renew refused, refunding:", quoteId, result.message);
     await refundRenewalCharge(paid, quoteId, stripe);
     return "refunded";
-  }
-  // A monthly plan ends after its 12th period, as a bought one does
-  if (taken.subscription) {
-    await stripe.subscriptions.update(taken.subscription.id, {
-      cancel_at: twelfthPeriodEnd(taken.subscription.periodStart),
-    });
   }
   if (deps.jobs) runSoon(db, result.jobId, deps.jobs);
   return "renewed";

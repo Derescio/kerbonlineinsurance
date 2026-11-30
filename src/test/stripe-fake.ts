@@ -144,7 +144,9 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
     (id: string, params: Obj = {}, ...rest: Args) =>
       run(method, [id, params, ...rest], () => {
         const resource = resourceOf(method);
-        const next = { ...(lookup(method, id) ?? { id }), ...changes(params) };
+        // Changed in place, so a create replayed by its idempotency key sees it too (6.3e)
+        const found = lookup(method, id);
+        const next = found ? Object.assign(found, changes(params)) : { id, ...changes(params) };
         // Write back to whichever store holds it, so a later retrieve sees the change
         (presets.has(key(resource, id)) ? presets : made).set(key(resource, id), next);
         return next;
@@ -222,11 +224,21 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
       finalizeInvoice: change("invoices.finalizeInvoice", () => ({ status: "open" })),
       voidInvoice: change("invoices.voidInvoice", () => ({ status: "void" })),
     },
-    refunds: { create: create("refunds.create", () => ({ status: "succeeded" })) },
+    refunds: {
+      // The payment it refunds shows as refunded, as Stripe's latest_charge does
+      create: (params: Obj = {}, ...rest: Args) => {
+        const pi = made.get(key("paymentIntents", String(params.payment_intent)));
+        if (pi) pi.latest_charge = { refunded: true };
+        return create("refunds.create", () => ({ status: "succeeded" }))(params, ...rest);
+      },
+    },
     paymentIntents: {
       retrieve: retrieve("paymentIntents.retrieve"),
       // Succeeds unless `fail` says otherwise (6.3e's off-session renewal charge)
-      create: create("paymentIntents.create", () => ({ status: "succeeded" })),
+      create: create("paymentIntents.create", () => ({
+        status: "succeeded",
+        latest_charge: { refunded: false },
+      })),
     },
     paymentMethods: {
       retrieve: retrieve("paymentMethods.retrieve"),

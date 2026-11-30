@@ -220,6 +220,55 @@ describe("Pay to renew", () => {
     expect(stripe.calls["refunds.create"]![0]![0]).toEqual({ payment_intent: "pi_renewal" });
   });
 
+  it("caps a monthly Pay to renew at 12 payments even when Stripe fails once (final review)", async () => {
+    const bought = await boughtCarPolicy({ plan: "monthly" });
+    await getDb()
+      .update(customers)
+      .set({ stripeCustomerId: "cus_monthly" })
+      .where(eq(customers.id, bought.policy.customerId));
+    const offer = await withTx(getDb(), (tx) => offerRenewal(tx, bought.policy.id, OFFER_AT));
+    if (offer.status !== "offered") throw new Error("not offered");
+    await payMyRenewal(bought.actor, { input: { reference: bought.policy.reference } }, ctx, {
+      now: new Date("2027-11-18T09:00:00Z"),
+      stripe,
+    });
+    const started = stripe.calls["checkout.sessions.create"]!.at(-1)![0] as {
+      metadata: Record<string, string>;
+    };
+    const start = Math.floor(Date.parse("2027-11-18T09:01:00Z") / 1000);
+    stripe.set("checkout.sessions.retrieve", "cs_monthly", {
+      payment_status: "paid",
+      status: "complete",
+      metadata: started.metadata,
+      invoice: "in_pay",
+      subscription: {
+        id: "sub_pay",
+        items: { data: [{ current_period_start: start, price: { unit_amount: 4_000 } }] },
+        default_payment_method: { card: { brand: "visa", last4: "4242" } },
+        latest_invoice: "in_pay",
+      },
+    });
+    stripe.set("invoices.retrieve", "in_pay", {
+      payments: { data: [{ payment: { payment_intent: "pi_pay" } }] },
+      lines: { data: [{ period: { start } }] },
+    });
+    stripe.failOnce("subscriptions.update", new Error("Stripe is down"));
+    const check = () =>
+      checkMyRenewal(
+        bought.actor,
+        { sessionId: "cs_monthly" },
+        {
+          now: new Date("2027-11-18T09:05:00Z"),
+          stripe,
+        },
+      );
+    await expect(check()).rejects.toThrow("Stripe is down");
+    expect(await check()).toEqual({ status: "renewed" });
+    const updates = (stripe.calls["subscriptions.update"] ?? []).filter(([id]) => id === "sub_pay");
+    expect(updates).toHaveLength(2);
+    expect(updates[1]![1]).toHaveProperty("cancel_at");
+  });
+
   it("isn't another customer's to check", async () => {
     const { actor, policy, quoteId } = await offered();
     await payMyRenewal(actor, { input: { reference: policy.reference } }, ctx, {

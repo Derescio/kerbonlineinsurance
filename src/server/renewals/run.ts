@@ -154,6 +154,8 @@ export async function runRenewals(db: Db, now: Date, deps: JobDeps): Promise<Ren
     // 2. Charge, on the payment day or later, once
     if (!renewal.autoRenew || renewalStage(renewal.endsOn, today) !== "charge") continue;
     if (today < renewalDays(renewal.endsOn).paymentDay) continue;
+    // Never on the day it was offered: the customer sees the price before it's taken (final review)
+    if (renewal.offeredOn >= today) continue;
     if (await hasJob(db, paymentNeededKey(renewal.quoteId))) continue;
     try {
       const outcome = await chargeOne(db, renewal.quoteId, now, stripe());

@@ -242,6 +242,24 @@ describe("never a second charge (checkpoint review)", () => {
     expect(stripe.calls["paymentIntents.create"]).toBeUndefined();
   });
 
+  it("takes a payment refunded after a failed write afresh, rather than replaying it (final review)", async () => {
+    const { policy, quoteId } = await offered();
+    presetCard();
+    const first = await charge(quoteId);
+    if (first.status !== "paid") throw new Error("not paid");
+    await refundRenewalCharge(first, quoteId, stripe);
+
+    const again = await charge(quoteId);
+    if (again.status !== "paid") throw new Error("not paid");
+    expect(again.stripe.paymentIntentId).not.toBe(first.stripe.paymentIntentId);
+    await withTx(getDb(), (tx) =>
+      purchaseRenewal(tx, { quoteId, paid: again, consentAt: OFFER_AT, now: PAY_AT }),
+    );
+    const [paid] = await getDb().select().from(payments).where(eq(payments.quoteId, quoteId));
+    expect(paid!.stripePaymentIntentId).toBe(again.stripe.paymentIntentId);
+    expect(await renewals(policy.id)).toHaveLength(1);
+  });
+
   it("keys the charge by card, so a new card after a decline is a new charge", async () => {
     const { quoteId } = await offered();
     presetCard();
@@ -312,6 +330,17 @@ describe("monthly", () => {
     await refundRenewalCharge(paid, quoteId, stripe);
     expect(stripe.calls["subscriptions.cancel"]!.map(([id]) => id)).toEqual(["sub_test_1"]);
     expect(stripe.calls["refunds.create"]![0]![0]).toEqual({ payment_intent: "pi_first" });
+  });
+
+  it("cancels a new subscription whose set-up fails, so it never bills with no policy (final review)", async () => {
+    const { policy, quoteId } = await offered("monthly");
+    stripe.set("subscriptions.retrieve", `sub_${policy.quoteId}`, {
+      default_payment_method: "pm_maya",
+    });
+    stripe.set("paymentMethods.retrieve", "pm_maya", { card: { brand: "visa", last4: "4242" } });
+    stripe.failOnce("subscriptions.update", new Error("Stripe is down"));
+    await expect(charge(quoteId)).rejects.toThrow("Stripe is down");
+    expect(stripe.calls["subscriptions.cancel"]!.map(([id]) => id)).toEqual(["sub_test_1"]);
   });
 
   it("asks for payment when the first renewal instalment is declined", async () => {

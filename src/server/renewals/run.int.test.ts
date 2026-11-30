@@ -115,6 +115,16 @@ describe("runRenewals", () => {
     expect(stripe.calls["paymentIntents.create"]).toHaveLength(1);
   });
 
+  it("never charges on the day the offer is made, so the customer can see it first (final review)", async () => {
+    const { policy } = await bought();
+    presetCard();
+    // The job didn't run until the payment day itself
+    expect(await run("2027-11-17")).toMatchObject({ offered: 1, renewed: 0 });
+    expect(stripe.calls["paymentIntents.create"]).toBeUndefined();
+    expect(await run("2027-11-18")).toMatchObject({ renewed: 1 });
+    expect(await renewalsOf(policy.id)).toHaveLength(1);
+  });
+
   it("an opted-out policy is offered, never charged, and its renewal ends with it", async () => {
     const { policy } = await bought();
     presetCard();

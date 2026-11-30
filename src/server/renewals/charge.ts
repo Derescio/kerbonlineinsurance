@@ -65,22 +65,33 @@ async function chargeAnnual(facts: RenewalFacts, stripe: StripeClient): Promise<
   const card = await newestCard(stripe, facts.stripeCustomerId);
   if (!card) return { status: "needs_payment", why: "no_card" };
   let intent: Stripe.PaymentIntent;
-  try {
-    intent = await stripe.paymentIntents.create(
-      {
-        amount: facts.totalPence,
-        currency: "gbp",
-        customer: facts.stripeCustomerId,
-        payment_method: card.id,
-        off_session: true,
-        confirm: true,
-        metadata: { kerb_env: kerbEnv(), renewal_quote_id: facts.quoteId },
-      },
-      // The card is in the key: a new card after a decline is a new charge, not a replay
-      { idempotencyKey: `renewal:${facts.quoteId}:${card.id}` },
-    );
-  } catch (error) {
-    return needsPayment(error);
+  // The card is in the key: a new card after a decline is a new charge, not a replay. A replay of
+  // a payment that was refunded (its write failed) isn't a payment: it's taken afresh, keyed by
+  // the refunded one, so the policy is never written against money already given back.
+  let key = `renewal:${facts.quoteId}:${card.id}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      intent = await stripe.paymentIntents.create(
+        {
+          amount: facts.totalPence,
+          currency: "gbp",
+          customer: facts.stripeCustomerId,
+          payment_method: card.id,
+          off_session: true,
+          confirm: true,
+          metadata: { kerb_env: kerbEnv(), renewal_quote_id: facts.quoteId },
+          expand: ["latest_charge"],
+        },
+        { idempotencyKey: key },
+      );
+    } catch (error) {
+      return needsPayment(error);
+    }
+    const charge = intent.latest_charge as { refunded?: boolean } | string | null;
+    const refunded = typeof charge === "object" && charge?.refunded === true;
+    if (!refunded) break;
+    if (attempt >= 3) throw new Error("Renewal payment keeps replaying a refunded charge");
+    key = `renewal:${facts.quoteId}:${card.id}:after:${intent.id}`;
   }
   if (intent.status !== "succeeded") return { status: "needs_payment", why: "authentication" };
   return {
@@ -115,20 +126,27 @@ async function chargeMonthly(facts: RenewalFacts, stripe: StripeClient): Promise
     { idempotencyKey: `renewal-price:${facts.quoteId}` },
   );
   let subscription: Stripe.Subscription;
-  try {
-    subscription = await stripe.subscriptions.create(
-      {
-        customer: facts.stripeCustomerId,
-        default_payment_method: cardId,
-        items: [{ price: price.id }],
-        payment_behavior: "error_if_incomplete",
-        off_session: true,
-        metadata: { kerb_env: kerbEnv(), quote_id: facts.quoteId },
-      },
-      { idempotencyKey: `renewal-sub:${facts.quoteId}:${cardId}` },
-    );
-  } catch (error) {
-    return needsPayment(error);
+  // As for annual: a replay of a subscription already cancelled (its write failed) starts afresh
+  let key = `renewal-sub:${facts.quoteId}:${cardId}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      subscription = await stripe.subscriptions.create(
+        {
+          customer: facts.stripeCustomerId,
+          default_payment_method: cardId,
+          items: [{ price: price.id }],
+          payment_behavior: "error_if_incomplete",
+          off_session: true,
+          metadata: { kerb_env: kerbEnv(), quote_id: facts.quoteId },
+        },
+        { idempotencyKey: key },
+      );
+    } catch (error) {
+      return needsPayment(error);
+    }
+    if (subscription.status !== "canceled") break;
+    if (attempt >= 3) throw new Error("Renewal subscription keeps replaying a cancelled one");
+    key = `renewal-sub:${facts.quoteId}:${cardId}:after:${subscription.id}`;
   }
   if (subscription.status !== "active") {
     await stripe.subscriptions.cancel(subscription.id, { prorate: false, invoice_now: false });
@@ -136,11 +154,27 @@ async function chargeMonthly(facts: RenewalFacts, stripe: StripeClient): Promise
   }
   const periodStart =
     subscription.items.data[0]?.current_period_start || Math.floor(Date.now() / 1000);
-  // Ends after its 12th period, as a bought plan does (5.6b)
-  await stripe.subscriptions.update(subscription.id, { cancel_at: twelfthPeriodEnd(periodStart) });
   const invoiceId = idOf(subscription.latest_invoice as string | { id: string } | null);
-  // The first instalment's payment, so a refusal can refund it
-  const first = invoiceId ? await firstInvoice(stripe, invoiceId) : null;
+  let first: Awaited<ReturnType<typeof firstInvoice>> | null = null;
+  try {
+    // Ends after its 12th period, as a bought plan does (5.6b)
+    await stripe.subscriptions.update(subscription.id, {
+      cancel_at: twelfthPeriodEnd(periodStart),
+    });
+    // The first instalment's payment, so a refusal can refund it
+    first = invoiceId ? await firstInvoice(stripe, invoiceId) : null;
+  } catch (error) {
+    // Never left running with no policy: cancelled, and its first payment given back if known
+    await stripe.subscriptions.cancel(subscription.id, { prorate: false, invoice_now: false });
+    const taken = invoiceId ? await firstInvoice(stripe, invoiceId).catch(() => null) : null;
+    if (taken?.paymentIntentId) {
+      await stripe.refunds.create(
+        { payment_intent: taken.paymentIntentId },
+        { idempotencyKey: `renewal-refund:${facts.quoteId}:${taken.paymentIntentId}` },
+      );
+    }
+    throw error;
+  }
   return {
     status: "paid",
     card: { brand: brandName(method.card.brand), last4: method.card.last4 },

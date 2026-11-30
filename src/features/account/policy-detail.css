@@ -425,7 +425,7 @@
 .rn-box__value {
   margin: 0;
   color: var(--fg-1);
-  font: 600 24px/32px var(--font-display, var(--font-body));
+  font: 600 24px/32px var(--font-display);
 }
 .rn-reason {
   margin: 0;
@@ -435,7 +435,7 @@
 .pd__renewal-of {
   display: inline-block;
   margin-top: var(--space-1);
-  color: var(--fg-link, var(--fg-2));
+  color: var(--fg-brand);
   font: 400 14px/20px var(--font-body);
 }
 @media (max-width: 479px) {
