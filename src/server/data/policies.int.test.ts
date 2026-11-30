@@ -15,8 +15,10 @@ import {
   quotes,
   vehicles,
 } from "#/server/db/schema";
+import { todayIso } from "#/features/quote/schemas/dates";
 import { truncateAll } from "#/test/db";
 import {
+  makeClaim,
   makeCustomer,
   makePayment,
   makePolicy,
@@ -719,5 +721,46 @@ describe("getMyNextPayment (6.1)", () => {
     const loner = await makeUser();
     const actor = (await resolveActor(getDb(), loner.id))!;
     expect(await getMyNextPayment(actor, { now })).toEqual({ kind: "none" });
+  });
+});
+
+describe("getMyPolicy: claim (6.4)", () => {
+  const dayOffset = (days: number) => todayIso(new Date(Date.now() + days * 86_400_000));
+  const cover = { startsOn: dayOffset(-30), endsOn: dayOffset(330) };
+
+  it("an active, started policy is eligible, with its draft reference; lapsed, cancelled and not-yet-started ones aren't", async () => {
+    const { customer, actor } = await signedInCustomer();
+    const active = await makePolicy({ customerId: customer.id, status: "active", ...cover });
+    const draft = await makeClaim({
+      policyId: active.id,
+      customerId: customer.id,
+      status: "draft",
+    });
+    expect((await getMyPolicy(actor, { reference: active.reference })).claim).toEqual({
+      eligible: true,
+      draftReference: draft.reference,
+    });
+
+    const others = [
+      await makePolicy({ customerId: customer.id, status: "lapsed", ...cover }),
+      await makePolicy({
+        customerId: customer.id,
+        status: "cancelled",
+        cancelledAt: new Date(),
+        ...cover,
+      }),
+      await makePolicy({
+        customerId: customer.id,
+        status: "active",
+        startsOn: dayOffset(2),
+        endsOn: dayOffset(366),
+      }),
+    ];
+    for (const p of others) {
+      expect((await getMyPolicy(actor, { reference: p.reference })).claim, p.status).toEqual({
+        eligible: false,
+        draftReference: null,
+      });
+    }
   });
 });

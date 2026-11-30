@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { claimablePolicy } from "#/features/claims/incident";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { coolingOffLastDay, monthlyEndDays } from "#/server/policy-changes/cancellation";
 import { renewalDays } from "#/server/renewals/renewal";
@@ -146,6 +147,8 @@ export type PolicyDetail = PolicySummary & {
   /** The quote it was bought from, with what was paid for it in a year, IPT included */
   quote: { reference: string; totalPence: number };
   claims: ClaimSummary[];
+  /** "Start a claim" (6.4, decision 5): shown when cover is running; a draft opens where it was left */
+  claim: { eligible: boolean; draftReference: string | null };
   /** What "Make a change" needs (6.3b) */
   changes: PolicyChanges;
   /** Review renewal and the dates card (6.3e); null when there's nothing to show */
@@ -568,6 +571,10 @@ export const getMyPolicy = defineRead(
       bundled: bundleId !== null,
       plan,
       quote: { reference: quote.reference, totalPence: money.quoteTotalPence },
+      claim: {
+        eligible: claimablePolicy(policy, today),
+        draftReference: policy.claims.find((c) => c.status === "draft")?.reference ?? null,
+      },
       changes,
       renewal: renewalView(row, changes, state, today),
       renewalOf: state.renewalOf,

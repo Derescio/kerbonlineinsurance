@@ -74,6 +74,7 @@ export function policyDetail(over: Partial<PolicyDetail> = {}): PolicyDetail {
     plan: { kind: "monthly", instalmentPence: 4_470, shared: true },
     quote: { reference: "KRB-Q-71234", totalPence: 98_760 },
     claims: [],
+    claim: { eligible: false, draftReference: null },
     changes: changesFixture(),
     renewal: null,
     renewalOf: null,
