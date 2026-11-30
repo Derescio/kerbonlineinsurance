@@ -1,6 +1,6 @@
 # 6.3e Renewal
 
-**Status:** spec approved by Damion (29 Nov 2026)
+**Status:** done (spec approved by Damion, 29 Nov 2026; E2E passed locally on `dev`, 30 Nov 2026; Damion's manual check to come)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -189,6 +189,32 @@ A car or home policy renews itself. 30 days before it ends, Kerb prices next yea
 - Every renewal writes audit rows and its emails.
 - The tests above pass in `ci`.
 - Preview manual check by Damion, run locally with `stripe listen` and the `asOf` date on the daily cron route.
+
+## Notes from the build
+
+- **Where the code is:** `src/server/renewals/` holds the maths (`renewal.ts`), offering and re-pricing (`offer.ts`), the charge (`charge.ts`), the purchase (`purchase-renewal.ts`), Pay to renew (`checkout.ts`), the daily job (`run.ts`) and the writes (`writes.ts`). Its rows are in `src/server/data/renewal-rows.ts`. The dialog is `src/features/renewals/ReviewRenewalDialog.tsx`.
+- **Migration 0030:** Damion applied it to `dev`, then ran `pnpm db:reference` for the 2027 rates, on 30 Nov 2026. `prod` gets both with the release.
+- **Calls made in the build:**
+  - `purchase`'s write steps became `writePurchase`, shared with the renewal.
+  - The two boxes and the reason line are kept on the `policy.renewal_offered` audit row (amounts and wording, no names), so the page needn't re-price. A re-price writes a new one.
+  - A re-price drops the renewal quote and writes a new one. A cancellation drops it, while an opted-out or unpaid renewal is kept, expired.
+  - The page decides the renewal's stage by what exists (renewed, asked to pay, offered), then by date.
+  - The job never charges on the day a renewal is offered, and the email names the real payment day.
+  - A charge that's refunded, or a subscription cancelled after a failed write, is never replayed: a fresh one is taken.
+  - A home bought on home v1 (no occupation) can't be priced on the 2027 rates, so its renewal is skipped.
+- **From the first E2E run (30 Nov 2026):**
+  - An `asOf` call ran across every policy on `dev`, offering renewals to hundreds of others.
+  - Damion cleaned `dev` up. `asOf` now needs `&policy=` and runs only that policy's renewals, and synthetic customers are never renewed.
+  - Two more bugs it found are fixed: a re-price on a day outside the window dropped the offer, and the dialog reopened with the old figures before the page had reloaded.
+- **Left for later:**
+  - Two paid Pay-to-renew sessions keep the second payment.
+  - A closing account is charged and refunded daily until its renewal expires.
+  - `getQuoteForPayment` returns a renewal quote by id.
+  - Expired renewal quotes aren't purged.
+  - A late offer's page shows the scheduled payment day.
+  - A change in the last 3 days isn't carried to the bought renewal.
+  - A scheduled rating version can't be corrected before it starts.
+  - Its `price_change_reason` can't be edited once deployed.
 
 ## Sources
 
