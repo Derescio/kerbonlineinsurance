@@ -162,3 +162,68 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The claim steps (Figma 157:13237, 157:13383) */
+.claims__step {
+  max-width: 880px;
+}
+.claims__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.claims__policy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__pills {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.claims__pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* A radio drawn as a Tag: the native input stays for keyboard and screen readers */
+.claims__pill {
+  position: relative;
+  cursor: pointer;
+}
+.claims__pill:has(input:checked),
+.claims__pill:has(input:checked):hover {
+  background: var(--green-900);
+  border-color: var(--green-900);
+  color: #fff;
+}
+.claims__pill:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.claims__form-actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.claims__pill-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
