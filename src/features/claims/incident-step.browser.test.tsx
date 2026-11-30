@@ -69,6 +69,13 @@ describe("IncidentStep", () => {
     await expect.element(page.getByRole("group", { name: "Which policy?" })).toBeVisible();
   });
 
+  it("after Change, picking the same policy again brings the types back", async () => {
+    await show({ preselected: carOption.reference });
+    await userEvent.click(page.getByRole("button", { name: "Change" }));
+    await userEvent.click(page.getByText("KR24 BXL · Volkswagen Golf"));
+    await expect.element(page.getByRole("radio", { name: "Glass damage" })).toBeVisible();
+  });
+
   it("Continue is disabled until a type is chosen", async () => {
     await show({ policies: [carOption] });
     await expect.element(continueButton()).toBeDisabled();

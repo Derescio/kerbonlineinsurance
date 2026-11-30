@@ -117,7 +117,17 @@ export function IncidentStep({
             <strong>{policyLine(policy)}</strong>
           </p>
           {!draft && policies.length > 1 ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setChoosing(true)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                // Cleared, so picking the same policy again is a change and brings the types back
+                setPolicyRef(null);
+                setType(null);
+                setChoosing(true);
+              }}
+            >
               Change
             </Button>
           ) : null}
