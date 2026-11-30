@@ -9,19 +9,27 @@ const url = (query: string) => new URL(`http://localhost:3000/api/cron/daily${qu
 afterEach(() => vi.restoreAllMocks());
 
 describe("parseAsOf", () => {
-  it("reads an ISO day outside production", () => {
-    expect(parseAsOf(url("?asOf=2027-02-11"), false)).toBe("2027-02-11");
+  it("reads an ISO day and the one policy it tests, outside production", () => {
+    expect(parseAsOf(url("?asOf=2027-02-11&policy=KRB-123456"), false)).toEqual({
+      asOf: "2027-02-11",
+      policy: "KRB-123456",
+    });
   });
 
   it("is ignored in production, with a warning", () => {
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(parseAsOf(url("?asOf=2027-02-11"), true)).toBeNull();
+    expect(parseAsOf(url("?asOf=2027-02-11&policy=KRB-123456"), true)).toBeNull();
     expect(warned).toHaveBeenCalledOnce();
   });
 
+  it("needs a policy: a test day never runs across everyone (6.3e, after the first E2E)", () => {
+    expect(parseAsOf(url("?asOf=2027-02-11"), false)).toBeNull();
+    expect(parseAsOf(url("?asOf=2027-02-11&policy=KRB-12"), false)).toBeNull();
+  });
+
   it("ignores a malformed or impossible day, and none", () => {
-    expect(parseAsOf(url("?asOf=2027-2-11"), false)).toBeNull();
-    expect(parseAsOf(url("?asOf=2027-02-30"), false)).toBeNull();
+    expect(parseAsOf(url("?asOf=2027-2-11&policy=KRB-123456"), false)).toBeNull();
+    expect(parseAsOf(url("?asOf=2027-02-30&policy=KRB-123456"), false)).toBeNull();
     expect(parseAsOf(url(""), false)).toBeNull();
   });
 });

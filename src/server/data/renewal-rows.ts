@@ -12,6 +12,7 @@ import {
   properties,
   quoteItems,
   quotes,
+  users,
   vehicles,
 } from "#/server/db/schema";
 import { todayIso } from "#/features/quote/schemas/dates";
@@ -329,13 +330,19 @@ export async function policiesDueForOffer(
   db: Db | Tx,
   today: string,
   lastEnd: string,
+  onlyReference: string | null = null,
 ): Promise<string[]> {
   const rows = await db
     .select({ id: policies.id })
     .from(policies)
+    .innerJoin(customers, eq(customers.id, policies.customerId))
+    .innerJoin(users, eq(users.id, customers.userId))
     .where(
       and(
         eq(policies.status, "active"),
+        // Synthetic customers (the 4.9 seed) have no cards and .invalid addresses: never renewed
+        eq(users.isSynthetic, false),
+        onlyReference ? eq(policies.reference, onlyReference) : undefined,
         inArray(policies.product, ["car", "home"]),
         sql`${policies.endsOn} >= ${today} and ${policies.endsOn} <= ${lastEnd}`,
         sql`not exists (select 1 from quote_items renewal where renewal.renewal_of_policy_id = ${policies.id})`,
@@ -356,8 +363,11 @@ export interface OfferedRenewal {
   offeredOn: string;
 }
 
-/** Every renewal quote still waiting for its payment */
-export async function offeredRenewals(db: Db | Tx): Promise<OfferedRenewal[]> {
+/** Every renewal quote still waiting for its payment; one policy's for an asOf test run */
+export async function offeredRenewals(
+  db: Db | Tx,
+  onlyReference: string | null = null,
+): Promise<OfferedRenewal[]> {
   const rows = await db
     .select({
       quoteId: quotes.id,
@@ -369,7 +379,12 @@ export async function offeredRenewals(db: Db | Tx): Promise<OfferedRenewal[]> {
     .from(quotes)
     .innerJoin(quoteItems, eq(quoteItems.quoteId, quotes.id))
     .innerJoin(policies, eq(policies.id, quoteItems.renewalOfPolicyId))
-    .where(eq(quotes.status, "renewal_offered"))
+    .where(
+      and(
+        eq(quotes.status, "renewal_offered"),
+        onlyReference ? eq(policies.reference, onlyReference) : undefined,
+      ),
+    )
     .orderBy(asc(quotes.validUntil), asc(quotes.id));
   const byQuote = new Map<string, OfferedRenewal>();
   for (const { createdAt, ...row } of rows) {

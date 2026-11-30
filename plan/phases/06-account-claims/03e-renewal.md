@@ -123,7 +123,7 @@ A car or home policy renews itself. 30 days before it ends, Kerb prices next yea
       - Ending with no renewal sends nothing new. *(my call: the customer was told 30 days before)*
 
 12. **The `asOf` test date** (Damion chose option A, 29 Nov 2026):
-    - The daily cron route takes `?asOf=YYYY-MM-DD` when `VERCEL_ENV` isn't `production` (local and preview). It queues that day's jobs, with keys and `runAfter` from 03:00 UTC that day, and runs them straight away with that `now`, as it does today with the real one. Production ignores it and logs a warning.
+    - The daily cron route takes `?asOf=YYYY-MM-DD&policy=KRB-…` when `VERCEL_TARGET_ENV` isn't `production` (local, preview and staging). It queues **only the renewals job, for that one policy**, with `runAfter` at 03:00 UTC that day, and runs it straight away with that `now`. Without a valid policy, `asOf` is ignored and a real day runs. Production ignores it and logs a warning. *(changed after the first E2E, 30 Nov 2026: a test day across every policy on `dev` offered renewals to hundreds of others, and the other daily jobs would have acted on everyone a year early)*
     - **The day travels in the job's payload** (`{ asOf }`) *(from the builder check)*. A retry by `/api/cron/jobs`, which runs on the real clock, then still prices and charges for the test day. A daily handler takes its `now` from the payload when it's there.
     - It's still behind the cron secret.
     - Stripe runs in real time, so a charge happens when the job runs.
@@ -134,7 +134,7 @@ A car or home policy renews itself. 30 days before it ends, Kerb prices next yea
     - takes payment for renewals whose payment day has come
     - expires renewal quotes whose `ends_on` has passed
 
-    It skips policies with a scheduled cancellation, lapsed or cancelled policies, and ones already renewed. Each policy is handled in its own transaction, and one failure doesn't stop the rest.
+    It skips policies with a scheduled cancellation, lapsed or cancelled policies, ones already renewed, and **synthetic customers** (the 4.9 seed's: no cards, `.invalid` addresses), so staging's real cron never offers them renewals. *(added after the first E2E, 30 Nov 2026)* Each policy is handled in its own transaction, and one failure doesn't stop the rest.
 
 14. **Changes during the 30 days:**
     - A 6.3b or 6.3c change applied to the current policy after the renewal is priced re-prices the renewal quote, and the dialog shows the new price. *(my call: otherwise next year would forget the change)* The renewal item's detail rows are copied again from the changed policy, then the customer's renewal mileage is put back *(from the builder check)*.

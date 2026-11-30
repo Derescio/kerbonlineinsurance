@@ -12,6 +12,7 @@ import { runRenewals } from "#/server/renewals/run";
 import { runUploadsCleanup } from "#/server/uploads/cleanup";
 import { getObjectStore } from "#/server/uploads/store";
 
+import { asOfPolicy, type AsOfRun } from "./as-of";
 import { dayKey } from "./backoff";
 import { enqueue } from "./enqueue";
 import type { HandlerResult, JobDeps, JobRow, JobType } from "./types";
@@ -36,26 +37,37 @@ export const DAILY_JOBS = [
 ] as const satisfies readonly JobType[];
 
 /** Queues today's jobs; returns how many were new (0 when today's are already queued) */
-export async function queueDailyJobs(db: Db, now: Date, asOf?: string): Promise<number> {
+export async function queueDailyJobs(db: Db, now: Date): Promise<number> {
   return withTx(db, async (tx) => {
     let queued = 0;
     // One at a time, so the ids, and so the run order, follow DAILY_JOBS
     for (const type of DAILY_JOBS) {
       const id = await enqueue(tx, {
         type,
-        // An asOf test day travels with the job, so a retry still runs on it (6.3e)
-        payload: asOf ? { asOf } : {},
-        // An asOf test run is never deduplicated, so a test day can be run again (6.3e); the jobs
-        // are safe to run twice. A real day's run is once per day by its key.
-        idempotencyKey: asOf
-          ? `${type}:${dayKey(now)}:as-of:${randomUUID()}`
-          : `${type}:${dayKey(now)}`,
+        payload: {},
+        idempotencyKey: `${type}:${dayKey(now)}`,
         runAfter: now,
       });
       if (id !== null) queued++;
     }
     return queued;
   });
+}
+
+/**
+ * An asOf test run (6.3e, decision 12): only the renewals job, for one policy, with the day and the
+ * policy in its payload. Never deduplicated, so a test day can be run again; the job is safe to
+ * run twice. The other daily jobs never run on a test day: on a shared database they'd act on
+ * everyone (closures, lapses and cancellations a year early).
+ */
+export async function queueAsOfRun(db: Db, now: Date, run: AsOfRun): Promise<number> {
+  const id = await enqueue(db, {
+    type: "policies.renewals",
+    payload: { asOf: run.asOf, policy: run.policy },
+    idempotencyKey: `policies.renewals:${dayKey(now)}:as-of:${randomUUID()}`,
+    runAfter: now,
+  });
+  return id === null ? 0 : 1;
 }
 
 // Function declarations, as in email.ts: handlers.ts reads them through an import cycle
@@ -89,10 +101,12 @@ export async function scheduledCancellationsHandler(
 
 /** Throws when any renewal couldn't be offered, charged or expired, so the job is retried (6.3e) */
 export async function renewalsHandler(
-  _job: JobRow,
+  job: JobRow,
   { now, deps }: { now: Date; deps: JobDeps },
 ): Promise<HandlerResult> {
-  const result = await runRenewals(checkoutDb(), now, deps);
+  // An asOf test run renews only the policy it names
+  const policy = asOfPolicy(job.payload);
+  const result = await runRenewals(checkoutDb(), now, deps, policy ? { policy } : {});
   if (result.failed > 0) throw new Error(`${result.failed} renewals failed`);
 }
 

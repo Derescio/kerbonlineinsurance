@@ -17,8 +17,9 @@ const TOAST_MS = 30_000;
 const addDays = (iso: string, days: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-async function runDay(request: APIRequestContext, asOf: string) {
-  const response = await request.get(`/api/cron/daily?asOf=${asOf}`, {
+/** The daily run as of `asOf`, for this one policy only (a test never touches anyone else's) */
+async function runDay(request: APIRequestContext, asOf: string, policy: string) {
+  const response = await request.get(`/api/cron/daily?asOf=${asOf}&policy=${policy}`, {
     headers: { authorization: `Bearer ${CRON_SECRET}` },
     timeout: 120_000,
   });
@@ -48,7 +49,7 @@ test("an annual customer reviews next year's price, changes the mileage, and is 
   const endsOn = await policyEndsOn(email, reference);
 
   // 30 days out: next year is priced
-  await runDay(request, addDays(endsOn, -29));
+  await runDay(request, addDays(endsOn, -29), reference);
   await openPolicy(page, reference);
   await page
     .getByRole("region", { name: "Make a change" })
@@ -77,7 +78,7 @@ test("an annual customer reviews next year's price, changes the mileage, and is 
   await dialog.getByRole("button", { name: "Back" }).click();
 
   // The payment day: the saved card is charged and next year's policy is written
-  await runDay(request, addDays(endsOn, -2));
+  await runDay(request, addDays(endsOn, -2), reference);
   await page.reload();
   await expect(page.getByRole("group", { name: "Renewed" })).toContainText(`Starts`);
 });

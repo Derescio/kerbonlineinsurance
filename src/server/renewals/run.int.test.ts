@@ -14,6 +14,7 @@ import {
   quoteItemOptions,
   quoteItems,
   quotes,
+  users,
 } from "#/server/db/schema";
 import {
   confirmMyPolicyChange,
@@ -97,6 +98,24 @@ afterAll(async () => {
 });
 
 describe("runRenewals", () => {
+  it("never offers a synthetic customer's policy (6.3e, after the first E2E)", async () => {
+    const { actor, policy } = await bought();
+    await getDb().update(users).set({ isSynthetic: true }).where(eq(users.id, actor.userId));
+    expect(await run("2027-10-21")).toMatchObject({ offered: 0 });
+    expect(await renewalQuote(policy.id)).toBeNull();
+  });
+
+  it("an asOf test run touches only the policy it names", async () => {
+    const tested = await bought("cus_a");
+    const other = await bought("cus_b");
+    const scoped = await runRenewals(getDb(), day("2027-10-21"), jobDeps, {
+      policy: tested.policy.reference,
+    });
+    expect(scoped).toMatchObject({ offered: 1 });
+    expect(await renewalQuote(tested.policy.id)).not.toBeNull();
+    expect(await renewalQuote(other.policy.id)).toBeNull();
+  });
+
   it("offers 30 days out, charges on the payment day, and the new year follows the old", async () => {
     const { policy } = await bought();
     presetCard();

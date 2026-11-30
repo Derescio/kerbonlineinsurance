@@ -109,7 +109,14 @@ async function chargeOne(
   return { kind: "nothing" };
 }
 
-export async function runRenewals(db: Db, now: Date, deps: JobDeps): Promise<RenewalRunResult> {
+export async function runRenewals(
+  db: Db,
+  now: Date,
+  deps: JobDeps,
+  /** An asOf test run: only this policy (its reference) */
+  opts: { policy?: string } = {},
+): Promise<RenewalRunResult> {
+  const only = opts.policy ?? null;
   const result: RenewalRunResult = {
     offered: 0,
     renewed: 0,
@@ -126,7 +133,7 @@ export async function runRenewals(db: Db, now: Date, deps: JobDeps): Promise<Ren
   };
 
   // 1. Offer
-  for (const policyId of await policiesDueForOffer(db, today, addDays(today, 29))) {
+  for (const policyId of await policiesDueForOffer(db, today, addDays(today, 29), only)) {
     try {
       const offered = await withTx(db, (tx) => offerRenewal(tx, policyId, now));
       if (offered.status === "offered") {
@@ -138,7 +145,7 @@ export async function runRenewals(db: Db, now: Date, deps: JobDeps): Promise<Ren
     }
   }
 
-  for (const renewal of await offeredRenewals(db)) {
+  for (const renewal of await offeredRenewals(db, only)) {
     // 3. Expire: the last moment has passed with no payment
     if (renewal.validUntil <= now) {
       try {
