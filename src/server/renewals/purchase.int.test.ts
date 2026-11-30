@@ -18,7 +18,7 @@ import { withTx } from "#/server/db/tx";
 import { boughtCarPolicy, resetPolicyWorld, setUpPolicyWorld } from "#/test/bought-policy";
 import { fakeStripe } from "#/test/stripe-fake";
 
-import { chargeRenewal, consentAtFor } from "./charge";
+import { chargeRenewal, consentAtFor, refundRenewalCharge } from "./charge";
 import { offerRenewal } from "./offer";
 import { purchaseRenewal } from "./purchase-renewal";
 
@@ -50,7 +50,7 @@ const charge = (quoteId: string) => chargeRenewal(quoteId, { stripe, now: PAY_AT
 
 async function renew(quoteId: string) {
   const paid = await charge(quoteId);
-  if (paid.status !== "paid") throw new Error(`not paid: ${paid.why}`);
+  if (paid.status !== "paid") throw new Error(`not paid: ${paid.status}`);
   return withTx(getDb(), (tx) =>
     purchaseRenewal(tx, { quoteId, paid, consentAt: OFFER_AT, now: PAY_AT }),
   );
@@ -89,7 +89,7 @@ describe("annual", () => {
       currency: "gbp",
       metadata: { kerb_env: "local", renewal_quote_id: quoteId },
     });
-    expect(options.idempotencyKey).toBe(`renewal:${quoteId}`);
+    expect(options.idempotencyKey).toBe(`renewal:${quoteId}:pm_maya`);
     const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, quoteId));
     expect(params.amount).toBe(quote!.totalPence);
     expect(quote!.status).toBe("accepted");
@@ -215,12 +215,55 @@ describe("annual", () => {
   });
 });
 
+describe("never a second charge (checkpoint review)", () => {
+  it("takes nothing for a renewal already bought, and keeps the payment on a rerun of the purchase", async () => {
+    const { quoteId } = await offered();
+    presetCard();
+    const first = await charge(quoteId);
+    if (first.status !== "paid") throw new Error("not paid");
+    await withTx(getDb(), (tx) =>
+      purchaseRenewal(tx, { quoteId, paid: first, consentAt: OFFER_AT, now: PAY_AT }),
+    );
+    expect(await charge(quoteId)).toEqual({ status: "not_chargeable" });
+    expect(stripe.calls["paymentIntents.create"]).toHaveLength(1);
+    expect(
+      await withTx(getDb(), (tx) =>
+        purchaseRenewal(tx, { quoteId, paid: first, consentAt: OFFER_AT, now: PAY_AT }),
+      ),
+    ).toEqual({ status: "already" });
+  });
+
+  it("takes nothing once the renewal's last moment has passed", async () => {
+    const { quoteId } = await offered();
+    presetCard();
+    expect(await chargeRenewal(quoteId, { stripe, now: new Date("2027-11-20T00:00:00Z") })).toEqual(
+      { status: "not_chargeable" },
+    );
+    expect(stripe.calls["paymentIntents.create"]).toBeUndefined();
+  });
+
+  it("keys the charge by card, so a new card after a decline is a new charge", async () => {
+    const { quoteId } = await offered();
+    presetCard();
+    await charge(quoteId);
+    const [, options] = stripe.calls["paymentIntents.create"]![0]! as [
+      unknown,
+      { idempotencyKey: string },
+    ];
+    expect(options.idempotencyKey).toBe(`renewal:${quoteId}:pm_maya`);
+  });
+});
+
 describe("monthly", () => {
   it("starts a new subscription on the old one's card, with 12 rows and cancel_at, leaving the old alone", async () => {
     const { policy, quoteId } = await offered("monthly");
     const oldSub = `sub_${policy.quoteId}`;
     stripe.set("subscriptions.retrieve", oldSub, { default_payment_method: "pm_maya" });
     stripe.set("paymentMethods.retrieve", "pm_maya", { card: { brand: "visa", last4: "4242" } });
+    stripe.set("invoices.retrieve", "in_sub_test_1", {
+      payments: { data: [] },
+      lines: { data: [] },
+    });
 
     expect(await renew(quoteId)).toMatchObject({ status: "renewed" });
 
@@ -235,7 +278,7 @@ describe("monthly", () => {
       off_session: true,
       metadata: { kerb_env: "local", quote_id: quoteId },
     });
-    expect(options.idempotencyKey).toBe(`renewal-sub:${quoteId}`);
+    expect(options.idempotencyKey).toBe(`renewal-sub:${quoteId}:pm_maya`);
     const rows = await getDb().select().from(payments).where(eq(payments.quoteId, quoteId));
     expect(rows).toHaveLength(12);
     expect(new Set(rows.map((r) => r.stripeSubscriptionId))).toEqual(new Set(["sub_test_1"]));
@@ -250,6 +293,25 @@ describe("monthly", () => {
       renewed!.id,
     ]);
     expect((await policiesForSubscription(getDb(), oldSub)).map((p) => p.id)).toEqual([policy.id]);
+  });
+
+  it("keeps the first instalment's payment, and a refund cancels the new subscription and refunds it", async () => {
+    const { policy, quoteId } = await offered("monthly");
+    stripe.set("subscriptions.retrieve", `sub_${policy.quoteId}`, {
+      default_payment_method: "pm_maya",
+    });
+    stripe.set("paymentMethods.retrieve", "pm_maya", { card: { brand: "visa", last4: "4242" } });
+    stripe.set("invoices.retrieve", "in_sub_test_1", {
+      payments: { data: [{ payment: { payment_intent: "pi_first" } }] },
+      lines: { data: [] },
+    });
+    const paid = await charge(quoteId);
+    if (paid.status !== "paid") throw new Error("not paid");
+    expect(paid.stripe.paymentIntentId).toBe("pi_first");
+
+    await refundRenewalCharge(paid, quoteId, stripe);
+    expect(stripe.calls["subscriptions.cancel"]!.map(([id]) => id)).toEqual(["sub_test_1"]);
+    expect(stripe.calls["refunds.create"]![0]![0]).toEqual({ payment_intent: "pi_first" });
   });
 
   it("asks for payment when the first renewal instalment is declined", async () => {

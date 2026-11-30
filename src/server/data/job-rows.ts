@@ -201,3 +201,13 @@ export async function deleteExpiredRows(db: Db, now: Date): Promise<ExpiredRows>
     stripeEvents: events.length,
   };
 }
+
+/** Whether a job with this key was queued (and not yet cleared away by housekeeping) */
+export async function hasJob(db: Db | Tx, idempotencyKey: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(eq(jobs.idempotencyKey, idempotencyKey))
+    .limit(1);
+  return row !== undefined;
+}

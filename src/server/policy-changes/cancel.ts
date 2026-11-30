@@ -17,6 +17,7 @@ import {
   type StoredPolicy,
 } from "#/server/data/policy-change-rows";
 import { latestVersion, writeVersion } from "#/server/data/policy-version-rows";
+import { dropOfferedRenewal } from "#/server/data/renewal-rows";
 import { getRatingTables } from "#/server/data/reference";
 import type { Tx } from "#/server/db/tx";
 import { getAuthEnv } from "#/server/env";
@@ -115,6 +116,8 @@ interface CancellationInput {
 export async function scheduleCancellation(tx: Tx, input: CancellationInput): Promise<number> {
   const { stored, change, quote, changeId, actor, now } = input;
   await updatePolicyChange(tx, changeId, { status: "scheduled" });
+  // The policy won't be renewed while it's ending (6.3d decision 5, 6.3e decision 14)
+  await dropOfferedRenewal(tx, stored.policy.id);
   await audit(tx, {
     actor,
     action: "policy.cancellation_scheduled",
@@ -155,6 +158,7 @@ export async function cancelPolicy(
   const version = stored.policy.version + 1;
   const cancelledAt = quote.coolingOff ? now : londonMidnight(addDays(quote.endsOn, 1));
   await setPolicyCancelled(tx, stored.policy.id, cancelledAt, version);
+  await dropOfferedRenewal(tx, stored.policy.id);
   const { money } = (await latestVersion(tx, stored.policy.id)).snapshot;
   await writeVersion(tx, stored.policy.id, version, changeId, now, money, {
     reason: change.reason,

@@ -6,6 +6,7 @@ import { uploadsDb } from "#/server/data/file-rows";
 import { withTx } from "#/server/db/tx";
 import { runLapsedCancellations } from "#/server/payments/lapse";
 import { runScheduledCancellations } from "#/server/policy-changes/cancel";
+import { runRenewals } from "#/server/renewals/run";
 import { runUploadsCleanup } from "#/server/uploads/cleanup";
 import { getObjectStore } from "#/server/uploads/store";
 
@@ -19,12 +20,14 @@ import type { HandlerResult, JobDeps, JobRow, JobType } from "./types";
 // to run twice: each works from the rows as they are, and the anchor checks for today's first.
 // 5.6b adds the cancellation of policies lapsed 30 days, before the anchor (it writes audit rows).
 // 6.3d adds the customers' scheduled cancellations right after it, so a policy that lapsed out is
-// cancelled by its own path first and its scheduled row withdrawn.
+// cancelled by its own path first and its scheduled row withdrawn. 6.3e adds renewals right after
+// that, so a policy cancelled today isn't offered or charged a renewal.
 
 export const DAILY_JOBS = [
   "account.closures",
   "payments.lapsed_cancellations",
   "policies.scheduled_cancellations",
+  "policies.renewals",
   "uploads.cleanup",
   "housekeeping.expired_rows",
   "audit.anchor",
@@ -76,6 +79,15 @@ export async function scheduledCancellationsHandler(
 ): Promise<HandlerResult> {
   const result = await runScheduledCancellations(checkoutDb(), now, deps);
   if (result.failed > 0) throw new Error(`${result.failed} scheduled cancellations failed`);
+}
+
+/** Throws when any renewal couldn't be offered, charged or expired, so the job is retried (6.3e) */
+export async function renewalsHandler(
+  _job: JobRow,
+  { now, deps }: { now: Date; deps: JobDeps },
+): Promise<HandlerResult> {
+  const result = await runRenewals(checkoutDb(), now, deps);
+  if (result.failed > 0) throw new Error(`${result.failed} renewals failed`);
 }
 
 /** Throws when any file's objects couldn't be deleted, so the job is retried */

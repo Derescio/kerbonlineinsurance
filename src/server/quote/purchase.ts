@@ -160,7 +160,7 @@ export async function writePurchase(
   tx: Tx,
   input: WritePurchaseInput,
 ): Promise<{
-  bought: { id: string; reference: string; product: string }[];
+  bought: { id: string; reference: string; product: string; quoteItemId: string }[];
   endsOn: string;
   amountPence: number;
   monthly: number;
@@ -168,7 +168,7 @@ export async function writePurchase(
   const { quote, items, now } = input;
   const bundleId = items.length > 1 ? await insertBundle(tx, input.customerId, quote.id) : null;
   const endsOn = policyEndDate(input.startsOn);
-  const bought: { id: string; reference: string; product: string }[] = [];
+  const bought: { id: string; reference: string; product: string; quoteItemId: string }[] = [];
   for (const item of items) {
     const policy = await insertPolicy(tx, {
       customerId: input.customerId,
@@ -185,7 +185,7 @@ export async function writePurchase(
       voluntaryExcessPence: item.voluntaryExcessPence,
       termsAcceptedAt: input.coverAcknowledgedAt,
     });
-    bought.push({ ...policy, product: item.product });
+    bought.push({ ...policy, product: item.product, quoteItemId: item.id });
   }
 
   // The payments, from the saved total; the credit charge is the items' versions' (one rate,

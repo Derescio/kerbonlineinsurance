@@ -10,6 +10,7 @@ export type JobType =
   | "account.closures"
   | "payments.lapsed_cancellations"
   | "policies.scheduled_cancellations"
+  | "policies.renewals"
   | "payments.retry_invoice"
   | "uploads.cleanup"
   | "housekeeping.expired_rows"

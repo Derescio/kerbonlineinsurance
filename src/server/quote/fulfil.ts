@@ -146,7 +146,7 @@ async function cardOf(
  * 2025-03-31 an invoice's payments are a list of invoice payments (`invoice.payments`, only when
  * expanded), each naming its payment intent. The period is the line item's (ruling R14).
  */
-async function firstInvoice(
+export async function firstInvoice(
   stripe: StripeClient,
   invoiceId: string,
 ): Promise<{ paymentIntentId: string | null; periodStart: number | null }> {

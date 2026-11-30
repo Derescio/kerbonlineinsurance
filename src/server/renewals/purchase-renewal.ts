@@ -2,7 +2,7 @@ import { longDay } from "#/features/account/overview-model";
 import { formatPounds } from "#/features/rating/money";
 import { audit } from "#/server/audit/audit";
 import { authUrls } from "#/server/auth/origins";
-import { lockUser } from "#/server/data/account";
+import { getAccountState, lockUser } from "#/server/data/account";
 import { hasExpired, lockCustomer, lockQuote, purchaseItems } from "#/server/data/pay-quote";
 import {
   hasScheduledCancellation,
@@ -27,6 +27,8 @@ import { renewalDays } from "./renewal";
 
 export type RenewalPurchase =
   | { status: "renewed"; policyIds: string[]; jobId: number }
+  /** Bought already (a rerun, or the other of two runs): the payment is the policy's, keep it */
+  | { status: "already" }
   | { status: "refused"; message: string };
 
 const policyUrl = (reference: string) =>
@@ -45,10 +47,18 @@ export async function purchaseRenewal(
   const owner = await renewalOwner(tx, quoteId);
   if (!owner) return { status: "refused", message: "not_a_renewal" };
   // In purchase()'s order, so a renewal and an account delete queue rather than deadlock
-  await lockUser(tx, owner.userId, "write");
+  if (!(await lockUser(tx, owner.userId, "write"))) {
+    return { status: "refused", message: "not_a_renewal" };
+  }
   const customer = await lockCustomer(tx, owner.customerId);
+  if (!customer) return { status: "refused", message: "not_a_renewal" };
+  // As purchase() refuses: a closing account isn't sold another year
+  if ((await getAccountState(tx, owner.userId)).kind !== "active") {
+    return { status: "refused", message: "account_closing" };
+  }
   const quote = await lockQuote(tx, quoteId, owner.customerId);
-  if (!customer || !quote) return { status: "refused", message: "not_a_renewal" };
+  if (!quote) return { status: "refused", message: "not_a_renewal" };
+  if (quote.status === "accepted") return { status: "already" };
   if (quote.status !== "renewal_offered") return { status: "refused", message: "not_offered" };
   if (hasExpired(quote.validUntil, now)) return { status: "refused", message: "expired" };
 
@@ -85,8 +95,7 @@ export async function purchaseRenewal(
 
   const byId = new Map(old.map((p) => [p.id, p]));
   for (const policy of written.bought) {
-    const item = items.find((i) => i.product === policy.product)!;
-    const previous = byId.get(renewalOf.get(item.id)!)!;
+    const previous = byId.get(renewalOf.get(policy.quoteItemId)!)!;
     await audit(tx, {
       actor: null,
       action: "policy.renewed",

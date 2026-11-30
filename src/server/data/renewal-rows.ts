@@ -182,6 +182,10 @@ export async function deleteRenewalQuote(tx: Tx, quoteId: string): Promise<void>
 }
 
 export interface RenewalChargeFacts {
+  quoteStatus: string;
+  validUntil: Date;
+  /** Payment rows already written for the quote: it's been bought */
+  paid: boolean;
   plan: string | null;
   totalPence: number;
   stripeCustomerId: string | null;
@@ -198,6 +202,8 @@ export async function renewalChargeFacts(
 ): Promise<RenewalChargeFacts | null> {
   const [quote] = await db
     .select({
+      quoteStatus: quotes.status,
+      validUntil: quotes.validUntil,
       plan: quotes.paymentPlan,
       totalPence: quotes.totalPence,
       stripeCustomerId: customers.stripeCustomerId,
@@ -206,6 +212,11 @@ export async function renewalChargeFacts(
     .innerJoin(customers, eq(customers.id, quotes.customerId))
     .where(eq(quotes.id, quoteId));
   if (!quote) return null;
+  const [paidRow] = await db
+    .select({ id: payments.id })
+    .from(payments)
+    .where(eq(payments.quoteId, quoteId))
+    .limit(1);
   const items = await db
     .select({ ratingVersionId: quoteItems.ratingVersionId, policyId: quoteItems.renewalOfPolicyId })
     .from(quoteItems)
@@ -234,6 +245,9 @@ export async function renewalChargeFacts(
         .limit(1)
     : [];
   return {
+    quoteStatus: quote.quoteStatus,
+    validUntil: quote.validUntil,
+    paid: paidRow !== undefined,
     plan: quote.plan,
     totalPence: quote.totalPence,
     stripeCustomerId: quote.stripeCustomerId,
@@ -268,7 +282,13 @@ export async function renewalLinks(tx: Tx, quoteId: string): Promise<Map<string,
 /** The policies, locked */
 export async function lockPolicies(tx: Tx, ids: string[]) {
   if (ids.length === 0) return [];
-  return tx.select().from(policies).where(inArray(policies.id, ids)).for("update");
+  // By id, so two runs lock a bundle's two policies in one order
+  return tx
+    .select()
+    .from(policies)
+    .where(inArray(policies.id, ids))
+    .orderBy(asc(policies.id))
+    .for("update");
 }
 
 /** Whether any of the policies has a cancellation waiting for its day (6.3d) */
@@ -294,4 +314,69 @@ export async function renewalConsentRows(tx: Tx, policyId: string) {
       ),
     )
     .orderBy(desc(auditLog.id));
+}
+
+/**
+ * Live policies the renewals job should offer: active, ending today or within the next 29 days
+ * (30 days out, ends_on included), with no renewal item yet
+ */
+export async function policiesDueForOffer(
+  db: Db | Tx,
+  today: string,
+  lastEnd: string,
+): Promise<string[]> {
+  const rows = await db
+    .select({ id: policies.id })
+    .from(policies)
+    .where(
+      and(
+        eq(policies.status, "active"),
+        inArray(policies.product, ["car", "home"]),
+        sql`${policies.endsOn} >= ${today} and ${policies.endsOn} <= ${lastEnd}`,
+        sql`not exists (select 1 from quote_items renewal where renewal.renewal_of_policy_id = ${policies.id})`,
+      ),
+    )
+    .orderBy(asc(policies.endsOn), asc(policies.id));
+  return rows.map((r) => r.id);
+}
+
+export interface OfferedRenewal {
+  quoteId: string;
+  validUntil: Date;
+  /** The renewed policies' last day of cover (they share one in a bundle) */
+  endsOn: string;
+  /** Every renewed policy still wants to renew */
+  autoRenew: boolean;
+}
+
+/** Every renewal quote still waiting for its payment */
+export async function offeredRenewals(db: Db | Tx): Promise<OfferedRenewal[]> {
+  const rows = await db
+    .select({
+      quoteId: quotes.id,
+      validUntil: quotes.validUntil,
+      endsOn: policies.endsOn,
+      autoRenew: policies.autoRenew,
+    })
+    .from(quotes)
+    .innerJoin(quoteItems, eq(quoteItems.quoteId, quotes.id))
+    .innerJoin(policies, eq(policies.id, quoteItems.renewalOfPolicyId))
+    .where(eq(quotes.status, "renewal_offered"))
+    .orderBy(asc(quotes.validUntil), asc(quotes.id));
+  const byQuote = new Map<string, OfferedRenewal>();
+  for (const row of rows) {
+    const seen = byQuote.get(row.quoteId);
+    if (seen) seen.autoRenew &&= row.autoRenew;
+    else byQuote.set(row.quoteId, { ...row });
+  }
+  return [...byQuote.values()];
+}
+
+/**
+ * Drops the policy's offered renewal (6.3e, decision 14): a cancellation means there's nothing to
+ * renew. In a bundle the partner's renewal goes with it, and the next run offers that one alone.
+ */
+export async function dropOfferedRenewal(tx: Tx, policyId: string): Promise<void> {
+  const item = await renewalItemFor(tx, policyId);
+  if (item?.quoteStatus === "renewal_offered") await deleteRenewalQuote(tx, item.quoteId);
 }

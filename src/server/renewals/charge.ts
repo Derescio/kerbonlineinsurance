@@ -12,7 +12,12 @@ import type { Tx } from "#/server/db/tx";
 import { kerbEnv } from "#/server/payments/kerb-env";
 import type { StripeClient } from "#/server/payments/stripe";
 import type { PurchaseInput } from "#/server/quote/purchase";
-import { brandName, stripeInstalmentDates, twelfthPeriodEnd } from "#/server/quote/fulfil";
+import {
+  brandName,
+  firstInvoice,
+  stripeInstalmentDates,
+  twelfthPeriodEnd,
+} from "#/server/quote/fulfil";
 
 // Taking a renewal's payment (6.3e, decisions 2 and 3), outside any transaction: Stripe is called,
 // then purchaseRenewal writes the policy in one. Annual charges the customer's newest saved card
@@ -22,7 +27,9 @@ import { brandName, stripeInstalmentDates, twelfthPeriodEnd } from "#/server/quo
 
 export type ChargeResult =
   | { status: "paid"; card: { brand: string; last4: string }; stripe: PurchaseInput["stripe"] }
-  | { status: "needs_payment"; why: "no_card" | "declined" | "authentication" };
+  | { status: "needs_payment"; why: "no_card" | "declined" | "authentication" }
+  /** Already bought, no longer offered, or past its last moment: nothing is charged */
+  | { status: "not_chargeable" };
 
 const idOf = (value: string | { id: string } | null | undefined): string | null =>
   value == null ? null : typeof value === "string" ? value : value.id;
@@ -46,14 +53,17 @@ async function factsFor(db: Db, quoteId: string): Promise<RenewalFacts> {
   return { ...facts, quoteId, db };
 }
 
+/** The Stripe customer's newest saved card */
+async function newestCard(stripe: StripeClient, customer: string) {
+  const cards = await stripe.paymentMethods.list({ customer, type: "card" });
+  const card = cards.data[0];
+  return card?.card ? { id: card.id, card: card.card } : null;
+}
+
 async function chargeAnnual(facts: RenewalFacts, stripe: StripeClient): Promise<ChargeResult> {
   if (!facts.stripeCustomerId) return { status: "needs_payment", why: "no_card" };
-  const cards = await stripe.paymentMethods.list({
-    customer: facts.stripeCustomerId,
-    type: "card",
-  });
-  const card = cards.data[0];
-  if (!card?.card) return { status: "needs_payment", why: "no_card" };
+  const card = await newestCard(stripe, facts.stripeCustomerId);
+  if (!card) return { status: "needs_payment", why: "no_card" };
   let intent: Stripe.PaymentIntent;
   try {
     intent = await stripe.paymentIntents.create(
@@ -66,7 +76,8 @@ async function chargeAnnual(facts: RenewalFacts, stripe: StripeClient): Promise<
         confirm: true,
         metadata: { kerb_env: kerbEnv(), renewal_quote_id: facts.quoteId },
       },
-      { idempotencyKey: `renewal:${facts.quoteId}` },
+      // The card is in the key: a new card after a decline is a new charge, not a replay
+      { idempotencyKey: `renewal:${facts.quoteId}:${card.id}` },
     );
   } catch (error) {
     return needsPayment(error);
@@ -80,14 +91,17 @@ async function chargeAnnual(facts: RenewalFacts, stripe: StripeClient): Promise<
 }
 
 async function chargeMonthly(facts: RenewalFacts, stripe: StripeClient): Promise<ChargeResult> {
-  if (!facts.stripeCustomerId || !facts.oldSubscriptionId) {
-    return { status: "needs_payment", why: "no_card" };
-  }
-  const old = await stripe.subscriptions.retrieve(facts.oldSubscriptionId);
-  const cardId = idOf(old.default_payment_method as string | { id: string } | null);
-  if (!cardId) return { status: "needs_payment", why: "no_card" };
-  const method = await stripe.paymentMethods.retrieve(cardId);
-  if (!method.card) return { status: "needs_payment", why: "no_card" };
+  if (!facts.stripeCustomerId) return { status: "needs_payment", why: "no_card" };
+  // The old subscription's card, or else the customer's newest saved one
+  const old = facts.oldSubscriptionId
+    ? await stripe.subscriptions.retrieve(facts.oldSubscriptionId)
+    : null;
+  const subscriptionCard = idOf(old?.default_payment_method as string | { id: string } | null);
+  const method = subscriptionCard
+    ? await stripe.paymentMethods.retrieve(subscriptionCard)
+    : await newestCard(stripe, facts.stripeCustomerId);
+  const cardId = subscriptionCard ?? method?.id ?? null;
+  if (!cardId || !method?.card) return { status: "needs_payment", why: "no_card" };
 
   const instalment = await monthlyPaymentFor(facts.db, facts.ratingVersionIds, facts.totalPence);
   // A price of its own on a new active product, as 6.3c's fix does
@@ -111,7 +125,7 @@ async function chargeMonthly(facts: RenewalFacts, stripe: StripeClient): Promise
         off_session: true,
         metadata: { kerb_env: kerbEnv(), quote_id: facts.quoteId },
       },
-      { idempotencyKey: `renewal-sub:${facts.quoteId}` },
+      { idempotencyKey: `renewal-sub:${facts.quoteId}:${cardId}` },
     );
   } catch (error) {
     return needsPayment(error);
@@ -124,12 +138,16 @@ async function chargeMonthly(facts: RenewalFacts, stripe: StripeClient): Promise
     subscription.items.data[0]?.current_period_start || Math.floor(Date.now() / 1000);
   // Ends after its 12th period, as a bought plan does (5.6b)
   await stripe.subscriptions.update(subscription.id, { cancel_at: twelfthPeriodEnd(periodStart) });
+  const invoiceId = idOf(subscription.latest_invoice as string | { id: string } | null);
+  // The first instalment's payment, so a refusal can refund it
+  const first = invoiceId ? await firstInvoice(stripe, invoiceId) : null;
   return {
     status: "paid",
     card: { brand: brandName(method.card.brand), last4: method.card.last4 },
     stripe: {
       subscriptionId: subscription.id,
-      invoiceId: idOf(subscription.latest_invoice as string | { id: string } | null) ?? undefined,
+      invoiceId: invoiceId ?? undefined,
+      paymentIntentId: first?.paymentIntentId ?? undefined,
       instalmentDates: stripeInstalmentDates(periodStart),
     },
   };
@@ -141,9 +159,38 @@ export async function chargeRenewal(
   deps: { stripe: StripeClient; now: Date; db?: Db },
 ): Promise<ChargeResult> {
   const facts = await factsFor(deps.db ?? checkoutDb(), quoteId);
+  // Never a second charge: once bought (payment rows), no longer offered, or out of date, nothing
+  // is taken, whatever Stripe's idempotency keys would still replay
+  if (facts.quoteStatus !== "renewal_offered" || facts.paid || facts.validUntil <= deps.now) {
+    return { status: "not_chargeable" };
+  }
   return facts.plan === "monthly"
     ? chargeMonthly(facts, deps.stripe)
     : chargeAnnual(facts, deps.stripe);
+}
+
+/**
+ * Gives back a renewal payment that couldn't be turned into a policy: the new subscription
+ * cancelled (so it never bills again) and the payment refunded. Keyed, so a retry is the same
+ * refund.
+ */
+export async function refundRenewalCharge(
+  paid: Extract<ChargeResult, { status: "paid" }>,
+  quoteId: string,
+  stripe: StripeClient,
+): Promise<void> {
+  if (paid.stripe.subscriptionId) {
+    await stripe.subscriptions.cancel(paid.stripe.subscriptionId, {
+      prorate: false,
+      invoice_now: false,
+    });
+  }
+  if (paid.stripe.paymentIntentId) {
+    await stripe.refunds.create(
+      { payment_intent: paid.stripe.paymentIntentId },
+      { idempotencyKey: `renewal-refund:${quoteId}:${paid.stripe.paymentIntentId}` },
+    );
+  }
 }
 
 /**
