@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { runClosures } from "#/server/account/run-closures";
 import { accountDb } from "#/server/data/account";
 import { deleteExpiredRows, type Db } from "#/server/data/job-rows";
@@ -43,7 +45,11 @@ export async function queueDailyJobs(db: Db, now: Date, asOf?: string): Promise<
         type,
         // An asOf test day travels with the job, so a retry still runs on it (6.3e)
         payload: asOf ? { asOf } : {},
-        idempotencyKey: `${type}:${dayKey(now)}`,
+        // An asOf test run is never deduplicated, so a test day can be run again (6.3e); the jobs
+        // are safe to run twice. A real day's run is once per day by its key.
+        idempotencyKey: asOf
+          ? `${type}:${dayKey(now)}:as-of:${randomUUID()}`
+          : `${type}:${dayKey(now)}`,
         runAfter: now,
       });
       if (id !== null) queued++;

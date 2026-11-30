@@ -127,7 +127,7 @@ A car or home policy renews itself. 30 days before it ends, Kerb prices next yea
     - **The day travels in the job's payload** (`{ asOf }`) *(from the builder check)*. A retry by `/api/cron/jobs`, which runs on the real clock, then still prices and charges for the test day. A daily handler takes its `now` from the payload when it's there.
     - It's still behind the cron secret.
     - Stripe runs in real time, so a charge happens when the job runs.
-    - Each test day runs once, as a real day would.
+    - An `asOf` run isn't deduplicated by its day, so a test day can be run again (the jobs are safe to run twice). *(changed while building: a per-day key made a second run of the same test day do nothing)*
 
 13. **New daily job, `policies.renewals`,** placed after `policies.scheduled_cancellations` and before `uploads.cleanup`. Each run:
     - prices renewals for live policies whose `ends_on` is 30 days ahead or closer and which have no renewal quote yet (so a missed day is caught up)

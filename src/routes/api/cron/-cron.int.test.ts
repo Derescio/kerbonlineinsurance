@@ -116,8 +116,24 @@ describe("/api/cron/daily", () => {
       done: DAILY_JOBS.length,
     });
     const rows = await getDb().select().from(jobs).orderBy(jobs.id);
-    expect(rows.map((j) => j.idempotencyKey)).toEqual(DAILY_JOBS.map((t) => `${t}:2027-02-11`));
+    expect(rows.map((j) => j.type)).toEqual([...DAILY_JOBS]);
+    expect(rows.every((j) => j.idempotencyKey.startsWith(`${j.type}:2027-02-11:as-of:`))).toBe(
+      true,
+    );
     expect(rows.every((j) => j.runAfter.toISOString() === "2027-02-11T03:00:00.000Z")).toBe(true);
+  });
+
+  it("runs the same ?asOf day again on a second call, so a test can be repeated (6.3e)", async () => {
+    vi.stubEnv("VERCEL_TARGET_ENV", "preview");
+    for (let i = 0; i < 2; i++) {
+      const response = await call(
+        handlersOf(DailyRoute),
+        "daily",
+        `Bearer ${SECRET}`,
+        "?asOf=2027-02-11",
+      );
+      expect(await response.json()).toMatchObject({ queued: DAILY_JOBS.length });
+    }
   });
 
   it("ignores ?asOf in production (6.3e)", async () => {

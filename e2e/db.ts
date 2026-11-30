@@ -10,7 +10,7 @@ export const databaseUrl = process.env.E2E_DATABASE_URL ?? "";
 // Only ever touches an address a spec just made, so a mis-set E2E_DATABASE_URL can't confirm
 // anyone else
 const OWN_EMAIL =
-  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel)-\d+@resend\.dev$/;
+  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew)-\d+@resend\.dev$/;
 
 export async function confirmEmailInDatabase(email: string): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
@@ -52,6 +52,27 @@ export async function backdatePolicy(email: string, reference: string): Promise<
       [reference, email],
     );
     expect(result.rowCount, "the policy must be the new account's").toBe(1);
+  } finally {
+    await client.end();
+  }
+}
+
+/** A spec's own policy's last day of cover (6.3e: the renewal's test days count from it) */
+export async function policyEndsOn(email: string, reference: string): Promise<string> {
+  if (!OWN_EMAIL.test(email)) {
+    throw new Error(`Refusing to read ${reference}: not a policy a spec created`);
+  }
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query<{ ends_on: string }>(
+      `select to_char(p.ends_on, 'YYYY-MM-DD') as ends_on from policies p
+         join customers c on c.id = p.customer_id join users u on u.id = c.user_id
+       where p.reference = $1 and u.email = $2`,
+      [reference, email],
+    );
+    expect(result.rowCount, "the policy must be the new account's").toBe(1);
+    return result.rows[0]!.ends_on;
   } finally {
     await client.end();
   }
