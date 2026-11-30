@@ -130,7 +130,11 @@ describe("annual: a dearer change", () => {
       ui_mode: "embedded_page",
       allowed_payment_method_types: ["card"],
       metadata: { kerb_env: "local", policy_change_id: priced.changeId },
-      payment_intent_data: { metadata: { kerb_env: "local", policy_change_id: priced.changeId } },
+      payment_intent_data: {
+        metadata: { kerb_env: "local", policy_change_id: priced.changeId },
+        // Kept for the renewal (6.3e, decision 2)
+        setup_future_usage: "off_session",
+      },
       line_items: [
         {
           quantity: 1,

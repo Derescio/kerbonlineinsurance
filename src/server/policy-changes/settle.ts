@@ -108,7 +108,8 @@ export async function startTopUp(
         },
       ],
       metadata: tags,
-      payment_intent_data: { metadata: tags },
+      // The card is kept for the renewal, as at purchase (6.3e, decision 2)
+      payment_intent_data: { metadata: tags, setup_future_usage: "off_session" },
       return_url: `${authUrls(getAuthEnv()).baseURL}/account/policies/${reference}?change=${changeId}`,
     } as Stripe.Checkout.SessionCreateParams,
     { idempotencyKey: `policy-change-topup:${changeId}:${expiresAt}` },
