@@ -165,7 +165,7 @@ A customer with a car or home policy can start a claim. The new Claims tab opens
   - "Not sure" reads back as 12:00 after a reload (decision 7 stores 12:00).
   - Today with no time is stored at 12:00, which can be later than now.
   - A draft deleted in another tab gives "Something went wrong" on save, not a clearer message.
-- **The E2E run caught a contrast failure:** the warning badge (amber on cream) is 4.33:1, under AA. "Draft" now uses the neutral badge. The same warning badge shows "Lapsed" on the Overview, so the design system's warning badge needs a darker text colour (not changed here).
+- **The E2E run caught a contrast failure:** the warning badge (amber on cream) is 4.33:1, under AA. "Draft" now uses the neutral badge. The same warning badge shows "Lapsed" on the Overview; darkening its text colour is in 6.5's row (Damion, 30 Nov 2026).
 - **The E2E clicks the incident radios by role:** the clear radio sits over each pill, so clicking the text is intercepted.
 
 ## Sources
