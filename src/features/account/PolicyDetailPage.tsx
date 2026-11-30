@@ -91,10 +91,12 @@ export function PolicyDetailPage({
   const [payment, setPayment] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
   const [payRefusal, setPayRefusal] = useState<string | null>(null);
-  function renewalSaved(title: string) {
+  // The page's figures are reloaded before the dialog closes, so reopening it shows what was saved
+  async function renewalSaved(title: string) {
+    // sync: resolves once the loader has the new figures, not just once it's been asked again
+    await router.invalidate({ sync: true });
     setReviewing(false);
     toast({ tone: "success", title });
-    void router.invalidate();
   }
   async function payToRenew() {
     setPaying(true);

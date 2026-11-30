@@ -42,8 +42,8 @@ export function ReviewRenewalDialog({
   policy: PolicyDetail;
   renewal: Reviewable;
   onClose: () => void;
-  /** With the toast to show */
-  onSaved: (toast: string) => void;
+  /** With the toast to show; resolves once the page has the saved figures */
+  onSaved: (toast: string) => void | Promise<void>;
 }) {
   const [autoRenew, setAutoRenew] = useState(renewal.autoRenew);
   const offered = renewal.stage === "offered" ? renewal : null;
@@ -86,7 +86,7 @@ export function ReviewRenewalDialog({
         setRefusal(answer.error.message);
         return;
       }
-      onSaved(autoRenew ? SAVED_TOAST : optedOutToast(longDay(renewal.endsOn)));
+      await onSaved(autoRenew ? SAVED_TOAST : optedOutToast(longDay(renewal.endsOn)));
     } finally {
       setSaving(false);
     }
