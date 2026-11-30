@@ -61,8 +61,16 @@ export const detailsDraftSchema = z.object(shape);
 export const detailsSubmitSchema = z.object({
   ...shape,
   day: z.iso.date({ message: "Enter the date it happened" }),
-  location: z.string().trim().min(1, { message: "Tell us where it happened" }).max(200),
-  description: z.string().trim().min(1, { message: "Tell us what happened" }).max(2000),
+  location: z
+    .string({ error: "Tell us where it happened" })
+    .trim()
+    .min(1, { message: "Tell us where it happened" })
+    .max(200),
+  description: z
+    .string({ error: "Tell us what happened" })
+    .trim()
+    .min(1, { message: "Tell us what happened" })
+    .max(2000),
 });
 
 export type ClaimDetailsInput = z.infer<typeof detailsDraftSchema>;

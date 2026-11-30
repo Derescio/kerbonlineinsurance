@@ -11,3 +11,8 @@ export function goAfterIncident(next: StepNext, reference: string) {
       : "/account/claims?saved=draft",
   );
 }
+
+/** After step 2: until 6.5 adds Documents, both go back to the Claims centre with their notice */
+export function goAfterDetails(next: StepNext, _reference: string) {
+  window.location.assign(`/account/claims?saved=${next === "details" ? "details" : "draft"}`);
+}

@@ -9,6 +9,7 @@ import { Radio } from "./Radio";
 import { RadioGroup } from "./RadioGroup";
 import { Select } from "./Select";
 import { Switch } from "./Switch";
+import { Textarea } from "./Textarea";
 
 function hexToRgb(hex: string) {
   const n = Number.parseInt(hex.replace("#", ""), 16);
@@ -81,6 +82,19 @@ describe("Input", () => {
     await render(<Input label="Email" id="email" ref={ref} />);
     expect(ref.current?.id).toBe("email");
     expect(ref.current?.tagName).toBe("INPUT");
+  });
+});
+
+describe("Textarea", () => {
+  it("ties the label to the box, shows the hint, then a linked error in its place", async () => {
+    const { rerender } = await render(
+      <Textarea label="Describe what happened" hint="0 / 2,000 characters" rows={5} />,
+    );
+    const box = page.getByRole("textbox", { name: "Describe what happened" });
+    await expect.element(box).toHaveAccessibleDescription("0 / 2,000 characters");
+    await rerender(<Textarea label="Describe what happened" error="Tell us what happened" />);
+    await expect.element(box).toHaveAttribute("aria-invalid", "true");
+    await expect.element(box).toHaveAccessibleDescription("Tell us what happened");
   });
 });
 

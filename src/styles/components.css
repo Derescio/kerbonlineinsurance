@@ -237,6 +237,23 @@
   border-color: var(--danger);
   box-shadow: 0 0 0 3px var(--danger-halo);
 }
+/* Textarea (6.4): the same box, as tall as its rows */
+.kb-control--multiline {
+  height: auto;
+  align-items: stretch;
+  padding: 12px 14px;
+}
+.kb-control textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 400 16px/24px var(--font-body);
+  color: var(--fg-1);
+  resize: vertical;
+}
 .kb-control--disabled {
   background: var(--bg-sunken);
   border-color: var(--border-1);
