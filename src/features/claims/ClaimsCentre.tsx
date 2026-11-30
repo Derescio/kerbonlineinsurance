@@ -128,7 +128,7 @@ export function ClaimsCentre({ centre, saved }: { centre: Centre; saved: SavedNo
                 <li key={d.reference} className="claims__draft">
                   <div className="claims__row-head">
                     <p className="claims__row-title">{incidentLabel(d.product, d.incidentType)}</p>
-                    <Badge tone="warning">Draft</Badge>
+                    <Badge>Draft</Badge>
                   </div>
                   <p className="claims__muted">
                     {policy ? `${policy.title} · ` : ""}Started {dayOf(d.createdAt)}

@@ -39,7 +39,7 @@ test("car: start from the policy page, save and exit, resume and fill step 2", a
   await expect(page.getByRole("heading", { name: "What do you need to claim for?" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await axeAtEachWidth(page);
-  await page.getByText("Collision or vehicle damage", { exact: true }).first().click();
+  await page.getByRole("radio", { name: "Collision or vehicle damage" }).click();
   await page.getByRole("button", { name: "Save and exit" }).click();
 
   await expect(page.getByText("Claim saved as a draft.")).toBeVisible();
@@ -89,7 +89,7 @@ test("home: start from the Claims tab", async ({ page }) => {
   await page.getByRole("link", { name: "Start a new claim" }).click();
   await expect(page.getByRole("heading", { name: "What do you need to claim for?" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await page.getByText("Escape of water", { exact: true }).first().click();
+  await page.getByRole("radio", { name: "Escape of water" }).click();
   await page.getByRole("button", { name: "Continue to incident details" }).click();
 
   await expect(page.getByRole("heading", { name: "Tell us what happened" })).toBeVisible();
@@ -111,7 +111,7 @@ test("delete a draft", async ({ page }) => {
 
   await page.goto(`/account/claims/new?policy=${reference}`);
   await page.waitForLoadState("networkidle");
-  await page.getByText("Glass damage", { exact: true }).first().click();
+  await page.getByRole("radio", { name: "Glass damage" }).click();
   await page.getByRole("button", { name: "Save and exit" }).click();
   await expect(page.getByText("Claim saved as a draft.")).toBeVisible();
   await page.waitForLoadState("networkidle");

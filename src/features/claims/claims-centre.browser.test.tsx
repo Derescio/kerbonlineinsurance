@@ -35,6 +35,10 @@ describe("ClaimsCentre", () => {
     await show();
     const drafts = page.getByRole("region", { name: "Your claims in progress" });
     await expect.element(drafts.getByText(/Started 28 Nov 2026/)).toBeVisible();
+    // Neutral, not warning: the warning badge's amber on cream is 4.33:1, under AA (E2E axe)
+    await expect
+      .element(drafts.getByText("Draft", { exact: true }))
+      .not.toHaveClass(/kb-badge--warning/);
     await expect
       .element(drafts.getByRole("link", { name: "Continue your claim" }))
       .toHaveAttribute("href", "/account/claims/KRB-C-04821/what-happened");
