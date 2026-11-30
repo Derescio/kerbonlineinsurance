@@ -62,6 +62,8 @@ export type PolicyListItem = PolicySummary & {
   boughtOn: string;
   /** Renewed, the new year not started yet: its first day ("Renewed: starts …", 6.3e) */
   renewedStartsOn: string | null;
+  /** The policy this one renews (6.3e): the Overview counts the two years as one until it starts */
+  renewalOfPolicyId: string | null;
 };
 
 /** The insured car, as policy detail and the documents show it (6.2) */
@@ -319,13 +321,14 @@ export const listMyPolicies = defineRead(
         : [],
     );
     return listed.map(
-      ({ quoteId, quoteItemId, bundleId, createdAt, renewalOfPolicyId: _of, ...policy }) => {
+      ({ quoteId, quoteItemId, bundleId, createdAt, renewalOfPolicyId, ...policy }) => {
         const saving = savings.get(quoteId);
         const next = renewedStart.get(policy.id);
         return {
           ...policy,
           boughtOn: todayIso(createdAt),
           renewedStartsOn: next && next > today ? next : null,
+          renewalOfPolicyId,
           monthly: monthlyQuotes.has(quoteId),
           bundle: bundleId
             ? {

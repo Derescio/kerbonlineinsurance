@@ -59,7 +59,12 @@ export function bundleSaving(
  * while the policy that earned it is still active.
  */
 export function overviewStats(policies: PolicyListItem[], today: string): OverviewStats {
-  const held = policies.filter((p) => isHeld(p, today));
+  // Next year's policy, bought but not started, is the same car or home as the one still held: it
+  // isn't counted twice (6.3e)
+  const heldIds = new Set(policies.filter((p) => isHeld(p, today)).map((p) => p.id));
+  const upcoming = (p: PolicyListItem) =>
+    p.renewalOfPolicyId != null && heldIds.has(p.renewalOfPolicyId) && p.startsOn > today;
+  const held = policies.filter((p) => isHeld(p, today) && !upcoming(p));
   const bundles = new Map<string, PolicyListItem[]>();
   for (const p of policies) {
     if (p.bundle) bundles.set(p.bundle.id, [...(bundles.get(p.bundle.id) ?? []), p]);
@@ -71,7 +76,7 @@ export function overviewStats(policies: PolicyListItem[], today: string): Overvi
       (total, members) => total + bundleSaving(members, today).pence,
       0,
     ),
-    earnedSavingPence: earnedSavings(policies, today).reduce(
+    earnedSavingPence: earnedSavings(held, today).reduce(
       (total, p) => total + p.earnedBy.savingPence,
       0,
     ),
@@ -158,7 +163,10 @@ export function rowStatus(
     ? `Renewed: starts ${longDay(p.renewedStartsOn)}`
     : `Renews ${longDay(dayAfter(p.endsOn))}`;
   if (p.startsOn > today) {
-    return { tone: "success", label: `Starts ${shortDay(p.startsOn)}`, date: renews };
+    // The year too when it isn't this one: a renewed home lists both years' starts (6.3e)
+    const day =
+      p.startsOn.slice(0, 4) === today.slice(0, 4) ? shortDay(p.startsOn) : longDay(p.startsOn);
+    return { tone: "success", label: `Starts ${day}`, date: renews };
   }
   return { tone: "success", label: "Active", date: renews };
 }

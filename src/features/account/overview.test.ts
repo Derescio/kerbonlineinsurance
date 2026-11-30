@@ -39,6 +39,31 @@ describe("isHeld and isCovered", () => {
 });
 
 describe("overviewStats", () => {
+  it("counts a renewed home once until next year starts (6.3e, Damion's manual check)", () => {
+    const stats = overviewStats(
+      [
+        policy({ id: "home", product: "home", annualPremiumPence: 48_412 }),
+        policy({
+          id: "next",
+          product: "home",
+          startsOn: "2027-03-14",
+          endsOn: "2028-03-13",
+          renewalOfPolicyId: "home",
+          annualPremiumPence: 50_156,
+          earnedBy: { policyId: "car", savingPence: 4_000 },
+        }),
+        policy({ id: "car" }),
+      ],
+      today,
+    );
+    expect(stats).toEqual({
+      held: 2,
+      yearPence: 48_412 + 53_640,
+      bundleSavingPence: 0,
+      earnedSavingPence: 0,
+    });
+  });
+
   it("counts held policies and sums their yearly premiums, with a whole bundle's saving", () => {
     const bundle = { id: "b1", savingPence: 9_600, ownSavingPence: 4_800 };
     const stats = overviewStats(
@@ -135,6 +160,19 @@ describe("carAndHome (6.1b)", () => {
 });
 
 describe("rowStatus", () => {
+  it("names the year of a start that isn't this year's (6.3e: both years of a renewed home)", () => {
+    expect(
+      rowStatus(policy({ startsOn: "2027-03-14", endsOn: "2028-03-13" }), today),
+    ).toMatchObject({
+      label: "Starts 14 Mar 2027",
+    });
+    expect(
+      rowStatus(policy({ startsOn: "2026-12-01", endsOn: "2027-11-30" }), today),
+    ).toMatchObject({
+      label: "Starts 1 Dec",
+    });
+  });
+
   it("says when next year starts once renewed (6.3e)", () => {
     expect(rowStatus(policy({ renewedStartsOn: "2027-03-14" }), today)).toMatchObject({
       tone: "success",
