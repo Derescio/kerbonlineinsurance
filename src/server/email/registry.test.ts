@@ -207,6 +207,22 @@ describe("renderEmail", () => {
     }
   });
 
+  it("names only the schedule for a home, which has no certificate (6.3e, Damion's manual check)", () => {
+    const base = {
+      name: "John Smith",
+      thing: "12 main street",
+      policyReference: "KRB-677220",
+      startsOn: "1 Dec 2027",
+      amount: "£561.75 paid annually",
+      url: "https://x/account/policies/KRB-677220",
+    };
+    const home = renderEmail("renewal_confirmed", { ...base, hasCertificate: "no" });
+    expect(home.text).toContain("Your new schedule is on your policy page.");
+    expect(home.text).not.toContain("certificate");
+    const car = renderEmail("renewal_confirmed", { ...base, hasCertificate: "yes" });
+    expect(car.text).toContain("Your new certificate and schedule are on your policy page.");
+  });
+
   it("asks for the renewal payment, with the day cover ends (6.3e)", () => {
     const email = renderEmail("renewal_payment_needed", {
       name: "Maya Patel",

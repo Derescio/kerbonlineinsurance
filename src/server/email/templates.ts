@@ -463,6 +463,8 @@ export function renewalConfirmedEmail(p: {
   startsOn: string;
   amount: string;
   url: string;
+  /** "no" for a home alone: it has a schedule and no certificate */
+  hasCertificate?: string;
 }): EmailContent {
   return policyEmail(
     p.name,
@@ -472,7 +474,9 @@ export function renewalConfirmedEmail(p: {
       `${p.amount}.`,
     ],
     p.url,
-    "Your new certificate and schedule are on your policy page.",
+    p.hasCertificate === "no"
+      ? "Your new schedule is on your policy page."
+      : "Your new certificate and schedule are on your policy page.",
   );
 }
 

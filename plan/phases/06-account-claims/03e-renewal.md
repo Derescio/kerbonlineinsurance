@@ -1,6 +1,6 @@
 # 6.3e Renewal
 
-**Status:** done (spec approved by Damion, 29 Nov 2026; E2E passed locally on `dev`, 30 Nov 2026; Damion's manual check to come)
+**Status:** done (spec approved by Damion, 29 Nov 2026; E2E passed locally on `dev`, 30 Nov 2026; Damion's manual check passed, 30 Nov 2026)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -209,6 +209,7 @@ A car or home policy renews itself. 30 days before it ends, Kerb prices next yea
 - **Fixed from Damion's manual check (30 Nov 2026, KRB-498281, localhost with `stripe listen`):**
   - **The multi-policy saving.** A renewal dropped it when the earning car ended a few days before the home renewed, though the car auto-renews. It's now kept while the other product's policy is live on the start day or set to auto-renew. That took KRB-498281's renewal from £605.92 to £561.75.
   - **"A year".** The card showed the premium without IPT, beside Review renewal's IPT-inclusive "This year". It now shows what's paid, with "Including IPT".
+  - **The renewal email** promised "your new certificate and schedule" for a home. It now names only the schedule.
   - **The Overview** counted a renewed home twice (policies and "A year") until next year started. Next year's policy is now left out of the stats until then, and a start date in another year shows its year ("Starts 1 Dec 2027").
 - **Left for later:**
   - Two paid Pay-to-renew sessions keep the second payment.

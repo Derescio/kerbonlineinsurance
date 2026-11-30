@@ -131,6 +131,8 @@ export async function purchaseRenewal(
         startsOn: longDay(startsOn),
         amount,
         url: policyUrl(written.bought[0]!.reference),
+        // Only a car has a certificate
+        hasCertificate: car ? "yes" : "no",
       },
     },
     now,

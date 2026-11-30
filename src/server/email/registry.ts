@@ -114,6 +114,7 @@ export const EMAIL_TEMPLATES = {
       startsOn: z.string(),
       amount: z.string(),
       url: z.string(),
+      hasCertificate: z.enum(["yes", "no"]).optional(),
     }),
     renewalConfirmedEmail,
   ),
