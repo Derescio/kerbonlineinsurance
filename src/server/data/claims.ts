@@ -41,6 +41,9 @@ export type CustomerClaimDetail = ClaimSummary & {
   otherVehicleInvolved: boolean;
   rearEnded: boolean;
   injuries: boolean;
+  someoneElseResponsible: boolean;
+  homeUninhabitable: boolean;
+  emergencyRepairsDone: boolean;
   policeAttended: boolean;
   policeReference: string | null;
   claimedAmountPence: number | null;

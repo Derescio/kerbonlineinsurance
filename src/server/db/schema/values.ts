@@ -161,7 +161,18 @@ export const claimStatuses = [
   "declined",
   "settled",
 ] as const;
-export const incidentTypes = ["collision", "theft", "glass", "other"] as const;
+// Car's four, then home's own (6.4, decision 2): home reuses `theft` ("Burglary or theft") and `other`
+export const incidentTypes = [
+  "collision",
+  "theft",
+  "glass",
+  "other",
+  "escape_of_water",
+  "fire",
+  "storm",
+  "accidental_damage",
+] as const;
+export type IncidentType = (typeof incidentTypes)[number];
 export const claimEventTypes = [
   "submitted",
   "status_changed",

@@ -257,6 +257,30 @@ describe("Postgres integrity rules", () => {
       await expectRefused(makeClaim({ status: "lost" }), CHECK, "claims_status_check");
     });
 
+    it("the incident type check accepts the home types (6.4)", async () => {
+      for (const incidentType of ["escape_of_water", "fire", "storm", "accidental_damage"]) {
+        const claim = await makeClaim({ status: "draft", incidentType });
+        expect(claim.incidentType).toBe(incidentType);
+      }
+      await expectRefused(
+        makeClaim({ incidentType: "flood" }),
+        CHECK,
+        "claims_incident_type_check",
+      );
+    });
+
+    it("a second draft on one policy is refused, and a second submitted claim is not (6.4)", async () => {
+      const first = await makeClaim({ status: "draft" });
+      const same = { policyId: first.policyId, customerId: first.customerId };
+      await makeClaim({ ...same, status: "received" });
+      await makeClaim({ ...same, status: "received" });
+      await expectRefused(
+        makeClaim({ ...same, status: "draft" }),
+        UNIQUE,
+        "claims_one_draft_per_policy",
+      );
+    });
+
     it("refuses a reason code outside 5.4's list", async () => {
       const { items } = await makeQuote();
       const itemId = items[0]!.item.id;
