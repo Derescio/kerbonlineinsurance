@@ -24,6 +24,7 @@ export function policyDetail(over: Partial<PolicyDetail> = {}): PolicyDetail {
     startsOn: "2026-03-14",
     endsOn: "2027-03-13",
     annualPremiumPence: 49_100,
+    annualTotalPence: 54_992,
     compulsoryExcessPence: 10_000,
     voluntaryExcessPence: 15_000,
     autoRenew: true,
@@ -108,5 +109,6 @@ export const homeDetail = (over: Partial<PolicyDetail> = {}) =>
     saving: null,
     plan: { kind: "annual" },
     annualPremiumPence: 54_780,
+    annualTotalPence: 61_354,
     ...over,
   });

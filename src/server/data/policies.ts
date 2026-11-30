@@ -112,6 +112,11 @@ export interface PolicyHome {
  */
 export type PolicyDetail = PolicySummary & {
   annualPremiumPence: number;
+  /**
+   * The policy's year as paid, with IPT: its premium at its quote's IPT rate. The page's "A year"
+   * and Review renewal's "This year" (6.3e, Damion's manual check: they showed two figures)
+   */
+  annualTotalPence: number;
   compulsoryExcessPence: number;
   voluntaryExcessPence: number;
   autoRenew: boolean;
@@ -484,7 +489,15 @@ export const getMyPolicy = defineRead(
             postcode: true,
           },
         },
-        quote: { columns: { reference: true, paymentPlan: true } },
+        quote: {
+          columns: {
+            reference: true,
+            paymentPlan: true,
+            subtotalPence: true,
+            bundleDiscountPence: true,
+            iptPence: true,
+          },
+        },
         quoteItem: {
           columns: {},
           with: {
@@ -555,8 +568,12 @@ export const getMyPolicy = defineRead(
     const changes = await changesOf(db, row, quote.paymentPlan, today);
     const state = await renewalState(db, row.id);
     const plan = await planOf(db, row, money.instalmentPence);
+    // The quote's IPT rate: its IPT over what it was charged on (premiums less any saving)
+    const taxed = (quote.subtotalPence ?? 0) - (quote.bundleDiscountPence ?? 0);
+    const iptRate = taxed > 0 ? (quote.iptPence ?? 0) / taxed : 0;
     return {
       ...policy,
+      annualTotalPence: Math.round(policy.annualPremiumPence * (1 + iptRate)),
       boughtOn: todayIso(createdAt),
       // The last day of cover: cancelled_at is the midnight after it, or (cooling-off, a lapse)
       // the moment the cover stopped (6.3d, decision 13)

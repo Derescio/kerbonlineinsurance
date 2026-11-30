@@ -70,6 +70,14 @@ afterAll(async () => {
 });
 
 describe("the page's renewal", () => {
+  it("gives the policy's year with IPT, as paid, beside its premium (Damion's manual check)", async () => {
+    const { actor, policy } = await boughtCarPolicy();
+    const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, policy.quoteId));
+    const detail = await getMyPolicy(actor, { reference: policy.reference });
+    expect(detail.annualTotalPence).toBe(quote!.totalPence);
+    expect(detail.annualTotalPence).toBeGreaterThan(detail.annualPremiumPence);
+  });
+
   it("is early until it's priced, then shows both boxes, the reason and the mileage", async () => {
     const { actor, policy } = await boughtCarPolicy();
     expect((await getMyPolicy(actor, { reference: policy.reference })).renewal).toEqual({

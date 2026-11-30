@@ -280,7 +280,7 @@ export function PolicyDetailPage({
             sub={policy.plan.shared ? "Car and home together" : null}
           />
         ) : (
-          <Stat label="A year" value={formatPounds(policy.annualPremiumPence)} />
+          <Stat label="A year" value={formatPounds(policy.annualTotalPence)} sub="Including IPT" />
         )}
         {cancellation ? (
           <Stat label="Ends" value={longDay(cancellation.endsOn)} tone="warning">
