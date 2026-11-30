@@ -5,15 +5,7 @@ import { todayIso } from "#/features/quote/schemas/dates";
 import { coolingOffLastDay, monthlyEndDays } from "#/server/policy-changes/cancellation";
 import { renewalDays } from "#/server/renewals/renewal";
 import { AuthzError } from "#/server/auth/errors";
-import {
-  payments,
-  policies,
-  policyChanges,
-  policyVersions,
-  properties,
-  quotes,
-  vehicles,
-} from "#/server/db/schema";
+import { payments, policies, policyChanges, policyVersions, quotes } from "#/server/db/schema";
 
 import type { ClaimSummary } from "./claims";
 import type { Db } from "#/server/db/client";
@@ -21,7 +13,7 @@ import type { Db } from "#/server/db/client";
 import { defineRead } from "./define";
 import { latestVersion } from "./policy-version-rows";
 import { renewalState, type RenewalState } from "./renewal-rows";
-import { claimSummaryColumns } from "./summaries";
+import { claimSummaryColumns, labelsFor } from "./summaries";
 
 // The signed-in customer's own policies (4.5). Every query filters by actor.customerId, so someone
 // else's policy is indistinguishable from a missing one.
@@ -357,34 +349,6 @@ export const listMyPolicies = defineRead(
     );
   },
 );
-
-/** Each quote item's car or home, read from its detail row. The ids come from the actor's policies */
-async function labelsFor(db: Db, quoteItemIds: string[]): Promise<Map<string, PolicyLabel>> {
-  const labels = new Map<string, PolicyLabel>();
-  if (quoteItemIds.length === 0) return labels;
-  const [cars, homes] = await Promise.all([
-    db
-      .select({
-        quoteItemId: vehicles.quoteItemId,
-        plate: vehicles.registration,
-        make: vehicles.make,
-        model: vehicles.model,
-      })
-      .from(vehicles)
-      .where(inArray(vehicles.quoteItemId, quoteItemIds)),
-    db
-      .select({
-        quoteItemId: properties.quoteItemId,
-        line1: properties.addressLine1,
-        town: properties.town,
-      })
-      .from(properties)
-      .where(inArray(properties.quoteItemId, quoteItemIds)),
-  ]);
-  for (const { quoteItemId, ...car } of cars) labels.set(quoteItemId, { kind: "car", ...car });
-  for (const { quoteItemId, ...home } of homes) labels.set(quoteItemId, { kind: "home", ...home });
-  return labels;
-}
 
 /** The Overview's "Next payment" card (6.1, decision 4) */
 export type NextPayment =

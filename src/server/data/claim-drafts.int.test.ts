@@ -1,0 +1,406 @@
+import { randomUUID } from "node:crypto";
+
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { todayIso } from "#/features/quote/schemas/dates";
+import { resolveActor, type Actor } from "#/server/auth/actor";
+import { closeDb, getDb } from "#/server/db/client";
+import { auditLog, claimEvents, claimThirdParties, claims, files, jobs } from "#/server/db/schema";
+import { truncateAll } from "#/test/db";
+import { makeClaim, makeCustomer, makeFile, makePolicy, makeUser } from "#/test/factories";
+
+import {
+  CANT_CLAIM_ONLINE,
+  STALE_CLAIM,
+  deleteMyClaimDraft,
+  saveMyClaimDetails,
+  saveMyClaimIncident,
+  startMyClaim,
+} from "./claim-drafts";
+import { getMyClaimDraft, getMyClaimsCentre } from "./claims";
+
+// Draft claims (6.4): start, save each step, delete, and the Claims centre's read. Every write is
+// the signed-in customer's own, idempotent and version-checked, and writes no audit or events.
+
+beforeAll(() => {
+  vi.stubEnv("BETTER_AUTH_SECRET", "integration-secret-integration-secret-0123");
+  vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
+  vi.stubEnv("GOOGLE_CLIENT_ID", "test-client");
+  vi.stubEnv("GOOGLE_CLIENT_SECRET", "test-secret");
+  vi.stubEnv("RESEND_API_KEY", "re_test");
+  vi.stubEnv("EMAIL_FROM", "Kerb <hello@example.com>");
+  vi.stubEnv("TURNSTILE_SECRET_KEY", "1x0000000000000000000000000000000AA");
+});
+beforeEach(truncateAll);
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await closeDb();
+});
+
+const ctx = { headers: new Headers() };
+const today = todayIso(new Date());
+const dayOffset = (days: number) => todayIso(new Date(Date.now() + days * 86_400_000));
+
+async function customer(email = "maya@example.test") {
+  const user = await makeUser({ email });
+  const row = await makeCustomer({ userId: user.id });
+  const actor = (await resolveActor(getDb(), user.id))!;
+  return { actor, customerId: row.id };
+}
+
+/** A policy whose cover started 60 days ago and runs another 300 */
+function coverNow(customerId: string, product: "car" | "home" = "car", extra = {}) {
+  return makePolicy({
+    customerId,
+    product,
+    status: "active",
+    startsOn: dayOffset(-60),
+    endsOn: dayOffset(300),
+    ...extra,
+  });
+}
+
+const write = <I>(input: I) => ({ input, idempotencyKey: randomUUID() });
+
+async function start(actor: Actor, policyReference: string, incidentType: string) {
+  return startMyClaim(actor, write({ policyReference, incidentType }), ctx);
+}
+
+const filled = {
+  day: dayOffset(-2),
+  time: "08:30",
+  location: "A4 Bath Road, Reading",
+  description: "Another car reversed into mine at the lights.",
+  chips: { otherVehicleInvolved: true, rearEnded: true },
+  policeAttended: true,
+  policeReference: "TVP-1234",
+  thirdParties: [{ name: "Sam Lee", registration: "AB12 CDE" }],
+};
+
+async function versionOf(reference: string) {
+  const [row] = await getDb().select().from(claims).where(eq(claims.reference, reference));
+  return row!;
+}
+
+describe("startMyClaim", () => {
+  it("starts a car draft and a home draft, with KRB-C references below 90000", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId, "car");
+    const home = await coverNow(customerId, "home");
+    const a = await start(actor, car.reference, "collision");
+    const b = await start(actor, home.reference, "escape_of_water");
+    for (const result of [a, b]) {
+      expect(result.ok).toBe(true);
+      if (!result.ok) continue;
+      expect(result.data.resumed).toBe(false);
+      expect(result.data.reference).toMatch(/^KRB-C-[0-8][0-9]{4}$/);
+    }
+    const rows = await getDb().select().from(claims);
+    expect(rows.map((r) => r.status)).toEqual(["draft", "draft"]);
+    expect(rows.map((r) => r.incidentType).sort()).toEqual(["collision", "escape_of_water"]);
+  });
+
+  it("refuses another customer's policy as not found", async () => {
+    const { customerId } = await customer("a@example.test");
+    const { actor: other } = await customer("b@example.test");
+    const policy = await coverNow(customerId);
+    await expect(start(other, policy.reference, "collision")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("refuses a lapsed, cancelled, not-yet-started or ended policy", async () => {
+    const { actor, customerId } = await customer();
+    const policies = [
+      await coverNow(customerId, "car", { status: "lapsed" }),
+      await coverNow(customerId, "car", { status: "cancelled", cancelledAt: new Date() }),
+      await coverNow(customerId, "car", { startsOn: dayOffset(3), endsOn: dayOffset(368) }),
+      await coverNow(customerId, "car", { startsOn: dayOffset(-400), endsOn: dayOffset(-35) }),
+    ];
+    for (const policy of policies) {
+      const result = await start(actor, policy.reference, "collision");
+      expect(result.ok, policy.status).toBe(false);
+      if (!result.ok) expect(result.error.message).toBe(CANT_CLAIM_ONLINE);
+    }
+    expect(await getDb().select().from(claims)).toHaveLength(0);
+  });
+
+  it("refuses glass on home and escape_of_water on car", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId, "car");
+    const home = await coverNow(customerId, "home");
+    expect((await start(actor, home.reference, "glass")).ok).toBe(false);
+    expect((await start(actor, car.reference, "escape_of_water")).ok).toBe(false);
+  });
+
+  it("a second start resumes the draft; two concurrent starts make one draft", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId);
+    const first = await start(actor, car.reference, "collision");
+    const again = await start(actor, car.reference, "glass");
+    expect(again).toEqual({
+      ok: true,
+      data: { reference: first.ok && first.data.reference, resumed: true },
+    });
+    expect((await versionOf(first.ok ? first.data.reference : "")).incidentType).toBe("collision");
+
+    const home = await coverNow(customerId, "home");
+    const both = await Promise.all([
+      start(actor, home.reference, "fire"),
+      start(actor, home.reference, "storm"),
+    ]);
+    const refs = both.map((r) => (r.ok ? r.data.reference : null));
+    expect(refs[0]).toBe(refs[1]);
+    expect(both.map((r) => r.ok && r.data.resumed).sort((a, b) => Number(a) - Number(b))).toEqual([
+      false,
+      true,
+    ]);
+    expect((await getDb().select().from(claims).where(eq(claims.policyId, home.id))).length).toBe(
+      1,
+    );
+  });
+});
+
+describe("saving the steps", () => {
+  async function draft(product: "car" | "home" = "car") {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId, product);
+    const result = await start(actor, policy.reference, product === "car" ? "collision" : "fire");
+    if (!result.ok) throw new Error("start failed");
+    return { actor, policy, reference: result.data.reference };
+  }
+
+  const save = (actor: Actor, reference: string, version: number, mode: string, details: object) =>
+    saveMyClaimDetails(actor, write({ reference, version, mode, ...details }), ctx);
+
+  it("draft mode saves blanks; submit mode needs day, location and description", async () => {
+    const { actor, reference } = await draft();
+    const blank = { chips: {}, policeAttended: false, thirdParties: [] };
+    const drafted = await save(actor, reference, 1, "draft", blank);
+    expect(drafted).toEqual({ ok: true, data: { version: 2 } });
+    const submitted = await save(actor, reference, 2, "submit", blank);
+    expect(submitted.ok).toBe(false);
+    if (!submitted.ok) {
+      expect(Object.keys(submitted.error.fields)).toEqual(
+        expect.arrayContaining(["day", "location", "description"]),
+      );
+    }
+    const ok = await save(actor, reference, 2, "submit", filled);
+    expect(ok).toEqual({ ok: true, data: { version: 3 } });
+    const row = await versionOf(reference);
+    expect(row.incidentLocation).toBe("A4 Bath Road, Reading");
+    expect(row.otherVehicleInvolved).toBe(true);
+    expect(row.policeReference).toBe("TVP-1234");
+    expect(row.status).toBe("draft");
+  });
+
+  it("refuses a day before starts_on or after today, with a field error on day", async () => {
+    const { actor, reference } = await draft();
+    for (const day of [dayOffset(-61), dayOffset(1)]) {
+      const result = await save(actor, reference, 1, "draft", { ...filled, day });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.fields.day).toBeTruthy();
+    }
+    expect((await save(actor, reference, 1, "draft", { ...filled, day: today })).ok).toBe(true);
+  });
+
+  it("refuses homeUninhabitable on a car claim", async () => {
+    const { actor, reference } = await draft();
+    const result = await save(actor, reference, 1, "draft", {
+      ...filled,
+      chips: { homeUninhabitable: true },
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("turning the third-party chip off removes the parties; police off clears the reference", async () => {
+    const { actor, reference } = await draft();
+    await save(actor, reference, 1, "draft", filled);
+    expect(await getDb().select().from(claimThirdParties)).toHaveLength(1);
+    await save(actor, reference, 2, "draft", {
+      ...filled,
+      chips: { otherVehicleInvolved: false },
+      policeAttended: false,
+    });
+    expect(await getDb().select().from(claimThirdParties)).toHaveLength(0);
+    expect((await versionOf(reference)).policeReference).toBeNull();
+  });
+
+  it("home's other people keep no registration", async () => {
+    const { actor, reference } = await draft("home");
+    await save(actor, reference, 1, "draft", {
+      ...filled,
+      chips: { someoneElseResponsible: true },
+      thirdParties: [{ name: "Upstairs flat", registration: "AB12 CDE" }],
+    });
+    const [party] = await getDb().select().from(claimThirdParties);
+    expect(party!.name).toBe("Upstairs flat");
+    expect(party!.registration).toBeNull();
+  });
+
+  it("a stale version is refused; a replay with the same key returns the first result and bumps version once", async () => {
+    const { actor, reference } = await draft();
+    const envelope = write({ reference, version: 1, mode: "draft", ...filled });
+    const first = await saveMyClaimDetails(actor, envelope, ctx);
+    const replay = await saveMyClaimDetails(actor, envelope, ctx);
+    expect(replay).toEqual(first);
+    expect((await versionOf(reference)).version).toBe(2);
+
+    const stale = await save(actor, reference, 1, "draft", filled);
+    expect(stale.ok).toBe(false);
+    if (!stale.ok) expect(stale.error.message).toBe(STALE_CLAIM);
+  });
+
+  it("changing the type keeps the product's own chips", async () => {
+    const { actor, reference } = await draft();
+    await save(actor, reference, 1, "draft", filled);
+    const changed = await saveMyClaimIncident(
+      actor,
+      write({ reference, version: 2, incidentType: "theft" }),
+      ctx,
+    );
+    expect(changed).toEqual({ ok: true, data: { version: 3 } });
+    const row = await versionOf(reference);
+    expect(row.incidentType).toBe("theft");
+    expect(row.otherVehicleInvolved).toBe(true);
+    const wrong = await saveMyClaimIncident(
+      actor,
+      write({ reference, version: 3, incidentType: "storm" }),
+      ctx,
+    );
+    expect(wrong.ok).toBe(false);
+  });
+
+  it("another customer's draft is not found for every write", async () => {
+    const { reference } = await draft();
+    const { actor: other } = await customer("other@example.test");
+    await expect(save(other, reference, 1, "draft", filled)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+    await expect(
+      saveMyClaimIncident(other, write({ reference, version: 1, incidentType: "glass" }), ctx),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(deleteMyClaimDraft(other, write({ reference }), ctx)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+});
+
+describe("deleteMyClaimDraft", () => {
+  it("removes the draft, its parties and lets go of its files", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const started = await start(actor, policy.reference, "collision");
+    const reference = started.ok ? started.data.reference : "";
+    await saveMyClaimDetails(
+      actor,
+      write({ reference, version: 1, mode: "draft", ...filled }),
+      ctx,
+    );
+    const claim = await versionOf(reference);
+    const file = await makeFile({ claimId: claim.id, kind: "claim_photo", status: "ready" });
+
+    expect(await deleteMyClaimDraft(actor, write({ reference }), ctx)).toEqual({
+      ok: true,
+      data: { deleted: true },
+    });
+    expect(await getDb().select().from(claims)).toHaveLength(0);
+    expect(await getDb().select().from(claimThirdParties)).toHaveLength(0);
+    const [left] = await getDb().select().from(files).where(eq(files.id, file.id));
+    expect(left!.status).toBe("deleted");
+  });
+
+  it("delete and save refuse a submitted claim", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const claim = await makeClaim({ policyId: policy.id, customerId, status: "received" });
+    await expect(
+      deleteMyClaimDraft(actor, write({ reference: claim.reference }), ctx),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(
+      saveMyClaimDetails(
+        actor,
+        write({ reference: claim.reference, version: 1, mode: "draft", ...filled }),
+        ctx,
+      ),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("the reads", () => {
+  it("getMyClaimsCentre sorts drafts, open and past, and lists only eligible policies with their draft reference", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId, "car");
+    const home = await coverNow(customerId, "home");
+    await coverNow(customerId, "car", { status: "lapsed" });
+    const started = await start(actor, car.reference, "collision");
+    await makeClaim({ policyId: home.id, customerId, status: "assessing" });
+    await makeClaim({ policyId: home.id, customerId, status: "settled" });
+    await makeClaim({ policyId: car.id, customerId, status: "declined" });
+
+    const centre = await getMyClaimsCentre(actor, {});
+    expect(centre.eligiblePolicies.map((p) => p.reference).sort()).toEqual(
+      [car.reference, home.reference].sort(),
+    );
+    const carOption = centre.eligiblePolicies.find((p) => p.reference === car.reference)!;
+    expect(carOption.draftReference).toBe(started.ok && started.data.reference);
+    expect(centre.drafts).toHaveLength(1);
+    expect(centre.drafts[0]).toMatchObject({
+      policyReference: car.reference,
+      product: "car",
+      incidentType: "collision",
+      hasDetails: false,
+    });
+    expect(centre.open.map((c) => c.status)).toEqual(["assessing"]);
+    expect(centre.past.map((c) => c.status).sort()).toEqual(["declined", "settled"]);
+  });
+
+  it("getMyClaimDraft returns the draft, says submitted for a sent claim, and hides others'", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId);
+    const started = await start(actor, car.reference, "collision");
+    const reference = started.ok ? started.data.reference : "";
+    await saveMyClaimDetails(
+      actor,
+      write({ reference, version: 1, mode: "draft", ...filled }),
+      ctx,
+    );
+    const read = await getMyClaimDraft(actor, { reference });
+    expect(read.status).toBe("draft");
+    if (read.status === "draft") {
+      expect(read.claim.version).toBe(2);
+      expect(read.claim.day).toBe(filled.day);
+      expect(read.claim.time).toBe("08:30");
+      expect(read.claim.chips.otherVehicleInvolved).toBe(true);
+      expect(read.claim.thirdParties).toEqual([
+        expect.objectContaining({ name: "Sam Lee", registration: "AB12 CDE" }),
+      ]);
+      expect(read.claim.policy.reference).toBe(car.reference);
+    }
+    const sent = await makeClaim({ policyId: car.id, customerId, status: "received" });
+    expect(await getMyClaimDraft(actor, { reference: sent.reference })).toEqual({
+      status: "submitted",
+    });
+    const { actor: other } = await customer("other@example.test");
+    await expect(getMyClaimDraft(other, { reference })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("no draft write adds audit_log, claim_events or jobs rows", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId);
+    const started = await start(actor, car.reference, "collision");
+    const reference = started.ok ? started.data.reference : "";
+    await saveMyClaimDetails(
+      actor,
+      write({ reference, version: 1, mode: "submit", ...filled }),
+      ctx,
+    );
+    await deleteMyClaimDraft(actor, write({ reference }), ctx);
+    expect(await getDb().select().from(auditLog)).toHaveLength(0);
+    expect(await getDb().select().from(claimEvents)).toHaveLength(0);
+    expect(await getDb().select().from(jobs)).toHaveLength(0);
+  });
+});

@@ -84,6 +84,14 @@ export function incidentDayBounds({
   return { min: startsOn, max: endsOn < today ? endsOn : today };
 }
 
+/** A claim can be started on a policy whose cover has started and not ended (decision 5) */
+export function claimablePolicy(
+  policy: { status: string; startsOn: string; endsOn: string },
+  today: string,
+): boolean {
+  return policy.status === "active" && policy.startsOn <= today && today <= policy.endsOn;
+}
+
 const HOUR_MS = 60 * 60 * 1000;
 
 /** A London day and time ("HH:MM") as a moment; a blank time is 12:00 (decision 7) */
