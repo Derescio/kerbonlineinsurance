@@ -28,6 +28,9 @@ import type { CarDetails, HomeDetails, SaveItem } from "./quote-rows";
 import { saveQuote } from "./save-quote";
 import { makeQuote } from "#/test/factories";
 
+// Without the 2027 rates (6.3e): a test here deploys its own car v2 in force today
+const RATING_SOURCES_2026 = RATING_SOURCES.filter((s) => s.effectiveFrom < "2027-01-01");
+
 // saveQuote() (5.4, spec decision 2): built and tested here, called by 5.6 after sign-in. One
 // transaction writes the quote, its items, options, add-ons, factor lines, detail rows and first
 // decisions; reading it later never re-prices it.
@@ -122,7 +125,7 @@ describe("saveQuote", () => {
     await truncateAll();
     clearReferenceCaches();
     await upsertReferenceData(getOwnerDb(), {
-      rating: structuredClone(RATING_SOURCES),
+      rating: structuredClone(RATING_SOURCES_2026),
       catalogue: structuredClone(CATALOGUE_SOURCES),
     });
   });
@@ -369,7 +372,7 @@ describe("saveQuote", () => {
     };
     clearReferenceCaches();
     await upsertReferenceData(getOwnerDb(), {
-      rating: [...structuredClone(RATING_SOURCES), v2],
+      rating: [...structuredClone(RATING_SOURCES_2026), v2],
       catalogue: structuredClone(CATALOGUE_SOURCES),
     });
     expect((await getActiveRatingTables("car")).id).not.toBe(v1);
@@ -386,7 +389,9 @@ describe("saveQuote", () => {
     expect(option!.annualPremiumPence).toBe(quote.items[0]!.selected!.premiumPence);
     const [row] = await getDb().select().from(quotes).where(eq(quotes.id, saved.quoteId));
     expect(row!.totalPence).toBe(quote.totalPence);
-    expect(await getDb().select().from(ratingVersions)).toHaveLength(RATING_SOURCES.length + 1);
+    expect(await getDb().select().from(ratingVersions)).toHaveLength(
+      RATING_SOURCES_2026.length + 1,
+    );
   });
 
   it("keeps named drivers in the order entered, so 'named driver n' finds the right row", async () => {

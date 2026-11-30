@@ -4,6 +4,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  RefreshCw,
   Bell,
   Briefcase,
   Calendar,
@@ -63,6 +64,8 @@ export const icons = {
   "circle-check": CircleCheck,
   "circle-plus": CirclePlus,
   "x-circle": CircleX,
+  // Review renewal (6.3e, Figma 183:3507)
+  refresh: RefreshCw,
   clock: Clock,
   condo: Condo,
   copy: Copy,

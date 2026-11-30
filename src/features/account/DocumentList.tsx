@@ -16,10 +16,13 @@ export function DocumentList({
   reference,
   kinds,
   boughtOn,
+  expiredOn = null,
 }: {
   reference: string;
   kinds: PolicyDocumentKind[];
   boughtOn: string;
+  /** An ended policy's last day: its documents are last year's (6.3e) */
+  expiredOn?: string | null;
 }) {
   return (
     <ul className="docs__list">
@@ -28,7 +31,9 @@ export function DocumentList({
           <Icon name="file-text" size={20} className="docs__icon" />
           <div className="docs__main">
             <p className="docs__name">{documentTitles[kind]}</p>
-            <p className="docs__meta">PDF · {longDay(boughtOn)}</p>
+            <p className="docs__meta">
+              PDF · {expiredOn ? `Expired ${longDay(expiredOn)}` : longDay(boughtOn)}
+            </p>
           </div>
           <a
             href={documentHref(reference, kind)}

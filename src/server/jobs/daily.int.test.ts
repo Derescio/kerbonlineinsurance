@@ -70,23 +70,25 @@ afterEach(() => {
 });
 
 describe("queueDailyJobs", () => {
-  it("queues the six daily jobs once per day, in order", async () => {
-    // 6.3d: the daily jobs run scheduled cancellations after lapsed cancellations
+  it("queues the seven daily jobs once per day, in order", async () => {
+    // 6.3d: the daily jobs run scheduled cancellations after lapsed cancellations; 6.3e renewals
+    // right after them, so a policy cancelled today is out of the way first
     expect(DAILY_JOBS).toEqual([
       "account.closures",
       "payments.lapsed_cancellations",
       "policies.scheduled_cancellations",
+      "policies.renewals",
       "uploads.cleanup",
       "housekeeping.expired_rows",
       "audit.anchor",
     ]);
-    expect(await queueDailyJobs(getDb(), now)).toBe(6);
+    expect(await queueDailyJobs(getDb(), now)).toBe(7);
     expect(await queueDailyJobs(getDb(), new Date(now.getTime() + 60_000))).toBe(0);
     expect((await allJobs()).map((j) => [j.type, j.idempotencyKey])).toEqual(
       DAILY_JOBS.map((type) => [type, `${type}:2026-11-09`]),
     );
-    expect(await queueDailyJobs(getDb(), new Date(now.getTime() + DAY))).toBe(6);
-    expect(await allJobs()).toHaveLength(12);
+    expect(await queueDailyJobs(getDb(), new Date(now.getTime() + DAY))).toBe(7);
+    expect(await allJobs()).toHaveLength(14);
   });
 });
 

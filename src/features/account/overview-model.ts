@@ -59,7 +59,12 @@ export function bundleSaving(
  * while the policy that earned it is still active.
  */
 export function overviewStats(policies: PolicyListItem[], today: string): OverviewStats {
-  const held = policies.filter((p) => isHeld(p, today));
+  // Next year's policy, bought but not started, is the same car or home as the one still held: it
+  // isn't counted twice (6.3e)
+  const heldIds = new Set(policies.filter((p) => isHeld(p, today)).map((p) => p.id));
+  const upcoming = (p: PolicyListItem) =>
+    p.renewalOfPolicyId != null && heldIds.has(p.renewalOfPolicyId) && p.startsOn > today;
+  const held = policies.filter((p) => isHeld(p, today) && !upcoming(p));
   const bundles = new Map<string, PolicyListItem[]>();
   for (const p of policies) {
     if (p.bundle) bundles.set(p.bundle.id, [...(bundles.get(p.bundle.id) ?? []), p]);
@@ -71,7 +76,7 @@ export function overviewStats(policies: PolicyListItem[], today: string): Overvi
       (total, members) => total + bundleSaving(members, today).pence,
       0,
     ),
-    earnedSavingPence: earnedSavings(policies, today).reduce(
+    earnedSavingPence: earnedSavings(held, today).reduce(
       (total, p) => total + p.earnedBy.savingPence,
       0,
     ),
@@ -145,7 +150,7 @@ export interface RowStatus {
 }
 
 export function rowStatus(
-  p: Pick<PolicyListItem, "status" | "startsOn" | "endsOn">,
+  p: Pick<PolicyListItem, "status" | "startsOn" | "endsOn"> & { renewedStartsOn?: string | null },
   today: string,
 ): RowStatus {
   if (p.status === "cancelled") return { tone: "neutral", label: "Cancelled", date: null };
@@ -153,9 +158,15 @@ export function rowStatus(
     return { tone: "neutral", label: "Ended", date: `Ended ${longDay(p.endsOn)}` };
   }
   if (p.status === "lapsed") return { tone: "warning", label: "Lapsed", date: null };
-  const renews = `Renews ${longDay(dayAfter(p.endsOn))}`;
+  // Renewed, next year not started yet (6.3e, decision 10)
+  const renews = p.renewedStartsOn
+    ? `Renewed: starts ${longDay(p.renewedStartsOn)}`
+    : `Renews ${longDay(dayAfter(p.endsOn))}`;
   if (p.startsOn > today) {
-    return { tone: "success", label: `Starts ${shortDay(p.startsOn)}`, date: renews };
+    // The year too when it isn't this one: a renewed home lists both years' starts (6.3e)
+    const day =
+      p.startsOn.slice(0, 4) === today.slice(0, 4) ? shortDay(p.startsOn) : longDay(p.startsOn);
+    return { tone: "success", label: `Starts ${day}`, date: renews };
   }
   return { tone: "success", label: "Active", date: renews };
 }
@@ -199,4 +210,31 @@ export function groupByBundle(policies: PolicyListItem[]): PolicyGroup[] {
     group.policies.sort((a, b) => (a.product === b.product ? 0 : a.product === "car" ? -1 : 1));
   }
   return groups;
+}
+
+/** A policy and next year's, both still listed: one car or home, shown as two years (6.3e) */
+export interface RenewalPair {
+  thisYear: PolicyListItem;
+  nextYear: PolicyListItem;
+}
+
+/**
+ * Next year's policies paired with the ones they renew, while both are listed (Damion chose B,
+ * 30 Nov 2026: grouped under the home or car, "This year" and "Next year"). Once this year has
+ * ended it drops off the list, and next year is an ordinary row.
+ */
+export function pairRenewals(policies: PolicyListItem[]): {
+  pairs: RenewalPair[];
+  rest: PolicyListItem[];
+} {
+  const byId = new Map(policies.map((p) => [p.id, p]));
+  const pairs: RenewalPair[] = [];
+  const paired = new Set<string>();
+  for (const nextYear of policies) {
+    const thisYear = nextYear.renewalOfPolicyId ? byId.get(nextYear.renewalOfPolicyId) : undefined;
+    if (!thisYear || paired.has(thisYear.id)) continue;
+    pairs.push({ thisYear, nextYear });
+    paired.add(thisYear.id).add(nextYear.id);
+  }
+  return { pairs, rest: policies.filter((p) => !paired.has(p.id)) };
 }

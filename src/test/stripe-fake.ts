@@ -38,7 +38,10 @@ export type StripeMethod =
   | "invoices.voidInvoice"
   | "refunds.create"
   | "paymentIntents.retrieve"
+  | "paymentIntents.create"
   | "paymentMethods.retrieve"
+  | "paymentMethods.list"
+  | "subscriptions.create"
   | "billingPortal.sessions.create"
   | "testHelpers.testClocks.create";
 
@@ -56,6 +59,8 @@ const PREFIX: Partial<Record<StripeMethod, string>> = {
   "refunds.create": "re_test_",
   "prices.create": "price_test_",
   "billingPortal.sessions.create": "bps_test_",
+  "paymentIntents.create": "pi_test_",
+  "subscriptions.create": "sub_test_",
   "testHelpers.testClocks.create": "clock_test_",
 };
 
@@ -63,6 +68,8 @@ const PREFIX: Partial<Record<StripeMethod, string>> = {
 const STORE: Partial<Record<StripeMethod, string>> = {
   "checkout.sessions.create": "checkout.sessions",
   "customers.create": "customers",
+  "paymentIntents.create": "paymentIntents",
+  "subscriptions.create": "subscriptions",
 };
 
 export function fakeStripe(): StripeClient & FakeStripeControls {
@@ -102,10 +109,15 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
     return presets.get(key(resource, id)) ?? made.get(key(resource, id));
   };
 
+  // As Stripe does, a create repeated with the same idempotency key returns the first result
+  const byKey = new Map<string, Obj>();
   const create =
     (method: StripeMethod, extra: (id: string) => Obj = () => ({})) =>
     (params: Obj = {}, ...rest: Args) =>
       run(method, [params, ...rest], () => {
+        const idempotencyKey = (rest[0] as { idempotencyKey?: string } | undefined)?.idempotencyKey;
+        const seen = idempotencyKey ? byKey.get(`${method}:${idempotencyKey}`) : undefined;
+        if (seen) return seen;
         const prefix = PREFIX[method]!;
         const n = (counters.get(prefix) ?? 0) + 1;
         counters.set(prefix, n);
@@ -113,6 +125,7 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
         const object = { id, ...params, ...extra(id) };
         const store = STORE[method];
         if (store) made.set(key(store, id), object);
+        if (idempotencyKey) byKey.set(`${method}:${idempotencyKey}`, object);
         return object;
       });
 
@@ -131,7 +144,9 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
     (id: string, params: Obj = {}, ...rest: Args) =>
       run(method, [id, params, ...rest], () => {
         const resource = resourceOf(method);
-        const next = { ...(lookup(method, id) ?? { id }), ...changes(params) };
+        // Changed in place, so a create replayed by its idempotency key sees it too (6.3e)
+        const found = lookup(method, id);
+        const next = found ? Object.assign(found, changes(params)) : { id, ...changes(params) };
         // Write back to whichever store holds it, so a later retrieve sees the change
         (presets.has(key(resource, id)) ? presets : made).set(key(resource, id), next);
         return next;
@@ -160,6 +175,19 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
       return { object: "list", data, has_more: false, url: "/v1/invoices" };
     });
 
+  // Stripe's payment method list: the cards preset for the customer (`set("paymentMethods.list",
+  // id, { customer, card })`), newest first, as Stripe lists them
+  const listPaymentMethods = (params: Obj = {}, ...rest: Args) =>
+    run("paymentMethods.list", [params, ...rest], () => {
+      const data = [...presets.entries()]
+        .filter(
+          ([name, pm]) => name.startsWith("paymentMethods:") && pm.customer === params.customer,
+        )
+        .map(([, pm]) => pm)
+        .reverse();
+      return { object: "list", data, has_more: false, url: "/v1/payment_methods" };
+    });
+
   const fake = {
     checkout: {
       sessions: {
@@ -179,6 +207,12 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
     },
     subscriptions: {
       retrieve: retrieve("subscriptions.retrieve"),
+      // Created active, its first invoice paid (6.3e's renewals); `fail` makes it decline
+      create: create("subscriptions.create", (id) => ({
+        status: "active",
+        latest_invoice: { id: `in_${id}`, status: "paid" },
+        items: { data: [{ current_period_start: 0 }] },
+      })),
       update: change("subscriptions.update"),
       cancel: change("subscriptions.cancel", () => ({ status: "canceled" })),
     },
@@ -190,9 +224,26 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
       finalizeInvoice: change("invoices.finalizeInvoice", () => ({ status: "open" })),
       voidInvoice: change("invoices.voidInvoice", () => ({ status: "void" })),
     },
-    refunds: { create: create("refunds.create", () => ({ status: "succeeded" })) },
-    paymentIntents: { retrieve: retrieve("paymentIntents.retrieve") },
-    paymentMethods: { retrieve: retrieve("paymentMethods.retrieve") },
+    refunds: {
+      // The payment it refunds shows as refunded, as Stripe's latest_charge does
+      create: (params: Obj = {}, ...rest: Args) => {
+        const pi = made.get(key("paymentIntents", String(params.payment_intent)));
+        if (pi) pi.latest_charge = { refunded: true };
+        return create("refunds.create", () => ({ status: "succeeded" }))(params, ...rest);
+      },
+    },
+    paymentIntents: {
+      retrieve: retrieve("paymentIntents.retrieve"),
+      // Succeeds unless `fail` says otherwise (6.3e's off-session renewal charge)
+      create: create("paymentIntents.create", () => ({
+        status: "succeeded",
+        latest_charge: { refunded: false },
+      })),
+    },
+    paymentMethods: {
+      retrieve: retrieve("paymentMethods.retrieve"),
+      list: listPaymentMethods,
+    },
     billingPortal: {
       sessions: {
         create: create("billingPortal.sessions.create", (id) => ({
@@ -218,6 +269,7 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
       for (const name of Object.keys(calls)) delete calls[name];
       presets.clear();
       made.clear();
+      byKey.clear();
       counters.clear();
       failures.length = 0;
     },

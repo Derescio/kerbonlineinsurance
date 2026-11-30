@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { todayIso } from "#/features/quote/schemas/dates";
 import { coolingOffLastDay, monthlyEndDays } from "#/server/policy-changes/cancellation";
+import { renewalDays } from "#/server/renewals/renewal";
 import { AuthzError } from "#/server/auth/errors";
 import {
   payments,
@@ -19,6 +20,7 @@ import type { Db } from "#/server/db/client";
 
 import { defineRead } from "./define";
 import { latestVersion } from "./policy-version-rows";
+import { renewalState, type RenewalState } from "./renewal-rows";
 import { claimSummaryColumns } from "./summaries";
 
 // The signed-in customer's own policies (4.5). Every query filters by actor.customerId, so someone
@@ -58,6 +60,12 @@ export type PolicyListItem = PolicySummary & {
   annualPremiumPence: number;
   /** The London day it was bought: its documents' date (6.2, decision 5) */
   boughtOn: string;
+  /** Renewed, the new year not started yet: its first day ("Renewed: starts …", 6.3e) */
+  renewedStartsOn: string | null;
+  /** The policy this one renews (6.3e): the Overview counts the two years as one until it starts */
+  renewalOfPolicyId: string | null;
+  /** Its year as paid, with IPT, as the policy page's "A year" (6.3e) */
+  annualTotalPence: number;
 };
 
 /** The insured car, as policy detail and the documents show it (6.2) */
@@ -108,6 +116,11 @@ export interface PolicyHome {
  */
 export type PolicyDetail = PolicySummary & {
   annualPremiumPence: number;
+  /**
+   * The policy's year as paid, with IPT: its premium at its quote's IPT rate. The page's "A year"
+   * and Review renewal's "This year" (6.3e, Damion's manual check: they showed two figures)
+   */
+  annualTotalPence: number;
   compulsoryExcessPence: number;
   voluntaryExcessPence: number;
   autoRenew: boolean;
@@ -143,7 +156,70 @@ export type PolicyDetail = PolicySummary & {
   claims: ClaimSummary[];
   /** What "Make a change" needs (6.3b) */
   changes: PolicyChanges;
+  /** Review renewal and the dates card (6.3e); null when there's nothing to show */
+  renewal: PolicyRenewal;
+  /** The policy this one renews: the page links back to it (6.3e) */
+  renewalOf: { reference: string } | null;
 };
+
+/** A policy's renewal as the page shows it (6.3e, decisions 5 to 7) */
+export type PolicyRenewal =
+  /** More than 30 days out: the choice only, and when the price comes */
+  | { stage: "early"; offerFrom: string; autoRenew: boolean; endsOn: string }
+  /** Priced: both boxes, the reason, mileage for a car, and the choice */
+  | {
+      stage: "offered";
+      autoRenew: boolean;
+      thisYear: { pence: number; per: "mo" | "yr" };
+      next: { pence: number; per: "mo" | "yr"; from: string };
+      reason: string;
+      paymentDay: string;
+      annualMileage: number | null;
+      endsOn: string;
+    }
+  /** The card couldn't be charged: Pay to renew until the end of endsOn */
+  | { stage: "needs_payment"; endsOn: string }
+  /** Bought: next year's policy */
+  | { stage: "renewed"; startsOn: string; reference: string }
+  | null;
+
+/** The renewal stage from its rows: what exists wins over the date, so an asOf test shows too */
+function renewalView(
+  policy: { product: string; status: string; endsOn: string; autoRenew: boolean },
+  changes: PolicyChanges,
+  state: RenewalState,
+  today: string,
+): PolicyRenewal {
+  if (state.renewedBy) {
+    return {
+      stage: "renewed",
+      startsOn: state.renewedBy.startsOn,
+      reference: state.renewedBy.reference,
+    };
+  }
+  if (policy.product !== "car" && policy.product !== "home") return null;
+  if (policy.status !== "active" || changes.cancellation || changes.owed) return null;
+  const { offerFrom, paymentDay, startsOn } = renewalDays(policy.endsOn);
+  if (state.item?.quoteStatus === "renewal_offered") {
+    if (state.asked) return { stage: "needs_payment", endsOn: policy.endsOn };
+    if (state.offer) {
+      return {
+        stage: "offered",
+        autoRenew: policy.autoRenew,
+        thisYear: { pence: state.offer.previousPence, per: state.offer.per },
+        next: { pence: state.offer.pricePence, per: state.offer.per, from: startsOn },
+        reason: state.offer.reason,
+        paymentDay,
+        annualMileage: policy.product === "car" ? state.mileage : null,
+        endsOn: policy.endsOn,
+      };
+    }
+  }
+  if (!state.item && today < offerFrom) {
+    return { stage: "early", offerFrom, autoRenew: policy.autoRenew, endsOn: policy.endsOn };
+  }
+  return null;
+}
 
 /** Whether the policy can be changed online, and its latest change that went past pricing */
 export interface PolicyChanges {
@@ -186,10 +262,20 @@ export const listMyPolicies = defineRead(
         bundleId: true,
         annualPremiumPence: true,
         createdAt: true,
+        renewalOfPolicyId: true,
       },
       where: eq(policies.customerId, actor.customerId),
       orderBy: desc(policies.createdAt),
     });
+    // Renewed policies (6.3e, decision 10): next year's start for the old one's row, and an ended
+    // old one drops off, so the same car or home isn't listed twice
+    const today = todayIso(new Date());
+    const renewedStart = new Map(
+      rows.flatMap((r) =>
+        r.renewalOfPolicyId ? [[r.renewalOfPolicyId, r.startsOn] as const] : [],
+      ),
+    );
+    const listed = rows.filter((r) => !(renewedStart.has(r.id) && r.endsOn < today));
     // Monthly means a Stripe subscription, which the portal can change the card on: 5.6's demo
     // monthly rows have none (ruling R12, as /account/billing decides)
     const subscribed = await db
@@ -201,7 +287,7 @@ export const listMyPolicies = defineRead(
     const monthlyQuotes = new Set(subscribed.map((row) => row.quoteId));
     // A bundle's saving is its quote's discount on the combined premiums. A one-item quote with
     // bundle_policy_id has the same column, earned by that earlier policy (6.1b, decision 6)
-    const quoteIds = [...new Set(rows.map((r) => r.quoteId))];
+    const quoteIds = [...new Set(listed.map((r) => r.quoteId))];
     const savings = new Map(
       quoteIds.length
         ? (
@@ -210,18 +296,25 @@ export const listMyPolicies = defineRead(
                 id: quotes.id,
                 savingPence: quotes.bundleDiscountPence,
                 earnedBy: quotes.bundlePolicyId,
+                subtotalPence: quotes.subtotalPence,
+                iptPence: quotes.iptPence,
               })
               .from(quotes)
               .where(and(eq(quotes.customerId, actor.customerId), inArray(quotes.id, quoteIds)))
-          ).map((q) => [q.id, { savingPence: q.savingPence ?? 0, earnedBy: q.earnedBy }])
+          ).map((q) => {
+            // The quote's IPT rate: its IPT over what it was charged on (as getMyPolicy)
+            const taxed = (q.subtotalPence ?? 0) - (q.savingPence ?? 0);
+            const iptRate = taxed > 0 ? (q.iptPence ?? 0) / taxed : 0;
+            return [q.id, { savingPence: q.savingPence ?? 0, earnedBy: q.earnedBy, iptRate }];
+          })
         : [],
     );
     const labels = await labelsFor(
       db,
-      rows.map((r) => r.quoteItemId),
+      listed.map((r) => r.quoteItemId),
     );
     // Each bundled policy's own share of the saving, from its latest version (6.3d)
-    const bundledIds = rows.filter((r) => r.bundleId).map((r) => r.id);
+    const bundledIds = listed.filter((r) => r.bundleId).map((r) => r.id);
     const ownSavings = new Map(
       bundledIds.length
         ? (
@@ -236,26 +329,32 @@ export const listMyPolicies = defineRead(
           ).map((v) => [v.policyId, v.pence])
         : [],
     );
-    return rows.map(({ quoteId, quoteItemId, bundleId, createdAt, ...policy }) => {
-      const saving = savings.get(quoteId);
-      return {
-        ...policy,
-        boughtOn: todayIso(createdAt),
-        monthly: monthlyQuotes.has(quoteId),
-        bundle: bundleId
-          ? {
-              id: bundleId,
-              savingPence: saving?.savingPence ?? 0,
-              ownSavingPence: ownSavings.get(policy.id) ?? 0,
-            }
-          : null,
-        earnedBy:
-          !bundleId && saving?.earnedBy
-            ? { policyId: saving.earnedBy, savingPence: saving.savingPence }
+    return listed.map(
+      ({ quoteId, quoteItemId, bundleId, createdAt, renewalOfPolicyId, ...policy }) => {
+        const saving = savings.get(quoteId);
+        const next = renewedStart.get(policy.id);
+        return {
+          ...policy,
+          boughtOn: todayIso(createdAt),
+          renewedStartsOn: next && next > today ? next : null,
+          renewalOfPolicyId,
+          annualTotalPence: Math.round(policy.annualPremiumPence * (1 + (saving?.iptRate ?? 0))),
+          monthly: monthlyQuotes.has(quoteId),
+          bundle: bundleId
+            ? {
+                id: bundleId,
+                savingPence: saving?.savingPence ?? 0,
+                ownSavingPence: ownSavings.get(policy.id) ?? 0,
+              }
             : null,
-        label: labels.get(quoteItemId) ?? null,
-      };
-    });
+          earnedBy:
+            !bundleId && saving?.earnedBy
+              ? { policyId: saving.earnedBy, savingPence: saving.savingPence }
+              : null,
+          label: labels.get(quoteItemId) ?? null,
+        };
+      },
+    );
   },
 );
 
@@ -403,7 +502,15 @@ export const getMyPolicy = defineRead(
             postcode: true,
           },
         },
-        quote: { columns: { reference: true, paymentPlan: true } },
+        quote: {
+          columns: {
+            reference: true,
+            paymentPlan: true,
+            subtotalPence: true,
+            bundleDiscountPence: true,
+            iptPence: true,
+          },
+        },
         quoteItem: {
           columns: {},
           with: {
@@ -470,10 +577,16 @@ export const getMyPolicy = defineRead(
     // The money is the latest version's (6.3b, decision 2): the quote's prices stay as sold, so a
     // changed policy's tier, add-on prices, saving, total and instalment live in its version
     const { money } = (await latestVersion(db, policy.id)).snapshot;
-    const changes = await changesOf(db, row, quote.paymentPlan, todayIso(new Date()));
+    const today = todayIso(new Date());
+    const changes = await changesOf(db, row, quote.paymentPlan, today);
+    const state = await renewalState(db, row.id);
     const plan = await planOf(db, row, money.instalmentPence);
+    // The quote's IPT rate: its IPT over what it was charged on (premiums less any saving)
+    const taxed = (quote.subtotalPence ?? 0) - (quote.bundleDiscountPence ?? 0);
+    const iptRate = taxed > 0 ? (quote.iptPence ?? 0) / taxed : 0;
     return {
       ...policy,
+      annualTotalPence: Math.round(policy.annualPremiumPence * (1 + iptRate)),
       boughtOn: todayIso(createdAt),
       // The last day of cover: cancelled_at is the midnight after it, or (cooling-off, a lapse)
       // the moment the cover stopped (6.3d, decision 13)
@@ -492,6 +605,8 @@ export const getMyPolicy = defineRead(
       plan,
       quote: { reference: quote.reference, totalPence: money.quoteTotalPence },
       changes,
+      renewal: renewalView(row, changes, state, today),
+      renewalOf: state.renewalOf,
     };
   },
 );

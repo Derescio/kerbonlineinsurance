@@ -28,6 +28,8 @@ import {
 import { tierName } from "#/features/quote/labels";
 import { formatPounds } from "#/features/rating/money";
 
+import { repriceRenewal } from "#/server/renewals/offer";
+
 import type { PricedChange } from "./price";
 import type { ResolvedChange } from "./resolve";
 
@@ -308,6 +310,8 @@ export async function changePolicy(
     changes: changes as unknown as AuditEntry["changes"],
   });
   await updatePolicyChange(tx, changeId, { status: "applied", toVersion: version, appliedAt: now });
+  // Next year follows the change, if it's already been priced (6.3e, decision 14)
+  await repriceRenewal(tx, stored.policy.id, now);
   const emailJobId = await queueEmail(
     tx,
     {

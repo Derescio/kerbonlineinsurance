@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { Tables } from "#/features/rating/tables";
@@ -155,7 +155,13 @@ export const listMyQuotes = defineRead(
         totalPence: true,
         validUntil: true,
       },
-      where: and(eq(quotes.customerId, actor.customerId), inArray(quotes.status, LISTED)),
+      where: and(
+        eq(quotes.customerId, actor.customerId),
+        inArray(quotes.status, LISTED),
+        // A renewal quote (6.3e) is the policy's next year, not a saved quote, even once expired
+        // Plain names: the relational query aliases the tables it joins
+        sql`not exists (select 1 from quote_items renewal where renewal.quote_id = ${quotes.id} and renewal.renewal_of_policy_id is not null)`,
+      ),
       // Saved in one request share a time; the v7 id breaks the tie
       orderBy: [desc(quotes.createdAt), desc(quotes.id)],
       with: {

@@ -54,8 +54,8 @@ export type PricedChange =
     }
   | { outcome: "referred" | "declined"; reasonCode: ReasonCode | null };
 
-/** The policy as a priceQuote item, with the change applied when there is one */
-function itemRequest(
+/** The policy as a priceQuote item, with the change applied when there is one (6.3e renews from it) */
+export function itemRequest(
   stored: StoredPolicy,
   tables: RatingTables,
   today: string,

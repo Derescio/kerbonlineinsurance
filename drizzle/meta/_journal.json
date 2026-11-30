@@ -211,6 +211,13 @@
       "when": 1795897839336,
       "tag": "0029_policy_cancellation",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796000203112,
+      "tag": "0030_renewal",
+      "breakpoints": true
     }
   ]
 }

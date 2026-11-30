@@ -11,7 +11,7 @@ const noStore = { "Cache-Control": "no-store" };
 
 export function cronRoute(
   label: string,
-  work: (now: Date) => Promise<object>,
+  work: (now: Date, request: Request) => Promise<object>,
 ): (ctx: { request: Request }) => Promise<Response> {
   return async ({ request }) => {
     let secret: string;
@@ -25,7 +25,7 @@ export function cronRoute(
       return Response.json({ error: "unauthorized" }, { status: 401, headers: noStore });
     }
     try {
-      return Response.json(await work(new Date()), { headers: noStore });
+      return Response.json(await work(new Date(), request), { headers: noStore });
     } catch (error) {
       console.error(`[cron] ${label}:`, logSafeError(error));
       return Response.json({ error: "failed" }, { status: 500, headers: noStore });

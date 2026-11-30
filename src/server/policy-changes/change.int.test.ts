@@ -43,10 +43,11 @@ const stripe = fakeStripe();
 const heldEmails = { sendEmail: vi.fn(), defer: () => undefined, holdEmails: true };
 const deps = { now: CHANGE_AT, stripe, jobs: heldEmails };
 
+// v3, after the real 2027 car v2 (6.3e), and in force before CHANGE_AT
 const carV2 = {
   ...carV1,
-  version: 2,
-  effectiveFrom: "2027-01-01",
+  version: 3,
+  effectiveFrom: "2027-02-01",
   notes: "A test version that prices everything higher",
   parameters: { ...carV1.parameters, base_rate_pence: 92_000 },
 };

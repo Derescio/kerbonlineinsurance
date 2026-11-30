@@ -12,6 +12,8 @@ export const ratingSourceSchema = z.object({
   version: z.number().int().positive(),
   effectiveFrom: z.iso.date(),
   notes: z.string().min(1),
+  // Why prices moved from the version before, for the renewal reason line (6.3e)
+  priceChangeReason: z.string().min(1).optional(),
   parameters: z.record(z.string().min(1), z.number().finite()),
   tiers: z.array(
     z.object({

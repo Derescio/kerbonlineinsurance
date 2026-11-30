@@ -21,6 +21,8 @@ export interface EmailJob {
   params?: Record<string, string>;
   /** When the email's link stops working: a retry after this is skipped */
   expiresAt?: Date;
+  /** A fixed key, so the email is queued once however often the caller asks (6.3e) */
+  idempotencyKey?: string;
 }
 
 const payloadSchema = z.object({
@@ -40,11 +42,11 @@ export async function queueEmail(db: Db | Tx, email: EmailJob, now = new Date())
       params: email.params ?? {},
       ...(email.expiresAt ? { expiresAt: email.expiresAt.toISOString() } : {}),
     },
-    idempotencyKey: `email:${randomUUID()}`,
+    idempotencyKey: email.idempotencyKey ?? `email:${randomUUID()}`,
     runAfter: now,
   });
-  // A fresh random key can't already exist
-  return id!;
+  // A fresh random key can't already exist; a fixed one already queued gives -1, never run
+  return id ?? -1;
 }
 
 /** Runs a queued job after the response (waitUntil); a failure is left for the cron's retry */

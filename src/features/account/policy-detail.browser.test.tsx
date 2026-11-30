@@ -63,9 +63,11 @@ describe("Policy detail, a car (frame 183:3507)", () => {
     await expect.element(stat("Excess").getByRole("tooltip")).toHaveTextContent("£250 compulsory");
   });
 
-  it("shows a year's price for an annual payer, with no bundle line", async () => {
+  it("shows a year's price for an annual payer, with IPT as paid, and no bundle line", async () => {
     await showDetail(policyDetail({ plan: { kind: "annual" }, bundled: false }));
-    await expect.element(stat("A year").getByText("£491.00")).toBeVisible();
+    // What's paid, as Review renewal's "This year" shows it (6.3e, Damion's manual check)
+    await expect.element(stat("A year").getByText("£549.92")).toBeVisible();
+    await expect.element(stat("A year").getByText("Including IPT")).toBeVisible();
     await expect.element(stat("Per month")).not.toBeInTheDocument();
     await expect.element(page.getByText("Car and home together")).not.toBeInTheDocument();
   });
@@ -157,7 +159,7 @@ describe("Policy detail, a home", () => {
       .toHaveTextContent("11 Rosebery Gardens, London");
     await expect.element(page.getByText("KRB-552019 · Terraced house, N8 8SH")).toBeVisible();
     await expect.element(stat("Cover").getByText("Plus")).toBeVisible();
-    await expect.element(stat("A year").getByText("£547.80")).toBeVisible();
+    await expect.element(stat("A year").getByText("£613.54")).toBeVisible();
   });
 
   it("has Your home instead of Drivers, no Certificate button and only the schedule", async () => {

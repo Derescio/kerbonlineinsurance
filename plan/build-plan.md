@@ -69,7 +69,7 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 - [x] 6.3b **Policy changes**: car address, add or remove a driver, cover and excess; re-priced with the difference settled in Stripe; `policy_versions` history
 - [x] 6.3c **Change car + home policy changes**: Change car by demo plate or from the catalogue; a home's cover, contents and security; re-priced and settled like 6.3b; snapshot v2
 - [x] 6.3d **Cancel policy**: cooling-off and pro-rata refunds
-- [ ] 6.3e **Renewal**: next year priced 30 days out, Review renewal, auto-renew
+- [x] 6.3e **Renewal**: next year priced 30 days out, Review renewal, auto-renew
 - [ ] 6.4 **Claims overview + incident step**
 - [ ] 6.5 **Damage + review + submit**: damage photos and claim documents (PDF)
 - [ ] 6.6 **Claim tracker** (shows `claim_events` written by staff in 6.10), settlement card, messages, notification bell

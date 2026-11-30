@@ -96,6 +96,9 @@ export const quoteItems = pgTable(
     selectedOptionId: uuid(),
     voluntaryExcessPence: pence().default(0),
     startDate: date().notNull(),
+    // The policy this item renews (6.3e, decision 9). The composite foreign key to policies
+    // (id, product) is in migration 0030: quotes and policies already reference each other.
+    renewalOfPolicyId: uuid().unique("quote_items_renewal_of_policy_id_unique"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

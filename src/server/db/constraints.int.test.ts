@@ -179,6 +179,42 @@ describe("Postgres integrity rules", () => {
       }
     });
 
+    it("quotes accept renewal_offered, rating versions accept scheduled (6.3e)", async () => {
+      await makeQuote({ status: "renewal_offered" });
+      await makeRatingVersion({ status: "scheduled", effectiveFrom: "2030-01-01" });
+    });
+
+    it("a policy is renewed by at most one quote item (6.3e)", async () => {
+      const policy = await makePolicy();
+      const first = await makeQuote({ customerId: policy.customerId });
+      await db()
+        .update(quoteItems)
+        .set({ renewalOfPolicyId: policy.id })
+        .where(eq(quoteItems.id, first.items[0]!.item.id));
+      const second = await makeQuote({ customerId: policy.customerId });
+      await expectRefused(
+        db()
+          .update(quoteItems)
+          .set({ renewalOfPolicyId: policy.id })
+          .where(eq(quoteItems.id, second.items[0]!.item.id)),
+        UNIQUE,
+        "quote_items_renewal_of_policy_id_unique",
+      );
+    });
+
+    it("a quote item can't renew a policy of another product (6.3e)", async () => {
+      const policy = await makePolicy({ product: "car" });
+      const home = await makeQuote({ customerId: policy.customerId, products: ["home"] });
+      await expectRefused(
+        db()
+          .update(quoteItems)
+          .set({ renewalOfPolicyId: policy.id })
+          .where(eq(quoteItems.id, home.items[0]!.item.id)),
+        FOREIGN_KEY,
+        "quote_items_renewal_fk",
+      );
+    });
+
     it("refuses a duplicate policy version (6.3b)", async () => {
       const policy = await makePolicy();
       await expectRefused(

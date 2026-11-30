@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { runClosures } from "#/server/account/run-closures";
 import { accountDb } from "#/server/data/account";
 import { deleteExpiredRows, type Db } from "#/server/data/job-rows";
@@ -6,9 +8,11 @@ import { uploadsDb } from "#/server/data/file-rows";
 import { withTx } from "#/server/db/tx";
 import { runLapsedCancellations } from "#/server/payments/lapse";
 import { runScheduledCancellations } from "#/server/policy-changes/cancel";
+import { runRenewals } from "#/server/renewals/run";
 import { runUploadsCleanup } from "#/server/uploads/cleanup";
 import { getObjectStore } from "#/server/uploads/store";
 
+import { asOfPolicy, type AsOfRun } from "./as-of";
 import { dayKey } from "./backoff";
 import { enqueue } from "./enqueue";
 import type { HandlerResult, JobDeps, JobRow, JobType } from "./types";
@@ -19,12 +23,14 @@ import type { HandlerResult, JobDeps, JobRow, JobType } from "./types";
 // to run twice: each works from the rows as they are, and the anchor checks for today's first.
 // 5.6b adds the cancellation of policies lapsed 30 days, before the anchor (it writes audit rows).
 // 6.3d adds the customers' scheduled cancellations right after it, so a policy that lapsed out is
-// cancelled by its own path first and its scheduled row withdrawn.
+// cancelled by its own path first and its scheduled row withdrawn. 6.3e adds renewals right after
+// that, so a policy cancelled today isn't offered or charged a renewal.
 
 export const DAILY_JOBS = [
   "account.closures",
   "payments.lapsed_cancellations",
   "policies.scheduled_cancellations",
+  "policies.renewals",
   "uploads.cleanup",
   "housekeeping.expired_rows",
   "audit.anchor",
@@ -46,6 +52,22 @@ export async function queueDailyJobs(db: Db, now: Date): Promise<number> {
     }
     return queued;
   });
+}
+
+/**
+ * An asOf test run (6.3e, decision 12): only the renewals job, for one policy, with the day and the
+ * policy in its payload. Never deduplicated, so a test day can be run again; the job is safe to
+ * run twice. The other daily jobs never run on a test day: on a shared database they'd act on
+ * everyone (closures, lapses and cancellations a year early).
+ */
+export async function queueAsOfRun(db: Db, now: Date, run: AsOfRun): Promise<number> {
+  const id = await enqueue(db, {
+    type: "policies.renewals",
+    payload: { asOf: run.asOf, policy: run.policy },
+    idempotencyKey: `policies.renewals:${dayKey(now)}:as-of:${randomUUID()}`,
+    runAfter: now,
+  });
+  return id === null ? 0 : 1;
 }
 
 // Function declarations, as in email.ts: handlers.ts reads them through an import cycle
@@ -75,6 +97,17 @@ export async function scheduledCancellationsHandler(
 ): Promise<HandlerResult> {
   const result = await runScheduledCancellations(checkoutDb(), now, deps);
   if (result.failed > 0) throw new Error(`${result.failed} scheduled cancellations failed`);
+}
+
+/** Throws when any renewal couldn't be offered, charged or expired, so the job is retried (6.3e) */
+export async function renewalsHandler(
+  job: JobRow,
+  { now, deps }: { now: Date; deps: JobDeps },
+): Promise<HandlerResult> {
+  // An asOf test run renews only the policy it names
+  const policy = asOfPolicy(job.payload);
+  const result = await runRenewals(checkoutDb(), now, deps, policy ? { policy } : {});
+  if (result.failed > 0) throw new Error(`${result.failed} renewals failed`);
 }
 
 /** Throws when any file's objects couldn't be deleted, so the job is retried */

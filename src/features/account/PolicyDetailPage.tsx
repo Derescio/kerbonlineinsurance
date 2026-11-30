@@ -1,5 +1,14 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { Button } from "#/components/actions/Button";
 import { Alert } from "#/components/feedback/Alert";
@@ -17,6 +26,7 @@ import { Card } from "#/components/display/Card";
 import { Icon } from "#/components/display/Icon";
 import { Tooltip } from "#/components/feedback/Tooltip";
 import { tierName } from "#/features/quote/labels";
+import { PAYMENT_FAILED_LINE } from "#/features/renewals/copy";
 import { propertyTypeLabel } from "#/features/quote/schemas/home-steps";
 import { formatPounds } from "#/features/rating/money";
 import type { PolicyDetail } from "#/server/data/policies";
@@ -36,16 +46,30 @@ import { driverLine, excessParts, fullName, insuredName, wholePounds } from "./p
 const ChangeDialogs = lazy(() =>
   import("#/features/policy-changes/ChangeDialogs").then((m) => ({ default: m.ChangeDialogs })),
 );
+// Review renewal and Pay to renew (6.3e) load the same way
+const ReviewRenewalDialog = lazy(() =>
+  import("#/features/renewals/ReviewRenewalDialog").then((m) => ({
+    default: m.ReviewRenewalDialog,
+  })),
+);
+const PayToRenewDialog = lazy(() =>
+  import("#/features/renewals/ReviewRenewalDialog").then((m) => ({
+    default: m.PayToRenewDialog,
+  })),
+);
 
 export function PolicyDetailPage({
   policy,
   today,
   returnedChange = null,
+  returnedRenewal = null,
 }: {
   policy: PolicyDetail;
   today: string;
   /** The change a top-up's Stripe return names (?change=) */
   returnedChange?: string | null;
+  /** Pay to renew's Stripe return names its session (?renewal=, 6.3e) */
+  returnedRenewal?: string | null;
 }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const toast = useToast();
@@ -60,6 +84,44 @@ export function PolicyDetailPage({
     toast({ tone: "success", title });
     void router.invalidate();
   }
+
+  // Review renewal and Pay to renew (6.3e)
+  const { renewal } = policy;
+  const [reviewing, setReviewing] = useState(false);
+  const [payment, setPayment] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [payRefusal, setPayRefusal] = useState<string | null>(null);
+  // The page's figures are reloaded before the dialog closes, so reopening it shows what was saved
+  async function renewalSaved(title: string) {
+    // sync: resolves once the loader has the new figures, not just once it's been asked again
+    await router.invalidate({ sync: true });
+    setReviewing(false);
+    toast({ tone: "success", title });
+  }
+  async function payToRenew() {
+    setPaying(true);
+    setPayRefusal(null);
+    try {
+      const { payMyRenewalFn } = await import("#/features/renewals/server");
+      const answer = await payMyRenewalFn({ data: { input: { reference: policy.reference } } });
+      if (answer.ok) setPayment(answer.data.clientSecret);
+      else setPayRefusal(answer.error.message);
+    } finally {
+      setPaying(false);
+    }
+  }
+  // Back from Pay to renew: write next year's policy if Stripe has it paid, then show it
+  useEffect(() => {
+    if (!returnedRenewal) return;
+    let current = true;
+    void import("#/features/renewals/server")
+      .then(({ checkMyRenewalFn }) => checkMyRenewalFn({ data: { sessionId: returnedRenewal } }))
+      .then(() => current && void router.invalidate())
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [returnedRenewal, router]);
 
   const [keeping, setKeeping] = useState(false);
   async function keepPolicy() {
@@ -209,7 +271,7 @@ export function PolicyDetailPage({
             sub={policy.plan.shared ? "Car and home together" : null}
           />
         ) : (
-          <Stat label="A year" value={formatPounds(policy.annualPremiumPence)} />
+          <Stat label="A year" value={formatPounds(policy.annualTotalPence)} sub="Including IPT" />
         )}
         {cancellation ? (
           <Stat label="Ends" value={longDay(cancellation.endsOn)} tone="warning">
@@ -222,6 +284,30 @@ export function PolicyDetailPage({
             >
               Keep my policy
             </Button>
+          </Stat>
+        ) : renewal?.stage === "renewed" ? (
+          <Stat label="Renewed" value={`Starts ${longDay(renewal.startsOn)}`}>
+            <Link
+              to="/account/policies/$reference"
+              params={{ reference: renewal.reference }}
+              className="pd__stat-link"
+            >
+              See next year’s policy
+            </Link>
+          </Stat>
+        ) : renewal?.stage === "needs_payment" ? (
+          <Stat label="Ends" value={longDay(renewal.endsOn)} tone="warning">
+            <p className="pd__stat-sub">{PAYMENT_FAILED_LINE}</p>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="pd__stat-action"
+              loading={paying}
+              onClick={() => void payToRenew()}
+            >
+              Pay to renew
+            </Button>
+            {payRefusal ? <p className="pd__stat-sub">{payRefusal}</p> : null}
           </Stat>
         ) : (
           <DatesStat policy={policy} today={today} />
@@ -236,7 +322,16 @@ export function PolicyDetailPage({
           <p className="pd__changes-note">{endsLine(longDay(cancellation.endsOn))}</p>
         </section>
       ) : canChange || owed ? (
-        <MakeAChange product={policy.product} cancelOnly={owed} onOpen={setDialog} />
+        <MakeAChange
+          product={policy.product}
+          cancelOnly={owed}
+          onOpen={setDialog}
+          onReview={
+            renewal?.stage === "early" || renewal?.stage === "offered"
+              ? () => setReviewing(true)
+              : null
+          }
+        />
       ) : null}
 
       <div className="pd__details">
@@ -246,7 +341,12 @@ export function PolicyDetailPage({
           <h2 id="documents-title" className="pd__card-title">
             Documents
           </h2>
-          <DocumentList reference={policy.reference} kinds={documents} boughtOn={policy.boughtOn} />
+          <DocumentList
+            reference={policy.reference}
+            kinds={documents}
+            boughtOn={policy.boughtOn}
+            expiredOn={policy.endsOn < today ? policy.endsOn : null}
+          />
         </Card>
       </div>
 
@@ -259,6 +359,21 @@ export function PolicyDetailPage({
             onClose={() => setDialog(null)}
             onApplied={applied}
           />
+        </Suspense>
+      ) : null}
+      {reviewing && (renewal?.stage === "early" || renewal?.stage === "offered") ? (
+        <Suspense fallback={null}>
+          <ReviewRenewalDialog
+            policy={policy}
+            renewal={renewal}
+            onClose={() => setReviewing(false)}
+            onSaved={renewalSaved}
+          />
+        </Suspense>
+      ) : null}
+      {payment ? (
+        <Suspense fallback={null}>
+          <PayToRenewDialog clientSecret={payment} onClose={() => setPayment(null)} />
         </Suspense>
       ) : null}
     </>
@@ -290,7 +405,14 @@ const CANCEL_CARD = {
   line: "End your cover",
 } as const;
 
-/** A home's own cards (6.3c, Figma 282:4089); Review renewal waits for 6.3e */
+/** Review renewal (6.3e): before Cancel policy on both products, as Figma 183:3507 draws it */
+const REVIEW_CARD = {
+  icon: "refresh",
+  title: "Review renewal",
+  line: "Next year’s price and auto-renew",
+} as const;
+
+/** A home's own cards (6.3c, Figma 282:4089) */
 const HOME_CHANGE_CARDS = [
   { kind: "cover", icon: "shield", title: "Change cover", line: "Cover level and add-ons" },
   {
@@ -310,10 +432,13 @@ function MakeAChange({
   product,
   cancelOnly,
   onOpen,
+  onReview,
 }: {
   product: string;
   cancelOnly: boolean;
   onOpen: (dialog: OpenDialog) => void;
+  /** Opens Review renewal, when there's a renewal to review (6.3e) */
+  onReview: (() => void) | null;
 }) {
   const own = product === "home" ? HOME_CHANGE_CARDS : CAR_CHANGE_CARDS;
   const cards = cancelOnly ? [CANCEL_CARD] : [...own, CANCEL_CARD];
@@ -324,16 +449,24 @@ function MakeAChange({
       </h2>
       <div className="pd__change-grid">
         {cards.map((card) => (
-          <button
-            key={card.kind}
-            type="button"
-            className="pd__change"
-            onClick={() => onOpen({ kind: card.kind })}
-          >
-            <Icon name={card.icon} size={20} />
-            <span className="pd__change-title">{card.title}</span>
-            <span className="pd__change-line">{card.line}</span>
-          </button>
+          <Fragment key={card.kind}>
+            {card.kind === "cancellation" && onReview ? (
+              <button type="button" className="pd__change" onClick={onReview}>
+                <Icon name={REVIEW_CARD.icon} size={20} />
+                <span className="pd__change-title">{REVIEW_CARD.title}</span>
+                <span className="pd__change-line">{REVIEW_CARD.line}</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="pd__change"
+              onClick={() => onOpen({ kind: card.kind })}
+            >
+              <Icon name={card.icon} size={20} />
+              <span className="pd__change-title">{card.title}</span>
+              <span className="pd__change-line">{card.line}</span>
+            </button>
+          </Fragment>
         ))}
       </div>
     </section>
@@ -401,8 +534,31 @@ function DatesStat({ policy, today }: { policy: PolicyDetail; today: string }) {
       </Stat>
     );
   }
-  if (policy.startsOn > today) return <Stat label="Starts" value={longDay(policy.startsOn)} />;
-  return <Stat label="Renews" value={longDay(dayAfter(policy.endsOn))} />;
+  // Next year's policy says whose year it follows, and links back (6.3e, Damion chose B)
+  const previous = policy.renewalOf ? (
+    <>
+      <p className="pd__stat-sub">Follows {policy.renewalOf.reference}</p>
+      <Link
+        to="/account/policies/$reference"
+        params={{ reference: policy.renewalOf.reference }}
+        className="pd__stat-link"
+      >
+        {policy.startsOn > today ? "This year’s policy" : "Last year’s policy"}
+      </Link>
+    </>
+  ) : null;
+  if (policy.startsOn > today) {
+    return (
+      <Stat label="Starts" value={longDay(policy.startsOn)}>
+        {previous}
+      </Stat>
+    );
+  }
+  return (
+    <Stat label="Renews" value={longDay(dayAfter(policy.endsOn))}>
+      {previous}
+    </Stat>
+  );
 }
 
 const initials = (driver: { firstName: string; lastName: string }) =>

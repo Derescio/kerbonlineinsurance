@@ -1,5 +1,6 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 
+import { todayIso } from "#/features/quote/schemas/dates";
 import { getDb, type Db } from "#/server/db/client";
 import {
   ratingAddons,
@@ -132,10 +133,13 @@ async function preflight(db: Db, rating: readonly RatingSource[]) {
       }
       continue;
     }
-    const active = existing.find((v) => v.product === source.product && v.status === "active");
-    if (active && source.effectiveFrom <= active.effectiveFrom) {
+    // After the product's latest published version, scheduled ones included (6.3e)
+    const latest = existing
+      .filter((v) => v.product === source.product && v.status !== "draft")
+      .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0];
+    if (latest && source.effectiveFrom <= latest.effectiveFrom) {
       problems.push(
-        `${name}: effectiveFrom ${source.effectiveFrom} must be after the active v${active.version}'s ${active.effectiveFrom}`,
+        `${name}: effectiveFrom ${source.effectiveFrom} must be after the deployed v${latest.version}'s ${latest.effectiveFrom}`,
       );
     }
   }
@@ -221,19 +225,17 @@ async function upsertVersion(
       );
     }
 
-    // A new version takes over from the active one on its effective date
-    await tx
-      .update(ratingVersions)
-      .set({ status: "retired", effectiveTo: source.effectiveFrom })
-      .where(and(eq(ratingVersions.product, product), eq(ratingVersions.status, "active")));
+    // Written as scheduled; syncRatingStatuses then sets every version's status and end from the
+    // date, so a version takes over on its effective date (6.3e, decision 15)
     const [row] = await tx
       .insert(ratingVersions)
       .values({
         product,
         version,
-        status: "active",
+        status: "scheduled",
         effectiveFrom: source.effectiveFrom,
         notes: source.notes,
+        priceChangeReason: source.priceChangeReason ?? null,
         contentHash: hash,
       })
       .returning({ id: ratingVersions.id });
@@ -282,6 +284,7 @@ async function upsertVersion(
 export async function upsertReferenceData(
   db: Db,
   sources: Sources = { rating: RATING_SOURCES, catalogue: CATALOGUE_SOURCES },
+  { today = todayIso() }: { today?: string } = {},
 ): Promise<UpsertResult> {
   const rows = validate(sources);
   await preflight(db, sources.rating);
@@ -289,7 +292,61 @@ export async function upsertReferenceData(
   const versions: UpsertResult["versions"] = [];
   // In version order, so a v2 listed before v1 can't end up the retired one
   for (const source of byVersion(sources.rating)) versions.push(await upsertVersion(db, source));
+  await withTx(db, async (tx) => {
+    await lock(tx);
+    await syncRatingStatuses(tx, today);
+  });
   return { catalogue, versions };
+}
+
+/**
+ * Every published (non-draft) version's end and status from the date (6.3e, decision 15): each
+ * ends where the next one of its product starts; the one in force `today` is active, earlier ones
+ * retired, later ones scheduled. The deploy runs it on every build, so on the day a scheduled
+ * version starts, the next deploy makes it active. Pricing doesn't wait for that: it picks by date
+ * (versionInForce). Two statements, so the one-active index never sees two at once.
+ */
+export async function syncRatingStatuses(tx: Tx, today: string): Promise<void> {
+  const published = await tx
+    .select({
+      id: ratingVersions.id,
+      product: ratingVersions.product,
+      effectiveFrom: ratingVersions.effectiveFrom,
+      status: ratingVersions.status,
+      effectiveTo: ratingVersions.effectiveTo,
+    })
+    .from(ratingVersions)
+    .where(ne(ratingVersions.status, "draft"))
+    .orderBy(asc(ratingVersions.product), asc(ratingVersions.effectiveFrom));
+  const plan = published.map((v, i) => {
+    const next = published[i + 1];
+    const effectiveTo = next && next.product === v.product ? next.effectiveFrom : null;
+    const status =
+      v.effectiveFrom > today
+        ? ("scheduled" as const)
+        : effectiveTo !== null && effectiveTo <= today
+          ? ("retired" as const)
+          : ("active" as const);
+    return {
+      id: v.id,
+      effectiveTo,
+      status,
+      same: v.status === status && v.effectiveTo === effectiveTo,
+    };
+  });
+  // Only what changed, so a second run leaves every row (and its updated_at) alone
+  for (const v of plan.filter((p) => !p.same && p.status !== "active")) {
+    await tx
+      .update(ratingVersions)
+      .set({ status: v.status, effectiveTo: v.effectiveTo })
+      .where(eq(ratingVersions.id, v.id));
+  }
+  for (const v of plan.filter((p) => !p.same && p.status === "active")) {
+    await tx
+      .update(ratingVersions)
+      .set({ status: v.status, effectiveTo: v.effectiveTo })
+      .where(eq(ratingVersions.id, v.id));
+  }
 }
 
 // --- Readers -------------------------------------------------------------------------------------
@@ -418,16 +475,49 @@ export function getRatingTables(db: Db | Tx, ratingVersionId: string): Promise<R
   return tables;
 }
 
-/** The product's active version, or null. Not cached, so activating a v2 takes effect at once. */
-export async function getActiveRatingVersion(
-  db: Db,
+export interface VersionInForce {
+  id: string;
+  version: number;
+  priceChangeReason: string | null;
+}
+
+/**
+ * The product's published version in force on `onDay` (6.3e, decision 15): the latest whose
+ * effective_from is on or before the day and whose effective_to, if any, is after it. By date, not
+ * status, so a scheduled 2027 version prices a renewal starting in 2027, and new quotes move to it
+ * on its day even before a deploy re-syncs the statuses. Not cached.
+ */
+export async function versionInForce(
+  db: Db | Tx,
   product: Product,
-): Promise<{ id: string; version: number } | null> {
+  onDay: string,
+): Promise<VersionInForce | null> {
   const [row] = await db
-    .select({ id: ratingVersions.id, version: ratingVersions.version })
+    .select({
+      id: ratingVersions.id,
+      version: ratingVersions.version,
+      priceChangeReason: ratingVersions.priceChangeReason,
+    })
     .from(ratingVersions)
-    .where(and(eq(ratingVersions.product, product), eq(ratingVersions.status, "active")));
+    .where(
+      and(
+        eq(ratingVersions.product, product),
+        ne(ratingVersions.status, "draft"),
+        lte(ratingVersions.effectiveFrom, onDay),
+        or(isNull(ratingVersions.effectiveTo), gt(ratingVersions.effectiveTo, onDay)),
+      ),
+    )
+    .orderBy(desc(ratingVersions.effectiveFrom))
+    .limit(1);
   return row ?? null;
+}
+
+/** The product's version in force today (London), or null. Not cached. */
+export async function getActiveRatingVersion(
+  db: Db | Tx,
+  product: Product,
+): Promise<VersionInForce | null> {
+  return versionInForce(db, product, todayIso());
 }
 
 /**
