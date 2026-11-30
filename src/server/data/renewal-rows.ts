@@ -1,0 +1,177 @@
+import { and, asc, eq, ne, sql } from "drizzle-orm";
+
+import {
+  drivers,
+  policies,
+  priorClaims,
+  properties,
+  quoteItems,
+  quotes,
+  vehicles,
+} from "#/server/db/schema";
+import type { Tx } from "#/server/db/tx";
+
+import type { CarDetails, HomeDetails, PriorClaimDetail } from "./quote-rows";
+
+// The rows behind a renewal (6.3e): the renewal quote item that links to a policy, the policy's
+// own detail rows as a new quote saves them, and the policy's bundle partner. The renewal code in
+// src/server/renewals/ calls these; nothing here checks who is asking.
+
+export interface RenewalItem {
+  itemId: string;
+  quoteId: string;
+  quoteReference: string;
+  quoteStatus: string;
+  validUntil: Date;
+}
+
+/** The quote item renewing the policy, whatever its quote's status, or null */
+export async function renewalItemFor(tx: Tx, policyId: string): Promise<RenewalItem | null> {
+  const [row] = await tx
+    .select({
+      itemId: quoteItems.id,
+      quoteId: quotes.id,
+      quoteReference: quotes.reference,
+      quoteStatus: quotes.status,
+      validUntil: quotes.validUntil,
+    })
+    .from(quoteItems)
+    .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
+    .where(eq(quoteItems.renewalOfPolicyId, policyId));
+  return row ?? null;
+}
+
+/** The policies a renewal quote renews, by its items */
+export async function policiesRenewedBy(tx: Tx, quoteId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ policyId: quoteItems.renewalOfPolicyId })
+    .from(quoteItems)
+    .where(eq(quoteItems.quoteId, quoteId))
+    .orderBy(asc(quoteItems.id));
+  return rows.flatMap((r) => (r.policyId ? [r.policyId] : []));
+}
+
+/** The other policy on the policy's bundle, or null */
+export async function bundlePartner(
+  tx: Tx,
+  policy: { id: string; bundleId: string | null },
+): Promise<string | null> {
+  if (!policy.bundleId) return null;
+  const [row] = await tx
+    .select({ id: policies.id })
+    .from(policies)
+    .where(and(eq(policies.bundleId, policy.bundleId), ne(policies.id, policy.id)));
+  return row?.id ?? null;
+}
+
+export async function autoRenewOf(tx: Tx, policyId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ autoRenew: policies.autoRenew })
+    .from(policies)
+    .where(eq(policies.id, policyId));
+  return row?.autoRenew ?? false;
+}
+
+export async function quotePostcode(tx: Tx, quoteId: string): Promise<string> {
+  const [row] = await tx
+    .select({ postcode: quotes.postcode })
+    .from(quotes)
+    .where(eq(quotes.id, quoteId));
+  return row!.postcode;
+}
+
+/** A row as a new quote item saves it: without its own keys, item, product or times */
+function detail<T extends Record<string, unknown>>(row: T) {
+  const {
+    id: _id,
+    quoteItemId: _item,
+    product: _product,
+    createdAt: _created,
+    updatedAt: _updated,
+    isMain: _main,
+    ...rest
+  } = row as T & Record<string, unknown>;
+  return rest;
+}
+
+/**
+ * The item's car or home as saveQuote takes it: the vehicle, the drivers (the main driver first,
+ * then named drivers in the order they were added) and past claims; or the property and its past
+ * claims. Changes (6.3b, 6.3c) edit these rows in place, so they're the policy as it is now.
+ */
+export async function itemDetails(
+  tx: Tx,
+  quoteItemId: string,
+  product: "car" | "home",
+): Promise<CarDetails | HomeDetails> {
+  const claims = (
+    await tx
+      .select()
+      .from(priorClaims)
+      .where(eq(priorClaims.quoteItemId, quoteItemId))
+      .orderBy(asc(priorClaims.occurredOn), asc(priorClaims.id))
+  ).map((c) => detail(c) as PriorClaimDetail);
+  if (product === "home") {
+    const [property] = await tx
+      .select()
+      .from(properties)
+      .where(eq(properties.quoteItemId, quoteItemId));
+    return {
+      product: "home",
+      property: detail(property!) as HomeDetails["property"],
+      priorClaims: claims,
+    };
+  }
+  const [vehicle] = await tx.select().from(vehicles).where(eq(vehicles.quoteItemId, quoteItemId));
+  const driverRows = await tx
+    .select()
+    .from(drivers)
+    .where(eq(drivers.quoteItemId, quoteItemId))
+    .orderBy(sql`${drivers.isMain} desc`, asc(drivers.createdAt), asc(drivers.id));
+  return {
+    product: "car",
+    vehicle: detail(vehicle!) as CarDetails["vehicle"],
+    drivers: driverRows.map((d) => detail(d) as CarDetails["drivers"][number]),
+    priorClaims: claims,
+  };
+}
+
+/** The renewal item's car mileage, or null for a home */
+export async function renewalMileage(tx: Tx, itemId: string): Promise<number | null> {
+  const [row] = await tx
+    .select({ annualMileage: vehicles.annualMileage })
+    .from(vehicles)
+    .where(eq(vehicles.quoteItemId, itemId));
+  return row?.annualMileage ?? null;
+}
+
+/** Marks the renewal quote offered: its plan, its last moment, and each item's policy */
+export async function markRenewalQuote(
+  tx: Tx,
+  quoteId: string,
+  values: { paymentPlan: string | null; validUntil: Date; links: Map<string, string> },
+): Promise<void> {
+  await tx
+    .update(quotes)
+    .set({
+      status: "renewal_offered",
+      paymentPlan: values.paymentPlan,
+      validUntil: values.validUntil,
+    })
+    .where(eq(quotes.id, quoteId));
+  for (const [product, policyId] of values.links) {
+    await tx
+      .update(quoteItems)
+      .set({ renewalOfPolicyId: policyId })
+      .where(and(eq(quoteItems.quoteId, quoteId), eq(quoteItems.product, product)));
+  }
+}
+
+export async function setQuoteStatus(tx: Tx, quoteId: string, status: string): Promise<void> {
+  await tx.update(quotes).set({ status }).where(eq(quotes.id, quoteId));
+}
+
+/** A renewal quote that never mattered (cancelled before it was paid): gone, items and all */
+export async function deleteRenewalQuote(tx: Tx, quoteId: string): Promise<void> {
+  await tx.delete(quotes).where(eq(quotes.id, quoteId));
+}

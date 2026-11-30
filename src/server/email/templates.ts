@@ -428,3 +428,69 @@ export function policyCancelledEmail(p: CancellationParams): EmailContent {
     "You won’t be charged again for this policy.",
   );
 }
+
+// --- Renewal (6.3e, decision 11) ---------------------------------------------------------------
+
+/** Next year's price, 30 days before the policy ends */
+export function renewalOfferedEmail(p: {
+  name: string;
+  thing: string;
+  policyReference: string;
+  thisYear: string;
+  nextYear: string;
+  reasonLine: string;
+  paymentLine: string;
+  url: string;
+}): EmailContent {
+  return policyEmail(
+    p.name,
+    `Your renewal price for ${p.thing}`,
+    [
+      `Here’s next year’s price for your policy ${p.policyReference}: ${p.nextYear}, compared with ${p.thisYear} this year.`,
+      p.reasonLine,
+      p.paymentLine,
+    ],
+    p.url,
+    "You can change your estimated mileage or choose not to renew on your policy page.",
+  );
+}
+
+/** The renewal was paid: next year's policy is in place */
+export function renewalConfirmedEmail(p: {
+  name: string;
+  thing: string;
+  policyReference: string;
+  startsOn: string;
+  amount: string;
+  url: string;
+}): EmailContent {
+  return policyEmail(
+    p.name,
+    `Your cover continues from ${p.startsOn}`,
+    [
+      `We’ve renewed your cover for ${p.thing}. Your new policy is ${p.policyReference}.`,
+      `${p.amount}.`,
+    ],
+    p.url,
+    "Your new certificate and schedule are on your policy page.",
+  );
+}
+
+/** The renewal couldn't be charged: pay before the cover ends */
+export function renewalPaymentNeededEmail(p: {
+  name: string;
+  thing: string;
+  endsOn: string;
+  url: string;
+}): EmailContent {
+  return policyEmail(
+    p.name,
+    "We couldn’t take your renewal payment",
+    [
+      `We couldn’t take the payment to renew your cover for ${p.thing}.`,
+      `Choose Pay to renew on your policy page before the end of ${p.endsOn}, or your cover will end then.`,
+    ],
+    p.url,
+    "If you don’t want to renew, you don’t need to do anything.",
+  );
+}

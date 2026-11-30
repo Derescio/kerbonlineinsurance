@@ -14,6 +14,9 @@ import {
   paymentFailedEmail,
   paymentRefundedEmail,
   policyCancelledEmail,
+  renewalConfirmedEmail,
+  renewalOfferedEmail,
+  renewalPaymentNeededEmail,
   policyCancelledUnpaidEmail,
   policyChangedEmail,
   policyConfirmedEmail,
@@ -90,6 +93,34 @@ export const EMAIL_TEMPLATES = {
     cancellationWithdrawnEmail,
   ),
   policy_cancelled: entry(cancellation, policyCancelledEmail),
+  renewal_offered: entry(
+    z.object({
+      name: z.string(),
+      thing: z.string(),
+      policyReference: z.string(),
+      thisYear: z.string(),
+      nextYear: z.string(),
+      reasonLine: z.string(),
+      paymentLine: z.string(),
+      url: z.string(),
+    }),
+    renewalOfferedEmail,
+  ),
+  renewal_confirmed: entry(
+    z.object({
+      name: z.string(),
+      thing: z.string(),
+      policyReference: z.string(),
+      startsOn: z.string(),
+      amount: z.string(),
+      url: z.string(),
+    }),
+    renewalConfirmedEmail,
+  ),
+  renewal_payment_needed: entry(
+    z.object({ name: z.string(), thing: z.string(), endsOn: z.string(), url: z.string() }),
+    renewalPaymentNeededEmail,
+  ),
 };
 
 export type EmailTemplate = keyof typeof EMAIL_TEMPLATES;

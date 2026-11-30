@@ -19,6 +19,11 @@ const params = {
   headline: "cover changed to Plus",
   priceLine: "Your price goes up by £4.60 a month",
   refundLine: "We’ll refund £212.40 to your card.",
+  thing: "VW21 GQL",
+  thisYear: "£38.20 a month",
+  nextYear: "£39.10 a month",
+  reasonLine: "Your price went up by 90p because repair costs have risen.",
+  paymentLine: "We’ll take £39.10 on 17 November 2027.",
 };
 
 describe("renderEmail", () => {
@@ -40,6 +45,9 @@ describe("renderEmail", () => {
       "policy_cancelled_unpaid",
       "policy_changed",
       "policy_confirmed",
+      "renewal_confirmed",
+      "renewal_offered",
+      "renewal_payment_needed",
       "reset_password",
       "verify_email",
     ]);
@@ -154,6 +162,63 @@ describe("renderEmail", () => {
       expect(part).toContain("https://x/account/billing");
     }
     expect(email.html).not.toContain("Patel");
+  });
+
+  it("sends next year's price with the reason and the payment line (6.3e)", () => {
+    const email = renderEmail("renewal_offered", {
+      name: "Maya Patel",
+      thing: "VW21 GQL",
+      policyReference: "KRB-123456",
+      thisYear: "£38.20 a month",
+      nextYear: "£39.10 a month",
+      reasonLine: "Your price went up by 90p because repair costs have risen.",
+      paymentLine:
+        "We’ll take £39.10 on 17 November 2027. Check your details are still right, and change anything in your account before then.",
+      url: "https://x/account/policies/KRB-123456",
+    });
+    expect(email.subject).toBe("Your renewal price for VW21 GQL");
+    for (const part of [email.html, email.text]) {
+      for (const text of [
+        "KRB-123456",
+        "£38.20 a month",
+        "£39.10 a month",
+        "because repair costs have risen",
+        "We’ll take £39.10 on 17 November 2027.",
+        "https://x/account/policies/KRB-123456",
+      ]) {
+        expect(part).toContain(text);
+      }
+    }
+  });
+
+  it("confirms the cover continues, with what was taken (6.3e)", () => {
+    const email = renderEmail("renewal_confirmed", {
+      name: "Maya Patel",
+      thing: "VW21 GQL",
+      policyReference: "KRB-654321",
+      startsOn: "20 November 2027",
+      amount: "£469.20 paid annually",
+      url: "https://x/account/policies/KRB-654321",
+    });
+    expect(email.subject).toBe("Your cover continues from 20 November 2027");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("KRB-654321");
+      expect(part).toContain("£469.20 paid annually");
+    }
+  });
+
+  it("asks for the renewal payment, with the day cover ends (6.3e)", () => {
+    const email = renderEmail("renewal_payment_needed", {
+      name: "Maya Patel",
+      thing: "VW21 GQL",
+      endsOn: "19 November 2027",
+      url: "https://x/account/policies/KRB-123456",
+    });
+    expect(email.subject).toBe("We couldn’t take your renewal payment");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("19 November 2027");
+      expect(part).toContain("Pay to renew");
+    }
   });
 
   it("tells the customer when their policy will end, and the refund due then (6.3d)", () => {
