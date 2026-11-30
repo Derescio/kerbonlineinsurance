@@ -1,6 +1,6 @@
 # 6.4 Claims overview + incident step
 
-**Status:** done (spec approved by Damion, 30 Nov 2026; E2E passed locally on `dev`, 30 Nov 2026; Damion's manual check pending)
+**Status:** done (spec approved by Damion, 30 Nov 2026; E2E passed locally on `dev`, 30 Nov 2026; Damion's manual check passed on the preview, 30 Nov 2026)
 **Phase:** 06-account-claims
 
 ## Goal
