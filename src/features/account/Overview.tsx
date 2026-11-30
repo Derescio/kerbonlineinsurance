@@ -272,11 +272,8 @@ export function PolicyList({
   const { pairs, rest } = pairRenewals(policies);
   const pairOf = new Map<string, RenewalPair>();
   for (const pair of pairs) pairOf.set(pair.thisYear.id, pair).set(pair.nextYear.id, pair);
-  const groups = grouped
-    ? groupByBundle(rest)
-    : groupByBundle(rest).flatMap((group) =>
-        group.policies.map((policy) => ({ bundle: null, policies: [policy] })),
-      );
+  // Ungrouped, a bundle's policies still sit together, car first, just without the heading
+  const groups = groupByBundle(rest);
   const groupOf = new Map<string, PolicyGroup>();
   for (const group of groups) for (const p of group.policies) groupOf.set(p.id, group);
   const entries: (RenewalPair | PolicyGroup)[] = [];
@@ -289,6 +286,10 @@ export function PolicyList({
       {entries.map((entry) =>
         "thisYear" in entry ? (
           <YearsGroup key={entry.thisYear.id} pair={entry} today={today} />
+        ) : entry.bundle && !grouped ? (
+          entry.policies.map((policy) => (
+            <PolicyRow key={policy.id} policy={policy} today={today} />
+          ))
         ) : entry.bundle ? (
           <li key={entry.bundle.id}>
             <div role="group" aria-labelledby={`bundle-${entry.bundle.id}`} className="ovw__bundle">

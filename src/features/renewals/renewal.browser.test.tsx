@@ -220,6 +220,38 @@ describe("the policies list, a renewed home (Damion chose B, 30 Nov 2026)", () =
   }
 });
 
+describe("the Overview's ungrouped list, beside a renewed home", () => {
+  it("still keeps a bundle's two policies together, car first (Damion's check)", async () => {
+    const bundle = { id: "b1", savingPence: 9_600, ownSavingPence: 4_800 };
+    const home = listed({
+      id: "bh",
+      reference: "KRB-152544",
+      product: "home",
+      bundle,
+      label: { kind: "home", line1: "1471 Harmony Road N", town: "Oshawa" },
+    });
+    const car = listed({ id: "bc", reference: "KRB-840887", bundle });
+    const other = listed({
+      id: "o",
+      reference: "KRB-657179",
+      label: { kind: "car", plate: "FD69 KQB", make: "Ford", model: "Fiesta" },
+    });
+    await renderWithRouter(
+      <PolicyList policies={[home, other, car]} today={today} grouped={false} />,
+      "/account",
+    );
+    const hrefs = page
+      .getByRole("link")
+      .all()
+      .map((l) => l.element().getAttribute("href"));
+    expect(hrefs).toEqual([
+      "/account/policies/KRB-840887",
+      "/account/policies/KRB-152544",
+      "/account/policies/KRB-657179",
+    ]);
+  });
+});
+
 describe("the dates card and links", () => {
   it("says Renewed with next year's start once it's bought", async () => {
     await show(withRenewal({ stage: "renewed", startsOn: "2027-03-14", reference: "KRB-654321" }));
