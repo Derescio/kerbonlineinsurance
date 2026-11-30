@@ -186,6 +186,9 @@ export const saveMyClaimDetails = defineWrite(
       if (input.day < min || input.day > max) {
         return rejected(CHECK_FIELDS, { day: DAY_OUT_OF_COVER });
       }
+      if (input.time && toIncidentAt(input.day, input.time) > new Date()) {
+        return rejected(CHECK_FIELDS, { time: "Choose a time that has already passed" });
+      }
     }
     const own = new Set(chipsFor(draft.product));
     const foreign = Object.entries(input.chips).some(

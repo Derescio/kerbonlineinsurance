@@ -5,6 +5,7 @@ import {
   chipsFor,
   fromIncidentAt,
   incidentDayBounds,
+  incidentHint,
   incidentLabel,
   incidentTypesFor,
   policeLabel,
@@ -25,9 +26,13 @@ describe("incident types (6.4, decision 2)", () => {
     ]);
   });
 
-  it("theft reads 'Burglary or theft' on home and 'Theft' on car", () => {
+  it("theft reads 'Burglary or theft' on home and 'Theft or attempted theft' on car", () => {
     expect(incidentLabel("home", "theft")).toBe("Burglary or theft");
-    expect(incidentLabel("car", "theft")).toBe("Theft");
+    expect(incidentLabel("car", "theft")).toBe("Theft or attempted theft");
+    expect(incidentLabel("car", "collision")).toBe("Collision or vehicle damage");
+    expect(incidentLabel("car", "glass")).toBe("Glass damage");
+    expect(incidentHint("car", "glass")).toBe("Windscreen, window or sunroof.");
+    expect(incidentHint("home", "escape_of_water")).toBeTruthy();
     expect(incidentLabel("car", "other")).toBe("Something else");
     expect(incidentLabel("home", "escape_of_water")).toBe("Escape of water");
   });
@@ -41,7 +46,8 @@ describe("incident types (6.4, decision 2)", () => {
     ]);
     expect(thirdPartyChip("car")).toBe("otherVehicleInvolved");
     expect(thirdPartyChip("home")).toBe("someoneElseResponsible");
-    expect(chipLabel("car", "rearEnded")).toBe("I was rear-ended");
+    expect(chipLabel("car", "rearEnded")).toBe("Rear-ended");
+    expect(chipLabel("car", "otherVehicleInvolved")).toBe("Another vehicle involved");
     expect(chipLabel("home", "homeUninhabitable")).toBe("I can't live in my home");
     expect(policeLabel("car")).toBe("The police attended");
     expect(policeLabel("home")).toBe("I've reported it to the police");

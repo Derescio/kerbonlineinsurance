@@ -14,7 +14,13 @@ const TYPES = {
 } as const satisfies Record<ClaimProduct, readonly IncidentType[]>;
 
 const TYPE_LABELS: Record<ClaimProduct, Partial<Record<IncidentType, string>>> = {
-  car: { collision: "Collision", theft: "Theft", glass: "Glass", other: "Something else" },
+  // Figma Claims – Web step 2 (157:13237)
+  car: {
+    collision: "Collision or vehicle damage",
+    theft: "Theft or attempted theft",
+    glass: "Glass damage",
+    other: "Something else",
+  },
   home: {
     escape_of_water: "Escape of water",
     fire: "Fire",
@@ -24,6 +30,28 @@ const TYPE_LABELS: Record<ClaimProduct, Partial<Record<IncidentType, string>>> =
     other: "Something else",
   },
 };
+
+// One line under each type in step 1's "Your policy" box (Figma for car; home in the same voice)
+const TYPE_HINTS: Record<ClaimProduct, Partial<Record<IncidentType, string>>> = {
+  car: {
+    collision: "Damage involving your car or another vehicle.",
+    theft: "Vehicle or belongings stolen.",
+    glass: "Windscreen, window or sunroof.",
+    other: "Weather, fire, vandalism or another event.",
+  },
+  home: {
+    escape_of_water: "A leak or burst pipe, or an appliance that flooded.",
+    fire: "Fire, smoke or an explosion.",
+    theft: "Someone broke in, or took things from your home or garden.",
+    storm: "Wind, rain, hail or snow damage to your home.",
+    accidental_damage: "Something broken or damaged by accident.",
+    other: "Anything else that's damaged your home or belongings.",
+  },
+};
+
+export function incidentHint(product: ClaimProduct, type: IncidentType): string {
+  return TYPE_HINTS[product][type] ?? "";
+}
 
 export function incidentTypesFor(product: ClaimProduct): readonly IncidentType[] {
   return TYPES[product];
@@ -46,8 +74,8 @@ export type ChipKey = CarChip | HomeChip;
 export const ALL_CHIPS: readonly ChipKey[] = [...CAR_CHIPS, ...HOME_CHIPS];
 
 const CHIP_LABELS: Record<ChipKey, string> = {
-  rearEnded: "I was rear-ended",
-  otherVehicleInvolved: "Another vehicle was involved",
+  rearEnded: "Rear-ended",
+  otherVehicleInvolved: "Another vehicle involved",
   injuries: "Someone was injured",
   someoneElseResponsible: "Someone else caused it",
   homeUninhabitable: "I can't live in my home",

@@ -205,6 +205,29 @@ describe("saving the steps", () => {
     expect((await save(actor, reference, 1, "draft", { ...filled, day: today })).ok).toBe(true);
   });
 
+  it("refuses a time later today, with a field error on time", async () => {
+    const { actor, reference } = await draft();
+    const result = await save(actor, reference, 1, "draft", { ...filled, day: dayOffset(1) });
+    expect(result.ok).toBe(false);
+    // Today at a moment an hour from now, rounded up to the quarter hour
+    const soon = new Date(Date.now() + 75 * 60_000);
+    const time = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .format(soon)
+      .replace(
+        /:(\d\d)$/,
+        (_m, mm: string) => `:${String(Math.floor(Number(mm) / 15) * 15).padStart(2, "0")}`,
+      );
+    const day = todayIso(soon);
+    const later = await save(actor, reference, 1, "draft", { ...filled, day, time });
+    expect(later.ok).toBe(false);
+    if (!later.ok) expect(later.error.fields.time ?? later.error.fields.day).toBeTruthy();
+  });
+
   it("refuses homeUninhabitable on a car claim", async () => {
     const { actor, reference } = await draft();
     const result = await save(actor, reference, 1, "draft", {
