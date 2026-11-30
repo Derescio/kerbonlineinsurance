@@ -175,7 +175,15 @@ async function writeRenewalQuote(
     versions.set(rows.product, version);
     requests.push(itemRequest(rows, await getRatingTables(tx, version.id), startsOn).request);
   }
-  let priced: PricedQuote = priceQuote(requests);
+  let priced: PricedQuote;
+  try {
+    priced = priceQuote(requests);
+  } catch (error) {
+    // Next year's rates can't price what's on file (a home bought on v1 has no occupation, a car
+    // a band the new tables lack): it can't be renewed online, as 6.3c refuses such a change
+    if (error instanceof Error && /unknown|has no band/.test(error.message)) return null;
+    throw error;
+  }
   let bundlePolicyId: string | null = null;
   if (group.length === 1) {
     // The 6.1b saving carries on only while the other product's policy is still live then

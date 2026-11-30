@@ -22,6 +22,7 @@ import { checkQuote } from "#/server/quote/purchase";
 import {
   boughtBundle,
   boughtCarPolicy,
+  boughtHomePolicy,
   resetPolicyWorld,
   setUpPolicyWorld,
 } from "#/test/bought-policy";
@@ -167,6 +168,12 @@ describe("offerRenewal", () => {
       .set({ status: "lapsed", lapsedAt: OFFER_AT })
       .where(eq(policies.id, lapsed.id));
     expect(await offer(lapsed.id)).toEqual({ status: "skipped", why: "not_active" });
+  });
+
+  it("skips a home that next year's rates can't price (bought on home v1, no occupation)", async () => {
+    const { policy } = await boughtHomePolicy({ rating: "v1" });
+    expect(await offer(policy.id)).toEqual({ status: "skipped", why: "not_quoted" });
+    expect(await renewalQuote(policy.id)).toBeNull();
   });
 
   it("renews a bundle as one quote with its saving", async () => {
