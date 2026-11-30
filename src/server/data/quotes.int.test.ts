@@ -26,6 +26,9 @@ import {
 } from "./reference";
 import { getMyCustomerName, getPurchase, getQuoteForPayment, listMyQuotes } from "./quotes";
 
+// Without the 2027 rates (6.3e): a test here deploys its own car v2 in force today
+const RATING_SOURCES_2026 = RATING_SOURCES.filter((s) => s.effectiveFrom < "2027-01-01");
+
 // The owner-only reads behind Confirm and pay, You're covered and Your saved quotes (5.6,
 // decisions 6, 9 and 10): each filters by the signed-in customer, and a quote that isn't theirs is
 // NOT_FOUND. Quotes are saved through saveCarQuoteFor, the way the gate saves them.
@@ -81,7 +84,7 @@ beforeAll(async () => {
   await truncateAll();
   clearReferenceCaches();
   await upsertReferenceData(getOwnerDb(), {
-    rating: structuredClone(RATING_SOURCES),
+    rating: structuredClone(RATING_SOURCES_2026),
     catalogue: structuredClone(CATALOGUE_SOURCES),
   });
 });
@@ -288,7 +291,7 @@ describe("getQuoteForPayment", () => {
     };
     clearReferenceCaches();
     await upsertReferenceData(getOwnerDb(), {
-      rating: [...structuredClone(RATING_SOURCES), v2],
+      rating: [...structuredClone(RATING_SOURCES_2026), v2],
       catalogue: structuredClone(CATALOGUE_SOURCES),
     });
     const active = await getActiveRatingTables("car");

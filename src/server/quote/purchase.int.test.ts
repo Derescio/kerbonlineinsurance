@@ -661,11 +661,12 @@ describe("purchase: a home saved under v1 (5.7c)", () => {
 
 describe("monthlyPaymentFor (5.7b)", () => {
   it("refuses items whose versions have different monthly rates", async () => {
-    // Home v3 with another credit charge, not yet in force, so the active versions don't move
+    // Home v4 (after the real 2027 v3) with another credit charge, not yet in force, so the
+    // active versions don't move
     const homeV1 = RATING_SOURCES.find((src) => src.product === "home")!;
     const v2 = {
       ...structuredClone(homeV1),
-      version: 3,
+      version: 4,
       effectiveFrom: "2099-01-01",
       notes: "test v2",
       parameters: { ...homeV1.parameters, monthly_credit_charge_rate: 0.12 },
@@ -678,7 +679,7 @@ describe("monthlyPaymentFor (5.7b)", () => {
     const [homeV2] = await getDb()
       .select({ id: ratingVersions.id })
       .from(ratingVersions)
-      .where(and(eq(ratingVersions.product, "home"), eq(ratingVersions.version, 3)));
+      .where(and(eq(ratingVersions.product, "home"), eq(ratingVersions.version, 4)));
     const car = (await getActiveRatingTables("car")).id;
 
     await expect(monthlyPaymentFor(getDb(), [car, homeV2!.id], 100_000)).rejects.toThrow(
