@@ -31,6 +31,12 @@ describe("links", () => {
   });
 });
 
+describe("header nav", () => {
+  it("Claims goes to the Claims centre, which asks a signed-out visitor to log in (6.4)", () => {
+    expect(mainNav.find((l) => l.label === "Claims")?.href).toBe("/account/claims");
+  });
+});
+
 describe("shared links", () => {
   it("the landing quick actions use are the footer's own", () => {
     const footer = footerGroups.flatMap((g) => g.links);

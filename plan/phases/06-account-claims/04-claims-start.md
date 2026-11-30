@@ -155,7 +155,7 @@ A customer with a car or home policy can start a claim. The new Claims tab opens
 - **Step links and redirects are full page loads,** so each step reads the draft fresh.
 - **A time later today is refused** on step 2 (checkpoint review).
 - **Deleting a draft marks its files `deleted`** before the row goes (`files_parent_check`), and 0031's dedupe does the same. The daily cleanup purges the objects.
-- **The public "Make a claim" link** (footer and landing) now goes to `/account/claims/new`. The header's "Claims" still points at the Phase 3 placeholder `/claims`.
+- **The public "Make a claim" link** (footer and landing) now goes to `/account/claims/new`. The header's "Claims" now goes to the Claims centre, `/account/claims`, so a signed-out visitor is sent to log in first. It had pointed at the Phase 3 placeholder `/claims`, which has no page (Damion's manual check, 30 Nov 2026).
 - **`tsr generate` drops TanStack Start's `Register` block** from `routeTree.gen.ts`. It was re-appended by hand.
 - **Added `Textarea`** to `src/components/forms`.
 - **Deferred minors:**
