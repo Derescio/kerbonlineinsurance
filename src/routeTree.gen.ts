@@ -26,6 +26,7 @@ import { Route as SiteCookiesRouteImport } from './routes/_site/cookies'
 import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
 import { Route as StaffStaffRouteImport } from './routes/_staff/staff'
 import { Route as AccountBillingRouteImport } from './routes/account_.billing'
+import { Route as AccountClaimsRouteImport } from './routes/account_.claims'
 import { Route as AccountCloseRouteImport } from './routes/account_.close'
 import { Route as AccountDocumentsRouteImport } from './routes/account_.documents'
 import { Route as AccountPoliciesRouteImport } from './routes/account_.policies'
@@ -132,6 +133,11 @@ const StaffStaffRoute = StaffStaffRouteImport.update({
 const AccountBillingRoute = AccountBillingRouteImport.update({
   id: '/account_/billing',
   path: '/account/billing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountClaimsRoute = AccountClaimsRouteImport.update({
+  id: '/account_/claims',
+  path: '/account/claims',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountCloseRoute = AccountCloseRouteImport.update({
@@ -282,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof SitePrivacyRoute
   '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
+  '/account/claims': typeof AccountClaimsRoute
   '/account/close': typeof AccountCloseRoute
   '/account/documents': typeof AccountDocumentsRoute
   '/account/policies': typeof AccountPoliciesRoute
@@ -323,6 +330,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof SitePrivacyRoute
   '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
+  '/account/claims': typeof AccountClaimsRoute
   '/account/close': typeof AccountCloseRoute
   '/account/documents': typeof AccountDocumentsRoute
   '/account/policies': typeof AccountPoliciesRoute
@@ -368,6 +376,7 @@ export interface FileRoutesById {
   '/_site/privacy': typeof SitePrivacyRoute
   '/_staff/staff': typeof StaffStaffRoute
   '/account_/billing': typeof AccountBillingRoute
+  '/account_/claims': typeof AccountClaimsRoute
   '/account_/close': typeof AccountCloseRoute
   '/account_/documents': typeof AccountDocumentsRoute
   '/account_/policies': typeof AccountPoliciesRoute
@@ -412,6 +421,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/staff'
     | '/account/billing'
+    | '/account/claims'
     | '/account/close'
     | '/account/documents'
     | '/account/policies'
@@ -453,6 +463,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/staff'
     | '/account/billing'
+    | '/account/claims'
     | '/account/close'
     | '/account/documents'
     | '/account/policies'
@@ -497,6 +508,7 @@ export interface FileRouteTypes {
     | '/_site/privacy'
     | '/_staff/staff'
     | '/account_/billing'
+    | '/account_/claims'
     | '/account_/close'
     | '/account_/documents'
     | '/account_/policies'
@@ -534,6 +546,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   SystemRoute: typeof SystemRoute
   AccountBillingRoute: typeof AccountBillingRoute
+  AccountClaimsRoute: typeof AccountClaimsRoute
   AccountCloseRoute: typeof AccountCloseRoute
   AccountDocumentsRoute: typeof AccountDocumentsRoute
   AccountPoliciesRoute: typeof AccountPoliciesRoute
@@ -673,6 +686,13 @@ declare module '@tanstack/react-router' {
       path: '/account/billing'
       fullPath: '/account/billing'
       preLoaderRoute: typeof AccountBillingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/claims': {
+      id: '/account_/claims'
+      path: '/account/claims'
+      fullPath: '/account/claims'
+      preLoaderRoute: typeof AccountClaimsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account_/close': {
@@ -936,6 +956,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   SystemRoute: SystemRoute,
   AccountBillingRoute: AccountBillingRoute,
+  AccountClaimsRoute: AccountClaimsRoute,
   AccountCloseRoute: AccountCloseRoute,
   AccountDocumentsRoute: AccountDocumentsRoute,
   AccountPoliciesRoute: AccountPoliciesRoute,

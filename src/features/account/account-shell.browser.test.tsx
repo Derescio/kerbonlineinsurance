@@ -50,7 +50,7 @@ describe("avatar initials", () => {
 });
 
 describe("AccountShell", () => {
-  it("has the Overview, Policies and Documents tabs, and no tab or bell that leads nowhere yet", async () => {
+  it("has the Overview, Policies, Claims and Documents tabs in that order, and no bell yet", async () => {
     await renderWithRouter(
       <AccountShell name="Maya Patel" current="overview">
         <p>Body</p>
@@ -67,14 +67,22 @@ describe("AccountShell", () => {
     await expect
       .element(nav.getByRole("link", { name: "Documents" }))
       .toHaveAttribute("href", "/account/documents");
-    for (const name of ["Claims", "Notifications"]) {
-      await expect.element(page.getByRole("link", { name })).not.toBeInTheDocument();
-    }
+    await expect
+      .element(nav.getByRole("link", { name: "Claims" }))
+      .toHaveAttribute("href", "/account/claims");
+    expect(
+      nav
+        .getByRole("link")
+        .elements()
+        .map((a) => a.textContent),
+    ).toEqual(["Overview", "Policies", "Claims", "Documents"]);
+    await expect.element(page.getByRole("link", { name: "Notifications" })).not.toBeInTheDocument();
     await expect.element(page.getByRole("main")).toHaveTextContent("Body");
   });
 
   it.each([
     ["policies", "Policies"],
+    ["claims", "Claims"],
     ["documents", "Documents"],
   ] as const)("marks %s as the current tab, and only it", async (current, label) => {
     await renderWithRouter(

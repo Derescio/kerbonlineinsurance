@@ -27,7 +27,7 @@ export const notificationsLink: SiteLink = {
 
 // In the footer and the landing's quick actions (3.3), so the two can't drift apart
 export const accountLink: SiteLink = { label: "Go to your account", href: "/account" };
-export const makeClaimLink: SiteLink = { label: "Make a claim", href: "/claims/new" };
+export const makeClaimLink: SiteLink = { label: "Make a claim", href: "/account/claims/new" };
 export const trackClaimLink: SiteLink = { label: "Track a claim", href: "/claims/track" };
 export const documentsLink: SiteLink = { label: "Documents", href: "/account/documents" };
 export const paymentsLink: SiteLink = { label: "Payments", href: "/account/payments" };
