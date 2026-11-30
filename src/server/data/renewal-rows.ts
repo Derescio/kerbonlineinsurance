@@ -1,14 +1,19 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 
 import {
+  auditLog,
+  customers,
   drivers,
+  payments,
   policies,
+  policyChanges,
   priorClaims,
   properties,
   quoteItems,
   quotes,
   vehicles,
 } from "#/server/db/schema";
+import type { Db } from "#/server/db/client";
 import type { Tx } from "#/server/db/tx";
 
 import type { CarDetails, HomeDetails, PriorClaimDetail } from "./quote-rows";
@@ -174,4 +179,119 @@ export async function setQuoteStatus(tx: Tx, quoteId: string, status: string): P
 /** A renewal quote that never mattered (cancelled before it was paid): gone, items and all */
 export async function deleteRenewalQuote(tx: Tx, quoteId: string): Promise<void> {
   await tx.delete(quotes).where(eq(quotes.id, quoteId));
+}
+
+export interface RenewalChargeFacts {
+  plan: string | null;
+  totalPence: number;
+  stripeCustomerId: string | null;
+  ratingVersionIds: string[];
+  /** The renewed policy's subscription, for a monthly plan */
+  oldSubscriptionId: string | null;
+  policyReference: string;
+}
+
+/** What taking a renewal's payment needs: its plan and total, the Stripe customer, the old plan */
+export async function renewalChargeFacts(
+  db: Db | Tx,
+  quoteId: string,
+): Promise<RenewalChargeFacts | null> {
+  const [quote] = await db
+    .select({
+      plan: quotes.paymentPlan,
+      totalPence: quotes.totalPence,
+      stripeCustomerId: customers.stripeCustomerId,
+    })
+    .from(quotes)
+    .innerJoin(customers, eq(customers.id, quotes.customerId))
+    .where(eq(quotes.id, quoteId));
+  if (!quote) return null;
+  const items = await db
+    .select({ ratingVersionId: quoteItems.ratingVersionId, policyId: quoteItems.renewalOfPolicyId })
+    .from(quoteItems)
+    .where(eq(quoteItems.quoteId, quoteId))
+    .orderBy(asc(quoteItems.id));
+  const policyIds = items.flatMap((i) => (i.policyId ? [i.policyId] : []));
+  const old = policyIds.length
+    ? await db
+        .select({ quoteId: policies.quoteId, reference: policies.reference })
+        .from(policies)
+        .where(inArray(policies.id, policyIds))
+    : [];
+  const [sub] = old.length
+    ? await db
+        .select({ id: payments.stripeSubscriptionId })
+        .from(payments)
+        .where(
+          and(
+            inArray(
+              payments.quoteId,
+              old.map((p) => p.quoteId),
+            ),
+            isNotNull(payments.stripeSubscriptionId),
+          ),
+        )
+        .limit(1)
+    : [];
+  return {
+    plan: quote.plan,
+    totalPence: quote.totalPence,
+    stripeCustomerId: quote.stripeCustomerId,
+    ratingVersionIds: items.map((i) => i.ratingVersionId),
+    oldSubscriptionId: sub?.id ?? null,
+    policyReference: old.map((p) => p.reference).join(", "),
+  };
+}
+
+/** The renewal quote's customer and their user, and its plan */
+export async function renewalOwner(
+  tx: Tx,
+  quoteId: string,
+): Promise<{ customerId: string; userId: string; plan: string | null } | null> {
+  const [row] = await tx
+    .select({ customerId: quotes.customerId, userId: customers.userId, plan: quotes.paymentPlan })
+    .from(quotes)
+    .innerJoin(customers, eq(customers.id, quotes.customerId))
+    .where(eq(quotes.id, quoteId));
+  return row ?? null;
+}
+
+/** Each renewal item's id and the policy it renews */
+export async function renewalLinks(tx: Tx, quoteId: string): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ itemId: quoteItems.id, policyId: quoteItems.renewalOfPolicyId })
+    .from(quoteItems)
+    .where(eq(quoteItems.quoteId, quoteId));
+  return new Map(rows.flatMap((r) => (r.policyId ? [[r.itemId, r.policyId] as const] : [])));
+}
+
+/** The policies, locked */
+export async function lockPolicies(tx: Tx, ids: string[]) {
+  if (ids.length === 0) return [];
+  return tx.select().from(policies).where(inArray(policies.id, ids)).for("update");
+}
+
+/** Whether any of the policies has a cancellation waiting for its day (6.3d) */
+export async function hasScheduledCancellation(tx: Tx, policyIds: string[]): Promise<boolean> {
+  if (policyIds.length === 0) return false;
+  const [row] = await tx
+    .select({ id: policyChanges.id })
+    .from(policyChanges)
+    .where(and(inArray(policyChanges.policyId, policyIds), eq(policyChanges.status, "scheduled")))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** The policy's renewal offer and auto-renew saves, newest first (the renewal's consent) */
+export async function renewalConsentRows(tx: Tx, policyId: string) {
+  return tx
+    .select({ action: auditLog.action, changes: auditLog.changes, createdAt: auditLog.createdAt })
+    .from(auditLog)
+    .where(
+      and(
+        eq(auditLog.entityId, policyId),
+        inArray(auditLog.action, ["policy.renewal_offered", "policy.renewal_updated"]),
+      ),
+    )
+    .orderBy(desc(auditLog.id));
 }

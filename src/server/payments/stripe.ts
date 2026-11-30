@@ -13,15 +13,16 @@ export interface StripeClient {
     sessions: Pick<Stripe.Checkout.SessionResource, "create" | "retrieve" | "expire">;
   };
   customers: Pick<Stripe.CustomerResource, "create" | "retrieve">;
-  subscriptions: Pick<Stripe.SubscriptionResource, "retrieve" | "update" | "cancel">;
+  subscriptions: Pick<Stripe.SubscriptionResource, "retrieve" | "update" | "cancel" | "create">;
   prices: Pick<Stripe.PriceResource, "create">;
   invoices: Pick<
     Stripe.InvoiceResource,
     "retrieve" | "list" | "pay" | "finalizeInvoice" | "voidInvoice"
   >;
   refunds: Pick<Stripe.RefundResource, "create">;
-  paymentIntents: Pick<Stripe.PaymentIntentResource, "retrieve">;
-  paymentMethods: Pick<Stripe.PaymentMethodResource, "retrieve">;
+  // create and list: the renewal's off-session charge on a saved card (6.3e)
+  paymentIntents: Pick<Stripe.PaymentIntentResource, "retrieve" | "create">;
+  paymentMethods: Pick<Stripe.PaymentMethodResource, "retrieve" | "list">;
   billingPortal: { sessions: Pick<Stripe.BillingPortal.SessionResource, "create"> };
   testHelpers: { testClocks: Pick<Stripe.TestHelpers.TestClockResource, "create"> };
   webhooks: Pick<Stripe.Webhooks, "constructEvent">;

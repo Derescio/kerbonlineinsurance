@@ -109,10 +109,15 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
     return presets.get(key(resource, id)) ?? made.get(key(resource, id));
   };
 
+  // As Stripe does, a create repeated with the same idempotency key returns the first result
+  const byKey = new Map<string, Obj>();
   const create =
     (method: StripeMethod, extra: (id: string) => Obj = () => ({})) =>
     (params: Obj = {}, ...rest: Args) =>
       run(method, [params, ...rest], () => {
+        const idempotencyKey = (rest[0] as { idempotencyKey?: string } | undefined)?.idempotencyKey;
+        const seen = idempotencyKey ? byKey.get(`${method}:${idempotencyKey}`) : undefined;
+        if (seen) return seen;
         const prefix = PREFIX[method]!;
         const n = (counters.get(prefix) ?? 0) + 1;
         counters.set(prefix, n);
@@ -120,6 +125,7 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
         const object = { id, ...params, ...extra(id) };
         const store = STORE[method];
         if (store) made.set(key(store, id), object);
+        if (idempotencyKey) byKey.set(`${method}:${idempotencyKey}`, object);
         return object;
       });
 
@@ -251,6 +257,7 @@ export function fakeStripe(): StripeClient & FakeStripeControls {
       for (const name of Object.keys(calls)) delete calls[name];
       presets.clear();
       made.clear();
+      byKey.clear();
       counters.clear();
       failures.length = 0;
     },

@@ -112,7 +112,7 @@ const KNOWN_BRANDS: Record<string, string> = {
  * Stripe's "visa" as 5.6 showed it, "Visa"; a brand not listed title-cased word by word
  * ("some_brand" → "Some Brand"); none is "Card"
  */
-function brandName(brand: string | null | undefined): string {
+export function brandName(brand: string | null | undefined): string {
   if (!brand || brand === "unknown") return "Card";
   return (
     KNOWN_BRANDS[brand] ??

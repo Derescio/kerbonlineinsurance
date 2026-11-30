@@ -443,7 +443,8 @@ describe("audit of staff views (4.5b)", () => {
 // quote's row builder and its transaction (5.4), which 5.6 wraps in a protected write; checkout-rows.ts is the Stripe
 // checkout, webhook and lapse-job row helpers (5.6b); multi-policy-rows.ts is the one-item saving's
 // helpers behind the quote save and the checkout (6.1b); policy-version-rows.ts and
-// policy-change-rows.ts are a policy's version and change rows behind 6.3b's protected writes.
+// policy-change-rows.ts are a policy's version and change rows behind 6.3b's protected writes;
+// renewal-rows.ts is a renewal quote's row helpers behind the renewals job and 6.3e's writes.
 const modules = import.meta.glob(
   [
     "./*.ts",
@@ -464,6 +465,7 @@ const modules = import.meta.glob(
     "!./multi-policy-rows.ts",
     "!./policy-version-rows.ts",
     "!./policy-change-rows.ts",
+    "!./renewal-rows.ts",
   ],
   {
     eager: true,
