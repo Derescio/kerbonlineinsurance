@@ -29,6 +29,7 @@ import {
 
 import { expireRenewal, offerRenewal, repriceRenewal } from "./offer";
 import { renewalItemFor } from "#/server/data/renewal-rows";
+import { makePolicy } from "#/test/factories";
 
 // Offering a renewal 30 days out (6.3e, decisions 1, 4, 9 and 14). The bought policies run
 // 2026-11-20 to 2027-11-19, so the renewal starts 2027-11-20, on the 2027 rates.
@@ -174,6 +175,37 @@ describe("offerRenewal", () => {
     const { policy } = await boughtHomePolicy({ rating: "v1" });
     expect(await offer(policy.id)).toEqual({ status: "skipped", why: "not_quoted" });
     expect(await renewalQuote(policy.id)).toBeNull();
+  });
+
+  describe("the multi-policy saving (Damion's manual check, 30 Nov 2026)", () => {
+    /** A home whose saving was earned by a car that ends before the home renews */
+    async function homeWithCar(carAutoRenew: boolean) {
+      const { policy: home } = await boughtHomePolicy();
+      const car = await makePolicy({
+        customerId: home.customerId,
+        product: "car",
+        startsOn: "2026-11-15",
+        endsOn: "2027-11-14",
+        autoRenew: carAutoRenew,
+      });
+      return { home, car };
+    }
+
+    it("is kept while the car that earned it renews too, though it ends first", async () => {
+      const { home, car } = await homeWithCar(true);
+      await offer(home.id);
+      const row = (await renewalQuote(home.id))!;
+      expect(row.quote.bundlePolicyId).toBe(car.id);
+      expect(row.quote.bundleDiscountPence).toBeGreaterThan(0);
+    });
+
+    it("goes when that car won't renew and ends first", async () => {
+      const { home } = await homeWithCar(false);
+      await offer(home.id);
+      const row = (await renewalQuote(home.id))!;
+      expect(row.quote.bundlePolicyId).toBeNull();
+      expect(row.quote.bundleDiscountPence).toBe(0);
+    });
   });
 
   it("renews a bundle as one quote with its saving", async () => {

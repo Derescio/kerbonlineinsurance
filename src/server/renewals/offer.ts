@@ -25,6 +25,7 @@ import {
   quotePostcode,
   renewalItemFor,
   renewalMileage,
+  renewingOtherPolicy,
   setQuoteStatus,
 } from "#/server/data/renewal-rows";
 import { saveQuote } from "#/server/data/save-quote";
@@ -192,8 +193,11 @@ async function writeRenewalQuote(
   }
   let bundlePolicyId: string | null = null;
   if (group.length === 1) {
-    // The 6.1b saving carries on only while the other product's policy is still live then
-    const earning = await earningPolicy(tx, first.policy.customerId, first.product, startsOn);
+    // The 6.1b saving carries on while the other product's policy is still live then, or will be
+    // by renewing itself (it may end a few days before this one)
+    const earning =
+      (await earningPolicy(tx, first.policy.customerId, first.product, startsOn)) ??
+      (await renewingOtherPolicy(tx, first.policy.customerId, first.product, today));
     if (earning) {
       const t = new Tables(requests[0]!.tables);
       priced = withSingleItemSaving(priced, t.param("bundle_discount_rate"), t.param("ipt_rate"));

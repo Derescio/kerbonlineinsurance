@@ -474,3 +474,32 @@ export async function renewalState(db: Db | Tx, policyId: string): Promise<Renew
 export async function setAutoRenew(tx: Tx, policyId: string, autoRenew: boolean): Promise<void> {
   await tx.update(policies).set({ autoRenew }).where(eq(policies.id, policyId));
 }
+
+/**
+ * The other product's live policy that will carry on by renewing: active, not ended, set to
+ * auto-renew, with no cancellation waiting. A renewal keeps its multi-policy saving while one exists,
+ * though that policy ends a few days first (Damion's manual check, 30 Nov 2026). The earliest.
+ */
+export async function renewingOtherPolicy(
+  tx: Tx,
+  customerId: string,
+  product: "car" | "home",
+  today: string,
+): Promise<{ id: string } | null> {
+  const [row] = await tx
+    .select({ id: policies.id })
+    .from(policies)
+    .where(
+      and(
+        eq(policies.customerId, customerId),
+        eq(policies.product, product === "car" ? "home" : "car"),
+        eq(policies.status, "active"),
+        eq(policies.autoRenew, true),
+        sql`${policies.endsOn} >= ${today}`,
+        sql`not exists (select 1 from policy_changes c where c.policy_id = ${policies.id} and c.status = 'scheduled')`,
+      ),
+    )
+    .orderBy(asc(policies.createdAt), asc(policies.id))
+    .limit(1);
+  return row ?? null;
+}
