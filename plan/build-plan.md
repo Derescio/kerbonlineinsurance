@@ -70,7 +70,7 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 - [x] 6.3c **Change car + home policy changes**: Change car by demo plate or from the catalogue; a home's cover, contents and security; re-priced and settled like 6.3b; snapshot v2
 - [x] 6.3d **Cancel policy**: cooling-off and pro-rata refunds
 - [x] 6.3e **Renewal**: next year priced 30 days out, Review renewal, auto-renew
-- [ ] 6.4 **Claims overview + incident step**
+- [x] 6.4 **Claims overview + incident step**
 - [ ] 6.5 **Damage + review + submit**: damage photos and claim documents (PDF)
 - [ ] 6.6 **Claim tracker** (shows `claim_events` written by staff in 6.10), settlement card, messages, notification bell
 - [ ] 6.7 **Reviews: write**: review UI designed in Figma; uses the `reviews` table from 4.2; up to 3 photos; "Leave a review" card on the dashboard for policyholders

@@ -1,6 +1,6 @@
 # 6.4 Claims overview + incident step
 
-**Status:** spec drafted, waiting for Damion's approval (30 Nov 2026)
+**Status:** done (spec approved by Damion, 30 Nov 2026; E2E written, to run locally once migration 0031 is on `dev`; Damion's manual check pending)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -55,7 +55,7 @@ A customer with a car or home policy can start a claim. The new Claims tab opens
 
 5. **Which policies can be claimed on.** *(my call)*
    - Policies whose cover has started and not ended: `active`, including one with a scheduled cancellation (6.3d).
-   - Cancelled, lapsed and expired policies, and policies that haven't started yet, aren't offered. The Claims centre says "To claim on a policy that has ended, call us on {phone}". Late claims are a staff job, out of scope.
+   - Cancelled, lapsed and expired policies, and policies that haven't started yet, aren't offered. The Claims centre says "To claim on a policy that has ended, call us." (there is no phone number in the app, so none is given). Late claims are a staff job, out of scope.
    - The policy page shows "Start a claim" only when its policy qualifies. This keeps 6.2's rule that nothing leads nowhere.
 
 6. **Step 1, "What do you need to claim for?"**
@@ -138,6 +138,33 @@ A customer with a car or home policy can start a claim. The new Claims tab opens
 
 - Check whether `openClaimReference` (account closure) counts drafts. It shouldn't: a draft isn't a claim yet.
 - The write functions are customer writes. Follow 6.3's pattern for the idempotency key and `private, no-store`, not `defineRead`'s.
+
+## Notes from the build
+
+- **Where the code is:**
+  - `src/features/claims/incident.ts` holds each product's types, chips, labels, hints, the day bounds, London time and `claimablePolicy`. `schema.ts` holds the step inputs.
+  - `src/server/data/claim-drafts.ts` holds the writes: `startMyClaim`, `saveMyClaimIncident`, `saveMyClaimDetails` and `deleteMyClaimDraft`. `getMyClaimsCentre` and `getMyClaimDraft` are in `claims.ts`.
+  - The pages are `ClaimsCentre`, `IncidentStep` and `WhatHappenedStep`, with `ThirdParties` and `ClaimStepper`. The routes are `account_.claims*.tsx`.
+- **Figma wins over the plan's copy** where they differ:
+  - The stepper has four steps, Incident · Details · Documents · Review ("Step 1 of 4").
+  - Car's types read "Collision or vehicle damage", "Theft or attempted theft", "Glass damage" and "Something else", each with a one-line hint.
+  - The Claims centre's heading is "We'll help you get back on track."
+  - Car's chips are short: "Rear-ended", "Another vehicle involved". "Someone was injured" stays, because Figma's "No injuries" contradicts the column.
+- **No phone number exists in the app,** so "call us" has none.
+- **Step 2's Continue goes back to the Claims centre** with "Claim saved…" until 6.5 adds Documents. 6.5 points `goAfterDetails` (`src/features/claims/navigation.ts`) at its step and can relabel the button "Continue to documents".
+- **Step links and redirects are full page loads,** so each step reads the draft fresh.
+- **A time later today is refused** on step 2 (checkpoint review).
+- **Deleting a draft marks its files `deleted`** before the row goes (`files_parent_check`), and 0031's dedupe does the same. The daily cleanup purges the objects.
+- **The public "Make a claim" link** (footer and landing) now goes to `/account/claims/new`. The header's "Claims" still points at the Phase 3 placeholder `/claims`.
+- **`tsr generate` drops TanStack Start's `Register` block** from `routeTree.gen.ts`. It was re-appended by hand.
+- **Added `Textarea`** to `src/components/forms`.
+- **Deferred minors:**
+  - Step 2's character counter gives way to the description's error message.
+  - The person fieldsets are named twice.
+  - A time saved without a date is dropped.
+  - "Not sure" reads back as 12:00 after a reload (decision 7 stores 12:00).
+  - Today with no time is stored at 12:00, which can be later than now.
+  - A draft deleted in another tab gives "Something went wrong" on save, not a clearer message.
 
 ## Sources
 
