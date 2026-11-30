@@ -84,6 +84,23 @@ export const AUDIT_ACTIONS = {
     entityType: "policy",
     description: "A customer's cancellation was applied and their cover ended",
   },
+  "policy.renewal_offered": {
+    entityType: "policy",
+    description: "Next year's price was worked out and sent to the customer",
+  },
+  "policy.renewal_updated": {
+    entityType: "policy",
+    description: "A customer changed their renewal's mileage or auto-renew choice",
+  },
+  "policy.renewed": {
+    entityType: "policy",
+    description:
+      "A policy was renewed: on the new policy, what it renews; on the old, what renewed it",
+  },
+  "policy.renewal_lapsed": {
+    entityType: "policy",
+    description: "A policy ended without a renewal: the customer opted out, or it wasn't paid",
+  },
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

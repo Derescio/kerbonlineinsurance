@@ -14,6 +14,8 @@ export const quoteStatuses = [
   "declined",
   "accepted",
   "expired",
+  // A renewal priced 30 days out, waiting for its payment (6.3e, decision 1)
+  "renewal_offered",
 ] as const;
 export const underwritingOutcomes = ["quoted", "referred", "declined"] as const;
 // Why an item was referred or declined (5.4, spec decision 8). Rule types are code; the numbers that
@@ -37,7 +39,8 @@ export const reasonCodes = [
   "premium_above_max",
 ] as const;
 export type ReasonCode = (typeof reasonCodes)[number];
-export const ratingVersionStatuses = ["draft", "active", "retired"] as const;
+// `scheduled`: published, not yet in force (6.3e, decision 15)
+export const ratingVersionStatuses = ["draft", "scheduled", "active", "retired"] as const;
 export const paymentPlans = ["annual", "monthly"] as const;
 export const paymentStatuses = ["scheduled", "succeeded", "failed", "refunded"] as const;
 export const checkoutSessionStatuses = ["open", "completed", "expired", "refunded"] as const;
