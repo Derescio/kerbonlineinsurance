@@ -135,6 +135,14 @@ describe("carAndHome (6.1b)", () => {
 });
 
 describe("rowStatus", () => {
+  it("says when next year starts once renewed (6.3e)", () => {
+    expect(rowStatus(policy({ renewedStartsOn: "2027-03-14" }), today)).toMatchObject({
+      tone: "success",
+      label: "Active",
+      date: "Renewed: starts 14 Mar 2027",
+    });
+  });
+
   it("says Active and when it renews: the day after cover ends", () => {
     expect(rowStatus(policy(), today)).toEqual({
       tone: "success",

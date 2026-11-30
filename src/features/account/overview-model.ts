@@ -145,7 +145,7 @@ export interface RowStatus {
 }
 
 export function rowStatus(
-  p: Pick<PolicyListItem, "status" | "startsOn" | "endsOn">,
+  p: Pick<PolicyListItem, "status" | "startsOn" | "endsOn"> & { renewedStartsOn?: string | null },
   today: string,
 ): RowStatus {
   if (p.status === "cancelled") return { tone: "neutral", label: "Cancelled", date: null };
@@ -153,7 +153,10 @@ export function rowStatus(
     return { tone: "neutral", label: "Ended", date: `Ended ${longDay(p.endsOn)}` };
   }
   if (p.status === "lapsed") return { tone: "warning", label: "Lapsed", date: null };
-  const renews = `Renews ${longDay(dayAfter(p.endsOn))}`;
+  // Renewed, next year not started yet (6.3e, decision 10)
+  const renews = p.renewedStartsOn
+    ? `Renewed: starts ${longDay(p.renewedStartsOn)}`
+    : `Renews ${longDay(dayAfter(p.endsOn))}`;
   if (p.startsOn > today) {
     return { tone: "success", label: `Starts ${shortDay(p.startsOn)}`, date: renews };
   }

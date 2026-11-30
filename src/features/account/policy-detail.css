@@ -402,3 +402,44 @@
   color: var(--fg-2);
   font: 400 14px/20px var(--font-body);
 }
+
+/* Review renewal (6.3e; Figma 06 Dialog – Review renewal 183:4336): this year beside next */
+.rn-boxes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.rn-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+.rn-box__label {
+  margin: 0;
+  color: var(--fg-2);
+  font: 400 14px/20px var(--font-body);
+}
+.rn-box__value {
+  margin: 0;
+  color: var(--fg-1);
+  font: 600 24px/32px var(--font-display, var(--font-body));
+}
+.rn-reason {
+  margin: 0;
+  color: var(--fg-1);
+  font: 400 16px/24px var(--font-body);
+}
+.pd__renewal-of {
+  display: inline-block;
+  margin-top: var(--space-1);
+  color: var(--fg-link, var(--fg-2));
+  font: 400 14px/20px var(--font-body);
+}
+@media (max-width: 479px) {
+  .rn-boxes {
+    grid-template-columns: 1fr;
+  }
+}
