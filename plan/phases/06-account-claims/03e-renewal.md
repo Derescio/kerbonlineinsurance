@@ -206,6 +206,10 @@ A car or home policy renews itself. 30 days before it ends, Kerb prices next yea
   - An `asOf` call ran across every policy on `dev`, offering renewals to hundreds of others.
   - Damion cleaned `dev` up. `asOf` now needs `&policy=` and runs only that policy's renewals, and synthetic customers are never renewed.
   - Two more bugs it found are fixed: a re-price on a day outside the window dropped the offer, and the dialog reopened with the old figures before the page had reloaded.
+- **Fixed from Damion's manual check (30 Nov 2026, KRB-498281, localhost with `stripe listen`):**
+  - **The multi-policy saving.** A renewal dropped it when the earning car ended a few days before the home renewed, though the car auto-renews. It's now kept while the other product's policy is live on the start day or set to auto-renew. That took KRB-498281's renewal from £605.92 to £561.75.
+  - **"A year".** The card showed the premium without IPT, beside Review renewal's IPT-inclusive "This year". It now shows what's paid, with "Including IPT".
+  - **The Overview** counted a renewed home twice (policies and "A year") until next year started. Next year's policy is now left out of the stats until then, and a start date in another year shows its year ("Starts 1 Dec 2027").
 - **Left for later:**
   - Two paid Pay-to-renew sessions keep the second payment.
   - A closing account is charged and refunded daily until its renewal expires.
