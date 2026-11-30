@@ -62,11 +62,17 @@ const policyUrl = (reference: string) =>
   `${authUrls(getAuthEnv()).baseURL}/account/policies/${reference}`;
 
 /** Why a policy can't be offered a renewal today, or null when it can */
-async function whyNot(tx: Tx, stored: StoredPolicy | null, today: string): Promise<Skip | null> {
+async function whyNot(
+  tx: Tx,
+  stored: StoredPolicy | null,
+  today: string,
+  /** A re-price of an offer already made: the date window was checked when it was offered */
+  anyDay = false,
+): Promise<Skip | null> {
   if (!stored) return "missing";
   if (stored.policy.status !== "active") return "not_active";
   const stage = renewalStage(stored.policy.endsOn, today);
-  if (stage !== "offer" && stage !== "charge") return "not_due";
+  if (!anyDay && stage !== "offer" && stage !== "charge") return "not_due";
   if (stored.scheduledCancellation) return "cancellation_scheduled";
   if (stored.failedInstalments > 0) return "payment_owed";
   if (await renewalItemFor(tx, stored.policy.id)) return "already_offered";
@@ -244,11 +250,11 @@ async function writeRenewalQuote(
 }
 
 /** The bundle partner that renews alongside the policy, when it can and wants to */
-async function partnerFor(tx: Tx, stored: StoredPolicy, today: string) {
+async function partnerFor(tx: Tx, stored: StoredPolicy, today: string, anyDay: boolean) {
   const partnerId = await bundlePartner(tx, stored.policy);
   if (!partnerId || !(await autoRenewOf(tx, partnerId))) return null;
   const partner = await loadPolicyForChange(tx, partnerId);
-  if ((await whyNot(tx, partner, today)) !== null) return null;
+  if ((await whyNot(tx, partner, today, anyDay)) !== null) return null;
   return partner!.policy.endsOn === stored.policy.endsOn ? partner : null;
 }
 
@@ -260,14 +266,15 @@ export async function offerRenewal(
   tx: Tx,
   policyId: string,
   now: Date,
-  opts: { email?: boolean; mileage?: Map<string, number> } = {},
+  opts: { email?: boolean; mileage?: Map<string, number>; reprice?: boolean } = {},
 ): Promise<OfferResult> {
   const today = todayIso(now);
   const stored = await loadPolicyForChange(tx, policyId);
-  const why = await whyNot(tx, stored, today);
+  const anyDay = opts.reprice === true;
+  const why = await whyNot(tx, stored, today, anyDay);
   if (why) return { status: "skipped", why };
   const renews = await autoRenewOf(tx, policyId);
-  const partner = renews ? await partnerFor(tx, stored!, today) : null;
+  const partner = renews ? await partnerFor(tx, stored!, today, anyDay) : null;
   // In the bundle's own order, so a re-offer from either policy writes the same quote
   const group = [stored!, ...(partner ? [partner] : [])].sort((a, b) =>
     a.policy.quoteItemId < b.policy.quoteItemId ? -1 : 1,
@@ -367,7 +374,7 @@ export async function repriceRenewal(
 
   let result: OfferResult | null = null;
   for (const id of renewed) {
-    const offered = await offerRenewal(tx, id, now, { email: false, mileage });
+    const offered = await offerRenewal(tx, id, now, { email: false, mileage, reprice: true });
     if (id === policyId || !result) result = offered;
   }
   return result;

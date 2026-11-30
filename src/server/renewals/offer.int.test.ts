@@ -228,6 +228,22 @@ describe("repriceRenewal", () => {
     ).toHaveLength(1);
   });
 
+  it("re-prices an offer whatever today's date, never dropping it (the E2E's asOf test)", async () => {
+    const { policy } = await boughtCarPolicy();
+    await offer(policy.id);
+    // Saved on a day before the offer window (a test day's offer, saved on the real date)
+    await withTx(getDb(), (tx) =>
+      repriceRenewal(tx, policy.id, new Date("2026-12-01T09:00:00Z"), { annualMileage: 2_000 }),
+    );
+    const after = await renewalQuote(policy.id);
+    expect(after?.quote.status).toBe("renewal_offered");
+    const [renewed] = await getDb()
+      .select()
+      .from(vehicles)
+      .where(eq(vehicles.quoteItemId, after!.item.id));
+    expect(renewed!.annualMileage).toBe(2_000);
+  });
+
   it("keeps the renewal mileage when re-priced after a change to the policy", async () => {
     const { policy } = await boughtCarPolicy();
     await offer(policy.id);
