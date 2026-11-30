@@ -40,7 +40,7 @@ import { driverLine, excessParts, fullName, insuredName, wholePounds } from "./p
 // change" and the Drivers card's "+ Add" and "Remove" (6.3b) show on a car policy that can be
 // changed online, with Cancel policy (6.3d) on car and home. While a cancellation waits for its day,
 // the grid gives way to one line and the dates card says when it ends, with Keep my policy. With a
-// payment owed, only Cancel policy shows, and it says to pay first. "Start a claim" (6.4) waits.
+// payment owed, only Cancel policy shows, and it says to pay first. "Start a claim" (6.4) shows while cover runs.
 
 // The dialogs load when one opens: they bring the address lookup, the occupation list and Stripe
 const ChangeDialogs = lazy(() =>
@@ -240,16 +240,27 @@ export function PolicyDetailPage({
             <h1 className="account__title">{insuredName(policy)}</h1>
             <p className="pd__reference">{reference}</p>
           </div>
-          {documents.includes("certificate") ? (
-            <a
-              href={documentHref(policy.reference, "certificate")}
-              download={documentFilename(policy.reference, "certificate")}
-              className="kb-btn kb-btn--secondary kb-btn--md pd__certificate"
-            >
-              <Icon name="download" size={16} />
-              <span>Certificate</span>
-            </a>
-          ) : null}
+          <div className="pd__head-actions">
+            {documents.includes("certificate") ? (
+              <a
+                href={documentHref(policy.reference, "certificate")}
+                download={documentFilename(policy.reference, "certificate")}
+                className="kb-btn kb-btn--secondary kb-btn--md pd__certificate"
+              >
+                <Icon name="download" size={16} />
+                <span>Certificate</span>
+              </a>
+            ) : null}
+            {policy.claim.eligible ? (
+              // A full load: the claim steps read the draft fresh (6.4)
+              <a
+                href={`/account/claims/new?policy=${policy.reference}`}
+                className="kb-btn kb-btn--primary kb-btn--md"
+              >
+                <span>Start a claim</span>
+              </a>
+            ) : null}
+          </div>
         </div>
       </div>
 

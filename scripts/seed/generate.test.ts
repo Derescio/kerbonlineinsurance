@@ -200,4 +200,38 @@ describe("generateSeed", () => {
       expect(closure.closesAt!.getTime() - closure.requestedAt!.getTime()).toBe(30 * 86_400_000);
     }
   });
+
+  describe("claims by product (6.4)", () => {
+    const full = generateSeed(context(2000));
+    const productOf = new Map(full.policies.map((p) => [p.id, p.product]));
+
+    it("home claims use only home types, and car claims only car types", () => {
+      const car = ["collision", "theft", "glass", "other"];
+      const home = ["escape_of_water", "fire", "theft", "storm", "accidental_damage", "other"];
+      const homeTypes = new Set<string>();
+      for (const c of full.claims) {
+        const allowed = productOf.get(c.policyId) === "car" ? car : home;
+        expect(allowed, c.reference).toContain(c.incidentType);
+        if (productOf.get(c.policyId) === "home") homeTypes.add(c.incidentType);
+      }
+      expect(homeTypes.has("escape_of_water")).toBe(true);
+      expect(homeTypes.has("accidental_damage")).toBe(true);
+    });
+
+    it("no policy has more than one draft", () => {
+      const drafts = full.claims.filter((c) => c.status === "draft").map((c) => c.policyId);
+      expect(new Set(drafts).size).toBe(drafts.length);
+    });
+
+    it("home chips are set only on home claims", () => {
+      let homeChips = 0;
+      for (const c of full.claims) {
+        const chips = [c.someoneElseResponsible, c.homeUninhabitable, c.emergencyRepairsDone];
+        if (productOf.get(c.policyId) === "car")
+          expect(chips.some(Boolean), c.reference).toBe(false);
+        else if (chips.some(Boolean)) homeChips++;
+      }
+      expect(homeChips).toBeGreaterThan(0);
+    });
+  });
 });

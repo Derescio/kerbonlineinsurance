@@ -786,10 +786,22 @@ export class SeedBuilder {
             ["theft", 1],
             ["other", 1],
           ] as const)
-        : rng.weighted([
-            ["other", 3],
-            ["theft", 1],
+        : // Home's own types (6.4): water and accidental damage are the commonest home claims
+          rng.weighted([
+            ["escape_of_water", 4],
+            ["accidental_damage", 3],
+            ["theft", 2],
+            ["storm", 2],
+            ["fire", 1],
+            ["other", 1],
           ] as const));
+    // One draft per policy (6.4, decision 4)
+    if (status === "draft") {
+      const existing = this.plan.claims.find(
+        (c) => c.policyId === policy.id && c.status === "draft",
+      );
+      if (existing) return existing;
+    }
     const row: SeedPlan["claims"][number] = {
       id,
       reference: `KRB-C-${this.claimNumber++}`,
@@ -803,7 +815,14 @@ export class SeedBuilder {
     this.plan.claims.push(row);
     if (status === "draft") return row;
 
-    const other = incidentType === "collision" && rng.chance(0.6);
+    const car = policy.product === "car";
+    const other = car && incidentType === "collision" && rng.chance(0.6);
+    // Home's chips (6.4, decision 2)
+    const someoneElse = !car && rng.chance(0.15);
+    const uninhabitable =
+      !car && (incidentType === "escape_of_water" || incidentType === "fire") && rng.chance(0.1);
+    const emergencyRepairs =
+      !car && (incidentType === "escape_of_water" || incidentType === "storm") && rng.chance(0.4);
     const claimed = opts.claimedAmountPence ?? CLAIM_AMOUNTS[incidentType]!(rng);
     Object.assign(row, {
       // Never before cover started
@@ -811,11 +830,15 @@ export class SeedBuilder {
         Math.max(addDays(at, -rng.int(1, 5)).getTime(), policy.startsOn.getTime()),
       ),
       incidentLocation: `${rng.pick(LOCATIONS)}, ${policy.customer.postcode.split(" ")[0]}`,
-      description: opts.description ?? rng.pick(DESCRIPTIONS[incidentType]!),
+      description:
+        opts.description ?? rng.pick((car ? CAR_DESCRIPTIONS : HOME_DESCRIPTIONS)[incidentType]!),
       declarationAcceptedAt: at,
       submittedAt: at,
       otherVehicleInvolved: other,
       rearEnded: other && rng.chance(0.4),
+      someoneElseResponsible: someoneElse,
+      homeUninhabitable: uninhabitable,
+      emergencyRepairsDone: emergencyRepairs,
       claimedAmountPence: claimed,
     });
     this.event(
@@ -833,6 +856,16 @@ export class SeedBuilder {
         name: "Other driver",
         registration: registration(rng, 2019),
         insurerName: rng.pick(["Direct Motor", "Northway Insurance", "Harbour Mutual"]),
+        createdAt: at,
+      });
+    }
+    if (someoneElse) {
+      // A neighbour or a tradesperson: no registration for home
+      this.plan.claimThirdParties.push({
+        id: uuidv7At(at, rng),
+        claimId: id,
+        name: rng.pick(["Neighbour at number 12", "Plumbing contractor", "Upstairs flat"]),
+        insurerName: rng.pick(["Harbour Mutual", "Northway Insurance", "Castle Home"]),
         createdAt: at,
       });
     }
@@ -1083,9 +1116,14 @@ const CLAIM_AMOUNTS: Record<string, (rng: Rng) => number> = {
   glass: (rng) => rng.int(9_000, 45_000),
   theft: (rng) => rng.int(50_000, 1_200_000),
   other: (rng) => rng.int(30_000, 400_000),
+  // Home's own (6.4): water damage costs the most, accidental damage the least
+  escape_of_water: (rng) => rng.int(250_000, 1_800_000),
+  fire: (rng) => rng.int(150_000, 1_500_000),
+  storm: (rng) => rng.int(60_000, 600_000),
+  accidental_damage: (rng) => rng.int(15_000, 150_000),
 };
 
-const DESCRIPTIONS: Record<string, string[]> = {
+const CAR_DESCRIPTIONS: Record<string, string[]> = {
   collision: [
     "Another car pulled out of a side road and hit my front wing.",
     "I was stationary at lights when the car behind ran into me.",
@@ -1093,12 +1131,43 @@ const DESCRIPTIONS: Record<string, string[]> = {
   ],
   glass: ["A stone chipped the windscreen on the motorway and the crack has spread."],
   theft: [
-    "Items taken overnight; reported to the police.",
-    "Break-in while we were away; a window was forced.",
+    "The car was taken from outside the house overnight; reported to the police.",
+    "A window was smashed and the sat nav and a bag were taken.",
   ],
   other: [
+    "A branch came down on the bonnet in high winds.",
+    "Keyed along both doors while parked at the station.",
+  ],
+};
+
+const HOME_DESCRIPTIONS: Record<string, string[]> = {
+  escape_of_water: [
     "Water leak from the bathroom upstairs damaged the kitchen ceiling.",
+    "The washing machine hose split and flooded the kitchen floor.",
+    "A pipe burst in the loft during the cold snap and soaked the landing.",
+  ],
+  fire: [
+    "A pan fire in the kitchen damaged the cupboards and the extractor.",
+    "An electrical fault started a fire in the garage.",
+    "Smoke damage through the living room from a faulty heater.",
+  ],
+  theft: [
+    "Items taken overnight; reported to the police.",
+    "Break-in while we were away; a window was forced.",
+    "Bikes taken from the locked shed in the garden.",
+  ],
+  storm: [
     "Storm damage to the fence and some roof tiles.",
+    "High winds brought down the chimney pot onto the porch roof.",
+    "Rain came in through the flat roof over the extension during the storm.",
+  ],
+  accidental_damage: [
+    "Dropped a laptop down the stairs and the screen broke.",
+    "Red wine spilled across the new living room carpet.",
+    "A ladder slipped and cracked the conservatory glass.",
+  ],
+  other: [
+    "Subsidence cracks have appeared above the back door.",
     "Accidental damage to equipment during a job.",
   ],
 };

@@ -1,0 +1,276 @@
+/* Claims (6.4; Figma Claims – Web 157:13103, 157:13237, 157:13383) */
+.claims {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.claims p {
+  margin: 0;
+}
+.claims__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.claims__eyebrow {
+  color: var(--fg-brand);
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.claims__lede,
+.claims__muted {
+  color: var(--fg-2);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__h2 {
+  margin: 0;
+  color: var(--fg-1);
+  font: 600 20px/28px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+}
+.claims__h3 {
+  margin: 0;
+  color: var(--fg-1);
+  font: 600 16px/24px var(--font-body);
+}
+
+/* The overview: policies and Start on the left, claims in progress on the right */
+.claims__overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.claims__policies {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.claims__policy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+.claims__policy-label {
+  color: var(--fg-inverse-2);
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.claims__policy-cover {
+  color: var(--fg-inverse);
+  font: 600 22px/28px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+}
+.claims__policy-ref {
+  color: var(--fg-inverse-2);
+  font: 400 14px/20px var(--font-body);
+}
+.claims__start {
+  margin-top: var(--space-1);
+}
+.claims__ended {
+  color: var(--fg-2);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.claims__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claims__list > li + li {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-1);
+}
+.claims__draft,
+.claims__open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.claims__row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.claims__row-title {
+  color: var(--fg-1);
+  font: 600 16px/24px var(--font-body);
+}
+.claims__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.claims__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+.claims__facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font: 400 15px/20px var(--font-body);
+}
+.claims__facts dt {
+  color: var(--fg-3);
+}
+.claims__facts dd {
+  margin: 0;
+  color: var(--fg-1);
+  text-align: right;
+}
+.claims__note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--fg-1);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__urgent {
+  font-weight: 600;
+}
+.claims__past {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claims__error {
+  margin-top: var(--space-3) !important;
+  color: var(--danger);
+  font: 500 14px/20px var(--font-body);
+}
+
+@media (max-width: 760px) {
+  .claims__overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The claim steps (Figma 157:13237, 157:13383) */
+.claims__step {
+  max-width: 880px;
+}
+.claims__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.claims__policy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__pills {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.claims__pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* A radio drawn as a Tag: the native input stays for keyboard and screen readers */
+.claims__pill {
+  position: relative;
+  cursor: pointer;
+}
+.claims__pill:has(input:checked),
+.claims__pill:has(input:checked):hover {
+  background: var(--green-900);
+  border-color: var(--green-900);
+  color: #fff;
+}
+.claims__pill:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.claims__form-actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.claims__pill-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.claims__when {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 320px));
+  gap: var(--space-4);
+}
+.claims__people {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.claims__person {
+  width: 100%;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.claims__person-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.claims__person-head legend {
+  float: left;
+  padding: 0;
+}
+.claims__person-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.claims__police {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (max-width: 560px) {
+  .claims__when,
+  .claims__person-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

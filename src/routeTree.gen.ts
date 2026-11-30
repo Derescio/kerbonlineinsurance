@@ -26,6 +26,7 @@ import { Route as SiteCookiesRouteImport } from './routes/_site/cookies'
 import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
 import { Route as StaffStaffRouteImport } from './routes/_staff/staff'
 import { Route as AccountBillingRouteImport } from './routes/account_.billing'
+import { Route as AccountClaimsRouteImport } from './routes/account_.claims'
 import { Route as AccountCloseRouteImport } from './routes/account_.close'
 import { Route as AccountDocumentsRouteImport } from './routes/account_.documents'
 import { Route as AccountPoliciesRouteImport } from './routes/account_.policies'
@@ -42,6 +43,7 @@ import { Route as QuoteQuoteCarRouteImport } from './routes/_quote/quote.car'
 import { Route as QuoteQuoteComingSoonRouteImport } from './routes/_quote/quote.coming-soon'
 import { Route as QuoteQuoteHomeRouteImport } from './routes/_quote/quote.home'
 import { Route as QuoteQuoteRetrieveRouteImport } from './routes/_quote/quote.retrieve'
+import { Route as AccountClaimsNewRouteImport } from './routes/account_.claims_.new'
 import { Route as AccountPoliciesReferenceRouteImport } from './routes/account_.policies_.$reference'
 import { Route as AccountSettingsSecurityRouteImport } from './routes/account_.settings_.security'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -51,6 +53,8 @@ import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/res
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
 import { Route as QuoteQuoteCoveredQuoteIdRouteImport } from './routes/_quote/quote.covered.$quoteId'
 import { Route as QuoteQuotePayQuoteIdRouteImport } from './routes/_quote/quote.pay.$quoteId'
+import { Route as AccountClaimsReferenceIncidentRouteImport } from './routes/account_.claims_.$reference.incident'
+import { Route as AccountClaimsReferenceWhatHappenedRouteImport } from './routes/account_.claims_.$reference.what-happened'
 import { Route as ApiPoliciesReferenceDocumentsKindRouteImport } from './routes/api/policies.$reference.documents.$kind'
 
 const AuthRoute = AuthRouteImport.update({
@@ -134,6 +138,11 @@ const AccountBillingRoute = AccountBillingRouteImport.update({
   path: '/account/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountClaimsRoute = AccountClaimsRouteImport.update({
+  id: '/account_/claims',
+  path: '/account/claims',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountCloseRoute = AccountCloseRouteImport.update({
   id: '/account_/close',
   path: '/account/close',
@@ -214,6 +223,11 @@ const QuoteQuoteRetrieveRoute = QuoteQuoteRetrieveRouteImport.update({
   path: '/quote/retrieve',
   getParentRoute: () => QuoteRoute,
 } as any)
+const AccountClaimsNewRoute = AccountClaimsNewRouteImport.update({
+  id: '/account_/claims_/new',
+  path: '/account/claims/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountPoliciesReferenceRoute =
   AccountPoliciesReferenceRouteImport.update({
     id: '/account_/policies_/$reference',
@@ -261,6 +275,18 @@ const QuoteQuotePayQuoteIdRoute = QuoteQuotePayQuoteIdRouteImport.update({
   path: '/quote/pay/$quoteId',
   getParentRoute: () => QuoteRoute,
 } as any)
+const AccountClaimsReferenceIncidentRoute =
+  AccountClaimsReferenceIncidentRouteImport.update({
+    id: '/account_/claims_/$reference/incident',
+    path: '/account/claims/$reference/incident',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountClaimsReferenceWhatHappenedRoute =
+  AccountClaimsReferenceWhatHappenedRouteImport.update({
+    id: '/account_/claims_/$reference/what-happened',
+    path: '/account/claims/$reference/what-happened',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPoliciesReferenceDocumentsKindRoute =
   ApiPoliciesReferenceDocumentsKindRouteImport.update({
     id: '/api/policies/$reference/documents/$kind',
@@ -282,6 +308,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof SitePrivacyRoute
   '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
+  '/account/claims': typeof AccountClaimsRoute
   '/account/close': typeof AccountCloseRoute
   '/account/documents': typeof AccountDocumentsRoute
   '/account/policies': typeof AccountPoliciesRoute
@@ -297,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -307,6 +335,8 @@ export interface FileRoutesByFullPath {
   '/quote/': typeof QuoteQuoteIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
+  '/account/claims/$reference/incident': typeof AccountClaimsReferenceIncidentRoute
+  '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesByTo {
@@ -323,6 +353,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof SitePrivacyRoute
   '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
+  '/account/claims': typeof AccountClaimsRoute
   '/account/close': typeof AccountCloseRoute
   '/account/documents': typeof AccountDocumentsRoute
   '/account/policies': typeof AccountPoliciesRoute
@@ -338,6 +369,7 @@ export interface FileRoutesByTo {
   '/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -348,6 +380,8 @@ export interface FileRoutesByTo {
   '/quote': typeof QuoteQuoteIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
+  '/account/claims/$reference/incident': typeof AccountClaimsReferenceIncidentRoute
+  '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesById {
@@ -368,6 +402,7 @@ export interface FileRoutesById {
   '/_site/privacy': typeof SitePrivacyRoute
   '/_staff/staff': typeof StaffStaffRoute
   '/account_/billing': typeof AccountBillingRoute
+  '/account_/claims': typeof AccountClaimsRoute
   '/account_/close': typeof AccountCloseRoute
   '/account_/documents': typeof AccountDocumentsRoute
   '/account_/policies': typeof AccountPoliciesRoute
@@ -384,6 +419,7 @@ export interface FileRoutesById {
   '/_quote/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/_quote/quote/home': typeof QuoteQuoteHomeRoute
   '/_quote/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/account_/claims_/new': typeof AccountClaimsNewRoute
   '/account_/policies_/$reference': typeof AccountPoliciesReferenceRoute
   '/account_/settings_/security': typeof AccountSettingsSecurityRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -394,6 +430,8 @@ export interface FileRoutesById {
   '/_quote/quote/': typeof QuoteQuoteIndexRoute
   '/_quote/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/_quote/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
+  '/account_/claims_/$reference/incident': typeof AccountClaimsReferenceIncidentRoute
+  '/account_/claims_/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRouteTypes {
@@ -412,6 +450,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/staff'
     | '/account/billing'
+    | '/account/claims'
     | '/account/close'
     | '/account/documents'
     | '/account/policies'
@@ -427,6 +466,7 @@ export interface FileRouteTypes {
     | '/quote/coming-soon'
     | '/quote/home'
     | '/quote/retrieve'
+    | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
     | '/api/auth/$'
@@ -437,6 +477,8 @@ export interface FileRouteTypes {
     | '/quote/'
     | '/quote/covered/$quoteId'
     | '/quote/pay/$quoteId'
+    | '/account/claims/$reference/incident'
+    | '/account/claims/$reference/what-happened'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -453,6 +495,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/staff'
     | '/account/billing'
+    | '/account/claims'
     | '/account/close'
     | '/account/documents'
     | '/account/policies'
@@ -468,6 +511,7 @@ export interface FileRouteTypes {
     | '/quote/coming-soon'
     | '/quote/home'
     | '/quote/retrieve'
+    | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
     | '/api/auth/$'
@@ -478,6 +522,8 @@ export interface FileRouteTypes {
     | '/quote'
     | '/quote/covered/$quoteId'
     | '/quote/pay/$quoteId'
+    | '/account/claims/$reference/incident'
+    | '/account/claims/$reference/what-happened'
     | '/api/policies/$reference/documents/$kind'
   id:
     | '__root__'
@@ -497,6 +543,7 @@ export interface FileRouteTypes {
     | '/_site/privacy'
     | '/_staff/staff'
     | '/account_/billing'
+    | '/account_/claims'
     | '/account_/close'
     | '/account_/documents'
     | '/account_/policies'
@@ -513,6 +560,7 @@ export interface FileRouteTypes {
     | '/_quote/quote/coming-soon'
     | '/_quote/quote/home'
     | '/_quote/quote/retrieve'
+    | '/account_/claims_/new'
     | '/account_/policies_/$reference'
     | '/account_/settings_/security'
     | '/api/auth/$'
@@ -523,6 +571,8 @@ export interface FileRouteTypes {
     | '/_quote/quote/'
     | '/_quote/quote/covered/$quoteId'
     | '/_quote/quote/pay/$quoteId'
+    | '/account_/claims_/$reference/incident'
+    | '/account_/claims_/$reference/what-happened'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesById: FileRoutesById
 }
@@ -534,6 +584,7 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   SystemRoute: typeof SystemRoute
   AccountBillingRoute: typeof AccountBillingRoute
+  AccountClaimsRoute: typeof AccountClaimsRoute
   AccountCloseRoute: typeof AccountCloseRoute
   AccountDocumentsRoute: typeof AccountDocumentsRoute
   AccountPoliciesRoute: typeof AccountPoliciesRoute
@@ -544,6 +595,7 @@ export interface RootRouteChildren {
   ApiSessionHintRoute: typeof ApiSessionHintRoute
   ApiStreamTestRoute: typeof ApiStreamTestRoute
   DevUploadsRoute: typeof DevUploadsRoute
+  AccountClaimsNewRoute: typeof AccountClaimsNewRoute
   AccountPoliciesReferenceRoute: typeof AccountPoliciesReferenceRoute
   AccountSettingsSecurityRoute: typeof AccountSettingsSecurityRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -551,6 +603,8 @@ export interface RootRouteChildren {
   ApiCronJobsRoute: typeof ApiCronJobsRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
   ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
+  AccountClaimsReferenceIncidentRoute: typeof AccountClaimsReferenceIncidentRoute
+  AccountClaimsReferenceWhatHappenedRoute: typeof AccountClaimsReferenceWhatHappenedRoute
   ApiPoliciesReferenceDocumentsKindRoute: typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 
@@ -675,6 +729,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountBillingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account_/claims': {
+      id: '/account_/claims'
+      path: '/account/claims'
+      fullPath: '/account/claims'
+      preLoaderRoute: typeof AccountClaimsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account_/close': {
       id: '/account_/close'
       path: '/account/close'
@@ -787,6 +848,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuoteQuoteRetrieveRouteImport
       parentRoute: typeof QuoteRoute
     }
+    '/account_/claims_/new': {
+      id: '/account_/claims_/new'
+      path: '/account/claims/new'
+      fullPath: '/account/claims/new'
+      preLoaderRoute: typeof AccountClaimsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account_/policies_/$reference': {
       id: '/account_/policies_/$reference'
       path: '/account/policies/$reference'
@@ -849,6 +917,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/quote/pay/$quoteId'
       preLoaderRoute: typeof QuoteQuotePayQuoteIdRouteImport
       parentRoute: typeof QuoteRoute
+    }
+    '/account_/claims_/$reference/incident': {
+      id: '/account_/claims_/$reference/incident'
+      path: '/account/claims/$reference/incident'
+      fullPath: '/account/claims/$reference/incident'
+      preLoaderRoute: typeof AccountClaimsReferenceIncidentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/claims_/$reference/what-happened': {
+      id: '/account_/claims_/$reference/what-happened'
+      path: '/account/claims/$reference/what-happened'
+      fullPath: '/account/claims/$reference/what-happened'
+      preLoaderRoute: typeof AccountClaimsReferenceWhatHappenedRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/policies/$reference/documents/$kind': {
       id: '/api/policies/$reference/documents/$kind'
@@ -936,6 +1018,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   SystemRoute: SystemRoute,
   AccountBillingRoute: AccountBillingRoute,
+  AccountClaimsRoute: AccountClaimsRoute,
   AccountCloseRoute: AccountCloseRoute,
   AccountDocumentsRoute: AccountDocumentsRoute,
   AccountPoliciesRoute: AccountPoliciesRoute,
@@ -946,6 +1029,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSessionHintRoute: ApiSessionHintRoute,
   ApiStreamTestRoute: ApiStreamTestRoute,
   DevUploadsRoute: DevUploadsRoute,
+  AccountClaimsNewRoute: AccountClaimsNewRoute,
   AccountPoliciesReferenceRoute: AccountPoliciesReferenceRoute,
   AccountSettingsSecurityRoute: AccountSettingsSecurityRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
@@ -953,6 +1037,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronJobsRoute: ApiCronJobsRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
   ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
+  AccountClaimsReferenceIncidentRoute: AccountClaimsReferenceIncidentRoute,
+  AccountClaimsReferenceWhatHappenedRoute:
+    AccountClaimsReferenceWhatHappenedRoute,
   ApiPoliciesReferenceDocumentsKindRoute:
     ApiPoliciesReferenceDocumentsKindRoute,
 }

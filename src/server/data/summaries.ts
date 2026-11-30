@@ -1,3 +1,10 @@
+import { inArray } from "drizzle-orm";
+
+import type { Db } from "#/server/db/client";
+import { properties, vehicles } from "#/server/db/schema";
+
+import type { PolicyLabel } from "./policies";
+
 // Column picks shared by the customer reads. Not a read, so it stays out of index.ts.
 export const claimSummaryColumns = {
   id: true,
@@ -18,8 +25,42 @@ export const claimDetailColumns = {
   otherVehicleInvolved: true,
   rearEnded: true,
   injuries: true,
+  someoneElseResponsible: true,
+  homeUninhabitable: true,
+  emergencyRepairsDone: true,
   policeAttended: true,
   policeReference: true,
   claimedAmountPence: true,
   version: true,
 } as const;
+
+/**
+ * Each quote item's car or home, read from its detail row (6.1, decision 5; shared with 6.4's
+ * claim steps). The ids come from the actor's policies. Not a read, so the suite's scan skips it
+ */
+export async function labelsFor(db: Db, quoteItemIds: string[]): Promise<Map<string, PolicyLabel>> {
+  const labels = new Map<string, PolicyLabel>();
+  if (quoteItemIds.length === 0) return labels;
+  const [cars, homes] = await Promise.all([
+    db
+      .select({
+        quoteItemId: vehicles.quoteItemId,
+        plate: vehicles.registration,
+        make: vehicles.make,
+        model: vehicles.model,
+      })
+      .from(vehicles)
+      .where(inArray(vehicles.quoteItemId, quoteItemIds)),
+    db
+      .select({
+        quoteItemId: properties.quoteItemId,
+        line1: properties.addressLine1,
+        town: properties.town,
+      })
+      .from(properties)
+      .where(inArray(properties.quoteItemId, quoteItemIds)),
+  ]);
+  for (const { quoteItemId, ...car } of cars) labels.set(quoteItemId, { kind: "car", ...car });
+  for (const { quoteItemId, ...home } of homes) labels.set(quoteItemId, { kind: "home", ...home });
+  return labels;
+}

@@ -297,7 +297,7 @@ export function buildCast(b: SeedBuilder, root: Rng, staff: Staff) {
     ]);
     const [home] = b.accept(rng, quote, at("2026-08-21T07:30:00Z"), "monthly");
     b.claim(rng, home!, "received", at("2026-10-28T09:10:00Z"), staff.handler, {
-      incidentType: "other",
+      incidentType: "escape_of_water",
       claimedAmountPence: 210_000,
       description: "Water leak from the bathroom upstairs damaged the kitchen ceiling.",
     });

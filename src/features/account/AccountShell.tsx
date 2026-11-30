@@ -10,18 +10,19 @@ import { DemoStrip } from "../auth/parts";
 import { ClosureBanner } from "./ClosureBanner";
 
 // The account header (6.1, decision 1; Figma Acct / Header 181:3310, Overview 258:3608): every
-// account page sits in it. Tabs appear with their pages (Claims in 6.4) and the bell with
+// account page sits in it. Tabs appear with their pages (Claims came with 6.4) and the bell with
 // notifications (6.6), so nothing here leads to a page that isn't built.
 
-export type AccountTab = "overview" | "policies" | "documents";
+export type AccountTab = "overview" | "policies" | "claims" | "documents";
 
 const tabs: {
   tab: AccountTab;
-  to: "/account" | "/account/policies" | "/account/documents";
+  to: "/account" | "/account/policies" | "/account/claims" | "/account/documents";
   label: string;
 }[] = [
   { tab: "overview", to: "/account", label: "Overview" },
   { tab: "policies", to: "/account/policies", label: "Policies" },
+  { tab: "claims", to: "/account/claims", label: "Claims" },
   { tab: "documents", to: "/account/documents", label: "Documents" },
 ];
 

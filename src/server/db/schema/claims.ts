@@ -10,6 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -46,6 +47,10 @@ export const claims = pgTable(
     otherVehicleInvolved: boolean().notNull().default(false),
     rearEnded: boolean().notNull().default(false),
     injuries: boolean().notNull().default(false),
+    // Home's chips (6.4, decision 2). Which product's chips a claim may set is the server's check
+    someoneElseResponsible: boolean().notNull().default(false),
+    homeUninhabitable: boolean().notNull().default(false),
+    emergencyRepairsDone: boolean().notNull().default(false),
     policeAttended: boolean().notNull().default(false),
     policeReference: text(),
     claimedAmountPence: integer(),
@@ -75,6 +80,10 @@ export const claims = pgTable(
       foreignColumns: [policies.id, policies.customerId],
     }).onDelete("restrict"),
     index().on(t.policyId),
+    // One draft per policy (6.4, decision 4)
+    uniqueIndex("claims_one_draft_per_policy")
+      .on(t.policyId)
+      .where(sql`${t.status} = 'draft'`),
     index().on(t.customerId),
     // "My claims, newest first" in one index scan (6.1, from 4.5)
     index().on(t.customerId, t.createdAt),

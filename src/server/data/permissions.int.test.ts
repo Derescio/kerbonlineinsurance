@@ -67,6 +67,12 @@ const cases: Case[] = [
   { read: data.getPurchase, input: () => ({ quoteId: purchaseA.quoteId }), owner: "A" },
   { read: data.listMyClaims, input: () => ({}), owner: null },
   { read: data.getMyClaim, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
+  { read: data.getMyClaimsCentre, input: () => ({}), owner: null },
+  {
+    read: data.getMyClaimDraft,
+    input: (w) => ({ reference: w.records.claimA.reference }),
+    owner: "A",
+  },
   { read: data.staffListClaims, input: () => ({}), owner: null },
   { read: data.staffGetClaim, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
   { read: data.staffListReferrals, input: () => ({}), owner: null },

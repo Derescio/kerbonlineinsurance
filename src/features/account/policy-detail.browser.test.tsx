@@ -98,8 +98,22 @@ describe("Policy detail, a car (frame 183:3507)", () => {
       .toHaveAttribute("href", "/api/policies/KRB-818784/documents/schedule");
   });
 
-  it("has no action that leads nowhere yet: Start a claim, Make a change, + Add", async () => {
-    await showDetail();
+  it("Start a claim shows on an eligible car policy and starts a claim on it (6.4)", async () => {
+    await showDetail(policyDetail({ claim: { eligible: true, draftReference: null } }));
+    await expect
+      .element(page.getByRole("link", { name: "Start a claim" }))
+      .toHaveAttribute("href", "/account/claims/new?policy=KRB-818784");
+  });
+
+  it("Start a claim shows on an eligible home policy too (6.4)", async () => {
+    await showDetail(homeDetail({ claim: { eligible: true, draftReference: null } }));
+    await expect
+      .element(page.getByRole("link", { name: "Start a claim" }))
+      .toHaveAttribute("href", "/account/claims/new?policy=KRB-552019");
+  });
+
+  it("has no action that leads nowhere: no Start a claim when it can't be claimed on, no Make a change, no + Add", async () => {
+    await showDetail(policyDetail({ claim: { eligible: false, draftReference: null } }));
     for (const name of [/start a claim/i, /make a change/i, /add/i]) {
       await expect.element(page.getByRole("link", { name })).not.toBeInTheDocument();
       await expect.element(page.getByRole("button", { name })).not.toBeInTheDocument();

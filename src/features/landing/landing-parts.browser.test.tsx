@@ -100,7 +100,7 @@ describe("QuickActions", () => {
   it("links each tile and the account link to its page", async () => {
     await render(<QuickActions />);
     const expected: [RegExp, string][] = [
-      [/^Make a claim/, "/claims/new"],
+      [/^Make a claim/, "/account/claims/new"],
       [/^Track a claim/, "/claims/track"],
       [/^Get your documents/, "/account/documents"],
       [/^Make a payment/, "/account/payments"],

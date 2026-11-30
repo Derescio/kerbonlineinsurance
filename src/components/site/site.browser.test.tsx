@@ -71,7 +71,7 @@ describe("SiteHeader", () => {
 
   it("marks the current section with aria-current", async () => {
     await page.viewport(1280, 800);
-    await renderChrome(<SiteHeader pathname="/claims/track" />);
+    await renderChrome(<SiteHeader pathname="/account/claims/new" />);
     const nav = page.getByRole("navigation", { name: "Main" });
     await expect
       .element(nav.getByRole("link", { name: "Claims" }))
