@@ -74,6 +74,8 @@ export function policyDetail(over: Partial<PolicyDetail> = {}): PolicyDetail {
     quote: { reference: "KRB-Q-71234", totalPence: 98_760 },
     claims: [],
     changes: changesFixture(),
+    renewal: null,
+    renewalOf: null,
     ...over,
   };
 }

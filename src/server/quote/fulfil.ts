@@ -66,7 +66,7 @@ type Session = Awaited<ReturnType<StripeClient["checkout"]["sessions"]["retrieve
 type PaymentMethodCard = { card?: { brand: string; last4: string } | null };
 
 /** What Stripe took, read from the session before anything is locked */
-interface Paid {
+export interface Paid {
   amountPence: number | null;
   card: { brand: string; last4: string };
   paymentIntentId: string | null;
@@ -160,7 +160,7 @@ export async function firstInvoice(
 }
 
 /** The amount, card and ids Stripe took for the session */
-async function paidFor(stripe: StripeClient, session: Session): Promise<Paid> {
+export async function paidFor(stripe: StripeClient, session: Session): Promise<Paid> {
   if (session.subscription) {
     const subscription =
       typeof session.subscription === "string"

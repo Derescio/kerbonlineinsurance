@@ -15,6 +15,7 @@ import type { Tx } from "#/server/db/tx";
 import type { JobDeps } from "#/server/jobs/types";
 import { completeTopUp, expireTopUp } from "#/server/policy-changes/settle";
 import { fulfilCheckout } from "#/server/quote/fulfil";
+import { completeRenewalCheckout, renewalQuoteOf } from "#/server/renewals/checkout";
 
 import { chargeResumedMonth, isCardError, markChargeFailed } from "./charge";
 import {
@@ -158,6 +159,15 @@ async function checkoutCompleted(
   event: EventOf<"checkout.session.completed">,
   deps: HandlerDeps,
 ): Promise<void> {
+  // Pay to renew (6.3e, decision 6)
+  if (renewalQuoteOf(event.data.object)) {
+    await completeRenewalCheckout(event.data.object.id, {
+      stripe: deps.stripe,
+      now: deps.now,
+      jobs: deps.jobs,
+    });
+    return;
+  }
   if (policyChangeOf(event.data.object)) {
     return completeTopUp(event.data.object.id, {
       stripe: deps.stripe,
@@ -188,6 +198,8 @@ async function checkoutExpired(
     await expireTopUp(tx, event.data.object.id);
     return;
   }
+  // An abandoned Pay to renew has no row to mark: the renewal is still offered until its last day
+  if (renewalQuoteOf(event.data.object)) return;
   const row = await lockCheckoutBySessionId(tx, event.data.object.id);
   if (!row) {
     console.warn(`[stripe] ${event.type} ${event.id}: no checkout row for the session`);

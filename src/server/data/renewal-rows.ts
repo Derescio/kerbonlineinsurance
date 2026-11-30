@@ -4,6 +4,7 @@ import {
   auditLog,
   customers,
   drivers,
+  jobs,
   payments,
   policies,
   policyChanges,
@@ -21,6 +22,9 @@ import type { CarDetails, HomeDetails, PriorClaimDetail } from "./quote-rows";
 // The rows behind a renewal (6.3e): the renewal quote item that links to a policy, the policy's
 // own detail rows as a new quote saves them, and the policy's bundle partner. The renewal code in
 // src/server/renewals/ calls these; nothing here checks who is asking.
+
+/** The fixed key of a renewal's "pay to renew" email: queued once, and the sign it was asked */
+export const paymentNeededKey = (quoteId: string) => `renewal-payment-needed:${quoteId}`;
 
 export interface RenewalItem {
   itemId: string;
@@ -379,4 +383,75 @@ export async function offeredRenewals(db: Db | Tx): Promise<OfferedRenewal[]> {
 export async function dropOfferedRenewal(tx: Tx, policyId: string): Promise<void> {
   const item = await renewalItemFor(tx, policyId);
   if (item?.quoteStatus === "renewal_offered") await deleteRenewalQuote(tx, item.quoteId);
+}
+
+export interface RenewalState {
+  /** The renewal quote item, if one was ever offered */
+  item: { id: string; quoteId: string; quoteStatus: string } | null;
+  /** The latest offer's boxes and reason (policy.renewal_offered's changes) */
+  offer: { pricePence: number; previousPence: number; per: "mo" | "yr"; reason: string } | null;
+  /** The renewal item's car mileage */
+  mileage: number | null;
+  /** The customer was asked to pay it themselves */
+  asked: boolean;
+  /** Next year's policy, once bought */
+  renewedBy: { reference: string; startsOn: string } | null;
+  /** The policy this one renews */
+  renewalOf: { reference: string } | null;
+}
+
+/** Everything Review renewal and the dates card read about a policy's renewal (6.3e) */
+export async function renewalState(db: Db | Tx, policyId: string): Promise<RenewalState> {
+  const [item] = await db
+    .select({ id: quoteItems.id, quoteId: quotes.id, quoteStatus: quotes.status })
+    .from(quoteItems)
+    .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
+    .where(eq(quoteItems.renewalOfPolicyId, policyId));
+  const [offered] = await db
+    .select({ changes: auditLog.changes })
+    .from(auditLog)
+    .where(and(eq(auditLog.entityId, policyId), eq(auditLog.action, "policy.renewal_offered")))
+    .orderBy(desc(auditLog.id))
+    .limit(1);
+  const [vehicle] = item
+    ? await db
+        .select({ annualMileage: vehicles.annualMileage })
+        .from(vehicles)
+        .where(eq(vehicles.quoteItemId, item.id))
+    : [];
+  const [asked] = item
+    ? await db
+        .select({ id: jobs.id })
+        .from(jobs)
+        .where(eq(jobs.idempotencyKey, paymentNeededKey(item.quoteId)))
+        .limit(1)
+    : [];
+  const [renewedBy] = await db
+    .select({ reference: policies.reference, startsOn: policies.startsOn })
+    .from(policies)
+    .where(eq(policies.renewalOfPolicyId, policyId));
+  const [self] = await db
+    .select({ renewalOfPolicyId: policies.renewalOfPolicyId })
+    .from(policies)
+    .where(eq(policies.id, policyId));
+  const [renewalOf] = self?.renewalOfPolicyId
+    ? await db
+        .select({ reference: policies.reference })
+        .from(policies)
+        .where(eq(policies.id, self.renewalOfPolicyId))
+    : [];
+  const changes = offered?.changes as RenewalState["offer"] | undefined;
+  return {
+    item: item ?? null,
+    offer: changes && typeof changes.reason === "string" ? changes : null,
+    mileage: vehicle?.annualMileage ?? null,
+    asked: asked !== undefined,
+    renewedBy: renewedBy ?? null,
+    renewalOf: renewalOf ?? null,
+  };
+}
+
+/** Saves the customer's renewal choice on the policy (6.3e, decision 7) */
+export async function setAutoRenew(tx: Tx, policyId: string, autoRenew: boolean): Promise<void> {
+  await tx.update(policies).set({ autoRenew }).where(eq(policies.id, policyId));
 }

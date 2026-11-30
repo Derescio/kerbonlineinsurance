@@ -278,9 +278,11 @@ export async function offerRenewal(
       entityId: s.policy.id,
       changes: {
         renewalQuoteReference: written.reference,
+        // What Review renewal shows: the two boxes and the reason line (amounts and words, no names)
         pricePence: price.next.pence,
         previousPence: price.thisYear.pence,
         per: price.next.per,
+        reason: price.reason,
         ratingVersion: (await versionInForce(tx, s.product, renewalDays(s.policy.endsOn).startsOn))!
           .version,
       },

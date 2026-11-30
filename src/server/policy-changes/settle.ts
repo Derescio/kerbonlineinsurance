@@ -61,7 +61,7 @@ const KIND_LABEL: Record<ResolvedChange["kind"], string> = {
 const idOf = (value: string | { id: string } | null | undefined): string | null =>
   value == null ? null : typeof value === "string" ? value : value.id;
 
-async function stripeCustomerFor(tx: Tx, customerId: string, stripe: StripeClient) {
+export async function stripeCustomerFor(tx: Tx, customerId: string, stripe: StripeClient) {
   const found = await stripeCustomerOf(tx, customerId);
   if (found.stripeCustomerId) return found.stripeCustomerId;
   const created = await stripe.customers.create(

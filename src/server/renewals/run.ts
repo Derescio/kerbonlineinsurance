@@ -8,6 +8,7 @@ import {
   itemDetails,
   offeredRenewals,
   policiesDueForOffer,
+  paymentNeededKey,
   policiesRenewedBy,
 } from "#/server/data/renewal-rows";
 import { withTx } from "#/server/db/tx";
@@ -43,9 +44,6 @@ export interface RenewalRunResult {
 const DAY_MS = 86_400_000;
 const addDays = (iso: string, days: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-
-/** The fixed key of a renewal's "pay to renew" email: queued once, and the sign it was asked */
-export const paymentNeededKey = (quoteId: string) => `renewal-payment-needed:${quoteId}`;
 
 const policyUrl = (reference: string) =>
   `${authUrls(getAuthEnv()).baseURL}/account/policies/${reference}`;
