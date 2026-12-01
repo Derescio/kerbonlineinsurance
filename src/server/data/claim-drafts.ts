@@ -279,7 +279,9 @@ function missingStep(
   if (!incidentTypesFor(policy.product).includes(claim.incidentType as IncidentType)) {
     return "Incident";
   }
-  if (!claim.incidentAt || claim.incidentAt > new Date()) return "Details";
+  // The day bounds below keep it to today at the latest; the moment can be ahead, since a blank
+  // time is stored as 12:00 (6.4, decision 7)
+  if (!claim.incidentAt) return "Details";
   // Step 2's own rules again, on what's stored: a row can be written by more than the steps
   const { day } = fromIncidentAt(claim.incidentAt);
   const stored = detailsSubmitSchema.safeParse({

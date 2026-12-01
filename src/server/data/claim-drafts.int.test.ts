@@ -627,6 +627,18 @@ describe("submitMyClaim", () => {
     expect(await getDb().select().from(jobs)).toHaveLength(1);
   });
 
+  it("submits today's incident saved without a time, though 12:00 may still be ahead", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    // A minute from now stands in for "today at 12:00" before noon (6.4 stores a blank time so)
+    await getDb()
+      .update(claims)
+      .set({ incidentAt: new Date(Date.now() + 60_000) })
+      .where(eq(claims.reference, reference));
+    expect((await submit(actor, reference, version)).ok).toBe(true);
+  });
+
   it("refuses a location over 200 characters written outside the steps", async () => {
     const { actor, customerId } = await customer();
     const policy = await coverNow(customerId);
