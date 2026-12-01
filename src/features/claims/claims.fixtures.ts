@@ -37,6 +37,7 @@ export const centre: ClaimsCentre = {
       incidentType: "collision",
       createdAt: new Date("2026-11-28T10:00:00Z"),
       hasDetails: true,
+      detailsComplete: true,
     },
   ],
   open: [
@@ -70,8 +71,11 @@ const noChips = {
 
 export function draftView(overrides: Partial<DraftView> = {}): DraftView {
   return {
+    id: "01a22f20-a0a2-767c-865a-542b78d7d238",
     reference: "KRB-C-04821",
     version: 3,
+    savedAt: new Date("2026-11-30T17:56:00Z"),
+    excessPence: 35_000,
     policy: carOption,
     incidentType: "collision",
     day: null,

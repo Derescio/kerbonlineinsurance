@@ -129,6 +129,8 @@ export interface DraftCard {
   createdAt: Date;
   /** Step 2 has been saved at least once */
   hasDetails: boolean;
+  /** Step 2's required fields are all saved, so "Continue your claim" opens Documents (6.5) */
+  detailsComplete: boolean;
 }
 
 export interface ClaimRow {
@@ -155,8 +157,14 @@ export interface ThirdPartyView {
 }
 
 export interface DraftView {
+  /** The claim's id: the uploads' parent (6.5) */
+  id: string;
   reference: string;
   version: number;
+  /** When it was last saved, for "Your draft was saved at …" (6.5) */
+  savedAt: Date;
+  /** The policy's total excess, compulsory plus voluntary (6.5) */
+  excessPence: number;
   policy: ClaimPolicyOption;
   incidentType: IncidentType;
   day: string | null;
@@ -259,6 +267,7 @@ export const getMyClaimsCentre = defineRead(
         incidentType: d.incidentType as IncidentType,
         createdAt: d.createdAt,
         hasDetails: d.incidentAt !== null || d.incidentLocation !== null || d.description !== null,
+        detailsComplete: d.incidentAt !== null && !!d.incidentLocation && !!d.description,
       })),
       open: claimRows
         .filter((c) => (OPEN_CLAIM_STATUSES as readonly string[]).includes(c.status))
@@ -284,7 +293,7 @@ export const getMyClaimDraft = defineRead(
     if (claim.status !== "draft") return { status: "submitted" };
     const [policy, parties] = await Promise.all([
       db.query.policies.findFirst({
-        columns: policyColumns,
+        columns: { ...policyColumns, compulsoryExcessPence: true, voluntaryExcessPence: true },
         where: and(eq(policies.id, claim.policyId), eq(policies.customerId, actor.customerId)),
       }),
       db
@@ -304,8 +313,11 @@ export const getMyClaimDraft = defineRead(
     return {
       status: "draft",
       claim: {
+        id: claim.id,
         reference,
         version: claim.version,
+        savedAt: claim.updatedAt,
+        excessPence: policy!.compulsoryExcessPence + policy!.voluntaryExcessPence,
         policy: option!,
         incidentType: claim.incidentType as IncidentType,
         day: when?.day ?? null,
@@ -319,6 +331,57 @@ export const getMyClaimDraft = defineRead(
         policeAttended: claim.policeAttended,
         policeReference: claim.policeReference,
         thirdParties: parties,
+      },
+    };
+  },
+);
+
+export interface SubmittedView {
+  reference: string;
+  product: ClaimProduct;
+  incidentType: IncidentType;
+  policy: ClaimPolicyOption;
+  excessPence: number;
+  submittedAt: Date;
+}
+
+/** The Submitted page's claim (6.5): the customer's own sent claim; a draft says so */
+export const getMySubmittedClaim = defineRead(
+  "signed_in",
+  z.object({ reference: z.string().regex(/^KRB-C-[0-9]{5}$/) }),
+  async (
+    actor,
+    { reference },
+    db,
+  ): Promise<{ status: "submitted"; claim: SubmittedView } | { status: "draft" }> => {
+    if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+    const claim = await db.query.claims.findFirst({
+      columns: {
+        policyId: true,
+        status: true,
+        incidentType: true,
+        submittedAt: true,
+        createdAt: true,
+      },
+      where: and(eq(claims.reference, reference), eq(claims.customerId, actor.customerId)),
+    });
+    if (!claim) throw new AuthzError("NOT_FOUND");
+    if (claim.status === "draft") return { status: "draft" };
+    const policy = await db.query.policies.findFirst({
+      columns: { ...policyColumns, compulsoryExcessPence: true, voluntaryExcessPence: true },
+      where: and(eq(policies.id, claim.policyId), eq(policies.customerId, actor.customerId)),
+    });
+    const [option] = await optionsFor(db, [policy!], new Map());
+    return {
+      status: "submitted",
+      claim: {
+        reference,
+        product: option!.product,
+        incidentType: claim.incidentType as IncidentType,
+        policy: option!,
+        excessPence: policy!.compulsoryExcessPence + policy!.voluntaryExcessPence,
+        // The seed's older claims may predate submitted_at being set; created_at stands in
+        submittedAt: claim.submittedAt ?? claim.createdAt,
       },
     };
   },

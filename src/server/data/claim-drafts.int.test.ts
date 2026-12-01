@@ -46,7 +46,7 @@ import {
   submitMyClaim,
 } from "./claim-drafts";
 import { createUpload, deleteMyFile } from "./files";
-import { getMyClaimDraft, getMyClaimsCentre } from "./claims";
+import { getMyClaimDraft, getMyClaimsCentre, getMySubmittedClaim } from "./claims";
 
 // Draft claims (6.4): start, save each step, delete, and the Claims centre's read. Every write is
 // the signed-in customer's own, idempotent and version-checked, and writes no audit or events.
@@ -441,6 +441,76 @@ describe("the reads", () => {
     });
     const { actor: other } = await customer("other@example.test");
     await expect(getMyClaimDraft(other, { reference })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  });
+
+  it("getMyClaimDraft returns the claim id, savedAt and the summed excess (6.5)", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId, "car", {
+      compulsoryExcessPence: 25_000,
+      voluntaryExcessPence: 10_000,
+    });
+    const started = await start(actor, car.reference, "collision");
+    const reference = started.ok ? started.data.reference : "";
+    const row = await versionOf(reference);
+    const read = await getMyClaimDraft(actor, { reference });
+    expect(read.status).toBe("draft");
+    if (read.status !== "draft") return;
+    expect(read.claim.id).toBe(row.id);
+    expect(read.claim.savedAt).toEqual(row.updatedAt);
+    expect(read.claim.excessPence).toBe(35_000);
+  });
+
+  it("the Claims centre's draft card says detailsComplete only when time, place and description are all saved (6.5)", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId);
+    const started = await start(actor, car.reference, "collision");
+    const reference = started.ok ? started.data.reference : "";
+    const card = async () => (await getMyClaimsCentre(actor, {})).drafts[0]!;
+    expect((await card()).detailsComplete).toBe(false);
+    await saveMyClaimDetails(
+      actor,
+      write({ reference, version: 1, mode: "draft", ...filled, description: "" }),
+      ctx,
+    );
+    expect((await card()).detailsComplete).toBe(false);
+    await saveMyClaimDetails(
+      actor,
+      write({ reference, version: 2, mode: "draft", ...filled }),
+      ctx,
+    );
+    expect((await card()).detailsComplete).toBe(true);
+  });
+
+  it("getMySubmittedClaim returns a submitted claim, says draft for a draft, and hides others' (6.5)", async () => {
+    const { actor, customerId } = await customer();
+    const car = await coverNow(customerId, "car", { compulsoryExcessPence: 35_000 });
+    const submittedAt = new Date("2026-11-30T17:58:00Z");
+    const sent = await makeClaim({
+      policyId: car.id,
+      customerId,
+      status: "received",
+      incidentType: "collision",
+      submittedAt,
+    });
+    const read = await getMySubmittedClaim(actor, { reference: sent.reference });
+    expect(read).toMatchObject({
+      status: "submitted",
+      claim: {
+        reference: sent.reference,
+        product: "car",
+        incidentType: "collision",
+        excessPence: 35_000,
+        submittedAt,
+        policy: { reference: car.reference },
+      },
+    });
+    const started = await start(actor, car.reference, "glass");
+    const draftRef = started.ok ? started.data.reference : "";
+    expect(await getMySubmittedClaim(actor, { reference: draftRef })).toEqual({ status: "draft" });
+    const { actor: other } = await customer("other@example.test");
+    await expect(getMySubmittedClaim(other, { reference: sent.reference })).rejects.toMatchObject({
       code: "NOT_FOUND",
     });
   });
