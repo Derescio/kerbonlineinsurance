@@ -1,6 +1,6 @@
 # 6.5 Damage photos, documents, review and submit
 
-**Status:** done (spec approved by Damion, 30 Nov 2026; E2E passed locally on `dev`, 1 Dec 2026; Damion's manual check pending, including a photo from a phone)
+**Status:** done (spec approved by Damion, 30 Nov 2026; E2E passed locally on `dev`, 1 Dec 2026; manual check on the preview and a phone passed, 1 Dec 2026)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -187,6 +187,8 @@ A customer finishes the claim they started in 6.4. Step 3 adds damage photos (up
 - **Copy:** the frames won where they differed (see Sources). New copy uses curly apostrophes, like 6.4's pages.
 - **The warning badge's text** is a new `--amber-700: #945600`, at 5.32:1 on `--warning-bg`.
 - **The claims E2E sends no Vercel headers on localhost.** `playwright.config.ts` puts `x-vercel-skip-toolbar` on every request, and R2's CORS (only `content-type` allowed) fails the uploads' preflight. On a preview, uploads in an E2E would fail the same way.
+- **Manual check** (Damion, 1 Dec 2026, preview and a phone): a car claim with another person involved submitted from a phone (KRB-C-67086, all five details saved); a home claim with 3 photos and 2 PDFs submitted, with the right email (KRB-C-75536); a non-photo refused; Submit refused without the declaration. On a 390px phone the stepper pushed the page to 454px wide, so the phone stepper now shows only the current step's label.
+- **The incident date offers several days** on a car claim when the cover started before today. That's 6.4's decision 7 (any day from the cover's start to today); 6.4's manual check offered one day only because that cover started that day.
 - **A 6.4 test saved today at 08:30,** which is refused before 08:30. It now saves at 00:00.
 - **Deferred minors:**
   - Two picks in the same instant can both see the same free count. The server refuses the surplus, and the tile says so.
