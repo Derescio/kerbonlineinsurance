@@ -274,3 +274,14 @@ describe("ReviewStep, document names", () => {
       .toBeVisible();
   });
 });
+
+describe("ReviewStep on a phone (Damion's manual check, 1 Dec 2026)", () => {
+  it("fits a 390px screen without scrolling sideways", async () => {
+    await page.viewport(390, 800);
+    await show(filled, [file("claim_photo", 1), file("claim_document", 2)]);
+    await expect.element(page.getByText("Step 4 of 4")).toBeVisible();
+    // The current step's label still shows; the stepper doesn't push the page wider
+    await expect.element(page.getByText("Review", { exact: true })).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  });
+});

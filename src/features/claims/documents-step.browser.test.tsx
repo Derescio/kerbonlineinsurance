@@ -360,3 +360,12 @@ describe("DocumentsStep, from the final review", () => {
     await expect.element(page.getByRole("button", { name: "Continue to review" })).toBeDisabled();
   });
 });
+
+describe("DocumentsStep on a phone (Damion's manual check, 1 Dec 2026)", () => {
+  it("fits a 390px screen without scrolling sideways, with photos and PDFs added", async () => {
+    await page.viewport(390, 800);
+    await show([stored("claim_photo"), stored("claim_photo"), stored("claim_document", "pending")]);
+    await expect.element(page.getByText("Step 3 of 4")).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  });
+});
