@@ -23,7 +23,30 @@ describe("Icon", () => {
   });
 });
 
+/** WCAG contrast ratio between two computed `rgb(…)` colours */
+function contrastRatio(a: string, b: string): number {
+  const luminance = (rgb: string) => {
+    const [r, g, bl] = rgb
+      .match(/[\d.]+/g)!
+      .slice(0, 3)
+      .map((v) => {
+        const c = Number(v) / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
 describe("Badge", () => {
+  // 6.4's E2E caught amber-600 on warning-bg at 4.33:1; the 12px text needs 4.5:1 (6.5)
+  it("the warning badge's text is at least 4.5:1 on its background", async () => {
+    await render(<Badge tone="warning">Lapsed</Badge>);
+    const style = getComputedStyle(page.getByText("Lapsed").element());
+    expect(contrastRatio(style.color, style.backgroundColor)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it.each(["brand", "success", "warning", "danger", "info", "accent", "inverse"] as const)(
     "sets the %s tone class",
     async (tone) => {
