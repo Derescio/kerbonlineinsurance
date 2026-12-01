@@ -1,6 +1,6 @@
 # 6.5 Damage photos, documents, review and submit
 
-**Status:** spec drafted, waiting for Damion's approval and the Figma frames (decision 3)
+**Status:** done (spec approved by Damion, 30 Nov 2026; E2E passed locally on `dev`, 1 Dec 2026; Damion's manual check pending, including a photo from a phone)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -171,6 +171,30 @@ A customer finishes the claim they started in 6.4. Step 3 adds damage photos (up
 - Reuse 6.4's `lockMyDraft`, `STALE_CLAIM`, `CANT_CLAIM_ONLINE` and the step layout. Reuse `excessParts` from `policy-labels.ts`.
 - `tsr generate` will drop the `Register` block from `routeTree.gen.ts` again. Re-append it.
 - Don't run component tests or the build while `vp dev` is up.
+
+## Notes from the build
+
+- **Where the code is:**
+  - `submitMyClaim` is in `src/server/data/claim-drafts.ts`, and `getMySubmittedClaim` is in `claims.ts`. `claimPolicyLine` and `policyTitle` moved to `summaries.ts`, because data modules may export only reads and writes. `runEmailSoon` is in `job-rows.ts`, the only place outside the data layer's protected functions that may use the database client.
+  - The pages are `DocumentsStep` (with `UploadZone`, `PhotoGrid`, `DocumentList` and the `use-claim-uploads` hook), `ReviewStep` and `SubmittedPage`. The routes are `account_.claims_.$reference.{documents,review,submitted}.tsx`.
+  - The 4.10 upload writes got production server functions in `src/features/claims/server.ts`.
+- **Document names** (Damion, 1 Dec 2026): filenames aren't stored (4.10, decision 18). A stored PDF is named `Document_{n}_{claim reference}`, for example `Document_1_KRB-C-04821`, by its place among the claim's documents, on step 3 and Review. A file still uploading, or refused, keeps its picked name. Photos are "Photo n".
+- **"Continue your claim"** opens Documents once step 2's required fields are saved, step 2 once anything is saved, else step 1. 6.4's "saved=details" notice is gone.
+- **Step 3 re-reads the claim's files after each batch,** and only after the last batch ends. A failed upload leaves a pending row whose id the page records as soon as the ticket exists, so it shows once, as "This upload didn't finish", and can be removed. Continue waits while anything uploads.
+- **Signed thumbnail links last 5 minutes:** a thumbnail that fails to load asks for fresh links, on step 3 and Review.
+- **Submit validates what's stored** against step 2's schema (without the form-only quarter-hour time rule) and the day bounds. A blank time is stored as 12:00, so today's incident before noon is accepted on its day, not refused as "in the future".
+- **Submit reads the policy line in its own transaction.** A second connection could starve the pool of 5 under load (checkpoint review).
+- **Copy:** the frames won where they differed (see Sources). New copy uses curly apostrophes, like 6.4's pages.
+- **The warning badge's text** is a new `--amber-700: #945600`, at 5.32:1 on `--warning-bg`.
+- **The claims E2E sends no Vercel headers on localhost.** `playwright.config.ts` puts `x-vercel-skip-toolbar` on every request, and R2's CORS (only `content-type` allowed) fails the uploads' preflight. On a preview, uploads in an E2E would fail the same way.
+- **A 6.4 test saved today at 08:30,** which is refused before 08:30. It now saves at 00:00.
+- **Deferred minors:**
+  - Two picks in the same instant can both see the same free count. The server refuses the surplus, and the tile says so.
+  - There's no "leave page?" guard while uploading. A stranded row shows as "didn't finish" next time.
+  - Tile refusals and progress aren't announced by screen readers (the step's own error line is).
+  - Review picks the step link from the refusal's wording, not a code.
+  - A session that expires on Review shows "Something went wrong" on Submit.
+  - The third-party chip on with no people saved still submits (the spec doesn't require parties).
 
 ## Commit message
 
