@@ -126,7 +126,8 @@ describe("DocumentsStep", () => {
 
     await userEvent.upload(pdfInput(), pdf());
     const docs = page.getByRole("region", { name: "Documents" });
-    await expect.element(docs.getByText("estimate.pdf")).toBeVisible();
+    // Once stored, a PDF is named for its place and the claim (Damion, 1 Dec 2026)
+    await expect.element(docs.getByText("Document_1_KRB-C-04821")).toBeVisible();
     await expect.element(docs.getByText(/Uploaded/)).toBeVisible();
   });
 
@@ -171,7 +172,7 @@ describe("DocumentsStep", () => {
     const left = stored("claim_document", "pending");
     await show([left]);
     await expect.element(page.getByText("This upload didn’t finish")).toBeVisible();
-    await page.getByRole("button", { name: "Remove Document 1" }).click();
+    await page.getByRole("button", { name: "Remove Document_1_KRB-C-04821" }).click();
     expect(fns.removeClaimFileFn).toHaveBeenCalledWith({ data: { fileId: left.id } });
     await expect.element(page.getByText("This upload didn’t finish")).not.toBeInTheDocument();
   });
@@ -280,7 +281,9 @@ describe("DocumentsStep, from the checkpoint review", () => {
     const docs = page.getByRole("region", { name: "Documents" });
     await vi.waitFor(() => expect(docs.getByRole("listitem").all()).toHaveLength(1));
     await expect.element(docs.getByText("1 of 5")).toBeVisible();
-    await expect.element(docs.getByRole("button", { name: "Remove broken.pdf" })).toBeVisible();
+    await expect
+      .element(docs.getByRole("button", { name: "Remove Document_1_KRB-C-04821" }))
+      .toBeVisible();
   });
 
   it("a thumbnail that fails to load (its link expired) re-reads the files", async () => {
@@ -323,7 +326,7 @@ describe("DocumentsStep, from the checkpoint review", () => {
   it("a document's remove button is at least 44px to tap", async () => {
     await show([stored("claim_document")]);
     const box = page
-      .getByRole("button", { name: "Remove Document 1" })
+      .getByRole("button", { name: "Remove Document_1_KRB-C-04821" })
       .element()
       .getBoundingClientRect();
     expect(box.width).toBeGreaterThanOrEqual(44);

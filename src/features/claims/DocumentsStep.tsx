@@ -40,7 +40,7 @@ export function DocumentsStep({
   files: MyClaimFile[];
   onDone: (next: StepNext, reference: string) => void;
 }) {
-  const uploads = useClaimUploads(draft.id, files);
+  const uploads = useClaimUploads(draft.id, draft.reference, files);
   const hints = HINTS[draft.policy.product];
 
   return (

@@ -14,6 +14,13 @@ import { backdatePolicy, databaseUrl } from "./db";
 
 const STRIPE_KEY = process.env.VITE_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
 
+// The config's Vercel headers go on every request, the uploads' PUTs to R2 included, and the
+// bucket's CORS allows only content-type, so its preflight refuses them. Locally there's no Vercel
+// to skip, so the spec sends none (6.5).
+if (!process.env.BASE_URL || /localhost|127\.0\.0\.1/.test(process.env.BASE_URL)) {
+  test.use({ extraHTTPHeaders: {} });
+}
+
 async function axeAtEachWidth(page: Page) {
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -118,7 +125,7 @@ test("car: start from the policy page, save and exit, resume, add photos and a P
   await page.waitForLoadState("networkidle");
   const reviewed = page.getByRole("region", { name: "Documents" });
   await expect(reviewed.getByRole("img", { name: "Photo 2" })).toBeVisible();
-  await expect(reviewed.getByRole("button", { name: "Document 1" })).toBeVisible();
+  await expect(reviewed.getByRole("button", { name: /^Document_1_KRB-C-d{5}$/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Other people involved" })).toContainText(
     "Sam Lee",
   );

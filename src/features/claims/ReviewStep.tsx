@@ -13,6 +13,7 @@ import { ClaimStepper } from "./ClaimStepper";
 import { ALL_CHIPS, chipLabel, incidentLabel } from "./incident";
 import { goToSubmitted } from "./navigation";
 import { listMyClaimFilesFn, openClaimFileFn, submitMyClaimFn } from "./server";
+import { documentName } from "./use-claim-uploads";
 
 // Step 4, "Review your claim" (6.5, decisions 6 and 7; Figma 293:13382, 293:14918, 293:15031):
 // everything the customer is declaring, each with a way back to its step, then the declaration
@@ -51,7 +52,11 @@ export function ReviewStep({ draft, files: loaded }: { draft: DraftView; files: 
   const base = `/account/claims/${draft.reference}`;
   const product = draft.policy.product;
   const photos = files.filter((f) => f.kind === "claim_photo" && f.status === "ready");
-  const documents = files.filter((f) => f.kind === "claim_document" && f.status === "ready");
+  // Numbered by place among all the claim's documents, as step 3 numbers them
+  const documents = files
+    .filter((f) => f.kind === "claim_document")
+    .map((f, i) => ({ ...f, name: documentName(draft.reference, i + 1) }))
+    .filter((f) => f.status === "ready");
   const chips = ALL_CHIPS.filter((chip) => draft.chips[chip]);
   const missingStep = stepFor(error);
 
@@ -187,14 +192,14 @@ export function ReviewStep({ draft, files: loaded }: { draft: DraftView; files: 
         )}
         {documents.length > 0 ? (
           <ul className="claims__plain-list">
-            {documents.map((doc, i) => (
+            {documents.map((doc) => (
               <li key={doc.id}>
                 <button
                   type="button"
                   className="claims__file-link"
                   onClick={() => void open(doc.id)}
                 >
-                  Document {i + 1}
+                  {doc.name}
                 </button>
               </li>
             ))}

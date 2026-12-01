@@ -122,7 +122,9 @@ describe("ReviewStep", () => {
     await show(filled, [file("claim_photo", 1), file("claim_photo", 2), file("claim_document", 3)]);
     const docs = page.getByRole("region", { name: "Documents" });
     await expect.element(docs.getByRole("img", { name: "Photo 2" })).toBeVisible();
-    await expect.element(docs.getByRole("button", { name: "Document 1" })).toBeVisible();
+    await expect
+      .element(docs.getByRole("button", { name: "Document_1_KRB-C-04821" }))
+      .toBeVisible();
   });
 
   it("with no files says so", async () => {
@@ -259,5 +261,16 @@ describe("ReviewStep, from the checkpoint review", () => {
     await show(filled, [{ ...file("claim_photo", 1), thumbUrl: null }]);
     const photo = page.getByRole("img", { name: "Photo 1" }).element();
     expect(photo.tagName).not.toBe("IMG");
+  });
+});
+
+describe("ReviewStep, document names", () => {
+  it("numbers PDFs by their place among the claim's documents, as step 3 does", async () => {
+    const pending = { ...file("claim_document", 4), status: "pending" as const };
+    await show(filled, [pending, file("claim_document", 5)]);
+    const docs = page.getByRole("region", { name: "Documents" });
+    await expect
+      .element(docs.getByRole("button", { name: "Document_2_KRB-C-04821" }))
+      .toBeVisible();
   });
 });

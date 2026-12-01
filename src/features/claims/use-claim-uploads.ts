@@ -35,10 +35,18 @@ const REFRESH_FAILED = "We couldn’t refresh your files. Reload the page to see
 /** Items that hold a place against the kind's limit: the server counts pending and ready rows */
 export const counts = (item: UploadItem) => item.state !== "refused";
 
-const storedName = (kind: ClaimFileKind, n: number) =>
-  `${kind === "claim_photo" ? "Photo" : "Document"} ${n}`;
+/**
+ * A stored PDF's name: its place among the claim's documents and the claim's reference
+ * (Damion, 1 Dec 2026). Filenames aren't stored (4.10, decision 18), so the name is the same before
+ * and after a reload, on step 3 and on Review.
+ */
+export const documentName = (reference: string, n: number) => `Document_${n}_${reference}`;
 
-function fromServer(files: MyClaimFile[], known: Map<string, UploadItem>): UploadItem[] {
+function fromServer(
+  files: MyClaimFile[],
+  known: Map<string, UploadItem>,
+  reference: string,
+): UploadItem[] {
   const seen: Record<ClaimFileKind, number> = { claim_photo: 0, claim_document: 0 };
   return files
     .filter((f): f is MyClaimFile & { kind: ClaimFileKind } => f.kind !== "review_photo")
@@ -51,7 +59,10 @@ function fromServer(files: MyClaimFile[], known: Map<string, UploadItem>): Uploa
         key: f.id,
         fileId: f.id,
         kind: f.kind,
-        name: local?.name ?? storedName(f.kind, seen[f.kind]),
+        name:
+          f.kind === "claim_document"
+            ? documentName(reference, seen[f.kind])
+            : (local?.name ?? `Photo ${seen[f.kind]}`),
         sizeBytes: local?.sizeBytes ?? f.sizeBytes,
         state,
         progress: state === "ready" ? 1 : 0,
@@ -62,8 +73,8 @@ function fromServer(files: MyClaimFile[], known: Map<string, UploadItem>): Uploa
     });
 }
 
-export function useClaimUploads(claimId: string, initial: MyClaimFile[]) {
-  const [items, setItems] = useState<UploadItem[]>(() => fromServer(initial, new Map()));
+export function useClaimUploads(claimId: string, reference: string, initial: MyClaimFile[]) {
+  const [items, setItems] = useState<UploadItem[]>(() => fromServer(initial, new Map(), reference));
   const latest = useRef(items);
   latest.current = items;
   const counter = useRef(0);
@@ -99,7 +110,7 @@ export function useClaimUploads(claimId: string, initial: MyClaimFile[]) {
     setItems((list) => {
       const known = new Map(list.filter((i) => i.fileId).map((i) => [i.fileId!, i]));
       const local = list.filter((i) => !i.fileId && i.state === "refused");
-      return [...fromServer(files, known), ...local];
+      return [...fromServer(files, known, reference), ...local];
     });
   }
 
