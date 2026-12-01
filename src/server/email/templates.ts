@@ -498,3 +498,33 @@ export function renewalPaymentNeededEmail(p: {
     "If you don’t want to renew, you don’t need to do anything.",
   );
 }
+
+// A customer submitted a claim (6.5, decision 8): the reference and what happens next, nothing
+// from the claim itself beyond the policy's line.
+export function claimReceivedEmail({
+  name,
+  reference,
+  policyLine,
+  url,
+}: {
+  name: string;
+  reference: string;
+  policyLine: string;
+  url: string;
+}): EmailContent {
+  const subject = `We’ve received your claim ${reference}`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = `We’ve received your claim ${reference} on ${policyLine}.`;
+  const next =
+    "An assessor normally reviews it within 1–2 working days. We’ll email you at each step.";
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}`,
+      link: { cta: "View your claims", url },
+      after: next,
+    }),
+    text: `${hello}\n\n${line} ${next}\n\nView your claims:\n${url}\n\n${DEMO_LINE}\n`,
+  };
+}

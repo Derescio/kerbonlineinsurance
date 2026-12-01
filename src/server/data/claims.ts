@@ -20,8 +20,7 @@ import { withTx } from "#/server/db/tx";
 import { claimStatuses } from "#/server/db/schema/values";
 
 import { defineRead } from "./define";
-import type { PolicyLabel } from "./policies";
-import { claimDetailColumns, claimSummaryColumns, labelsFor } from "./summaries";
+import { claimDetailColumns, claimSummaryColumns, labelsFor, policyTitle } from "./summaries";
 
 // Claim reads (4.5). The customer reads return only the signed-in customer's own claims and never
 // staff notes (`internal` events); the staff reads further down show everything except the staff
@@ -168,21 +167,6 @@ export interface DraftView {
   policeAttended: boolean;
   policeReference: string | null;
   thirdParties: ThirdPartyView[];
-}
-
-function policyTitle(label: PolicyLabel, product: ClaimProduct) {
-  if (label?.kind === "car") {
-    const car = `${label.make} ${label.model}`;
-    return { title: label.plate ?? car, subtitle: car, homeAddress: null };
-  }
-  if (label?.kind === "home") {
-    return {
-      title: label.line1,
-      subtitle: label.town,
-      homeAddress: `${label.line1}, ${label.town}`,
-    };
-  }
-  return { title: product === "car" ? "Your car" : "Your home", subtitle: "", homeAddress: null };
 }
 
 type PolicyRow = Pick<

@@ -7,12 +7,14 @@ import {
   ALL_CHIPS,
   chipsFor,
   claimablePolicy,
+  fromIncidentAt,
   incidentDayBounds,
   incidentTypesFor,
   thirdPartyChip,
   toIncidentAt,
   type ChipKey,
   type ClaimProduct,
+  type IncidentType,
 } from "#/features/claims/incident";
 import {
   detailsDraftSchema,
@@ -21,13 +23,27 @@ import {
 } from "#/features/claims/schema";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { CHECK_FIELDS, rejected } from "#/lib/validation";
+import { audit } from "#/server/audit/audit";
 import type { Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
-import { claimThirdParties, claims, files, policies } from "#/server/db/schema";
+import { authUrls } from "#/server/auth/origins";
+import { getDb } from "#/server/db/client";
+import {
+  claimEvents,
+  claimThirdParties,
+  claims,
+  customers,
+  files,
+  policies,
+  users,
+} from "#/server/db/schema";
 import { incidentTypes } from "#/server/db/schema/values";
 import { withSavepoint, type Tx } from "#/server/db/tx";
+import { getAuthEnv } from "#/server/env";
+import { queueEmail } from "#/server/jobs/email";
 
 import { defineWrite } from "./define";
+import { claimPolicyLine } from "./summaries";
 
 // A customer's draft claims (6.4): start one, save step 1 and step 2, delete it. Each write is the
 // signed-in customer's own (decision 8), idempotent and version-checked. A draft is the customer's
@@ -239,5 +255,123 @@ export const deleteMyClaimDraft = defineWrite(
     await tx.update(files).set({ status: "deleted" }).where(eq(files.claimId, draft.id));
     await tx.delete(claims).where(eq(claims.id, draft.id));
     return { deleted: true as const };
+  },
+);
+
+// --- Submit (6.5) ---
+
+export const SUBMIT_PENDING_FILES =
+  "Wait for your uploads to finish, or remove the ones that didn't.";
+export const SUBMIT_NO_DECLARATION = "Tick the declaration to submit your claim.";
+/** By the step still missing something; a table, as data modules export only reads and writes */
+export const SUBMIT_MISSING = {
+  Incident: "Some details are missing. Check Incident.",
+  Details: "Some details are missing. Check Details.",
+} as const;
+
+const claimsUrl = () => `${authUrls(getAuthEnv()).baseURL}/account/claims`;
+
+/** Which step a draft still needs before it can be sent, or null when it's complete */
+function missingStep(
+  claim: typeof claims.$inferSelect,
+  policy: { product: ClaimProduct; startsOn: string; endsOn: string },
+  today: string,
+): "Incident" | "Details" | null {
+  if (!incidentTypesFor(policy.product).includes(claim.incidentType as IncidentType)) {
+    return "Incident";
+  }
+  if (!claim.incidentAt || !claim.incidentLocation?.trim() || !claim.description?.trim()) {
+    return "Details";
+  }
+  const { min, max } = incidentDayBounds({ ...policy, today });
+  const { day } = fromIncidentAt(claim.incidentAt);
+  if (day < min || day > max) return "Details";
+  const own = new Set(chipsFor(policy.product));
+  if (ALL_CHIPS.some((chip) => claim[chip] && !own.has(chip))) return "Details";
+  return null;
+}
+
+/**
+ * Sends the draft (decision 7): status, the first event, the audit row and the email commit
+ * together. The email job's id comes back so the server function can run it after the commit.
+ */
+export const submitMyClaim = defineWrite(
+  z.object({ ...versioned, declarationAccepted: z.boolean() }),
+  { idempotent: { action: "claim.submit" } },
+  async (actor, { reference, version, declarationAccepted }, tx) => {
+    const customerId = customerOf(actor);
+    if (!declarationAccepted) return rejected(SUBMIT_NO_DECLARATION);
+
+    const [claim] = await tx
+      .select()
+      .from(claims)
+      .where(and(eq(claims.reference, reference), eq(claims.customerId, customerId)))
+      .for("update");
+    if (!claim) throw new AuthzError("NOT_FOUND");
+    // A second tab, or a second press with a new key, lands on the same confirmation
+    if (claim.status !== "draft") {
+      return { reference, alreadySubmitted: true, emailJob: null };
+    }
+    if (claim.version !== version) return rejected(STALE_CLAIM);
+
+    const [policy] = await tx
+      .select()
+      .from(policies)
+      .where(and(eq(policies.id, claim.policyId), eq(policies.customerId, customerId)))
+      .for("update");
+    const today = todayIso(new Date());
+    if (!policy || !claimablePolicy(policy, today)) return rejected(CANT_CLAIM_ONLINE);
+    const product = policy.product as ClaimProduct;
+
+    const missing = missingStep(claim, { ...policy, product }, today);
+    if (missing) return rejected(SUBMIT_MISSING[missing]);
+
+    const [pending] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(files)
+      .where(and(eq(files.claimId, claim.id), eq(files.status, "pending")));
+    if (pending!.count > 0) return rejected(SUBMIT_PENDING_FILES);
+
+    await tx
+      .update(claims)
+      .set({
+        status: "received",
+        declarationAcceptedAt: sql`now()`,
+        submittedAt: sql`now()`,
+        ...bump(version),
+      })
+      .where(eq(claims.id, claim.id));
+    await tx.insert(claimEvents).values({
+      claimId: claim.id,
+      type: "submitted",
+      visibility: "customer",
+      fromStatus: "draft",
+      toStatus: "received",
+      actorUserId: actor.userId,
+    });
+    await audit(tx, {
+      actor,
+      action: "claim.submitted",
+      entityId: claim.id,
+      changes: { status: { from: "draft", to: "received" } },
+    });
+
+    const [person] = await tx
+      .select({ email: users.email, firstName: customers.firstName })
+      .from(customers)
+      .innerJoin(users, eq(users.id, customers.userId))
+      .where(eq(customers.id, customerId));
+    const emailJob = await queueEmail(tx, {
+      to: person!.email,
+      template: "claim_received",
+      params: {
+        name: person!.firstName,
+        reference,
+        policyLine: await claimPolicyLine(getDb(), policy),
+        url: claimsUrl(),
+      },
+      idempotencyKey: `claim-received:${claim.id}`,
+    });
+    return { reference, alreadySubmitted: false, emailJob };
   },
 );

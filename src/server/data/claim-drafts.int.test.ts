@@ -3,21 +3,49 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+// A seam for the rollback test: queueEmail throws while `failEmail.on` is set
+const failEmail = vi.hoisted(() => ({ on: false }));
+vi.mock("#/server/jobs/email", async (original) => {
+  const real = await original<typeof import("#/server/jobs/email")>();
+  return {
+    ...real,
+    queueEmail: (...args: Parameters<typeof real.queueEmail>) => {
+      if (failEmail.on) throw new Error("email queue down");
+      return real.queueEmail(...args);
+    },
+  };
+});
+
 import { todayIso } from "#/features/quote/schemas/dates";
 import { resolveActor, type Actor } from "#/server/auth/actor";
 import { closeDb, getDb } from "#/server/db/client";
-import { auditLog, claimEvents, claimThirdParties, claims, files, jobs } from "#/server/db/schema";
+import {
+  auditLog,
+  claimEvents,
+  claimThirdParties,
+  claims,
+  files,
+  jobs,
+  policies,
+} from "#/server/db/schema";
+import { setObjectStore } from "#/server/uploads/store";
+import { MemoryObjectStore } from "#/server/uploads/store-memory";
 import { truncateAll } from "#/test/db";
 import { makeClaim, makeCustomer, makeFile, makePolicy, makeUser } from "#/test/factories";
 
 import {
   CANT_CLAIM_ONLINE,
   STALE_CLAIM,
+  SUBMIT_MISSING,
+  SUBMIT_NO_DECLARATION,
+  SUBMIT_PENDING_FILES,
   deleteMyClaimDraft,
   saveMyClaimDetails,
   saveMyClaimIncident,
   startMyClaim,
+  submitMyClaim,
 } from "./claim-drafts";
+import { createUpload, deleteMyFile } from "./files";
 import { getMyClaimDraft, getMyClaimsCentre } from "./claims";
 
 // Draft claims (6.4): start, save each step, delete, and the Claims centre's read. Every write is
@@ -32,7 +60,11 @@ beforeAll(() => {
   vi.stubEnv("EMAIL_FROM", "Kerb <hello@example.com>");
   vi.stubEnv("TURNSTILE_SECRET_KEY", "1x0000000000000000000000000000000AA");
 });
-beforeEach(truncateAll);
+beforeEach(async () => {
+  await truncateAll();
+  // Uploads and removals in the submit tests go to an in-memory store, never R2
+  setObjectStore(new MemoryObjectStore());
+});
 afterAll(async () => {
   vi.unstubAllEnvs();
   await closeDb();
@@ -202,7 +234,9 @@ describe("saving the steps", () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error.fields.day).toBeTruthy();
     }
-    expect((await save(actor, reference, 1, "draft", { ...filled, day: today })).ok).toBe(true);
+    // Midnight, so today's save never lands later than now (filled's 08:30 did before 08:30)
+    const now = { ...filled, day: today, time: "00:00" };
+    expect((await save(actor, reference, 1, "draft", now)).ok).toBe(true);
   });
 
   it("refuses a time later today, with a field error on time", async () => {
@@ -425,5 +459,223 @@ describe("the reads", () => {
     expect(await getDb().select().from(auditLog)).toHaveLength(0);
     expect(await getDb().select().from(claimEvents)).toHaveLength(0);
     expect(await getDb().select().from(jobs)).toHaveLength(0);
+  });
+});
+
+describe("submitMyClaim", () => {
+  /** A draft with step 2 filled in, ready to submit */
+  async function readyDraft(actor: Actor, policyReference: string, incidentType = "collision") {
+    const started = await start(actor, policyReference, incidentType);
+    if (!started.ok) throw new Error("start failed");
+    const { reference } = started.data;
+    const details =
+      incidentType === "collision"
+        ? filled
+        : { ...filled, chips: { someoneElseResponsible: false }, thirdParties: [] };
+    const saved = await saveMyClaimDetails(
+      actor,
+      write({ reference, version: 1, mode: "submit", ...details }),
+      ctx,
+    );
+    if (!saved.ok) throw new Error(`save failed: ${saved.error.message}`);
+    return { reference, version: saved.data.version };
+  }
+
+  const submit = (actor: Actor, reference: string, version: number, key = randomUUID()) =>
+    submitMyClaim(
+      actor,
+      { input: { reference, version, declarationAccepted: true }, idempotencyKey: key },
+      ctx,
+    );
+
+  it("submits a complete car draft: received, times set, version bumped, one event, one audit row, one email", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    const result = await submit(actor, reference, version);
+    expect(result).toMatchObject({ ok: true, data: { reference, alreadySubmitted: false } });
+
+    const row = await versionOf(reference);
+    expect(row.status).toBe("received");
+    expect(row.declarationAcceptedAt).toBeInstanceOf(Date);
+    expect(row.submittedAt).toBeInstanceOf(Date);
+    expect(row.version).toBe(version + 1);
+
+    expect(await getDb().select().from(claimEvents)).toMatchObject([
+      {
+        claimId: row.id,
+        type: "submitted",
+        visibility: "customer",
+        fromStatus: "draft",
+        toStatus: "received",
+        actorUserId: actor.userId,
+      },
+    ]);
+    expect(await getDb().select().from(auditLog)).toMatchObject([
+      { action: "claim.submitted", entityId: row.id },
+    ]);
+    const queued = await getDb().select().from(jobs);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({
+      type: "email.send",
+      idempotencyKey: `claim-received:${row.id}`,
+      payload: { to: "maya@example.test", template: "claim_received" },
+    });
+    const params = (queued[0]!.payload as { params: Record<string, string> }).params;
+    expect(params.reference).toBe(reference);
+  });
+
+  it("submits a home draft with no files", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId, "home");
+    const { reference, version } = await readyDraft(actor, policy.reference, "escape_of_water");
+    expect((await submit(actor, reference, version)).ok).toBe(true);
+    expect((await versionOf(reference)).status).toBe("received");
+  });
+
+  it("an error after the update rolls back everything", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    failEmail.on = true;
+    try {
+      await expect(submit(actor, reference, version)).rejects.toThrow("email queue down");
+    } finally {
+      failEmail.on = false;
+    }
+    expect((await versionOf(reference)).status).toBe("draft");
+    expect(await getDb().select().from(claimEvents)).toHaveLength(0);
+    expect(await getDb().select().from(auditLog)).toHaveLength(0);
+  });
+
+  it("the same idempotency key twice makes one claim, one event, one email", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    const key = randomUUID();
+    const first = await submit(actor, reference, version, key);
+    const second = await submit(actor, reference, version, key);
+    expect(second).toEqual(first);
+    expect(await getDb().select().from(claimEvents)).toHaveLength(1);
+    expect(await getDb().select().from(jobs)).toHaveLength(1);
+  });
+
+  it("a second submit with a new key returns alreadySubmitted with the reference", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    await submit(actor, reference, version);
+    const again = await submit(actor, reference, version);
+    expect(again).toMatchObject({ ok: true, data: { reference, alreadySubmitted: true } });
+    expect(await getDb().select().from(claimEvents)).toHaveLength(1);
+    expect(await getDb().select().from(jobs)).toHaveLength(1);
+  });
+
+  it("refuses a stale version", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    const result = await submit(actor, reference, version - 1);
+    expect(result).toMatchObject({ ok: false, error: { message: STALE_CLAIM } });
+    expect((await versionOf(reference)).status).toBe("draft");
+  });
+
+  it("refuses another customer's draft as not found", async () => {
+    const { actor, customerId } = await customer("a@example.test");
+    const { actor: other } = await customer("b@example.test");
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    await expect(submit(other, reference, version)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("refuses when the policy has lapsed or ended since the draft was saved", async () => {
+    const { actor, customerId } = await customer();
+    for (const change of [{ status: "lapsed" }, { endsOn: dayOffset(-1) }]) {
+      const policy = await coverNow(customerId);
+      const { reference, version } = await readyDraft(actor, policy.reference);
+      await getDb().update(policies).set(change).where(eq(policies.id, policy.id));
+      const result = await submit(actor, reference, version);
+      expect(result).toMatchObject({ ok: false, error: { message: CANT_CLAIM_ONLINE } });
+      expect((await versionOf(reference)).status).toBe("draft");
+    }
+  });
+
+  it("refuses a draft missing its description, pointing at Details", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    await getDb().update(claims).set({ description: null }).where(eq(claims.reference, reference));
+    const result = await submit(actor, reference, version);
+    expect(result).toMatchObject({ ok: false, error: { message: SUBMIT_MISSING.Details } });
+  });
+
+  it("refuses a car chip set on a home claim", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId, "home");
+    const { reference, version } = await readyDraft(actor, policy.reference, "escape_of_water");
+    await getDb().update(claims).set({ rearEnded: true }).where(eq(claims.reference, reference));
+    const result = await submit(actor, reference, version);
+    expect(result).toMatchObject({ ok: false, error: { message: SUBMIT_MISSING.Details } });
+  });
+
+  it("refuses while a file is pending; a rejected one doesn't block; submits once the pending one is removed", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    const { id: claimId } = await versionOf(reference);
+    await makeFile({ claimId, status: "rejected" });
+    const pending = await makeFile({ claimId, status: "pending" });
+    const refused = await submit(actor, reference, version);
+    expect(refused).toMatchObject({ ok: false, error: { message: SUBMIT_PENDING_FILES } });
+
+    expect((await deleteMyFile(actor, { input: { fileId: pending.id } }, ctx)).ok).toBe(true);
+    expect((await submit(actor, reference, version)).ok).toBe(true);
+  });
+
+  it("refuses without the declaration", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    const result = await submitMyClaim(
+      actor,
+      { input: { reference, version, declarationAccepted: false }, idempotencyKey: randomUUID() },
+      ctx,
+    );
+    expect(result).toMatchObject({ ok: false, error: { message: SUBMIT_NO_DECLARATION } });
+    expect((await versionOf(reference)).status).toBe("draft");
+  });
+
+  it("after submit, a file can't be removed but a new one can still be uploaded", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    const { id: claimId } = await versionOf(reference);
+    const photo = await makeFile({ claimId, status: "ready" });
+    await submit(actor, reference, version);
+    expect((await deleteMyFile(actor, { input: { fileId: photo.id } }, ctx)).ok).toBe(false);
+    const upload = await createUpload(
+      actor,
+      {
+        input: {
+          kind: "claim_document",
+          parentId: claimId,
+          mime: "application/pdf",
+          sizeBytes: 1000,
+        },
+      },
+      ctx,
+    );
+    expect(upload.ok).toBe(true);
+  });
+
+  it("a submitted claim frees the policy for a new draft", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    await submit(actor, reference, version);
+    expect(await start(actor, policy.reference, "glass")).toMatchObject({
+      ok: true,
+      data: { resumed: false },
+    });
   });
 });
