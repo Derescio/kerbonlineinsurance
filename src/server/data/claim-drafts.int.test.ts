@@ -593,6 +593,50 @@ describe("submitMyClaim", () => {
     });
     const params = (queued[0]!.payload as { params: Record<string, string> }).params;
     expect(params.reference).toBe(reference);
+    // Nothing from the claim beyond its reference and the policy's line (decision 8)
+    expect(Object.keys(params).sort()).toEqual(["name", "policyLine", "reference", "url"]);
+    expect(params.policyLine).not.toBe("");
+    expect(await getDb().select().from(auditLog)).toMatchObject([
+      { actorUserId: actor.userId, changes: { status: { from: "draft", to: "received" } } },
+    ]);
+  });
+
+  it("five submits at once, as many as the pool holds, all commit", async () => {
+    const drafts = [];
+    for (let i = 0; i < 5; i++) {
+      const { actor, customerId } = await customer(`pool${i}@example.test`);
+      const policy = await coverNow(customerId);
+      drafts.push({ actor, ...(await readyDraft(actor, policy.reference)) });
+    }
+    const results = await Promise.all(drafts.map((d) => submit(d.actor, d.reference, d.version)));
+    expect(results.every((r) => r.ok)).toBe(true);
+  }, 15_000);
+
+  it("two submits at once with different keys make one claim, one event, one audit row, one email", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    const results = await Promise.all([
+      submit(actor, reference, version),
+      submit(actor, reference, version),
+    ]);
+    const sent = results.map((r) => (r.ok ? r.data.alreadySubmitted : null));
+    expect(sent.sort()).toEqual([false, true]);
+    expect(await getDb().select().from(claimEvents)).toHaveLength(1);
+    expect(await getDb().select().from(auditLog)).toHaveLength(1);
+    expect(await getDb().select().from(jobs)).toHaveLength(1);
+  });
+
+  it("refuses a location over 200 characters written outside the steps", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    await getDb()
+      .update(claims)
+      .set({ incidentLocation: "x".repeat(201) })
+      .where(eq(claims.reference, reference));
+    const result = await submit(actor, reference, version);
+    expect(result).toMatchObject({ ok: false, error: { message: SUBMIT_MISSING.Details } });
   });
 
   it("submits a home draft with no files", async () => {

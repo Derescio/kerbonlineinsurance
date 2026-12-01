@@ -27,7 +27,6 @@ import { audit } from "#/server/audit/audit";
 import type { Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { authUrls } from "#/server/auth/origins";
-import { getDb } from "#/server/db/client";
 import {
   claimEvents,
   claimThirdParties,
@@ -280,11 +279,22 @@ function missingStep(
   if (!incidentTypesFor(policy.product).includes(claim.incidentType as IncidentType)) {
     return "Incident";
   }
-  if (!claim.incidentAt || !claim.incidentLocation?.trim() || !claim.description?.trim()) {
-    return "Details";
-  }
-  const { min, max } = incidentDayBounds({ ...policy, today });
+  if (!claim.incidentAt || claim.incidentAt > new Date()) return "Details";
+  // Step 2's own rules again, on what's stored: a row can be written by more than the steps
   const { day } = fromIncidentAt(claim.incidentAt);
+  const stored = detailsSubmitSchema.safeParse({
+    day,
+    // The time's quarter-hour rule is the form's; a stored moment needn't follow it (the seed's)
+    time: null,
+    location: claim.incidentLocation ?? undefined,
+    description: claim.description ?? undefined,
+    chips: Object.fromEntries(ALL_CHIPS.map((chip) => [chip, claim[chip]])),
+    policeAttended: claim.policeAttended,
+    policeReference: claim.policeReference,
+    thirdParties: [],
+  });
+  if (!stored.success) return "Details";
+  const { min, max } = incidentDayBounds({ ...policy, today });
   if (day < min || day > max) return "Details";
   const own = new Set(chipsFor(policy.product));
   if (ALL_CHIPS.some((chip) => claim[chip] && !own.has(chip))) return "Details";
@@ -367,7 +377,8 @@ export const submitMyClaim = defineWrite(
       params: {
         name: person!.firstName,
         reference,
-        policyLine: await claimPolicyLine(getDb(), policy),
+        // In this transaction: a second connection could starve the pool (5) under load
+        policyLine: await claimPolicyLine(tx, policy),
         url: claimsUrl(),
       },
       idempotencyKey: `claim-received:${claim.id}`,
