@@ -12,7 +12,21 @@ export function goAfterIncident(next: StepNext, reference: string) {
   );
 }
 
-/** After step 2: until 6.5 adds Documents, both go back to the Claims centre with their notice */
-export function goAfterDetails(next: StepNext, _reference: string) {
-  window.location.assign(`/account/claims?saved=${next === "details" ? "details" : "draft"}`);
+/** After step 2: on to Documents (6.5), or back to the Claims centre with its notice */
+export function goAfterDetails(next: StepNext, reference: string) {
+  window.location.assign(
+    next === "details" ? `/account/claims/${reference}/documents` : "/account/claims?saved=draft",
+  );
+}
+
+/** After step 3: on to Review, or back to the Claims centre with its notice (6.5) */
+export function goAfterDocuments(next: StepNext, reference: string) {
+  window.location.assign(
+    next === "details" ? `/account/claims/${reference}/review` : "/account/claims?saved=draft",
+  );
+}
+
+/** After submit, or a second tab's submit: the claim's Submitted page (6.5) */
+export function goToSubmitted(reference: string) {
+  window.location.assign(`/account/claims/${reference}/submitted`);
 }

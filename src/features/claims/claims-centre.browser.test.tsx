@@ -15,7 +15,7 @@ beforeEach(() => {
   fns.deleteMyClaimDraftFn.mockReset();
 });
 
-const show = (data = centre, saved: "draft" | "details" | null = null) =>
+const show = (data = centre, saved: "draft" | null = null) =>
   renderWithRouter(<ClaimsCentre centre={data} saved={saved} />, "/account/claims");
 
 describe("ClaimsCentre", () => {
@@ -106,10 +106,16 @@ describe("ClaimsCentre", () => {
       .not.toBeInTheDocument();
   });
 
-  it("the saved=details notice shows once as a toast", async () => {
-    await show(centre, "details");
+  it("Continue your claim links to documents for a complete draft and to what-happened otherwise (6.5)", async () => {
+    const complete = { ...centre.drafts[0]!, detailsComplete: true };
+    const partial = { ...centre.drafts[0]!, reference: "KRB-C-00007", detailsComplete: false };
+    await show({ ...centre, drafts: [complete, partial] });
+    const links = page.getByRole("link", { name: "Continue your claim" });
     await expect
-      .element(page.getByText("Claim saved. You’ll add photos and send it in the next step."))
-      .toBeVisible();
+      .element(links.nth(0))
+      .toHaveAttribute("href", `/account/claims/${complete.reference}/documents`);
+    await expect
+      .element(links.nth(1))
+      .toHaveAttribute("href", "/account/claims/KRB-C-00007/what-happened");
   });
 });

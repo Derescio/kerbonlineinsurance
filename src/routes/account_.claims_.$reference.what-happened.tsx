@@ -20,7 +20,13 @@ export const Route = createFileRoute("/account_/claims_/$reference/what-happened
   },
   loader: async ({ context, params }) => {
     const read = await getMyClaimDraftFn({ data: { reference: params.reference } });
-    if (read.status !== "draft") throw redirect({ to: "/account/claims" });
+    if (read.status !== "draft") {
+      // A claim already sent has its own page (6.5)
+      throw redirect({
+        to: "/account/claims/$reference/submitted",
+        params: { reference: params.reference },
+      });
+    }
     // One day for the server render and the browser's hydration
     return { summary: context.summary, draft: read.claim, today: todayIso(new Date()) };
   },

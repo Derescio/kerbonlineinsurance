@@ -28,7 +28,7 @@ async function show(draft = draftView()) {
 }
 
 const sent = () => fns.saveMyClaimDetailsFn.mock.lastCall![0].data;
-const continueButton = () => page.getByRole("button", { name: "Continue" });
+const continueButton = () => page.getByRole("button", { name: "Continue to documents" });
 const date = () => page.getByLabelText("Date of incident");
 
 describe("WhatHappenedStep", () => {
@@ -206,5 +206,14 @@ describe("WhatHappenedStep", () => {
     await expect
       .element(page.getByRole("link", { name: "Back" }))
       .toHaveAttribute("href", "/account/claims/KRB-C-04821/incident");
+  });
+});
+
+describe("WhatHappenedStep on a phone (Damion's manual check, 1 Dec 2026)", () => {
+  it("fits a 390px screen without scrolling sideways", async () => {
+    await page.viewport(390, 800);
+    await show();
+    await expect.element(page.getByText("Step 2 of 4")).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
   });
 });

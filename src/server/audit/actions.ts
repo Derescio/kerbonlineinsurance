@@ -3,6 +3,7 @@
 // reset scripts run under plain node and import this file by its .ts path.
 export const AUDIT_ACTIONS = {
   "claim.viewed": { entityType: "claim", description: "A staff member opened a claim" },
+  "claim.submitted": { entityType: "claim", description: "A customer submitted a claim" },
   "referral.viewed": { entityType: "quote_item", description: "A staff member opened a referral" },
   "staff.added": { entityType: "user", description: "Someone was made staff" },
   "two_factor.disabled": { entityType: "user", description: "Two-factor was turned off" },

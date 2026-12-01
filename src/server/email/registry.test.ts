@@ -24,6 +24,8 @@ const params = {
   nextYear: "£39.10 a month",
   reasonLine: "Your price went up by 90p because repair costs have risen.",
   paymentLine: "We’ll take £39.10 on 17 November 2027.",
+  reference: "KRB-C-04821",
+  policyLine: "KR24 BXL · Volkswagen Golf",
 };
 
 describe("renderEmail", () => {
@@ -33,6 +35,7 @@ describe("renderEmail", () => {
       "account_deleted",
       "cancellation_scheduled",
       "cancellation_withdrawn",
+      "claim_received",
       "closure_cancelled",
       "closure_held",
       "closure_requested",
@@ -57,6 +60,26 @@ describe("renderEmail", () => {
       expect(email.html).not.toBe("");
       expect(email.text).not.toBe("");
     }
+  });
+
+  it("confirms a submitted claim with its reference, policy line and claims link (6.5)", () => {
+    const email = renderEmail("claim_received", {
+      name: "Maya Patel",
+      reference: "KRB-C-04821",
+      policyLine: "KR24 BXL · Volkswagen Golf",
+      url: "https://x/account/claims",
+    });
+    expect(email.subject).toBe("We’ve received your claim KRB-C-04821");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("Maya");
+      expect(part).toContain("KR24 BXL · Volkswagen Golf");
+      expect(part).toContain(
+        "An assessor normally reviews it within 1–2 working days. We’ll email you at each step.",
+      );
+      expect(part).toContain("https://x/account/claims");
+    }
+    expect(email.html).toContain("View your claims");
+    expect(email.html).not.toContain("Patel");
   });
 
   it("puts the link in the email", () => {

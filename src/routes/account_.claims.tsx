@@ -10,7 +10,7 @@ import { getMyClaimsCentreFn } from "#/features/claims/server";
 // The Claims tab (6.4, decision 9). The same guard as the other account tabs; the data layer
 // checks the Actor. A step that saved arrives with `saved`, shown once as a toast and then dropped
 // from the address.
-const NOTICES: readonly SavedNotice[] = ["draft", "details", "deleted"];
+const NOTICES: readonly SavedNotice[] = ["draft", "deleted"];
 
 export const Route = createFileRoute("/account_/claims")({
   validateSearch: (search: Record<string, unknown>): { saved?: SavedNotice } =>

@@ -251,7 +251,7 @@ export function WhatHappenedStep({
           disabled={busy !== null}
           loading={busy === "details"}
         >
-          Continue
+          Continue to documents
         </Button>
       </div>
     </form>

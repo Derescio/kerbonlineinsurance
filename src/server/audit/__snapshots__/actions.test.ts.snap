@@ -22,6 +22,10 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "An account was deleted by its owner",
     "entityType": "user",
   },
+  "claim.submitted": {
+    "description": "A customer submitted a claim",
+    "entityType": "claim",
+  },
   "claim.viewed": {
     "description": "A staff member opened a claim",
     "entityType": "claim",
