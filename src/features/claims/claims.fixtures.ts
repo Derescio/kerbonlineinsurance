@@ -37,7 +37,7 @@ export const centre: ClaimsCentre = {
       incidentType: "collision",
       createdAt: new Date("2026-11-28T10:00:00Z"),
       hasDetails: true,
-      detailsComplete: true,
+      detailsComplete: false,
     },
   ],
   open: [

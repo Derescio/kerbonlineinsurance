@@ -28,7 +28,7 @@ async function show(draft = draftView()) {
 }
 
 const sent = () => fns.saveMyClaimDetailsFn.mock.lastCall![0].data;
-const continueButton = () => page.getByRole("button", { name: "Continue" });
+const continueButton = () => page.getByRole("button", { name: "Continue to documents" });
 const date = () => page.getByLabelText("Date of incident");
 
 describe("WhatHappenedStep", () => {

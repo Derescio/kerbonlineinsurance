@@ -18,11 +18,10 @@ import { deleteMyClaimDraftFn } from "./server";
 // can be started on, claims in progress (drafts first), Before you start and past claims. Submitted
 // claims aren't links until 6.6 gives them a page.
 
-export type SavedNotice = "draft" | "details" | "deleted";
+export type SavedNotice = "draft" | "deleted";
 
 const SAVED: Record<SavedNotice, string> = {
   draft: "Claim saved as a draft.",
-  details: "Claim saved. You’ll add photos and send it in the next step.",
   deleted: "Draft deleted.",
 };
 
@@ -36,9 +35,11 @@ const STATUS: Record<string, { label: string; tone: BadgeProps["tone"] }> = {
 
 const dayOf = (at: Date) => longDay(todayIso(new Date(at)));
 
-/** Step 2 once it's been saved, else step 1 */
-export const draftHref = (draft: Pick<DraftCard, "reference" | "hasDetails">) =>
-  `/account/claims/${draft.reference}/${draft.hasDetails ? "what-happened" : "incident"}`;
+/** The first step still to finish: Documents once step 2 is complete (6.5), step 2 once it's been saved, else step 1 */
+export const draftHref = (draft: Pick<DraftCard, "reference" | "hasDetails" | "detailsComplete">) =>
+  `/account/claims/${draft.reference}/${
+    draft.detailsComplete ? "documents" : draft.hasDetails ? "what-happened" : "incident"
+  }`;
 
 export function ClaimsCentre({ centre, saved }: { centre: Centre; saved: SavedNotice | null }) {
   const toast = useToast();

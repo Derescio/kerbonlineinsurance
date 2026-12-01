@@ -211,3 +211,15 @@ export async function hasJob(db: Db | Tx, idempotencyKey: string): Promise<boole
     .limit(1);
   return row !== undefined;
 }
+
+/**
+ * Runs a queued email straight after a protected write commits, with the app's database and deps
+ * (6.5's submit). Imported lazily: the runner imports this module.
+ */
+export async function runEmailSoon(id: number): Promise<void> {
+  const [{ runSoon }, { jobDeps }] = await Promise.all([
+    import("#/server/jobs/email"),
+    import("#/server/jobs/deps"),
+  ]);
+  runSoon(getDb(), id, jobDeps());
+}
