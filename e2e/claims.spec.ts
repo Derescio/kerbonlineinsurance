@@ -125,7 +125,7 @@ test("car: start from the policy page, save and exit, resume, add photos and a P
   await page.waitForLoadState("networkidle");
   const reviewed = page.getByRole("region", { name: "Documents" });
   await expect(reviewed.getByRole("img", { name: "Photo 2" })).toBeVisible();
-  await expect(reviewed.getByRole("button", { name: /^Document_1_KRB-C-d{5}$/ })).toBeVisible();
+  await expect(reviewed.getByRole("button", { name: /^Document_1_KRB-C-\d{5}$/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Other people involved" })).toContainText(
     "Sam Lee",
   );
