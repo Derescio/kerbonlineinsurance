@@ -536,3 +536,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The Submitted page (6.5; Figma 293:13845) */
+.claims__submitted {
+  align-items: flex-start;
+}
+.claims__submitted > .claims__review-card {
+  align-self: stretch;
+}
+.claims__success {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--bg-accent);
+  color: var(--fg-on-accent);
+}

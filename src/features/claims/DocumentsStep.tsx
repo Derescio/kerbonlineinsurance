@@ -25,7 +25,7 @@ const HINTS = {
     photos:
       "Photos of the damage, and the cause if you can see it, like a burst pipe or a forced lock. JPG, PNG or HEIC, up to 10 MB each.",
     documents:
-      "PDFs only, like a repair quote, receipts or a tradesperson's report. Up to 10 MB each.",
+      "PDFs only, like a repair quote, receipts or a tradesperson’s report. Up to 10 MB each.",
   },
 } as const;
 
@@ -62,7 +62,7 @@ export function DocumentsStep({
         title="Damage photos"
         items={uploads.photos}
         max={KIND_LIMITS.claim_photo.maxCount}
-        full="You've added 10 photos, the most we can take."
+        full="You’ve added 10 photos, the most we can take."
         hint={hints.photos}
         extra="Optional · WebP is also supported."
         list={<PhotoGrid photos={uploads.photos} onRemove={(i) => void uploads.remove(i)} />}
@@ -84,7 +84,7 @@ export function DocumentsStep({
         title="Documents"
         items={uploads.documents}
         max={KIND_LIMITS.claim_document.maxCount}
-        full="You've added 5 documents, the most we can take."
+        full="You’ve added 5 documents, the most we can take."
         hint={hints.documents}
         list={
           <DocumentList documents={uploads.documents} onRemove={(i) => void uploads.remove(i)} />

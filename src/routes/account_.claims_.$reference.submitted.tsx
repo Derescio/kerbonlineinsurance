@@ -4,6 +4,7 @@ import { AccountShell } from "#/features/account/AccountShell";
 import { requireSignedIn } from "#/features/auth/guard";
 import { getAccountSummary } from "#/features/auth/session";
 import { getMySubmittedClaimFn } from "#/features/claims/server";
+import { SubmittedPage } from "#/features/claims/SubmittedPage";
 
 // The Submitted page (6.5, decisions 1 and 9). Someone else's reference is the not-found page;
 // a draft goes back to its review step.
@@ -33,7 +34,7 @@ function Submitted() {
   const { summary, claim } = Route.useLoaderData();
   return (
     <AccountShell name={summary.user.name} current="claims">
-      <h1>Claim {claim.reference}</h1>
+      <SubmittedPage claim={claim} />
     </AccountShell>
   );
 }

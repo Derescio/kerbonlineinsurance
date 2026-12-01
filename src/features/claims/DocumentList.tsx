@@ -38,7 +38,7 @@ export function DocumentList({
               {refused ? (
                 <span className="claims__file-error">{doc.message}</span>
               ) : doc.state === "unfinished" ? (
-                <span className="claims__file-error">This upload didn't finish</span>
+                <span className="claims__file-error">This upload didn’t finish</span>
               ) : (
                 <span className="claims__file-meta">
                   {megabytes(doc.sizeBytes)} ·{" "}

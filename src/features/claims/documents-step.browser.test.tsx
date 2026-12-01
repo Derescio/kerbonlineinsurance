@@ -68,7 +68,7 @@ beforeEach(async () => {
 });
 
 async function show(files: MyClaimFile[] = [], draft = draftView()) {
-  // After a batch the page re-reads the server's list; by default it echoes what's uploaded so far
+  // After a batch the page re-reads the server’s list; by default it echoes what’s uploaded so far
   serverFiles = [...files];
   fns.listMyClaimFilesFn.mockImplementation(async () => serverFiles);
   const onDone = vi.fn();
@@ -85,7 +85,7 @@ const pdfInput = () =>
   page.getByLabelText("Choose PDFs", { exact: true }).element() as HTMLInputElement;
 
 describe("DocumentsStep", () => {
-  it("shows step 3 of 4, both sections with counters and car's hints", async () => {
+  it("shows step 3 of 4, both sections with counters and car’s hints", async () => {
     await show([stored("claim_photo"), stored("claim_document")]);
     await expect.element(page.getByText("Step 3 of 4")).toBeVisible();
     await expect
@@ -106,7 +106,7 @@ describe("DocumentsStep", () => {
       .toBeVisible();
   });
 
-  it("shows home's hints on a home claim", async () => {
+  it("shows home’s hints on a home claim", async () => {
     await show([], draftView({ policy: homeOption, incidentType: "escape_of_water" }));
     await expect.element(page.getByText(/like a burst pipe or a forced lock/)).toBeVisible();
     await expect.element(page.getByText(/like a repair quote, receipts/)).toBeVisible();
@@ -156,23 +156,23 @@ describe("DocumentsStep", () => {
     upload.uploadFile.mockImplementationOnce(async () => {
       const row = stored("claim_photo", "rejected");
       serverFiles.push(row);
-      return { fileId: row.id, status: "rejected", message: "That file isn't a photo." };
+      return { fileId: row.id, status: "rejected", message: "That file isn’t a photo." };
     });
     await show();
     await userEvent.upload(photosInput(), jpeg("setup.jpg"));
-    await expect.element(page.getByText("That file isn't a photo.")).toBeVisible();
+    await expect.element(page.getByText("That file isn’t a photo.")).toBeVisible();
     await page.getByRole("button", { name: "Dismiss setup.jpg" }).click();
-    await expect.element(page.getByText("That file isn't a photo.")).not.toBeInTheDocument();
+    await expect.element(page.getByText("That file isn’t a photo.")).not.toBeInTheDocument();
     expect(fns.removeClaimFileFn).toHaveBeenCalledTimes(1);
   });
 
-  it("a pending file from an earlier visit shows 'This upload didn't finish' and Remove calls the server", async () => {
+  it("a pending file from an earlier visit shows 'This upload didn’t finish' and Remove calls the server", async () => {
     const left = stored("claim_document", "pending");
     await show([left]);
-    await expect.element(page.getByText("This upload didn't finish")).toBeVisible();
+    await expect.element(page.getByText("This upload didn’t finish")).toBeVisible();
     await page.getByRole("button", { name: "Remove Document 1" }).click();
     expect(fns.removeClaimFileFn).toHaveBeenCalledWith({ data: { fileId: left.id } });
-    await expect.element(page.getByText("This upload didn't finish")).not.toBeInTheDocument();
+    await expect.element(page.getByText("This upload didn’t finish")).not.toBeInTheDocument();
   });
 
   it("removing an uploaded photo calls the server and frees its place", async () => {
@@ -187,7 +187,7 @@ describe("DocumentsStep", () => {
     await show(Array.from({ length: 10 }, () => stored("claim_photo")));
     await expect.element(page.getByText("10 of 10")).toBeVisible();
     await expect
-      .element(page.getByText("You've added 10 photos, the most we can take."))
+      .element(page.getByText("You’ve added 10 photos, the most we can take."))
       .toBeVisible();
     expect(photosInput().disabled).toBe(true);
     expect(pdfInput().disabled).toBe(false);
@@ -203,11 +203,11 @@ describe("DocumentsStep", () => {
     await expect.element(page.getByRole("button", { name: "Dismiss c.jpg" })).toBeVisible();
   });
 
-  it("the server's limit refusal from another tab shows on the tile and the counter stays at 10", async () => {
+  it("the server’s limit refusal from another tab shows on the tile and the counter stays at 10", async () => {
     const nine = Array.from({ length: 9 }, () => stored("claim_photo"));
     upload.uploadFile.mockRejectedValueOnce(new UploadError("This claim already has 10 photos."));
     await show(nine);
-    // The other tab's tenth photo is on the server by the time this page re-reads the list
+    // The other tab’s tenth photo is on the server by the time this page re-reads the list
     serverFiles.push(stored("claim_photo"));
     await userEvent.upload(photosInput(), jpeg("late.jpg"));
     await expect.element(page.getByText("This claim already has 10 photos.")).toBeVisible();
@@ -221,7 +221,7 @@ describe("DocumentsStep", () => {
     await expect.element(page.getByText("Add photos", { exact: true })).toBeVisible();
   });
 
-  it("Continue to review and Save and exit hand over with the claim's reference", async () => {
+  it("Continue to review and Save and exit hand over with the claim’s reference", async () => {
     const { onDone } = await show();
     await page.getByRole("button", { name: "Continue to review" }).click();
     expect(onDone).toHaveBeenLastCalledWith("details", draftView().reference);

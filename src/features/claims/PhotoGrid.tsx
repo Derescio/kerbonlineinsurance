@@ -4,7 +4,7 @@ import type { UploadItem } from "./use-claim-uploads";
 
 // The damage photos as square tiles (6.5, decision 3; Figma 293:15424): uploading (a dimmed
 // preview with progress), uploaded (the thumbnail and Remove), refused (the message and Dismiss),
-// and a row left by an upload that didn't finish (Remove).
+// and a row left by an upload that didn’t finish (Remove).
 
 export function PhotoGrid({
   photos,
@@ -36,7 +36,7 @@ export function PhotoGrid({
         if (photo.state === "unfinished") {
           return (
             <li key={photo.key} className="claims__tile claims__tile--refused">
-              <p className="claims__tile-message">This upload didn't finish</p>
+              <p className="claims__tile-message">This upload didn’t finish</p>
               <IconButton
                 icon="x"
                 size="sm"
