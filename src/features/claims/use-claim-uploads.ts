@@ -82,6 +82,7 @@ export function useClaimUploads(claimId: string, reference: string, initial: MyC
   // replaces a tile another batch is still filling (checkpoint review)
   const active = useRef(0);
   const refreshing = useRef(false);
+  const again = useRef(false);
   const removing = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
 
@@ -98,10 +99,22 @@ export function useClaimUploads(claimId: string, reference: string, initial: MyC
 
   /** Re-reads the server's list, keeping this page's names, previews and refusals */
   async function refresh() {
-    if (active.current > 0 || refreshing.current) return;
+    // A batch uploading re-reads when it ends; a read already running is asked to go again
+    if (active.current > 0) return;
+    if (refreshing.current) {
+      again.current = true;
+      return;
+    }
     refreshing.current = true;
     const files = await listMyClaimFilesFn({ data: { claimId } }).catch(() => null);
     refreshing.current = false;
+    if (again.current) {
+      again.current = false;
+      void refresh();
+      return;
+    }
+    // A batch that started during the read would lose its tiles to this list (final review)
+    if (active.current > 0) return;
     if (!files) {
       setError(REFRESH_FAILED);
       return;

@@ -333,3 +333,30 @@ describe("DocumentsStep, from the checkpoint review", () => {
     expect(box.height).toBeGreaterThanOrEqual(44);
   });
 });
+
+describe("DocumentsStep, from the final review", () => {
+  it("a refresh that comes back after a new pick started keeps the new upload's tile", async () => {
+    let release: () => void = () => {};
+    await show([stored("claim_photo")]);
+    fns.listMyClaimFilesFn.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve([...serverFiles]);
+        }),
+    );
+    // An expired thumbnail starts a refresh, which is still reading the list...
+    page.getByRole("img", { name: "Photo 1" }).element().dispatchEvent(new Event("error"));
+    await vi.waitFor(() => expect(fns.listMyClaimFilesFn).toHaveBeenCalled());
+    // ...when the customer picks a PDF that's still uploading as the list comes back
+    upload.uploadFile.mockImplementationOnce((_file, _target, _deps, onProgress) => {
+      onProgress?.(0.3);
+      return new Promise(() => {});
+    });
+    await userEvent.upload(pdfInput(), pdf("late.pdf"));
+    await expect.element(page.getByText(/Uploading 30%/)).toBeVisible();
+    release();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await expect.element(page.getByText(/Uploading 30%/)).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Continue to review" })).toBeDisabled();
+  });
+});

@@ -195,6 +195,8 @@ A customer finishes the claim they started in 6.4. Step 3 adds damage photos (up
   - Review picks the step link from the refusal's wording, not a code.
   - A session that expires on Review shows "Something went wrong" on Submit.
   - The third-party chip on with no people saved still submits (the spec doesn't require parties).
+  - Removing a file in one tab while submitting in another can remove it from the just-submitted claim. `removable()` reads the claim's status without a lock (final review). The customer meant to remove it, so the harm is low.
+  - No test covers the step routes' redirects (a submitted claim's `/documents`, a draft's `/submitted`). The data reads behind them are tested.
 
 ## Commit message
 

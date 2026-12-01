@@ -621,7 +621,8 @@ describe("submitMyClaim", () => {
       submit(actor, reference, version),
     ]);
     const sent = results.map((r) => (r.ok ? r.data.alreadySubmitted : null));
-    expect(sent.sort()).toEqual([false, true]);
+    expect(sent).toHaveLength(2);
+    expect(sent).toEqual(expect.arrayContaining([false, true]));
     expect(await getDb().select().from(claimEvents)).toHaveLength(1);
     expect(await getDb().select().from(auditLog)).toHaveLength(1);
     expect(await getDb().select().from(jobs)).toHaveLength(1);
