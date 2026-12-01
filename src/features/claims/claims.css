@@ -383,6 +383,11 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
 }
+.claims__file-action {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
 .claims__file--refused {
   border-color: var(--danger-border);
 }
@@ -520,6 +525,7 @@
   width: 64px;
   height: 64px;
   border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
   object-fit: cover;
 }
 .claims__file-link {

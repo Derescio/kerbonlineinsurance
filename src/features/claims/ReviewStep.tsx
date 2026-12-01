@@ -12,7 +12,7 @@ import type { MyClaimFile } from "#/server/data/files";
 import { ClaimStepper } from "./ClaimStepper";
 import { ALL_CHIPS, chipLabel, incidentLabel } from "./incident";
 import { goToSubmitted } from "./navigation";
-import { openClaimFileFn, submitMyClaimFn } from "./server";
+import { listMyClaimFilesFn, openClaimFileFn, submitMyClaimFn } from "./server";
 
 // Step 4, "Review your claim" (6.5, decisions 6 and 7; Figma 293:13382, 293:14918, 293:15031):
 // everything the customer is declaring, each with a way back to its step, then the declaration
@@ -28,10 +28,22 @@ const savedClock = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-/** A missing-details refusal names its step; it gets a link there */
-const STEP_LINKS = { Incident: "incident", Details: "what-happened" } as const;
+/** A refusal that a step can fix gets a link there: missing details, or an unfinished upload */
+const STEP_LINKS = {
+  Incident: "incident",
+  Details: "what-happened",
+  Documents: "documents",
+} as const;
 
-export function ReviewStep({ draft, files }: { draft: DraftView; files: MyClaimFile[] }) {
+function stepFor(error: string | null): keyof typeof STEP_LINKS | undefined {
+  if (!error) return undefined;
+  if (error.startsWith("Wait for your uploads")) return "Documents";
+  return error.match(/Check (Incident|Details)\.$/)?.[1] as "Incident" | "Details" | undefined;
+}
+
+export function ReviewStep({ draft, files: loaded }: { draft: DraftView; files: MyClaimFile[] }) {
+  const [files, setFiles] = useState(loaded);
+  const refetching = useRef(false);
   const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,9 +53,16 @@ export function ReviewStep({ draft, files }: { draft: DraftView; files: MyClaimF
   const photos = files.filter((f) => f.kind === "claim_photo" && f.status === "ready");
   const documents = files.filter((f) => f.kind === "claim_document" && f.status === "ready");
   const chips = ALL_CHIPS.filter((chip) => draft.chips[chip]);
-  const missingStep = error?.match(/Check (Incident|Details)\.$/)?.[1] as
-    | keyof typeof STEP_LINKS
-    | undefined;
+  const missingStep = stepFor(error);
+
+  /** Signed thumbnail links last 5 minutes: a broken one asks for fresh links, once at a time */
+  async function refetch() {
+    if (refetching.current) return;
+    refetching.current = true;
+    const fresh = await listMyClaimFilesFn({ data: { claimId: draft.id } }).catch(() => null);
+    if (fresh) setFiles(fresh);
+    refetching.current = false;
+  }
 
   async function submit() {
     if (pressing.current) return;
@@ -150,7 +169,16 @@ export function ReviewStep({ draft, files }: { draft: DraftView; files: MyClaimF
           <ul className="claims__thumbs">
             {photos.map((photo, i) => (
               <li key={photo.id}>
-                <img src={photo.thumbUrl ?? ""} alt={`Photo ${i + 1}`} className="claims__thumb" />
+                {photo.thumbUrl ? (
+                  <img
+                    src={photo.thumbUrl}
+                    alt={`Photo ${i + 1}`}
+                    className="claims__thumb"
+                    onError={() => void refetch()}
+                  />
+                ) : (
+                  <span role="img" aria-label={`Photo ${i + 1}`} className="claims__thumb" />
+                )}
               </li>
             ))}
           </ul>

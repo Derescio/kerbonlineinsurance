@@ -30,6 +30,7 @@ export interface UploadItem {
 }
 
 const SOMETHING_WRONG = "Something went wrong. Please try again.";
+const REFRESH_FAILED = "We couldn’t refresh your files. Reload the page to see them.";
 
 /** Items that hold a place against the kind's limit: the server counts pending and ready rows */
 export const counts = (item: UploadItem) => item.state !== "refused";
@@ -66,6 +67,12 @@ export function useClaimUploads(claimId: string, initial: MyClaimFile[]) {
   const latest = useRef(items);
   latest.current = items;
   const counter = useRef(0);
+  // Batches still uploading: the list is re-read only once the last one ends, so a refresh never
+  // replaces a tile another batch is still filling (checkpoint review)
+  const active = useRef(0);
+  const refreshing = useRef(false);
+  const removing = useRef(new Set<string>());
+  const [error, setError] = useState<string | null>(null);
 
   // Object URLs for previews last until the page is left
   useEffect(
@@ -80,8 +87,15 @@ export function useClaimUploads(claimId: string, initial: MyClaimFile[]) {
 
   /** Re-reads the server's list, keeping this page's names, previews and refusals */
   async function refresh() {
+    if (active.current > 0 || refreshing.current) return;
+    refreshing.current = true;
     const files = await listMyClaimFilesFn({ data: { claimId } }).catch(() => null);
-    if (!files) return;
+    refreshing.current = false;
+    if (!files) {
+      setError(REFRESH_FAILED);
+      return;
+    }
+    setError((current) => (current === REFRESH_FAILED ? null : current));
     setItems((list) => {
       const known = new Map(list.filter((i) => i.fileId).map((i) => [i.fileId!, i]));
       const local = list.filter((i) => !i.fileId && i.state === "refused");
@@ -109,14 +123,23 @@ export function useClaimUploads(claimId: string, initial: MyClaimFile[]) {
     }));
     setItems((list) => [...list, ...batch.map((b) => b.item)]);
 
+    active.current += 1;
     for (const { file, item } of batch) {
       if (item.state !== "uploading") continue;
+      // The row's id as soon as the server makes it, so a failed PUT's pending row replaces this
+      // tile on the re-read instead of showing beside it
+      let ticketId: string | null = null;
+      const deps = {
+        ...claimUploadDeps,
+        createUpload: async (input: Parameters<typeof claimUploadDeps.createUpload>[0]) => {
+          const created = await claimUploadDeps.createUpload(input);
+          if (created.ok) ticketId = created.data.fileId;
+          return created;
+        },
+      };
       try {
-        const result = await uploadFile(
-          file,
-          { kind, parentId: claimId },
-          claimUploadDeps,
-          (progress) => update(item.key, { progress }),
+        const result = await uploadFile(file, { kind, parentId: claimId }, deps, (progress) =>
+          update(item.key, { progress }),
         );
         update(item.key, {
           fileId: result.fileId,
@@ -126,19 +149,25 @@ export function useClaimUploads(claimId: string, initial: MyClaimFile[]) {
         });
       } catch (caught) {
         update(item.key, {
+          fileId: ticketId,
           state: "refused",
           message: caught instanceof UploadError ? caught.message : SOMETHING_WRONG,
         });
       }
     }
+    active.current -= 1;
     await refresh();
   }
 
   async function remove(item: UploadItem) {
+    if (removing.current.has(item.key)) return;
     if (item.fileId) {
+      removing.current.add(item.key);
+      setError(null);
       const result = await removeClaimFileFn({ data: { fileId: item.fileId } }).catch(() => null);
+      removing.current.delete(item.key);
       if (!result?.ok) {
-        update(item.key, { message: result?.error.message ?? SOMETHING_WRONG });
+        setError(result?.error.message ?? SOMETHING_WRONG);
         return;
       }
     }
@@ -150,7 +179,10 @@ export function useClaimUploads(claimId: string, initial: MyClaimFile[]) {
     photos: items.filter((i) => i.kind === "claim_photo"),
     documents: items.filter((i) => i.kind === "claim_document"),
     busy: items.some((i) => i.state === "uploading"),
+    error,
     add,
     remove,
+    /** Signed thumbnail links last 5 minutes: a broken one asks for fresh links */
+    refresh: () => void refresh(),
   };
 }

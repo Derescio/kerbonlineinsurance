@@ -65,7 +65,13 @@ export function DocumentsStep({
         full="You’ve added 10 photos, the most we can take."
         hint={hints.photos}
         extra="Optional · WebP is also supported."
-        list={<PhotoGrid photos={uploads.photos} onRemove={(i) => void uploads.remove(i)} />}
+        list={
+          <PhotoGrid
+            photos={uploads.photos}
+            onRemove={(i) => void uploads.remove(i)}
+            onExpired={uploads.refresh}
+          />
+        }
         zone={(full) => (
           <UploadZone
             label="Choose photos"
@@ -101,6 +107,12 @@ export function DocumentsStep({
           />
         )}
       />
+
+      {uploads.error ? (
+        <p role="alert" className="claims__error">
+          {uploads.error}
+        </p>
+      ) : null}
 
       <p className="claims__muted">
         Photos and documents are optional. You can continue without adding any.

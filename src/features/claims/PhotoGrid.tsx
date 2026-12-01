@@ -9,9 +9,12 @@ import type { UploadItem } from "./use-claim-uploads";
 export function PhotoGrid({
   photos,
   onRemove,
+  onExpired,
 }: {
   photos: UploadItem[];
   onRemove: (item: UploadItem) => void;
+  /** A thumbnail's signed link has run out */
+  onExpired: () => void;
 }) {
   if (photos.length === 0) return null;
   let shown = 0;
@@ -53,7 +56,12 @@ export function PhotoGrid({
         return (
           <li key={photo.key} className="claims__tile">
             {src ? (
-              <img src={src} alt={`Photo ${shown}`} className="claims__tile-image" />
+              <img
+                src={src}
+                alt={`Photo ${shown}`}
+                className="claims__tile-image"
+                onError={photo.thumbUrl ? onExpired : undefined}
+              />
             ) : (
               <span className="claims__tile-image" role="img" aria-label={`Photo ${shown}`} />
             )}

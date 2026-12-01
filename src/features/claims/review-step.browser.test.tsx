@@ -10,7 +10,11 @@ import { ReviewStep } from "./ReviewStep";
 // Step 4, "Review your claim" (6.5, decisions 6 and 7; Figma 293:13382, 293:14918, 293:15031),
 // against a mocked submit.
 
-const fns = vi.hoisted(() => ({ submitMyClaimFn: vi.fn(), openClaimFileFn: vi.fn() }));
+const fns = vi.hoisted(() => ({
+  submitMyClaimFn: vi.fn(),
+  openClaimFileFn: vi.fn(),
+  listMyClaimFilesFn: vi.fn(),
+}));
 vi.mock("./server", () => fns);
 const nav = vi.hoisted(() => ({ goToSubmitted: vi.fn() }));
 vi.mock("./navigation", () => nav);
@@ -215,5 +219,45 @@ describe("ReviewStep", () => {
     await expect
       .element(page.getByRole("link", { name: "Edit incident details" }))
       .toHaveAttribute("href", `${base}/incident`);
+  });
+});
+
+describe("ReviewStep, from the checkpoint review", () => {
+  it("a refusal for an unfinished upload links to Documents", async () => {
+    fns.submitMyClaimFn.mockResolvedValueOnce({
+      ok: false,
+      error: {
+        code: "VALIDATION",
+        message: "Wait for your uploads to finish, or remove the ones that didn't.",
+        fields: {},
+      },
+    });
+    await show();
+    await declaration().click();
+    await submitButton().click();
+    await expect
+      .element(page.getByRole("link", { name: "Go to Documents" }))
+      .toHaveAttribute("href", "/account/claims/KRB-C-04821/documents");
+  });
+
+  it("a thumbnail whose link expired is fetched again", async () => {
+    const fresh = {
+      ...file("claim_photo", 1),
+      thumbUrl: "data:image/gif;base64,R0lGODlhAQABAAAAACw=#fresh",
+    };
+    fns.listMyClaimFilesFn.mockResolvedValue([fresh]);
+    await show(filled, [file("claim_photo", 1)]);
+    page.getByRole("img", { name: "Photo 1" }).element().dispatchEvent(new Event("error"));
+    await vi.waitFor(() =>
+      expect(page.getByRole("img", { name: "Photo 1" }).element().getAttribute("src")).toBe(
+        fresh.thumbUrl,
+      ),
+    );
+  });
+
+  it("a photo without a thumbnail link shows a placeholder, not an empty image", async () => {
+    await show(filled, [{ ...file("claim_photo", 1), thumbUrl: null }]);
+    const photo = page.getByRole("img", { name: "Photo 1" }).element();
+    expect(photo.tagName).not.toBe("IMG");
   });
 });

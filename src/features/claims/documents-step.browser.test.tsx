@@ -12,7 +12,7 @@ import { DocumentsStep } from "./DocumentsStep";
 // against a mocked upload and mocked server functions.
 
 const fns = vi.hoisted(() => ({
-  claimUploadDeps: {},
+  claimUploadDeps: { createUpload: vi.fn(), confirmUpload: vi.fn(), put: vi.fn() },
   removeClaimFileFn: vi.fn(),
   listMyClaimFilesFn: vi.fn(),
 }));
@@ -65,6 +65,7 @@ beforeEach(async () => {
     data: { fileId: data.fileId, status: "deleted" },
   }));
   fns.listMyClaimFilesFn.mockReset();
+  fns.claimUploadDeps.createUpload.mockReset();
 });
 
 async function show(files: MyClaimFile[] = [], draft = draftView()) {
@@ -234,5 +235,98 @@ describe("DocumentsStep", () => {
     await show();
     await userEvent.upload(pdfInput(), pdf());
     await expect.element(page.getByRole("button", { name: "Continue to review" })).toBeDisabled();
+  });
+});
+
+describe("DocumentsStep, from the checkpoint review", () => {
+  it("a second batch finishing doesn't drop the first batch's upload still in progress", async () => {
+    let finishFirst: () => void = () => {};
+    upload.uploadFile.mockImplementationOnce(
+      (_file, _target, _deps, onProgress) =>
+        new Promise((resolve) => {
+          onProgress?.(0.45);
+          finishFirst = () => {
+            const row = stored("claim_photo");
+            serverFiles.push(row);
+            resolve({ fileId: row.id, status: "ready", message: null });
+          };
+        }),
+    );
+    await show();
+    await userEvent.upload(photosInput(), jpeg("slow.jpg"));
+    await expect.element(page.getByText("Uploading 45%")).toBeVisible();
+    await userEvent.upload(pdfInput(), pdf());
+    await expect.element(page.getByText(/Uploaded/)).toBeVisible();
+    // The first upload's tile is still uploading, and Continue still waits for it
+    await expect.element(page.getByText("Uploading 45%")).toBeVisible();
+    await expect.element(page.getByText("This upload didn’t finish")).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Continue to review" })).toBeDisabled();
+    finishFirst();
+    await expect.element(page.getByRole("img", { name: "Photo 1" })).toBeVisible();
+  });
+
+  it("an upload that fails after its row exists shows one tile, not two", async () => {
+    fns.claimUploadDeps.createUpload.mockImplementation(async () => {
+      const row = stored("claim_document", "pending");
+      serverFiles.push(row);
+      return { ok: true, data: { fileId: row.id } };
+    });
+    upload.uploadFile.mockImplementationOnce(async (_file, _target, deps) => {
+      await deps.createUpload({});
+      throw new UploadError("The upload didn't finish. Please try again.");
+    });
+    await show();
+    await userEvent.upload(pdfInput(), pdf("broken.pdf"));
+    const docs = page.getByRole("region", { name: "Documents" });
+    await vi.waitFor(() => expect(docs.getByRole("listitem").all()).toHaveLength(1));
+    await expect.element(docs.getByText("1 of 5")).toBeVisible();
+    await expect.element(docs.getByRole("button", { name: "Remove broken.pdf" })).toBeVisible();
+  });
+
+  it("a thumbnail that fails to load (its link expired) re-reads the files", async () => {
+    await show([stored("claim_photo")]);
+    const img = page.getByRole("img", { name: "Photo 1" }).element();
+    img.dispatchEvent(new Event("error"));
+    await vi.waitFor(() => expect(fns.listMyClaimFilesFn).toHaveBeenCalled());
+  });
+
+  it("says so when the files can't be re-read", async () => {
+    await show();
+    fns.listMyClaimFilesFn.mockRejectedValue(new Error("offline"));
+    await userEvent.upload(pdfInput(), pdf());
+    await expect
+      .element(page.getByText("We couldn’t refresh your files. Reload the page to see them."))
+      .toBeVisible();
+  });
+
+  it("a failed remove on a photo says so, and a double press sends one request", async () => {
+    let fail: () => void = () => {};
+    fns.removeClaimFileFn.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          fail = () =>
+            resolve({
+              ok: false,
+              error: { code: "VALIDATION", message: "Try again later.", fields: {} },
+            });
+        }),
+    );
+    await show([stored("claim_photo")]);
+    const remove = page.getByRole("button", { name: "Remove photo 1" });
+    await remove.click();
+    await remove.click({ force: true });
+    fail();
+    await expect.element(page.getByText("Try again later.")).toBeVisible();
+    expect(fns.removeClaimFileFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("a document's remove button is at least 44px to tap", async () => {
+    await show([stored("claim_document")]);
+    const box = page
+      .getByRole("button", { name: "Remove Document 1" })
+      .element()
+      .getBoundingClientRect();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
   });
 });

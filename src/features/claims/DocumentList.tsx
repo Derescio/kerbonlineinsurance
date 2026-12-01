@@ -50,9 +50,6 @@ export function DocumentList({
               {doc.state === "uploading" ? (
                 <ProgressBar value={doc.progress} label={`Uploading ${doc.name}`} />
               ) : null}
-              {doc.state === "ready" && doc.message ? (
-                <span className="claims__file-error">{doc.message}</span>
-              ) : null}
             </div>
             {doc.state === "uploading" ? null : (
               <IconButton
@@ -60,6 +57,7 @@ export function DocumentList({
                 size="sm"
                 variant="secondary"
                 label={`${refused ? "Dismiss" : "Remove"} ${doc.name}`}
+                className="claims__file-action"
                 onClick={() => onRemove(doc)}
               />
             )}
