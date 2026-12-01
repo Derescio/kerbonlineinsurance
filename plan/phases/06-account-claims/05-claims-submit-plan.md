@@ -27,7 +27,7 @@
 - After `tsr generate`, re-append TanStack Start's `Register` block to `routeTree.gen.ts`.
 - There's no migration. `dev` needs nothing new before the E2E.
 
-**Figma gate:** Tasks 5, 6 and 7 start only once Damion has passed on the new frames' node IDs. Where a frame and this plan disagree on copy or layout, the frame wins. Record the difference in the spec's "Notes from the build". Tasks 1–4 don't wait.
+**Figma:** the frames' node IDs are in the spec's Sources. For step 3 on web, build from Limit reached `293:15424` and Empty `293:15144`, because `293:13498` is broken. Where a frame and this plan disagree on copy or layout, the frame wins. Record the difference in the spec's "Notes from the build". Tasks 1–4 don't wait.
 
 **Values:**
 - Limits come from `KIND_LIMITS` (4.10): `claim_photo` 10 per claim, `claim_document` 5 per claim. Never restate the numbers in code. Read them from `KIND_LIMITS`.
@@ -55,7 +55,11 @@
   - Summary card: "Expected review" "1–2 working days", and "Your excess" {total}.
   - Declaration: "I confirm these details are complete and accurate to the best of my knowledge." Then "Giving false information may affect your claim or policy."
   - Panel "Ready to submit", reading "Your draft was saved at {HH:mm}."
-  - Buttons "Back", "Save and exit", "Submit claim" / "Submitting…".
+  - Buttons "Back" and "Submit claim" / "Submitting…". There's no Save and exit on this step (Figma).
+  - Summary card title "Claim summary". Declaration label "Accuracy declaration".
+  - The "Ready to submit" panel also reads "We will confirm your claim reference immediately. An assessor normally reviews {vehicle damage | damage to your home} within 1–2 working days.", with the link "Edit incident details" (to step 1).
+- **Step 3 additions (Figma):** "Optional · WebP is also supported." under the photo hint; "Photos and documents are optional. You can continue without adding any." above the buttons; mobile's photo button reads "Add photos".
+- **Submitted page:** no stepper (Figma).
 - **Refusals:**
   - Pending file: "Wait for your uploads to finish, or remove the ones that didn't."
   - Missing details: "Some details are missing. Check {Incident|Details}."
@@ -254,9 +258,9 @@
 - Create: `src/features/claims/SubmittedPage.tsx`, `src/features/claims/submitted-page.browser.test.tsx`
 - Modify: the `submitted` route, `src/features/claims/claims.css`
 
-- [ ] **Step 1: Write the failing test** "shows the reference, 'We've received your claim', the next-steps line, the expected review and excess, all four steps done, and Back to claims linking to /account/claims".
+- [ ] **Step 1: Write the failing test** "shows the reference, 'We've received your claim', the next-steps line, the Claim summary with expected review and excess, and Back to claims linking to /account/claims".
 - [ ] **Step 2:** Run it. Expected: FAIL.
-- [ ] **Step 3:** Implement. `ClaimStepper` gains a `done` prop (or `current={5}`) so all four steps show as done.
+- [ ] **Step 3:** Implement, without a stepper (Figma `293:13845`).
 - [ ] **Step 4:** Run `vp test src/features/claims`. Expected: PASS.
 - [ ] **Step 5:** Commit `feat(claims): the submitted page`.
 - [ ] **Step 6: Checkpoint review.** Dispatch one reviewer (model `sonnet`) over Tasks 4–7 against spec decisions 1–6 and 9, and Review Focus 1, 4 and 5. Fix what it confirms, then commit.

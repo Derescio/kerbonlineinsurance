@@ -178,5 +178,15 @@ A customer finishes the claim they started in 6.4. Step 3 adds damage photos (up
 
 ## Sources
 
-- Figma Claims – Web `37:29813`: Documents `157:13606`, Review `157:13853`, Track status `157:14050`. The Figma agent's new frames: *to add*.
+- Figma Claims – Web `37:29813`: Documents `157:13606`, Review `157:13853`, Track status `157:14050`.
+- The Figma agent's 6.5 frames (High Fidelity Wireframes page, 30 Nov 2026):
+  - **Documents:** Web `293:13498`, Mobile `293:14205`, Web Empty `293:15144`, Mobile Empty `293:15298`, Web Limit reached `293:15424`, Mobile Limit reached `293:15562`, Web Home `293:15688`.
+    - Web `293:13498` has a tablet-width copy of the page pasted inside it, so Limit reached and Empty are the clean web references.
+    - Tablet `293:13982` has only its header, so tablet follows web at 640px.
+  - **Review:** Web `293:13382`, Tablet `293:13631`, Mobile `293:13753`, Web Empty `293:14918`, Web Submitting `293:15031`.
+  - **Submitted:** Web `293:13845`, Mobile `293:14094`.
+- **Where the frames change this spec** (the frames win):
+  - Step 3 adds "Optional · WebP is also supported." under the photo hint, and "Photos and documents are optional. You can continue without adding any." above the buttons. Mobile's photo button reads "Add photos".
+  - Step 4 has no Save and exit, only Back and Submit claim. Its summary card is titled "Claim summary", and the declaration has the label "Accuracy declaration". The "Ready to submit" panel adds "We will confirm your claim reference immediately. An assessor normally reviews {vehicle damage | damage to your home} within 1–2 working days." and an "Edit incident details" link to step 1.
+  - The Submitted page has no stepper.
 - [phase.md](phase.md) row 6.5 and the testing rows; [04-claims-start.md](04-claims-start.md); [10-uploads.md](../04-data-auth/10-uploads.md).
