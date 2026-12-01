@@ -3,6 +3,8 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AccountShell } from "#/features/account/AccountShell";
 import { requireSignedIn } from "#/features/auth/guard";
 import { getAccountSummary } from "#/features/auth/session";
+import { DocumentsStep } from "#/features/claims/DocumentsStep";
+import { goAfterDocuments } from "#/features/claims/navigation";
 import { getMyClaimDraftFn, listMyClaimFilesFn } from "#/features/claims/server";
 
 // Step 3, "Add photos and documents" (6.5, decisions 1 and 3). Someone else's reference is the
@@ -31,10 +33,10 @@ export const Route = createFileRoute("/account_/claims_/$reference/documents")({
 });
 
 function Documents() {
-  const { summary } = Route.useLoaderData();
+  const { summary, draft, files } = Route.useLoaderData();
   return (
     <AccountShell name={summary.user.name} current="claims">
-      <h1>Add photos and documents</h1>
+      <DocumentsStep draft={draft} files={files} onDone={goAfterDocuments} />
     </AccountShell>
   );
 }

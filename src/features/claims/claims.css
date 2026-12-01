@@ -274,3 +274,182 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Step 3, photos and documents (6.5; Figma 293:15424, 293:15144, 293:14205) */
+.claims__upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claims__upload-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.claims__small {
+  color: var(--fg-2);
+  font: 400 13px/18px var(--font-body);
+}
+.claims__dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-4);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-sunken);
+}
+.claims__dropzone--over {
+  border-color: var(--fg-brand);
+  background: var(--bg-brand-subtle);
+}
+.claims__dropzone--off {
+  opacity: 0.7;
+}
+.claims__narrow {
+  display: none;
+}
+
+.claims__photos {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claims__tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+.claims__tile-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.claims__tile-action {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  /* 44px to tap, whatever the button's drawn size */
+  min-width: 44px;
+  min-height: 44px;
+}
+.claims__tile-progress {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font: 500 13px/18px var(--font-body);
+}
+.claims__tile--refused {
+  display: flex;
+  align-items: center;
+  padding: var(--space-3);
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+}
+.claims__tile-message {
+  padding-right: var(--space-6);
+  color: var(--danger);
+  font: 500 13px/18px var(--font-body);
+}
+
+.claims__files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claims__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.claims__file--refused {
+  border-color: var(--danger-border);
+}
+.claims__file-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-brand-subtle);
+  color: var(--fg-brand);
+}
+.claims__file-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.claims__file-name {
+  overflow-wrap: anywhere;
+  color: var(--fg-1);
+  font: 500 15px/20px var(--font-body);
+}
+.claims__file-meta {
+  color: var(--fg-2);
+  font: 400 13px/18px var(--font-body);
+}
+.claims__file-error {
+  color: var(--danger);
+  font: 500 13px/18px var(--font-body);
+}
+.claims__bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--border-1);
+}
+.claims__bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--fg-brand);
+}
+
+@media (max-width: 900px) {
+  .claims__photos {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .claims__photos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .claims__dropzone {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .claims__dropzone .claims__choose {
+    width: 100%;
+  }
+  .claims__wide {
+    display: none;
+  }
+  .claims__narrow {
+    display: inline;
+  }
+}
