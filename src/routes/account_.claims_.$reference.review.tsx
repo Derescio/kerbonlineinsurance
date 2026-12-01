@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AccountShell } from "#/features/account/AccountShell";
 import { requireSignedIn } from "#/features/auth/guard";
 import { getAccountSummary } from "#/features/auth/session";
+import { ReviewStep } from "#/features/claims/ReviewStep";
 import { getMyClaimDraftFn, listMyClaimFilesFn } from "#/features/claims/server";
 
 // Step 4, "Review your claim" (6.5, decisions 1 and 6). Someone else's reference is the
@@ -31,10 +32,10 @@ export const Route = createFileRoute("/account_/claims_/$reference/review")({
 });
 
 function Review() {
-  const { summary } = Route.useLoaderData();
+  const { summary, draft, files } = Route.useLoaderData();
   return (
     <AccountShell name={summary.user.name} current="claims">
-      <h1>Review your claim</h1>
+      <ReviewStep draft={draft} files={files} />
     </AccountShell>
   );
 }
