@@ -20,11 +20,19 @@ vi.mock("../auth/auth-client", async (importOriginal) => ({
 }));
 const leave = vi.hoisted(() => ({ leaveTo: vi.fn() }));
 vi.mock("#/lib/leave", () => leave);
+const bell = vi.hoisted(() => ({
+  listMyNotificationsFn: vi.fn(),
+  countMyUnreadFn: vi.fn(),
+  markMyNotificationsReadFn: vi.fn(),
+}));
+vi.mock("#/features/notifications/server", () => bell);
 
 beforeEach(() => {
   vi.clearAllMocks();
   client.signOut.mockResolvedValue({});
   client.linkSocial.mockResolvedValue({ data: {}, error: null });
+  bell.countMyUnreadFn.mockResolvedValue(3);
+  bell.listMyNotificationsFn.mockResolvedValue([]);
 });
 
 describe("avatar initials", () => {
@@ -50,7 +58,7 @@ describe("avatar initials", () => {
 });
 
 describe("AccountShell", () => {
-  it("has the Overview, Policies, Claims and Documents tabs in that order, and no bell yet", async () => {
+  it("has the Overview, Policies, Claims and Documents tabs in that order, and the bell (6.6)", async () => {
     await renderWithRouter(
       <AccountShell name="Maya Patel" current="overview">
         <p>Body</p>
@@ -76,7 +84,7 @@ describe("AccountShell", () => {
         .elements()
         .map((a) => a.textContent),
     ).toEqual(["Overview", "Policies", "Claims", "Documents"]);
-    await expect.element(page.getByRole("link", { name: "Notifications" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Updates, 3 unread" })).toBeVisible();
     await expect.element(page.getByRole("main")).toHaveTextContent("Body");
   });
 

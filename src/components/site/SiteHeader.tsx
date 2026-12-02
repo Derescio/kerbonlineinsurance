@@ -9,15 +9,9 @@ import { useToast } from "#/components/feedback/Toaster";
 import { MenuButton, type MenuItem } from "#/components/navigation/MenuButton";
 import { logOutHome } from "#/features/auth/log-out";
 
-import {
-  accountMenuLinks,
-  homeHref,
-  isCurrent,
-  loginLink,
-  mainNav,
-  notificationsLink,
-} from "./links";
-import { useSessionHint } from "./use-session-hint";
+import { accountMenuLinks, homeHref, isCurrent, loginLink, mainNav } from "./links";
+import { NotificationBell } from "./NotificationBell";
+import { askSessionHint, useSessionHint } from "./use-session-hint";
 
 export interface SiteHeaderProps {
   /** Current path, to mark the active nav item. The layout passes the router's location. */
@@ -35,7 +29,8 @@ const menuId = "site-menu";
 export function SiteHeader({ pathname }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const close = () => setMenuOpen(false);
-  const signedIn = useSessionHint() === "signed-in";
+  const session = useSessionHint();
+  const signedIn = session.hint === "signed-in";
   const toast = useToast();
 
   async function logOut() {
@@ -85,14 +80,15 @@ export function SiteHeader({ pathname }: SiteHeaderProps) {
               <span>{loginLink.label}</span>
             </a>
           )}
-          <a
-            href={notificationsLink.href}
-            className="kb-iconbtn kb-iconbtn--inverse kb-iconbtn--sm"
-            aria-label={notificationsLink.label}
-            title={notificationsLink.label}
-          >
-            <Icon name="bell" size={16} />
-          </a>
+          {/* The bell only signed in (6.6, decision 14); its slot is held while the hint loads */}
+          {signedIn ? (
+            <NotificationBell
+              initialUnread={session.unread}
+              loadUnread={() => askSessionHint().then((a) => a.unread)}
+            />
+          ) : session.hint === "unknown" ? (
+            <span className="site-header__bell-slot" aria-hidden="true" />
+          ) : null}
         </div>
 
         <IconButton
