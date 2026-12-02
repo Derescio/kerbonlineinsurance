@@ -15,6 +15,8 @@ export * from "./policies";
 // Saved quotes, the pay page and the purchase (5.6): owner-only
 export * from "./quotes";
 export * from "./referrals";
+// Reviews (6.7): the review page and the Overview prompt, signed in; submit and edit are writes
+export * from "./reviews";
 // Account settings (6.3): personal details and recent activity, signed in; the mobile save is a write
 export * from "./settings";
 // Not protected reads: the account state and what's on file (4.7), for callers that already know

@@ -84,6 +84,12 @@ const cases: Case[] = [
     owner: "A",
   },
   { read: data.getMyOpenClaimsSummary, input: () => ({}), owner: null },
+  {
+    read: data.getMyReviewPage,
+    input: (w) => ({ reference: w.records.policyA.reference }),
+    owner: "A",
+  },
+  { read: data.getMyReviewPrompt, input: () => ({}), owner: null },
   { read: data.listMyNotifications, input: () => ({}), owner: null },
   { read: data.countMyUnread, input: () => ({}), owner: null },
   { read: data.staffListClaims, input: () => ({}), owner: null },
@@ -487,6 +493,7 @@ const modules = import.meta.glob(
     "!./policy-change-rows.ts",
     "!./renewal-rows.ts",
     "!./notification-rows.ts",
+    "!./review-rows.ts",
   ],
   {
     eager: true,

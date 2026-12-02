@@ -14,6 +14,7 @@ import type { Db } from "#/server/db/client";
 import { defineRead } from "./define";
 import { latestVersion } from "./policy-version-rows";
 import { renewalState, type RenewalState } from "./renewal-rows";
+import { reviewSummaryOf, type ReviewSummary } from "./review-rows";
 import { claimSummaryColumns, labelsFor } from "./summaries";
 
 // The signed-in customer's own policies (4.5). Every query filters by actor.customerId, so someone
@@ -108,6 +109,8 @@ export interface PolicyHome {
  * insures is the quote item's snapshot, which no later quote changes.
  */
 export type PolicyDetail = PolicySummary & {
+  /** The customer's review of this policy (6.7), or null */
+  review: ReviewSummary | null;
   annualPremiumPence: number;
   /**
    * The policy's year as paid, with IPT: its premium at its quote's IPT rate. The page's "A year"
@@ -578,6 +581,7 @@ export const getMyPolicy = defineRead(
       changes,
       renewal: renewalView(row, changes, state, today),
       renewalOf: state.renewalOf,
+      review: await reviewSummaryOf(db, row.id),
     };
   },
 );

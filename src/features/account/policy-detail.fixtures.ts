@@ -78,6 +78,7 @@ export function policyDetail(over: Partial<PolicyDetail> = {}): PolicyDetail {
     changes: changesFixture(),
     renewal: null,
     renewalOf: null,
+    review: null,
     ...over,
   };
 }

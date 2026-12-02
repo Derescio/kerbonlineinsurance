@@ -11,3 +11,6 @@ export const QUOTE_PAY_RULE: RateRule = { max: 10, windowSeconds: 60 * 60 };
 
 /** Pricing a policy change (6.3b): each dialog prices as its form fills in, every edit */
 export const POLICY_CHANGE_PRICE_RULE: RateRule = { max: 120, windowSeconds: 60 * 60 };
+
+/** Sending or editing a review (6.7, decision 5): submits and edits share it */
+export const REVIEW_WRITE_RULE: RateRule = { max: 10, windowSeconds: 60 * 60 };

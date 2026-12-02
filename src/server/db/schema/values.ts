@@ -117,6 +117,7 @@ export const lookupKinds = ["postcode_area", "occupation", "trade"] as const;
 export type LookupKind = (typeof lookupKinds)[number];
 
 export const policyStatuses = ["active", "cancelled", "lapsed"] as const;
+export type PolicyStatus = (typeof policyStatuses)[number];
 // Policy changes (6.3b, decision 8; car and home kinds added by 6.3c, decision 1; cancellation and
 // its scheduled and withdrawn statuses by 6.3d, decisions 1 and 5)
 export const policyChangeKinds = [

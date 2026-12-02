@@ -855,6 +855,8 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "policy_id",
         "customer_id",
         "rating",
+        // Which part of Kerb the review is about (6.7): a fixed list, no free text
+        "tags",
         "status",
         "published_at",
         "created_at",
