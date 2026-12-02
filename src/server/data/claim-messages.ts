@@ -80,6 +80,8 @@ export const markMyClaimSeen = defineWrite(
   {},
   async (actor, input, tx) => {
     const claim = await myClaim(tx, actor, input.reference);
+    // Never later than now: a page can't have shown what hasn't arrived
+    const upTo = sql`least(${input.upTo.toISOString()}::timestamptz, now())`;
     const messages = await tx
       .update(claimMessages)
       .set({ readAt: sql`now()` })
@@ -88,7 +90,7 @@ export const markMyClaimSeen = defineWrite(
           eq(claimMessages.claimId, claim.id),
           eq(claimMessages.senderKind, "staff"),
           isNull(claimMessages.readAt),
-          sql`date_trunc('milliseconds', ${claimMessages.createdAt}) <= ${input.upTo.toISOString()}::timestamptz`,
+          sql`date_trunc('milliseconds', ${claimMessages.createdAt}) <= ${upTo}`,
         ),
       )
       .returning({ id: claimMessages.id });
@@ -100,6 +102,8 @@ export const markMyClaimSeen = defineWrite(
           eq(notifications.userId, actor.userId),
           isNull(notifications.readAt),
           eq(notifications.linkPath, claimPagePath(input.reference)),
+          // A notification that arrived after the page's read stays for the bell
+          sql`date_trunc('milliseconds', ${notifications.createdAt}) <= ${upTo}`,
         ),
       )
       .returning({ id: notifications.id });

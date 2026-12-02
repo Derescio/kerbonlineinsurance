@@ -152,17 +152,26 @@ describe("markMyClaimSeen", () => {
     const page = `/account/claims/${claim.reference}`;
     await getDb()
       .insert(notifications)
-      .values([
-        { userId, type: "claim.message", title: "New", body: "x", linkPath: page },
-        {
-          userId,
-          type: "claim.updated",
-          title: "Other",
-          body: "x",
-          linkPath: "/account/claims/KRB-C-99999",
-        },
-        { userId: other.userId, type: "claim.message", title: "Theirs", body: "x", linkPath: page },
-      ]);
+      .values(
+        [
+          { userId, type: "claim.message", title: "New", body: "x", linkPath: page },
+          {
+            userId,
+            type: "claim.updated",
+            title: "Other",
+            body: "x",
+            linkPath: "/account/claims/KRB-C-99999",
+          },
+          {
+            userId: other.userId,
+            type: "claim.message",
+            title: "Theirs",
+            body: "x",
+            linkPath: page,
+          },
+          // All before the page's read at t(2)
+        ].map((n) => ({ ...n, createdAt: t(0) })),
+      );
 
     const result = await seen(actor, claim.reference, t(2));
     expect(result).toMatchObject({ ok: true, data: { messages: 2, notifications: 1 } });
@@ -177,6 +186,31 @@ describe("markMyClaimSeen", () => {
     expect(notes.find((n) => n.title === "New")!.readAt).not.toBeNull();
     expect(notes.find((n) => n.title === "Other")!.readAt).toBeNull();
     expect(notes.find((n) => n.title === "Theirs")!.readAt).toBeNull();
+  });
+
+  it("leaves a notification that arrived after upTo, and treats a future upTo as now", async () => {
+    const { actor, claim, userId } = await customerWithClaim();
+    const handler = await makeStaff();
+    const page = `/account/claims/${claim.reference}`;
+    const shown = new Date(Date.now() - 60_000);
+    await getDb()
+      .insert(notifications)
+      .values({ userId, type: "claim.message", title: "Later", body: "x", linkPath: page });
+    await getDb()
+      .insert(claimMessages)
+      .values({
+        claimId: claim.id,
+        senderUserId: handler.userId,
+        senderKind: "staff",
+        body: "Not sent yet",
+        createdAt: new Date(Date.now() + 3_600_000),
+      });
+    expect(await seen(actor, claim.reference, shown)).toMatchObject({
+      data: { messages: 0, notifications: 0 },
+    });
+    expect(await seen(actor, claim.reference, new Date(Date.now() + 86_400_000))).toMatchObject({
+      data: { messages: 0, notifications: 1 },
+    });
   });
 
   it("marks a message whose stored time has microseconds, given the millisecond time the page read", async () => {
