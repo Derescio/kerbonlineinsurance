@@ -4,7 +4,7 @@ import { AccountShell } from "#/features/account/AccountShell";
 import { requireSignedIn } from "#/features/auth/guard";
 import { getAccountSummary } from "#/features/auth/session";
 import { ReviewPage } from "#/features/reviews/ReviewPage";
-import { getMyReviewPageFn, saveMyReviewFn } from "#/features/reviews/server";
+import { getMyReviewPageFn, reviewPhotoDeps, saveMyReviewFn } from "#/features/reviews/server";
 
 // Writing or editing a review of one policy (6.7, decision 2). Someone else's reference, or a
 // missing one, is the site's not-found page: getMyReviewPageFn throws notFound().
@@ -38,6 +38,7 @@ function Review() {
         save={(kind, envelope) => saveMyReviewFn({ data: { kind, ...envelope } })}
         onStale={() => void router.invalidate()}
         onSignedOut={() => void navigate({ to: "/login", search: { redirect: path } })}
+        photoDeps={reviewPhotoDeps}
       />
     </AccountShell>
   );

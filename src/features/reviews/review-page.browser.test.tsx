@@ -30,7 +30,12 @@ beforeEach(() => {
 
 async function show(review = reviewPage()) {
   return renderWithRouter(
-    <ReviewPage page={review} save={save} onStale={onStale} />,
+    <ReviewPage
+      page={review}
+      save={save}
+      onStale={onStale}
+      photoDeps={{ upload: vi.fn(), remove: vi.fn() }}
+    />,
     `/account/policies/${review.policy.reference}/review`,
   );
 }

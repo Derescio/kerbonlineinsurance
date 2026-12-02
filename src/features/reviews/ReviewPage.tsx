@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Button } from "#/components/actions/Button";
 import { Badge } from "#/components/display/Badge";
@@ -19,9 +19,11 @@ import type { ReviewTag } from "#/server/db/schema/values";
 
 import { reviewStatusLine } from "./review-model";
 import { ALREADY_REVIEWED, BODY_MAX, REVIEW_LIMITED, reviewFields } from "./schema";
+import { ReviewPhotos } from "./ReviewPhotos";
 import { StarRating } from "./StarRating";
 import { TagPicker } from "./TagPicker";
 import { ReviewThanks } from "./ReviewThanks";
+import { useReviewPhotos, type PhotoDeps } from "./use-review-photos";
 
 import "./reviews.css";
 
@@ -46,11 +48,7 @@ export type SaveReview = (
   envelope: { input: ReviewSubmission; idempotencyKey: string },
 ) => Promise<SaveResult>;
 
-/** The photo section and what to do with its staged changes once the review is saved (Task 6) */
-export interface PhotoSlot {
-  section: ReactNode;
-  flush: (reviewId: string) => Promise<{ failed: number }>;
-}
+export type { PhotoDeps } from "./use-review-photos";
 
 type FieldName = "rating" | "title" | "body" | "turnstileToken";
 type Errors = Partial<Record<FieldName, string>>;
@@ -72,14 +70,15 @@ export function ReviewPage({
   save,
   onStale,
   onSignedOut,
-  photos,
+  photoDeps,
 }: {
   page: ReviewPageData;
   save: SaveReview;
   /** The page's data is out of date (another tab already sent a review): read it again */
   onStale: () => void;
   onSignedOut?: () => void;
-  photos?: PhotoSlot;
+  /** Uploads and removals for the review's photos, run once the review has saved */
+  photoDeps: PhotoDeps;
 }) {
   const { policy, review } = page;
   const hydrated = useHydrated();
@@ -102,9 +101,19 @@ export function ReviewPage({
   // Once a review exists (here or from the server), the button updates it
   const [existing, setExisting] = useState(review !== null);
 
+  const photos = useReviewPhotos(review?.photos ?? [], photoDeps);
+
   useEffect(() => {
     if (done) heading.current?.focus();
   }, [done]);
+
+  // Every photo that failed has now gone up (or been removed): the review is complete
+  useEffect(() => {
+    if (photoFailure > 0 && photos.failedCount === 0 && !photos.busy) {
+      setPhotoFailure(0);
+      setDone(true);
+    }
+  }, [photoFailure, photos.failedCount, photos.busy]);
 
   const status = existing && !done ? (review ? reviewStatusLine(review) : null) : null;
   const shownStatus =
@@ -170,7 +179,7 @@ export function ReviewPage({
       }
       rotate();
       setExisting(true);
-      const { failed } = photos ? await photos.flush(result.data.reviewId) : { failed: 0 };
+      const { failed } = await photos.flush(result.data.reviewId);
       if (failed > 0) {
         setPhotoFailure(failed);
         return;
@@ -303,7 +312,7 @@ export function ReviewPage({
               </p>
             </div>
 
-            {photos?.section ?? null}
+            <ReviewPhotos photos={photos} />
 
             <p className="review__text">Shown as {page.shownAs} · Verified Kerb demo customer</p>
             <p className="review__note">
@@ -331,7 +340,7 @@ export function ReviewPage({
               variant="primary"
               size="lg"
               loading={busy}
-              disabled={!hydrated || busy}
+              disabled={!hydrated || busy || photos.busy}
               className="review__submit"
             >
               {existing ? "Save changes" : "Send review"}
