@@ -187,6 +187,18 @@ export const messageSenderKinds = ["customer", "staff"] as const;
 export const settlementStatuses = ["scheduled", "paid"] as const;
 
 export const reviewStatuses = ["pending", "published", "rejected"] as const;
+export type ReviewStatus = (typeof reviewStatuses)[number];
+
+/** What a review is about (6.7, decision 4): ticked on the form, for Phase 9's rating by topic */
+export const reviewTags = [
+  "price",
+  "buying_online",
+  "customer_service",
+  "making_changes",
+  "claims",
+  "renewal",
+] as const;
+export type ReviewTag = (typeof reviewTags)[number];
 
 export const jobStatuses = ["queued", "running", "done", "failed", "dead"] as const;
 

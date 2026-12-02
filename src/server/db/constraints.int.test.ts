@@ -99,6 +99,39 @@ describe("Postgres integrity rules", () => {
       );
     });
 
+    it("refuses a review tag not on the list", async () => {
+      const policy = await makePolicy();
+      await expectRefused(
+        db()
+          .insert(reviews)
+          .values({
+            policyId: policy.id,
+            customerId: policy.customerId,
+            rating: 4,
+            title: "Great",
+            body: "Great",
+            tags: ["speed"] as never,
+          }),
+        CHECK,
+        "reviews_tags_check",
+      );
+    });
+
+    it("defaults a review's tags to an empty list", async () => {
+      const policy = await makePolicy();
+      const [row] = await db()
+        .insert(reviews)
+        .values({
+          policyId: policy.id,
+          customerId: policy.customerId,
+          rating: 4,
+          title: "Great",
+          body: "Great",
+        })
+        .returning({ tags: reviews.tags });
+      expect(row!.tags).toEqual([]);
+    });
+
     it("refuses a negative premium", async () => {
       await expectRefused(makePolicy({ annualPremiumPence: -1 }), CHECK, "policies_amounts_check");
     });

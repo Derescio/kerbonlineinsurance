@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { OPEN_CLAIM_STATUSES } from "#/server/account/constants";
+import { reviewTags } from "#/server/db/schema/values";
 import { expandCatalogue } from "#/server/reference/catalogue/expand";
 import { CATALOGUE_SOURCES } from "#/server/reference/catalogue/index";
 import { RATING_SOURCES } from "#/server/reference/rating/index";
@@ -118,6 +119,14 @@ describe("generateSeed", () => {
     expect(
       plan.underwritingDecisions.filter((d) => d.quoteItemId === referred[0]!.id),
     ).toHaveLength(1);
+  });
+
+  it("gives every seeded review known tags", () => {
+    expect(plan.reviews.length).toBeGreaterThan(0);
+    for (const review of plan.reviews) {
+      for (const tag of review.tags ?? []) expect(reviewTags).toContain(tag);
+    }
+    expect(plan.reviews.some((r) => r.tags?.includes("claims"))).toBe(true);
   });
 
   it("keeps every createdAt inside the window", () => {

@@ -1,3 +1,5 @@
+import type { ReviewTag } from "#/server/db/schema/values";
+
 // Built-in lists for the synthetic crowd (4.9, calls 17 and 18). No faker: the output stays the same
 // whatever library versions are installed. Every name and street is made up.
 
@@ -222,72 +224,96 @@ export const REVIEW_TEXTS: readonly {
   rating: 1 | 2 | 3 | 4 | 5;
   title: string;
   body: string;
+  tags: readonly ReviewTag[];
 }[] = [
   {
     rating: 5,
     title: "Quick and painless",
     body: "Got a quote in a few minutes and the price beat my renewal.",
+    tags: ["price", "buying_online"],
   },
   {
     rating: 5,
     title: "Claim sorted fast",
     body: "Reported a claim on Monday and it was settled within the fortnight.",
+    tags: ["claims"],
   },
   {
     rating: 5,
     title: "Clear prices",
     body: "I could see exactly what each part of the price was for.",
+    tags: ["price"],
   },
   {
     rating: 4,
     title: "Good value",
     body: "Cheaper than my last insurer, and the add-ons were easy to understand.",
+    tags: ["price"],
   },
   {
     rating: 4,
     title: "Easy to use",
     body: "The site was simple. I'd like an app, but no complaints otherwise.",
+    tags: ["buying_online"],
   },
   {
     rating: 4,
     title: "Helpful handler",
     body: "The handler kept me updated on my claim the whole way through.",
+    tags: ["claims", "customer_service"],
   },
   {
     rating: 4,
     title: "Bundle saved me money",
     body: "Putting car and home together knocked a decent amount off.",
+    tags: ["price"],
   },
   {
     rating: 3,
     title: "Fine, nothing special",
     body: "Did what it said. The price went up a bit at renewal.",
+    tags: ["price", "renewal"],
   },
   {
     rating: 3,
     title: "Slow referral",
     body: "My quote needed a person to look at it, which took a couple of days.",
+    tags: ["buying_online", "customer_service"],
   },
   {
     rating: 2,
     title: "Excess was high",
     body: "The claim was paid, but the excess took a big chunk of it.",
+    tags: ["claims", "price"],
   },
   {
     rating: 2,
     title: "Hard to reach",
     body: "Took a while to get an answer to a simple question.",
+    tags: ["customer_service"],
   },
   {
     rating: 1,
     title: "Not happy",
     body: "My claim was declined and I didn't feel the reason was explained well.",
+    tags: ["claims"],
   },
-  { rating: 5, title: "Would recommend", body: "Straightforward from quote to policy documents." },
-  { rating: 4, title: "Monthly payments helped", body: "Spreading the cost made it manageable." },
+  {
+    rating: 5,
+    title: "Would recommend",
+    body: "Straightforward from quote to policy documents.",
+    tags: ["buying_online"],
+  },
+  {
+    rating: 4,
+    title: "Monthly payments helped",
+    body: "Spreading the cost made it manageable.",
+    tags: ["price"],
+  },
   {
     rating: 5,
     title: "Great for my business",
     body: "Public liability sorted in one go, with the cover I actually need.",
+    tags: ["buying_online"],
   },
 ];

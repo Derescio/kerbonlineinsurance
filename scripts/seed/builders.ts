@@ -4,7 +4,7 @@ import { priceQuote, quoteTotals, type PricedItem } from "#/features/rating/pric
 import type { PricedAddon, PricedOption, RatingInputs } from "#/features/rating/types";
 import { itemRows, quoteStatus, type ItemDetails } from "#/server/data/quote-rows";
 import type { CatalogueRecord } from "#/server/data/reference";
-import type { CoverLevel, Product } from "#/server/db/schema/values";
+import type { CoverLevel, Product, ReviewTag } from "#/server/db/schema/values";
 import { POSTCODE_AREAS_V1 } from "#/server/reference/postcode-areas";
 
 import { type Rng, SEED_TO, uuidv7At } from "./random.ts";
@@ -1084,7 +1084,7 @@ export class SeedBuilder {
     rng: Rng,
     policy: PolicyHandle,
     at: Date,
-    text: { rating: number; title: string; body: string },
+    text: { rating: number; title: string; body: string; tags: readonly ReviewTag[] },
     status: "published" | "pending" | "rejected",
   ) {
     this.plan.reviews.push({
@@ -1094,6 +1094,7 @@ export class SeedBuilder {
       rating: text.rating,
       title: text.title,
       body: text.body,
+      tags: [...text.tags],
       status,
       moderationReason: status === "rejected" ? "Contains personal details" : null,
       publishedAt: status === "published" ? addDays(at, 1) : null,
