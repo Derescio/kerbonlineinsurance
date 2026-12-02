@@ -84,6 +84,8 @@ const cases: Case[] = [
     owner: "A",
   },
   { read: data.getMyOpenClaimsSummary, input: () => ({}), owner: null },
+  { read: data.listMyNotifications, input: () => ({}), owner: null },
+  { read: data.countMyUnread, input: () => ({}), owner: null },
   { read: data.staffListClaims, input: () => ({}), owner: null },
   { read: data.staffGetClaim, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
   { read: data.staffListReferrals, input: () => ({}), owner: null },

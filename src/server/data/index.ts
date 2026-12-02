@@ -5,6 +5,8 @@
 export * from "./claims";
 // The claim page's messages (6.6): send and mark seen, both writes
 export * from "./claim-messages";
+// The bell (6.6): the user's own notifications, signed in
+export * from "./notifications";
 // Uploads (4.10): the four reads; the writes (createUpload and the rest) are `kind: "write"`
 export * from "./files";
 // Adding the other product (6.1b): the saving's offer and the Overview's cards, signed in
