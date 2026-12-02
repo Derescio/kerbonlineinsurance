@@ -13,6 +13,7 @@
 @import "./features/account/policy-detail.css";
 @import "./features/account/settings.css";
 @import "./features/claims/claims.css";
+@import "./features/claims/claim-page.css";
 @import "./features/quote/quote.css";
 
 * {

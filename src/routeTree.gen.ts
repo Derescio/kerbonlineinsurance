@@ -53,6 +53,7 @@ import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/res
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
 import { Route as QuoteQuoteCoveredQuoteIdRouteImport } from './routes/_quote/quote.covered.$quoteId'
 import { Route as QuoteQuotePayQuoteIdRouteImport } from './routes/_quote/quote.pay.$quoteId'
+import { Route as AccountClaimsReferenceIndexRouteImport } from './routes/account_.claims_.$reference.index'
 import { Route as AccountClaimsReferenceDocumentsRouteImport } from './routes/account_.claims_.$reference.documents'
 import { Route as AccountClaimsReferenceIncidentRouteImport } from './routes/account_.claims_.$reference.incident'
 import { Route as AccountClaimsReferenceReviewRouteImport } from './routes/account_.claims_.$reference.review'
@@ -278,6 +279,12 @@ const QuoteQuotePayQuoteIdRoute = QuoteQuotePayQuoteIdRouteImport.update({
   path: '/quote/pay/$quoteId',
   getParentRoute: () => QuoteRoute,
 } as any)
+const AccountClaimsReferenceIndexRoute =
+  AccountClaimsReferenceIndexRouteImport.update({
+    id: '/account_/claims_/$reference/',
+    path: '/account/claims/$reference/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AccountClaimsReferenceDocumentsRoute =
   AccountClaimsReferenceDocumentsRouteImport.update({
     id: '/account_/claims_/$reference/documents',
@@ -361,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/account/claims/$reference/review': typeof AccountClaimsReferenceReviewRoute
   '/account/claims/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
+  '/account/claims/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesByTo {
@@ -409,6 +417,7 @@ export interface FileRoutesByTo {
   '/account/claims/$reference/review': typeof AccountClaimsReferenceReviewRoute
   '/account/claims/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
+  '/account/claims/$reference': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesById {
@@ -462,6 +471,7 @@ export interface FileRoutesById {
   '/account_/claims_/$reference/review': typeof AccountClaimsReferenceReviewRoute
   '/account_/claims_/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account_/claims_/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
+  '/account_/claims_/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRouteTypes {
@@ -512,6 +522,7 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/review'
     | '/account/claims/$reference/submitted'
     | '/account/claims/$reference/what-happened'
+    | '/account/claims/$reference/'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -560,6 +571,7 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/review'
     | '/account/claims/$reference/submitted'
     | '/account/claims/$reference/what-happened'
+    | '/account/claims/$reference'
     | '/api/policies/$reference/documents/$kind'
   id:
     | '__root__'
@@ -612,6 +624,7 @@ export interface FileRouteTypes {
     | '/account_/claims_/$reference/review'
     | '/account_/claims_/$reference/submitted'
     | '/account_/claims_/$reference/what-happened'
+    | '/account_/claims_/$reference/'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesById: FileRoutesById
 }
@@ -647,6 +660,7 @@ export interface RootRouteChildren {
   AccountClaimsReferenceReviewRoute: typeof AccountClaimsReferenceReviewRoute
   AccountClaimsReferenceSubmittedRoute: typeof AccountClaimsReferenceSubmittedRoute
   AccountClaimsReferenceWhatHappenedRoute: typeof AccountClaimsReferenceWhatHappenedRoute
+  AccountClaimsReferenceIndexRoute: typeof AccountClaimsReferenceIndexRoute
   ApiPoliciesReferenceDocumentsKindRoute: typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 
@@ -960,6 +974,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuoteQuotePayQuoteIdRouteImport
       parentRoute: typeof QuoteRoute
     }
+    '/account_/claims_/$reference/': {
+      id: '/account_/claims_/$reference/'
+      path: '/account/claims/$reference'
+      fullPath: '/account/claims/$reference/'
+      preLoaderRoute: typeof AccountClaimsReferenceIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account_/claims_/$reference/documents': {
       id: '/account_/claims_/$reference/documents'
       path: '/account/claims/$reference/documents'
@@ -1106,6 +1127,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountClaimsReferenceSubmittedRoute: AccountClaimsReferenceSubmittedRoute,
   AccountClaimsReferenceWhatHappenedRoute:
     AccountClaimsReferenceWhatHappenedRoute,
+  AccountClaimsReferenceIndexRoute: AccountClaimsReferenceIndexRoute,
   ApiPoliciesReferenceDocumentsKindRoute:
     ApiPoliciesReferenceDocumentsKindRoute,
 }

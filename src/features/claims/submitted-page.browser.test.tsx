@@ -45,4 +45,14 @@ describe("SubmittedPage", () => {
       .element(page.getByRole("navigation", { name: "Claim progress" }))
       .not.toBeInTheDocument();
   });
+
+  it("Track your claim links to the claim page (6.6)", async () => {
+    await renderWithRouter(
+      <SubmittedPage claim={claim} />,
+      "/account/claims/KRB-C-20931/submitted",
+    );
+    await expect
+      .element(page.getByRole("link", { name: "Track your claim" }))
+      .toHaveAttribute("href", "/account/claims/KRB-C-20931");
+  });
 });

@@ -3,7 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders, setResponseHeader } from "@tanstack/react-start/server";
 
 import type { WriteResult } from "#/lib/validation";
-import { AuthzError } from "#/server/auth/errors";
+import { AuthzError, RateLimitError } from "#/server/auth/errors";
+import type { SentMessage } from "#/server/data/claim-messages";
 import { actorMiddleware } from "#/server/auth/middleware";
 import type { ClaimsCentre, DraftView, SubmittedView } from "#/server/data/claims";
 import type {
@@ -175,6 +176,55 @@ export const claimUploadDeps: UploadDeps = {
   confirmUpload: (fileId) => confirmClaimUploadFn({ data: { fileId } }),
   put: xhrPut,
 };
+
+// --- 6.6: the claim page ---
+
+export type ClaimPageRead = Awaited<
+  ReturnType<typeof import("#/server/data/claims").getMyClaimPage>
+>;
+
+/** A sent claim's page: someone else's, or a missing one, is the not-found page */
+export const getMyClaimPageFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { reference: string }) => ({ reference: String(input?.reference ?? "") }))
+  .handler(async ({ context, data }): Promise<ClaimPageRead> => {
+    noStore();
+    const { getMyClaimPage } = await import("#/server/data/claims");
+    return orNotFound(() => getMyClaimPage(context.actor, data));
+  });
+
+export const markMyClaimSeenFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((input: { reference: string; upTo: string }) => input)
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<WriteResult<{ messages: number; notifications: number }>> => {
+      const { markMyClaimSeen } = await import("#/server/data/claim-messages");
+      return orNotFound(() =>
+        markMyClaimSeen(context.actor, { input: data }, { headers: getRequestHeaders() }),
+      );
+    },
+  );
+
+/** A send refused by the hourly limit says so, so the page can offer no retry (decision 8) */
+export type SendMessageResult = WriteResult<SentMessage> | { ok: false; limited: true };
+
+export const sendMyClaimMessageFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: Envelope<{ reference: string; body: string }>) => data)
+  .handler(async ({ context, data }): Promise<SendMessageResult> => {
+    const { sendMyClaimMessage } = await import("#/server/data/claim-messages");
+    try {
+      return await orNotFound(() =>
+        sendMyClaimMessage(context.actor, data, { headers: getRequestHeaders() }),
+      );
+    } catch (error) {
+      if (error instanceof RateLimitError) return { ok: false, limited: true };
+      throw error;
+    }
+  });
 
 export type SubmitResult = WriteResult<{ reference: string; alreadySubmitted: boolean }>;
 

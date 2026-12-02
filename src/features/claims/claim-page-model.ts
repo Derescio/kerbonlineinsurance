@@ -36,6 +36,23 @@ const LONDON_LONG = ukDateFormat({
   timeZone: "Europe/London",
 });
 
+const LONDON_TIME = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Europe/London",
+});
+
+/** "24 Sep 2026 at 17:58", in London time */
+export const dateAtTime = (at: Date) => `${LONDON_LONG.format(at)} at ${LONDON_TIME.format(at)}`;
+/** "24 Sep 2026", in London time */
+export const longDate = (at: Date) => LONDON_LONG.format(at);
+/** "25 Sep", in London time */
+export const shortDate = (at: Date) => DAY_MONTH.format(at);
+/** "17:58", in London time */
+export const clockTime = (at: Date) => LONDON_TIME.format(at);
+/** An ISO day ("2026-10-10") as "10 Oct 2026" */
+export const isoLongDate = (iso: string) => UTC_LONG.format(isoDay(iso));
+
 /** The London calendar day, "2026-09-25" */
 export const londonDay = (at: Date) => LONDON_DAY.format(at);
 const isoDay = (iso: string) => new Date(`${iso}T00:00:00Z`);
