@@ -231,14 +231,14 @@ const files = [
   file(5, { kind: "claim_document", mime: "application/pdf", thumbUrl: null }),
 ];
 
-function showFiles(status: SubmittedStatus = "assessing") {
+function showFiles(status: SubmittedStatus = "assessing", list: MyClaimFile[] = files) {
   return renderWithRouter(
     <ClaimFiles
       claimId="01a22f20-a0a2-767c-865a-542b78d7d238"
       reference="KRB-C-20931"
       status={status}
       submittedAt={new Date("2026-09-24T16:58:00Z")}
-      files={files}
+      files={list}
     />,
   );
 }
@@ -265,6 +265,34 @@ describe("ClaimFiles", () => {
       await expect.element(page.getByRole("button", { name: "Add documents" })).toBeVisible();
     },
   );
+
+  it("an open claim with no files keeps its counters and says none were added", async () => {
+    await showFiles("assessing", []);
+    const section = page.getByRole("region", { name: "Photos and documents" });
+    await expect.element(section.getByText("0 of 10")).toBeVisible();
+    await expect.element(section.getByText("No photos added")).toBeVisible();
+    await expect.element(section.getByText("No documents added")).toBeVisible();
+  });
+
+  it.each(["declined", "settled"] as const)(
+    "%s with no files says none were added, with no counters",
+    async (status) => {
+      await showFiles(status, []);
+      const section = page.getByRole("region", { name: "Photos and documents" });
+      await expect.element(section.getByText("No photos added")).toBeVisible();
+      await expect.element(section.getByText("No documents added")).toBeVisible();
+      await expect.element(section.getByText("0 of 10")).not.toBeInTheDocument();
+      await expect.element(section.getByText("0 of 5")).not.toBeInTheDocument();
+    },
+  );
+
+  it("a closed claim with files shows them without counters", async () => {
+    await showFiles("settled");
+    const section = page.getByRole("region", { name: "Photos and documents" });
+    await expect.element(section.getByText("Document_1_KRB-C-20931")).toBeVisible();
+    // Checked once the files have rendered, not polled
+    expect(section.element().textContent).not.toMatch(/\d+ of (10|5)/);
+  });
 
   it.each(["declined", "settled"] as const)("%s shows the files only", async (status) => {
     await showFiles(status);

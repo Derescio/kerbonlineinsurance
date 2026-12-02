@@ -49,7 +49,7 @@ export function ClaimFiles({
         Photos and documents
       </h2>
 
-      <Part title="Photos" kind="claim_photo" items={uploads.photos}>
+      <Part title="Photos" kind="claim_photo" items={uploads.photos} counter={canAdd}>
         <PhotoGrid
           photos={uploads.photos}
           removable={false}
@@ -70,7 +70,7 @@ export function ClaimFiles({
         ) : null}
       </Part>
 
-      <Part title="Documents" kind="claim_document" items={uploads.documents}>
+      <Part title="Documents" kind="claim_document" items={uploads.documents} counter={canAdd}>
         <DocumentList
           documents={uploads.documents}
           removable={false}
@@ -107,21 +107,32 @@ function Part({
   title,
   kind,
   items,
+  counter,
   children,
 }: {
   title: string;
   kind: ClaimFileKind;
   items: UploadItem[];
+  /** "3 of 10" while more can be added; a closed claim has no use for it */
+  counter: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="claim__files-part">
       <div className="claims__upload-head">
         <h3 className="claim__files-title">{title}</h3>
-        <span className="claims__muted">
-          {items.filter(counts).length} of {KIND_LIMITS[kind].maxCount}
-        </span>
+        {counter ? (
+          <span className="claims__muted">
+            {items.filter(counts).length} of {KIND_LIMITS[kind].maxCount}
+          </span>
+        ) : null}
       </div>
+      {/* 6.5's Review wording for an empty kind (Damion's manual check, 1 Dec 2026) */}
+      {items.length === 0 ? (
+        <p className="claims__muted">
+          {kind === "claim_photo" ? "No photos added" : "No documents added"}
+        </p>
+      ) : null}
       {children}
     </div>
   );
