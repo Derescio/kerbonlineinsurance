@@ -29,6 +29,8 @@ import { tierName } from "#/features/quote/labels";
 import { PAYMENT_FAILED_LINE } from "#/features/renewals/copy";
 import { propertyTypeLabel } from "#/features/quote/schemas/home-steps";
 import { formatPounds } from "#/features/rating/money";
+import { shownAs } from "#/features/reviews/review-model";
+import { YourReviewCard } from "#/features/reviews/YourReviewCard";
 import type { PolicyDetail } from "#/server/data/policies";
 
 import { DocumentList } from "./DocumentList";
@@ -346,8 +348,15 @@ export function PolicyDetailPage({
       ) : null}
 
       <div className="pd__details">
-        {car ? <Drivers policy={policy} canChange={canChange} onOpen={setDialog} /> : null}
-        {home ? <YourHome home={home} /> : null}
+        <div className="pd__column">
+          {car ? <Drivers policy={policy} canChange={canChange} onOpen={setDialog} /> : null}
+          {home ? <YourHome home={home} /> : null}
+          <YourReviewCard
+            reference={policy.reference}
+            review={policy.review}
+            shownAs={shownAs(policy.policyholder.firstName, policy.policyholder.lastName)}
+          />
+        </div>
         <Card padding="md" as="section" className="pd__card" aria-labelledby="documents-title">
           <h2 id="documents-title" className="pd__card-title">
             Documents

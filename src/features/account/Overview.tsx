@@ -10,9 +10,11 @@ import { savingSentence } from "#/features/quote/multi-policy";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { formatPounds } from "#/features/rating/money";
 import { statusBadge } from "#/features/claims/status-labels";
+import { LeaveReviewCard } from "#/features/reviews/LeaveReviewCard";
 import type { OpenClaimsSummary } from "#/server/data/claims";
 import type { AccountCustomer } from "#/server/data/multi-policy";
 import type { NextPayment, PolicyListItem } from "#/server/data/policies";
+import type { ReviewPrompt } from "#/server/data/reviews";
 
 import type { AddOffer } from "./add-product";
 
@@ -45,7 +47,10 @@ export function Overview({
   offers = [],
   customer = null,
   openClaims = { count: 0, newest: null, newMessages: 0 },
+  reviewPrompt = null,
 }: {
+  /** "Leave a review" (6.7, decision 9): the policy to ask about, or null */
+  reviewPrompt?: ReviewPrompt | null;
   /** The Open claims card (6.6, decision 17) */
   openClaims?: OpenClaimsSummary;
   name: string;
@@ -92,6 +97,7 @@ export function Overview({
           <OpenClaimsStat summary={openClaims} />
         </div>
       ) : null}
+      {reviewPrompt ? <LeaveReviewCard prompt={reviewPrompt} /> : null}
       <YourPolicies
         policies={policies}
         today={today}

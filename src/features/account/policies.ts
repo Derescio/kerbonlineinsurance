@@ -42,6 +42,15 @@ export const getMyOpenClaimsSummaryFn = createServerFn({ method: "GET" })
     return getMyOpenClaimsSummary(context.actor, {});
   });
 
+/** The Overview's "Leave a review" card (6.7, decision 9) */
+export const getMyReviewPromptFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { getMyReviewPrompt } = await import("#/server/data/reviews");
+    return getMyReviewPrompt(context.actor, {});
+  });
+
 export const getMyNextPaymentFn = createServerFn({ method: "GET" })
   .middleware([actorMiddleware])
   .handler(async ({ context }): Promise<NextPayment> => {

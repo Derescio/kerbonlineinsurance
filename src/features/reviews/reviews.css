@@ -1,10 +1,14 @@
 /* The review page and its cards (6.7; Figma 319:10662–319:10714, 323:9628–323:11448) */
 
-.review {
+.review,
+.review-card,
+.leave-review {
   /* Rating / 5 Stars (Figma 104:2502): the star gold and the empty star's outline */
   --review-star: #d4af37;
   --review-star-empty: var(--border-strong);
+}
 
+.review {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -286,5 +290,121 @@
     width: 100%;
     height: auto;
     aspect-ratio: 1;
+  }
+}
+
+/* Stars to read (Figma 104:2502) */
+.review-stars {
+  display: inline-flex;
+  gap: 4px;
+}
+.review-stars__star {
+  fill: none;
+  stroke: var(--review-star-empty);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.review-stars__star--on {
+  fill: var(--review-star);
+  stroke: var(--review-star);
+}
+
+/* "Your review" on the policy page (Figma 323:9924–323:11448) */
+.review-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.review-card p,
+.review-card h2,
+.review-card h3 {
+  margin: 0;
+}
+.review-card__title {
+  color: var(--fg-1);
+  font: 600 18px/26px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+}
+.review-card__text {
+  color: var(--fg-2);
+  font: 400 15px/22px var(--font-body);
+}
+.review-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.review-card__heading {
+  color: var(--fg-1);
+  font: 600 17px/24px var(--font-body);
+}
+.review-card__body {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--fg-2);
+  font: 400 15px/22px var(--font-body);
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.review-card__small {
+  color: var(--fg-3);
+  font: 400 13px/18px var(--font-body);
+}
+.review-card__reason {
+  color: var(--warning);
+  font: 500 13px/18px var(--font-body);
+}
+.review-card__action {
+  margin-top: var(--space-1);
+}
+
+/* "Leave a review" on the Overview (Figma 323:9628–323:9748) */
+.leave-review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.leave-review p,
+.leave-review h2 {
+  margin: 0;
+}
+.leave-review__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.leave-review__title {
+  color: var(--fg-1);
+  font: 600 20px/28px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+}
+.leave-review__text {
+  color: var(--fg-2);
+  font: 400 15px/22px var(--font-body);
+}
+.leave-review__policy {
+  color: var(--fg-3);
+  font: 400 13px/18px var(--font-body);
+}
+.leave-review__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+@media (max-width: 767px) {
+  .leave-review {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .leave-review__side {
+    align-items: stretch;
+  }
+  .leave-review__side > span {
+    align-self: flex-start;
   }
 }
