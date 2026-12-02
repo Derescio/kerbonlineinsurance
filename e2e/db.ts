@@ -10,7 +10,7 @@ export const databaseUrl = process.env.E2E_DATABASE_URL ?? "";
 // Only ever touches an address a spec just made, so a mis-set E2E_DATABASE_URL can't confirm
 // anyone else
 const OWN_EMAIL =
-  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims)-\d+@resend\.dev$/;
+  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews)-\d+@resend\.dev$/;
 
 export async function confirmEmailInDatabase(email: string): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
@@ -171,6 +171,31 @@ export async function policyEndsOn(email: string, reference: string): Promise<st
     );
     expect(result.rowCount, "the policy must be the new account's").toBe(1);
     return result.rows[0]!.ends_on;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Publishes the review of a spec's own policy, as 6.8's admin queue will (6.7): until then nothing
+ * in the app can publish one.
+ */
+export async function publishReview(email: string, reference: string): Promise<void> {
+  if (!OWN_EMAIL.test(email)) {
+    throw new Error(`Refusing to publish a review of ${reference}: not a policy a spec created`);
+  }
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query(
+      `update reviews set status = 'published', published_at = now()
+       where policy_id = (select p.id from policies p
+                          join customers c on c.id = p.customer_id
+                          join users u on u.id = c.user_id
+                          where p.reference = $1 and u.email = $2)`,
+      [reference, email],
+    );
+    expect(result.rowCount, "the review must be the new account's").toBe(1);
   } finally {
     await client.end();
   }

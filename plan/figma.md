@@ -35,7 +35,10 @@ File: [Kerb Online Insurance](https://www.figma.com/design/ajpEaPwbWtwbsSmRheyDA
 | Claims – Web | `37:29813` | 6 |
 | Claims – Tablet | `37:30650` | 6 |
 | Claims – Mobile | `37:31506` | 6 |
-| Rating / 5 Stars (component) | `104:2502` | 6.9 reviews |
+| Rating / 5 Stars (component) | `104:2502` | 6.7, 6.9 reviews |
+| 6.7 / Review page (Empty, Filled, Errors, Sending, Saved · photo failure, Thanks, Editing · waiting for checks / published / not published; Web 1440, Tablet 768, Mobile 390) | `319:10662`–`319:10714` | 6.7 |
+| 6.7 / Overview / Leave a review (Web, Tablet, Mobile) | `323:9628`, `323:9688`, `323:9748` | 6.7 |
+| 6.7 / Policy page / Your review (None, Pending, Published, Rejected; Web, Tablet, Mobile) | `323:9924`–`323:11448` | 6.7 |
 
 ## Quote · Phase 5 additions, Web (`222:6701`)
 
@@ -153,6 +156,5 @@ All 20 local components (`../components/**`) have a matching Figma component set
 
 ## Not in Figma yet (design before building)
 
-- Review UI (6.7)
 - Staff claims console (6.10)
 - Kerbie confirm cards (7.1); the panel and mark are designed

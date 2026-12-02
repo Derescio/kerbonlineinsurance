@@ -117,6 +117,7 @@ export const lookupKinds = ["postcode_area", "occupation", "trade"] as const;
 export type LookupKind = (typeof lookupKinds)[number];
 
 export const policyStatuses = ["active", "cancelled", "lapsed"] as const;
+export type PolicyStatus = (typeof policyStatuses)[number];
 // Policy changes (6.3b, decision 8; car and home kinds added by 6.3c, decision 1; cancellation and
 // its scheduled and withdrawn statuses by 6.3d, decisions 1 and 5)
 export const policyChangeKinds = [
@@ -187,6 +188,18 @@ export const messageSenderKinds = ["customer", "staff"] as const;
 export const settlementStatuses = ["scheduled", "paid"] as const;
 
 export const reviewStatuses = ["pending", "published", "rejected"] as const;
+export type ReviewStatus = (typeof reviewStatuses)[number];
+
+/** What a review is about (6.7, decision 4): ticked on the form, for Phase 9's rating by topic */
+export const reviewTags = [
+  "price",
+  "buying_online",
+  "customer_service",
+  "making_changes",
+  "claims",
+  "renewal",
+] as const;
+export type ReviewTag = (typeof reviewTags)[number];
 
 export const jobStatuses = ["queued", "running", "done", "failed", "dead"] as const;
 

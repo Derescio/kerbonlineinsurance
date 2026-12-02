@@ -444,3 +444,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* The details' left column: drivers or the home, then "Your review" (6.7; Figma 323:9924) */
+.pd__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}

@@ -12,7 +12,7 @@ import {
 
 import { createdAt, id, oneOf, updatedAt } from "./columns";
 import { policies } from "./policies";
-import { reviewStatuses } from "./values";
+import { reviewStatuses, reviewTags, type ReviewTag } from "./values";
 
 // One review per policy, by the customer who holds it (4.2, decision 9; the UI is 6.7)
 export const reviews = pgTable(
@@ -24,6 +24,12 @@ export const reviews = pgTable(
     rating: smallint().notNull(),
     title: text().notNull(),
     body: text().notNull(),
+    // Any of reviewTags, in the list's order (6.7, decision 4)
+    tags: text()
+      .array()
+      .$type<ReviewTag[]>()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     status: text().notNull().default("pending"),
     moderationReason: text(),
     publishedAt: timestamp({ withTimezone: true }),
@@ -33,6 +39,10 @@ export const reviews = pgTable(
   (t) => [
     check("reviews_rating_check", sql`${t.rating} between 1 and 5`),
     check("reviews_status_check", oneOf(t.status, reviewStatuses)),
+    check(
+      "reviews_tags_check",
+      sql`${t.tags} <@ array[${sql.raw(reviewTags.map((tag) => `'${tag}'`).join(", "))}]::text[]`,
+    ),
     check(
       "reviews_published_at_check",
       sql`(${t.status} = 'published') = (${t.publishedAt} is not null)`,
