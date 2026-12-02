@@ -3,6 +3,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { NotificationBell } from "./NotificationBell";
+import { NOTIFICATIONS_CHANGED } from "./notification-events";
 
 // The bell (6.6, decision 14; Figma 304:5039–304:5500): an unread count, and the newest updates in
 // a panel that marks them read.
@@ -109,6 +110,13 @@ describe("NotificationBell", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(page.getByRole("dialog", { name: "Updates" })).not.toBeInTheDocument();
     await expect.element(bell()).toHaveFocus();
+  });
+
+  it("asks again at once when the page says notifications were read (final review)", async () => {
+    const { loadUnread } = await show(3);
+    loadUnread.mockResolvedValue(0);
+    window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED));
+    await expect.element(bell("Updates")).toBeVisible();
   });
 
   it("asks for the count itself when it isn't given one", async () => {

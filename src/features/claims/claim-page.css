@@ -273,7 +273,7 @@
 .claim__bubble-body {
   color: var(--fg-1);
   font: 400 15px/22px var(--font-body);
-  white-space: pre-line;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .claim__bubble-time {

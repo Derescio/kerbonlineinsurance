@@ -190,6 +190,23 @@ describe("ClaimPage marks seen again", () => {
     await vi.waitFor(() => expect(markSeen).toHaveBeenCalledTimes(2));
     expect(markSeen).toHaveBeenLastCalledWith(new Date("2026-10-10T12:01:00Z"));
   });
+
+  it("tells the bell once it has marked things read (final review)", async () => {
+    const heard = vi.fn();
+    window.addEventListener("kerb:notifications-changed", heard);
+    try {
+      await render(
+        <ClaimPage
+          claim={claimPage("assessing")}
+          now={new Date("2026-10-10T12:00:00Z")}
+          markSeen={vi.fn().mockResolvedValue(undefined)}
+        />,
+      );
+      await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
+    } finally {
+      window.removeEventListener("kerb:notifications-changed", heard);
+    }
+  });
 });
 
 const file = (n: number, over: Partial<MyClaimFile> = {}): MyClaimFile => ({

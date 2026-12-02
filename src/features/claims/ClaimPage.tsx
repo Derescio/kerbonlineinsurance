@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 
 import { Badge } from "#/components/display/Badge";
 import { Icon } from "#/components/display/Icon";
+import { NOTIFICATIONS_CHANGED } from "#/components/site/notification-events";
 import type { ClaimPageView } from "#/server/data/claims";
 
 import { ClaimActivity } from "./ClaimActivity";
@@ -35,7 +36,10 @@ export function ClaimPage({ claim, now, markSeen, messages, files }: ClaimPagePr
   // On the first load, and on each refresh that brings something new (decision 10): a refresh
   // with nothing new has nothing to mark
   useEffect(() => {
-    void markSeen(readAt.current).catch(() => undefined);
+    void markSeen(readAt.current)
+      // The bell asks for its count again at once, not at its next 30-second check
+      .then(() => window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED)))
+      .catch(() => undefined);
   }, [changed, markSeen]);
 
   return (

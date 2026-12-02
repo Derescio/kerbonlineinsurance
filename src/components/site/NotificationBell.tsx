@@ -7,6 +7,8 @@ import { leaveTo } from "#/lib/leave";
 import { cx } from "#/lib/cx";
 import type { NotificationView } from "#/server/data/notifications";
 
+import { NOTIFICATIONS_CHANGED } from "./notification-events";
+
 // The bell (6.6, decision 14; Figma 304:5039–304:5530), in the account header and in the public
 // header when signed in. The count is asked for after the page loads, again when the tab comes
 // back, and every 30 seconds while it's visible. Opening it lists the newest ten: a panel under the
@@ -38,8 +40,8 @@ export function NotificationBell({
 
   useEffect(() => {
     let live = true;
-    const ask = () => {
-      if (document.visibilityState !== "visible") return;
+    const ask = (event?: Event) => {
+      if (event?.type !== NOTIFICATIONS_CHANGED && document.visibilityState !== "visible") return;
       void load
         .current()
         .then((n) => live && setUnread(n))
@@ -49,11 +51,13 @@ export function NotificationBell({
     const timer = window.setInterval(ask, REFRESH_MS);
     document.addEventListener("visibilitychange", ask);
     window.addEventListener("focus", ask);
+    window.addEventListener(NOTIFICATIONS_CHANGED, ask);
     return () => {
       live = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", ask);
       window.removeEventListener("focus", ask);
+      window.removeEventListener(NOTIFICATIONS_CHANGED, ask);
     };
     // The given count is followed by the effect above; this one only sets up the refresh
     // oxlint-disable-next-line react-hooks/exhaustive-deps

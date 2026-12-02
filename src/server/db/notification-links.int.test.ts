@@ -32,14 +32,14 @@ describe("notification claim links (0032)", () => {
       body: "x",
       linkPath,
     });
-    await db
-      .insert(notifications)
-      .values([
-        note("old", `/claims/${claim.id}`),
-        note("gone", `/claims/${gone}`),
-        note("new", `/account/claims/${claim.reference}`),
-        note("other", "/account/policies"),
-      ]);
+    await db.insert(notifications).values([
+      note("old", `/claims/${claim.id}`),
+      note("gone", `/claims/${gone}`),
+      note("new", `/account/claims/${claim.reference}`),
+      note("other", "/account/policies"),
+      // 36 characters of the right kind that aren't a uuid must not break the cast (final review)
+      note("odd", `/claims/${"-".repeat(36)}`),
+    ]);
 
     await db.execute(sql.raw(await migration()));
     await db.execute(sql.raw(await migration()));
@@ -52,6 +52,7 @@ describe("notification claim links (0032)", () => {
       gone: "/account/claims",
       new: `/account/claims/${claim.reference}`,
       other: "/account/policies",
+      odd: `/claims/${"-".repeat(36)}`,
     });
   });
 });
