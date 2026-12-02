@@ -21,11 +21,7 @@ export function StarRating({
   errorId: string;
 }) {
   return (
-    <fieldset
-      className="review__rating"
-      aria-describedby={error ? errorId : undefined}
-      aria-invalid={error ? true : undefined}
-    >
+    <fieldset className="review__rating" aria-describedby={error ? errorId : undefined}>
       <legend className="review__label">Your rating</legend>
       <div className="review__stars">
         {SCORES.map((score) => {

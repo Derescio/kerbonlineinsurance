@@ -139,4 +139,52 @@ describe("review photos", () => {
     ]);
     expect(save).toHaveBeenCalledTimes(1);
   });
+
+  it("waits for every photo of a save before thanking you", async () => {
+    // First save: the photo fails, so the review is saved with a failure
+    deps.upload.mockImplementationOnce(async () => {
+      throw new Error("network");
+    });
+    let finish: (value: { fileId: string }) => void = () => undefined;
+    await show();
+    await userEvent.upload(input(), [jpeg("bumper.jpg")]);
+    await fillAndSend();
+    await expect
+      .element(page.getByText("Your review is saved. 1 photo didn’t upload."))
+      .toBeVisible();
+
+    // Second save with a new photo: the failed one goes up first, the new one is still uploading
+    deps.upload.mockImplementationOnce(async () => ({ fileId: "f-bumper" }));
+    deps.upload.mockImplementationOnce(
+      () => new Promise<{ fileId: string }>((resolve) => (finish = resolve)),
+    );
+    await userEvent.upload(input(), [jpeg("park.jpg")]);
+    await page.getByRole("button", { name: "Pass robot check" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect.poll(() => deps.upload.mock.calls.length).toBe(3);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(
+      page.getByRole("heading", { level: 1, name: "Thanks for your review" }).elements(),
+    ).toHaveLength(0);
+
+    finish({ fileId: "f-park" });
+    await expect
+      .element(page.getByRole("heading", { level: 1, name: "Thanks for your review" }))
+      .toBeVisible();
+  });
+
+  it("doesn't thank you while a removal is still failing", async () => {
+    deps.remove.mockResolvedValue(false);
+    await show(reviewPage(myReview({ photos: [{ id: "f-old", thumbUrl: null }] })));
+    await page.getByRole("button", { name: "Remove photo 1" }).click();
+    await page.getByRole("button", { name: "Pass robot check" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect
+      .element(page.getByText("Your review is saved. 1 photo didn’t upload."))
+      .toBeVisible();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(
+      page.getByRole("heading", { level: 1, name: "Thanks for your review" }).elements(),
+    ).toHaveLength(0);
+  });
 });

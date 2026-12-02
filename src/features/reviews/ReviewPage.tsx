@@ -107,13 +107,14 @@ export function ReviewPage({
     if (done) heading.current?.focus();
   }, [done]);
 
-  // Every photo that failed has now gone up (or been removed): the review is complete
+  // "Try again" outside a save put every failed photo up (or it was removed): the review is
+  // complete. During a save the submit handler decides, once all of its photos are done.
   useEffect(() => {
-    if (photoFailure > 0 && photos.failedCount === 0 && !photos.busy) {
+    if (photoFailure > 0 && !busy && photos.failedCount === 0 && !photos.busy) {
       setPhotoFailure(0);
       setDone(true);
     }
-  }, [photoFailure, photos.failedCount, photos.busy]);
+  }, [photoFailure, busy, photos.failedCount, photos.busy]);
 
   const status = existing && !done ? (review ? reviewStatusLine(review) : null) : null;
   const shownStatus =

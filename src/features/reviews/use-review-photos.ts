@@ -50,6 +50,8 @@ export function useReviewPhotos(initial: MyReview["photos"], deps: PhotoDeps) {
   );
   const [removed, setRemoved] = useState<string[]>([]);
   const [limitMessage, setLimitMessage] = useState<string | null>(null);
+  // Removals the server refused at the last save: they count as failures until one succeeds
+  const [removalFailures, setRemovalFailures] = useState(0);
   const latest = useRef(tiles);
   latest.current = tiles;
   const removedRef = useRef(removed);
@@ -115,13 +117,16 @@ export function useReviewPhotos(initial: MyReview["photos"], deps: PhotoDeps) {
   async function flush(id: string): Promise<{ failed: number }> {
     reviewId.current = id;
     let failed = 0;
+    let removalsFailed = 0;
     for (const fileId of removedRef.current) {
       if (await deps.remove(fileId).catch(() => false)) {
         setRemoved((old) => old.filter((f) => f !== fileId));
       } else {
-        failed += 1;
+        removalsFailed += 1;
       }
     }
+    setRemovalFailures(removalsFailed);
+    failed += removalsFailed;
     for (const tile of latest.current.filter((t) => t.state === "picked" || t.state === "failed")) {
       if (!(await uploadOne(tile, id))) failed += 1;
     }
@@ -134,7 +139,7 @@ export function useReviewPhotos(initial: MyReview["photos"], deps: PhotoDeps) {
     return uploadOne(tile, reviewId.current);
   }
 
-  const failedCount = tiles.filter((t) => t.state === "failed").length;
+  const failedCount = tiles.filter((t) => t.state === "failed").length + removalFailures;
   const busy = tiles.some((t) => t.state === "uploading");
   return { tiles, pick, remove, flush, retry, failedCount, busy, limitMessage };
 }

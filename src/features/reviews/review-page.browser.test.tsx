@@ -98,6 +98,13 @@ describe("ReviewPage: writing", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("moves focus to the stars when the rating is missing", async () => {
+    await show();
+    await page.getByRole("button", { name: "Pass robot check" }).click();
+    await send().click();
+    await expect.element(stars(1)).toHaveFocus();
+  });
+
   it("counts the review's characters and refuses more than 2,000", async () => {
     await show();
     await expect.element(page.getByText("0 / 2,000")).toBeVisible();
