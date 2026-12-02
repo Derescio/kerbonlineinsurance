@@ -72,7 +72,7 @@ test("write a review from the Overview, with tags and a photo, then edit it", as
   await page.getByRole("button", { name: "Price", exact: true }).click();
   await page.getByRole("button", { name: "Claims", exact: true }).click();
   // A title idea (6.7b) fills the box; typing over it is still theirs to do
-  const ideas = page.getByRole("group", { name: "Ideas" });
+  const ideas = page.getByRole("group", { name: "Title ideas", exact: true });
   await ideas.getByRole("button", { name: "Claim sorted fast", exact: true }).click();
   await expect(page.getByLabel("Give it a title")).toHaveValue("Claim sorted fast");
   await expect(ideas.getByRole("button", { name: "Claim sorted fast" })).toHaveAttribute(

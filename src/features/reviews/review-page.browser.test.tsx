@@ -217,7 +217,7 @@ describe("ReviewPage: writing", () => {
 
 describe("ReviewPage: title ideas", () => {
   // 6.7b, decisions 1–5; Figma 330:10181
-  const ideas = () => page.getByRole("group", { name: "Ideas" });
+  const ideas = () => page.getByRole("group", { name: "Title ideas", exact: true });
   const idea = (name: string) => ideas().getByRole("button", { name, exact: true });
   const tag = (name: string) => page.getByRole("button", { name, exact: true });
 

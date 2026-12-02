@@ -17,7 +17,7 @@ export function TitleIdeas({
   return (
     <div role="group" aria-labelledby="review-title-ideas-label" className="review__ideas">
       <p id="review-title-ideas-label" className="review__ideas-label">
-        Ideas
+        Title ideas
       </p>
       <div className="review__tags">
         {ideas.map((idea) => (

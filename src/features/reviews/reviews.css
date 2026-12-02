@@ -190,7 +190,7 @@
 .review__ideas-label {
   margin: 0;
   color: var(--fg-3);
-  font: 400 13px/18px var(--font-body);
+  font: 600 13px/18px var(--font-body);
 }
 
 /* Thanks */

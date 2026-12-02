@@ -35,7 +35,7 @@ On the review page, once the customer has picked their stars, show up to three t
    - If they clear the box, the chips come back.
    - A title that came from a chip keeps the chips showing, even after the stars or tags change. The title is never rewritten on its own: a new rating offers new chips, and the customer decides.
    - **On the edit page** the saved title counts as their own, so the chips start hidden.
-5. **Look:** a small "Ideas" label (13px, muted), then the chips in a row that wraps (8px gaps), under the title field and its error, as the frames draw it. They reuse the tag chips' outline style, so the page doesn't gain a new component look. They appear without animation, so there's no movement to switch off for reduced motion.
+5. **Look:** a small "Title ideas" label (13px, semibold, muted; Damion changed it from the frames' "Ideas" at regular weight on the preview, 2 Dec 2026), then the chips in a row that wraps (8px gaps), under the title field and its error, as the frames draw it. They reuse the tag chips' outline style, so the page doesn't gain a new component look. They appear without animation, so there's no movement to switch off for reduced motion.
 6. **The wording** lives in `src/features/reviews/title-ideas.ts`. Every idea is 3–80 characters, in sentence case, with no full stop:
 
    | Tag | Low (1–2 stars) | Middle (3) | High (4–5) |
