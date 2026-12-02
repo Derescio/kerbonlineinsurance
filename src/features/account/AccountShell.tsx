@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 
 import { Wordmark } from "#/components/display/Wordmark";
 import { NotificationBell } from "#/components/site/NotificationBell";
-import { countMyUnreadFn } from "#/features/notifications/server";
 import { useToast } from "#/components/feedback/Toaster";
 import { MenuButton, type MenuItem } from "#/components/navigation/MenuButton";
 
@@ -16,6 +15,9 @@ import { ClosureBanner } from "./ClosureBanner";
 // notifications (6.6) and fetches its own count after the page loads.
 
 export type AccountTab = "overview" | "policies" | "claims" | "documents";
+
+/** The bell's count, its server function loaded only when asked (see NotificationBell) */
+const loadUnread = () => import("#/features/notifications/server").then((s) => s.countMyUnreadFn());
 
 const tabs: {
   tab: AccountTab;
@@ -85,7 +87,7 @@ export function AccountShell({
               ))}
             </ul>
           </nav>
-          <NotificationBell loadUnread={() => countMyUnreadFn()} />
+          <NotificationBell loadUnread={loadUnread} />
           <MenuButton
             accessibleName={`${initialsOf(name)}, account menu`}
             items={menu}

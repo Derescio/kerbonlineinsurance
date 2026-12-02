@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { Icon } from "#/components/display/Icon";
 import { ageLabel, notificationIcon } from "#/features/claims/claim-page-model";
-import { listMyNotificationsFn, markMyNotificationsReadFn } from "#/features/notifications/server";
 import { leaveTo } from "#/lib/leave";
 import { cx } from "#/lib/cx";
 import type { NotificationView } from "#/server/data/notifications";
@@ -15,6 +14,11 @@ import { NOTIFICATIONS_CHANGED } from "./notification-events";
 // bell on a laptop, a full-width sheet on a phone (the CSS decides).
 
 const REFRESH_MS = 30_000;
+
+// The server functions load when the bell is used, not with the header: every public page renders
+// the header, and a static import pulled the server modules into pages (and tests) that never
+// open the bell (CI, 2 Dec 2026)
+const server = () => import("#/features/notifications/server");
 const ICONS = { message: "message-circle", card: "credit-card", document: "file-text" } as const;
 
 export function NotificationBell({
@@ -89,22 +93,26 @@ export function NotificationBell({
   async function toggle() {
     if (open) return close();
     setOpen(true);
-    const list = await listMyNotificationsFn().catch(() => null);
+    const list = await server()
+      .then((s) => s.listMyNotificationsFn())
+      .catch(() => null);
     setItems(list ?? []);
   }
 
   async function markAll() {
     setItems((list) => list?.map((n) => ({ ...n, unread: false })) ?? null);
     setUnread(0);
-    await markMyNotificationsReadFn({ data: { input: {} } }).catch(() => undefined);
+    await server()
+      .then((s) => s.markMyNotificationsReadFn({ data: { input: {} } }))
+      .catch(() => undefined);
   }
 
   async function follow(item: NotificationView) {
     if (item.unread) {
       setUnread((n) => Math.max(0, n - 1));
-      await markMyNotificationsReadFn({ data: { input: { ids: [item.id] } } }).catch(
-        () => undefined,
-      );
+      await server()
+        .then((s) => s.markMyNotificationsReadFn({ data: { input: { ids: [item.id] } } }))
+        .catch(() => undefined);
     }
     if (item.linkPath) leaveTo(item.linkPath);
   }
