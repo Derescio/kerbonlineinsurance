@@ -6,7 +6,7 @@ import { audit } from "#/server/audit/audit";
 import { assertNoConflict, type Actor } from "#/server/auth/actor";
 import { AuthzError, logSafeError } from "#/server/auth/errors";
 import type { Db } from "#/server/db/client";
-import { claims, files, reviews } from "#/server/db/schema";
+import { claimEvents, claims, files, reviews } from "#/server/db/schema";
 import { withTx, type Tx } from "#/server/db/tx";
 import {
   fileKinds,
@@ -215,6 +215,23 @@ export const confirmUpload = defineWrite(fileInput, {}, async (actor, { fileId }
     .update(files)
     .set({ status: "ready", confirmedAt: sql`now()` })
     .where(eq(files.id, fileId));
+  // Evidence added after submit goes on the claim's timeline (6.6, decision 6); a draft's files
+  // are part of the submission
+  if (file.claimId) {
+    const [claim] = await tx
+      .select({ status: claims.status })
+      .from(claims)
+      .where(eq(claims.id, file.claimId));
+    if (claim && claim.status !== "draft") {
+      await tx.insert(claimEvents).values({
+        claimId: file.claimId,
+        type: "file_added",
+        visibility: "customer",
+        note: file.kind === "claim_document" ? "document" : "photo",
+        actorUserId: actor.userId,
+      });
+    }
+  }
   return { fileId, status: "ready", message: null } satisfies UploadResult;
 });
 
@@ -269,6 +286,8 @@ export interface FileView {
   width: number | null;
   height: number | null;
   createdAt: Date;
+  /** When it became ready; the claim page's "Added {day}" (6.6, decision 6) */
+  confirmedAt: Date | null;
 }
 
 export interface FileLink {
@@ -288,6 +307,7 @@ const viewColumns = {
   width: files.width,
   height: files.height,
   createdAt: files.createdAt,
+  confirmedAt: files.confirmedAt,
   thumbKey: files.thumbKey,
 };
 

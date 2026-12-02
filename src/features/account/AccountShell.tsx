@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { Wordmark } from "#/components/display/Wordmark";
+import { NotificationBell } from "#/components/site/NotificationBell";
 import { useToast } from "#/components/feedback/Toaster";
 import { MenuButton, type MenuItem } from "#/components/navigation/MenuButton";
 
@@ -10,10 +11,13 @@ import { DemoStrip } from "../auth/parts";
 import { ClosureBanner } from "./ClosureBanner";
 
 // The account header (6.1, decision 1; Figma Acct / Header 181:3310, Overview 258:3608): every
-// account page sits in it. Tabs appear with their pages (Claims came with 6.4) and the bell with
-// notifications (6.6), so nothing here leads to a page that isn't built.
+// account page sits in it. Tabs appear with their pages (Claims came with 6.4); the bell came with
+// notifications (6.6) and fetches its own count after the page loads.
 
 export type AccountTab = "overview" | "policies" | "claims" | "documents";
+
+/** The bell's count, its server function loaded only when asked (see NotificationBell) */
+const loadUnread = () => import("#/features/notifications/server").then((s) => s.countMyUnreadFn());
 
 const tabs: {
   tab: AccountTab;
@@ -83,6 +87,7 @@ export function AccountShell({
               ))}
             </ul>
           </nav>
+          <NotificationBell loadUnread={loadUnread} />
           <MenuButton
             accessibleName={`${initialsOf(name)}, account menu`}
             items={menu}

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -15,11 +15,22 @@ import { audit } from "#/server/audit/audit";
 import { assertNoConflict } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import type { Db } from "#/server/db/client";
-import { claims, claimThirdParties, policies } from "#/server/db/schema";
+import type { SubmittedStatus } from "#/features/claims/status-labels";
+import {
+  claimEvents,
+  claimMessages,
+  claims,
+  claimSettlements,
+  claimThirdParties,
+  files,
+  policies,
+  staffMembers,
+} from "#/server/db/schema";
 import { withTx } from "#/server/db/tx";
 import { claimStatuses } from "#/server/db/schema/values";
 
 import { defineRead } from "./define";
+import { listMyClaimFiles, type MyClaimFile } from "./files";
 import { claimDetailColumns, claimSummaryColumns, labelsFor, policyTitle } from "./summaries";
 
 // Claim reads (4.5). The customer reads return only the signed-in customer's own claims and never
@@ -44,6 +55,31 @@ export interface ClaimEventView {
   toStatus: string | null;
   note: string | null;
   createdAt: Date;
+}
+
+/** A claim's settlement as the customer sees it (6.6, decision 7) */
+export interface SettlementView {
+  approvedPence: number;
+  excessPence: number;
+  payoutPence: number;
+  payeeName: string;
+  accountLast4: string;
+  status: "scheduled" | "paid";
+  /** ISO day */
+  expectedOn: string;
+  paidAt: Date | null;
+}
+
+/** One message on a claim's thread (6.6, decision 8). Staff user ids never leave the server */
+export interface MessageView {
+  id: string;
+  from: "customer" | "staff";
+  /** A staff sender's display name; null for the customer, or a staff account that's gone */
+  senderName: string | null;
+  body: string;
+  createdAt: Date;
+  /** A staff message the customer hasn't seen */
+  isNew: boolean;
 }
 
 export type CustomerClaimDetail = ClaimSummary & {
@@ -139,6 +175,12 @@ export interface ClaimRow {
   incidentType: IncidentType;
   incidentAt: Date | null;
   status: string;
+  /** "KR24 BXL · Volkswagen Golf" (6.6, decision 18) */
+  policyLine: string;
+  /** The newest change the customer can see (decision 2's rule) */
+  updatedAt: Date;
+  /** A staff message the customer hasn't seen */
+  hasNewMessage: boolean;
 }
 
 export interface ClaimsCentre {
@@ -229,6 +271,7 @@ export const getMyClaimsCentre = defineRead(
       }),
       db.query.claims.findMany({
         columns: {
+          id: true,
           reference: true,
           policyId: true,
           status: true,
@@ -237,6 +280,7 @@ export const getMyClaimsCentre = defineRead(
           incidentLocation: true,
           description: true,
           createdAt: true,
+          updatedAt: true,
         },
         where: eq(claims.customerId, actor.customerId),
         orderBy: desc(claims.createdAt),
@@ -247,12 +291,32 @@ export const getMyClaimsCentre = defineRead(
     const referenceOf = new Map(policyRows.map((p) => [p.id, p.reference]));
     const drafts = claimRows.filter((c) => c.status === "draft");
     const draftByPolicy = new Map(drafts.map((d) => [d.policyId, d.reference]));
+    const sent = claimRows.filter((c) => c.status !== "draft");
+    const [labels, changes] = await Promise.all([
+      labelsFor(
+        db,
+        policyRows.map((p) => p.quoteItemId),
+      ),
+      changesFor(
+        db,
+        sent.map((c) => c.id),
+      ),
+    ]);
+    const lineOf = new Map(
+      policyRows.map((p) => [
+        p.id,
+        oneLine(policyTitle(labels.get(p.quoteItemId) ?? null, p.product as ClaimProduct)),
+      ]),
+    );
     const row = (c: (typeof claimRows)[number]): ClaimRow => ({
       reference: c.reference,
       product: productOf.get(c.policyId)!,
       incidentType: c.incidentType as IncidentType,
       incidentAt: c.incidentAt,
       status: c.status,
+      policyLine: lineOf.get(c.policyId) ?? "",
+      updatedAt: newest(c.updatedAt, changes.latest.get(c.id)),
+      hasNewMessage: (changes.unread.get(c.id) ?? 0) > 0,
     });
     return {
       eligiblePolicies: await optionsFor(
@@ -383,6 +447,278 @@ export const getMySubmittedClaim = defineRead(
         // The seed's older claims may predate submitted_at being set; created_at stands in
         submittedAt: claim.submittedAt ?? claim.createdAt,
       },
+    };
+  },
+);
+
+// --- The claim page (6.6) ---
+
+/** The policy's title and subtitle as one line, as 6.5's email has it */
+function oneLine({ title, subtitle }: { title: string; subtitle: string }) {
+  return subtitle && subtitle !== title ? `${title} · ${subtitle}` : title;
+}
+
+function newest(first: Date, ...rest: (Date | null | undefined)[]): Date {
+  return rest.reduce<Date>((a, b) => (b && b > a ? b : a), first);
+}
+
+/**
+ * Per sent claim: the newest change the customer can see beyond the claim row itself (a
+ * customer-visible event, a message, a ready file), and its unread staff messages (decision 2)
+ */
+async function changesFor(db: Db, claimIds: string[]) {
+  const latest = new Map<string, Date>();
+  const unread = new Map<string, number>();
+  if (claimIds.length === 0) return { latest, unread };
+  const bump = (id: string, at: Date | null) => {
+    if (at && (!latest.has(id) || at > latest.get(id)!)) latest.set(id, at);
+  };
+  const [events, messages, ready] = await Promise.all([
+    db
+      .select({ claimId: claimEvents.claimId, at: max(claimEvents.createdAt) })
+      .from(claimEvents)
+      .where(and(inArray(claimEvents.claimId, claimIds), eq(claimEvents.visibility, "customer")))
+      .groupBy(claimEvents.claimId),
+    db
+      .select({
+        claimId: claimMessages.claimId,
+        at: max(claimMessages.createdAt),
+        unread: sql<number>`count(*) filter (where ${claimMessages.senderKind} = 'staff' and ${claimMessages.readAt} is null)::int`,
+      })
+      .from(claimMessages)
+      .where(inArray(claimMessages.claimId, claimIds))
+      .groupBy(claimMessages.claimId),
+    db
+      .select({
+        claimId: files.claimId,
+        at: sql<Date>`max(coalesce(${files.confirmedAt}, ${files.createdAt}))`.mapWith(
+          files.createdAt,
+        ),
+      })
+      .from(files)
+      .where(and(inArray(files.claimId, claimIds), eq(files.status, "ready")))
+      .groupBy(files.claimId),
+  ]);
+  for (const e of events) bump(e.claimId, e.at);
+  for (const f of ready) bump(f.claimId!, f.at);
+  for (const m of messages) {
+    bump(m.claimId, m.at);
+    unread.set(m.claimId, m.unread);
+  }
+  return { latest, unread };
+}
+
+/** What the customer declared, for "Your claim details" (decision 12) */
+export interface ClaimDetailsView {
+  incidentType: IncidentType;
+  incidentAt: Date | null;
+  location: string | null;
+  description: string | null;
+  chips: Record<ChipKey, boolean>;
+  policeAttended: boolean;
+  policeReference: string | null;
+  thirdParties: ThirdPartyView[];
+}
+
+export interface ClaimPageView {
+  id: string;
+  reference: string;
+  status: SubmittedStatus;
+  product: ClaimProduct;
+  policyLine: string;
+  /** The policy's total excess, compulsory plus voluntary */
+  excessPence: number;
+  submittedAt: Date;
+  lastUpdatedAt: Date;
+  /** When this read began, by the server's clock: what "seen" reaches up to (decision 10) */
+  readAt: Date;
+  /** The assigned handler's display name; never their user id */
+  handlerName: string | null;
+  details: ClaimDetailsView;
+  /** Customer-visible events only, oldest first */
+  events: ClaimEventView[];
+  settlement: SettlementView | null;
+  /** Oldest first */
+  messages: MessageView[];
+  /** Ready files only: a sent claim's pending and refused rows can't be removed, so aren't shown */
+  files: MyClaimFile[];
+}
+
+/** A sent claim's page (6.6, decision 2): the customer's own only; a draft says so, for its redirect */
+export const getMyClaimPage = defineRead(
+  "signed_in",
+  z.object({ reference: z.string().regex(/^KRB-C-[0-9]{5}$/) }),
+  async (
+    actor,
+    { reference },
+    db,
+  ): Promise<{ status: "submitted"; claim: ClaimPageView } | { status: "draft" }> => {
+    if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+    // Before any read: everything up to here is in what the page will show
+    const readAt = new Date();
+    const claim = await db.query.claims.findFirst({
+      where: and(eq(claims.reference, reference), eq(claims.customerId, actor.customerId)),
+    });
+    if (!claim) throw new AuthzError("NOT_FOUND");
+    if (claim.status === "draft") return { status: "draft" };
+
+    const [policy, parties, events, settlement, messages, handler, claimFiles] = await Promise.all([
+      db.query.policies.findFirst({
+        columns: { ...policyColumns, compulsoryExcessPence: true, voluntaryExcessPence: true },
+        where: and(eq(policies.id, claim.policyId), eq(policies.customerId, actor.customerId)),
+      }),
+      db
+        .select({
+          name: claimThirdParties.name,
+          registration: claimThirdParties.registration,
+          insurerName: claimThirdParties.insurerName,
+          policyNumber: claimThirdParties.policyNumber,
+          phone: claimThirdParties.phone,
+        })
+        .from(claimThirdParties)
+        .where(eq(claimThirdParties.claimId, claim.id))
+        .orderBy(asc(claimThirdParties.createdAt), asc(claimThirdParties.id)),
+      db
+        .select({
+          id: claimEvents.id,
+          type: claimEvents.type,
+          fromStatus: claimEvents.fromStatus,
+          toStatus: claimEvents.toStatus,
+          note: claimEvents.note,
+          createdAt: claimEvents.createdAt,
+        })
+        .from(claimEvents)
+        .where(and(eq(claimEvents.claimId, claim.id), eq(claimEvents.visibility, "customer")))
+        .orderBy(asc(claimEvents.createdAt), asc(claimEvents.id)),
+      db.query.claimSettlements.findFirst({ where: eq(claimSettlements.claimId, claim.id) }),
+      db
+        .select({
+          id: claimMessages.id,
+          senderKind: claimMessages.senderKind,
+          body: claimMessages.body,
+          createdAt: claimMessages.createdAt,
+          readAt: claimMessages.readAt,
+          staffName: staffMembers.displayName,
+        })
+        .from(claimMessages)
+        .leftJoin(staffMembers, eq(staffMembers.userId, claimMessages.senderUserId))
+        .where(eq(claimMessages.claimId, claim.id))
+        .orderBy(asc(claimMessages.createdAt), asc(claimMessages.id)),
+      claim.assignedHandlerId
+        ? db.query.staffMembers.findFirst({
+            columns: { displayName: true },
+            where: eq(staffMembers.userId, claim.assignedHandlerId),
+          })
+        : null,
+      listMyClaimFiles(actor, { claimId: claim.id }),
+    ]);
+
+    const [option] = await optionsFor(db, [policy!], new Map());
+    const ready = claimFiles.filter((f) => f.status === "ready");
+    const messageViews: MessageView[] = messages.map((m) => {
+      const staff = m.senderKind === "staff";
+      return {
+        id: m.id,
+        from: staff ? "staff" : "customer",
+        senderName: staff ? m.staffName : null,
+        body: m.body,
+        createdAt: m.createdAt,
+        isNew: staff && m.readAt === null,
+      };
+    });
+
+    return {
+      status: "submitted",
+      claim: {
+        id: claim.id,
+        reference,
+        status: claim.status as SubmittedStatus,
+        product: option!.product,
+        policyLine: oneLine(option!),
+        excessPence: policy!.compulsoryExcessPence + policy!.voluntaryExcessPence,
+        submittedAt: claim.submittedAt ?? claim.createdAt,
+        lastUpdatedAt: newest(
+          claim.updatedAt,
+          events.at(-1)?.createdAt,
+          messages.at(-1)?.createdAt,
+          ...ready.map((f) => f.confirmedAt ?? f.createdAt),
+        ),
+        readAt,
+        handlerName: handler?.displayName ?? null,
+        details: {
+          incidentType: claim.incidentType as IncidentType,
+          incidentAt: claim.incidentAt,
+          location: claim.incidentLocation,
+          description: claim.description,
+          chips: Object.fromEntries(ALL_CHIPS.map((chip) => [chip, claim[chip]])) as Record<
+            ChipKey,
+            boolean
+          >,
+          policeAttended: claim.policeAttended,
+          policeReference: claim.policeReference,
+          thirdParties: parties,
+        },
+        events,
+        settlement: settlement
+          ? {
+              approvedPence: settlement.approvedAmountPence,
+              excessPence: settlement.excessPence,
+              payoutPence: settlement.payoutPence,
+              payeeName: settlement.payeeName,
+              accountLast4: settlement.accountLast4,
+              status: settlement.status as SettlementView["status"],
+              expectedOn: settlement.expectedOn,
+              paidAt: settlement.paidAt,
+            }
+          : null,
+        messages: messageViews,
+        files: ready,
+      },
+    };
+  },
+);
+
+export interface OpenClaimsSummary {
+  count: number;
+  newest: { reference: string; status: SubmittedStatus } | null;
+  /** Unread staff messages across the open claims */
+  newMessages: number;
+}
+
+/** The Overview's Open claims card (6.6, decision 17) */
+export const getMyOpenClaimsSummary = defineRead(
+  "signed_in",
+  z.object({}),
+  async (actor, _input, db): Promise<OpenClaimsSummary> => {
+    if (!actor.customerId) return { count: 0, newest: null, newMessages: 0 };
+    const open = await db
+      .select({ id: claims.id, reference: claims.reference, status: claims.status })
+      .from(claims)
+      .where(
+        and(
+          eq(claims.customerId, actor.customerId),
+          inArray(claims.status, [...OPEN_CLAIM_STATUSES]),
+        ),
+      )
+      .orderBy(desc(claims.createdAt), desc(claims.id));
+    if (open.length === 0) return { count: 0, newest: null, newMessages: 0 };
+    const [unread] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(claimMessages)
+      .where(
+        and(
+          inArray(
+            claimMessages.claimId,
+            open.map((c) => c.id),
+          ),
+          eq(claimMessages.senderKind, "staff"),
+          isNull(claimMessages.readAt),
+        ),
+      );
+    return {
+      count: open.length,
+      newest: { reference: open[0]!.reference, status: open[0]!.status as SubmittedStatus },
+      newMessages: unread?.n ?? 0,
     };
   },
 );

@@ -65,6 +65,7 @@ function file(kind: MyClaimFile["kind"], n: number): MyClaimFile {
     width: null,
     height: null,
     createdAt: new Date("2026-11-30T17:00:00Z"),
+    confirmedAt: null,
     thumbUrl: kind === "claim_photo" ? "data:image/gif;base64,R0lGODlhAQABAAAAACw=" : null,
   };
 }

@@ -21,7 +21,7 @@ export const Route = createFileRoute("/account_/claims_/$reference/documents")({
     const read = await getMyClaimDraftFn({ data: { reference: params.reference } });
     if (read.status !== "draft") {
       throw redirect({
-        to: "/account/claims/$reference/submitted",
+        to: "/account/claims/$reference",
         params: { reference: params.reference },
       });
     }

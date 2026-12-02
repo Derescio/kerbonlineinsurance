@@ -28,12 +28,19 @@ vi.mock("#/features/auth/auth-client", () => ({ authClient: client }));
 const leave = vi.hoisted(() => ({ leaveTo: vi.fn() }));
 vi.mock("#/lib/leave", () => leave);
 
+// The bell's list and marks (6.6); the count comes with the session hint
+vi.mock("#/features/notifications/server", () => ({
+  listMyNotificationsFn: vi.fn().mockResolvedValue([]),
+  countMyUnreadFn: vi.fn().mockResolvedValue(0),
+  markMyNotificationsReadFn: vi.fn(),
+}));
+
 /** The session hint's answer (6.1, decision 8); null leaves the request hanging */
-function hint(signedIn: boolean | null) {
+function hint(signedIn: boolean | null, unread = 0) {
   const answer =
     signedIn === null
       ? new Promise<Response>(() => {})
-      : Promise.resolve(Response.json({ signedIn }));
+      : Promise.resolve(Response.json({ signedIn, unread: signedIn ? unread : 0 }));
   vi.stubGlobal(
     "fetch",
     vi.fn(() => answer),
@@ -54,9 +61,15 @@ describe("SiteHeader", () => {
     await expect
       .element(page.getByRole("link", { name: "Log in" }))
       .toHaveAttribute("href", "/login");
-    await expect
-      .element(page.getByRole("link", { name: "Notifications" }))
-      .toHaveAttribute("href", "/account/notifications");
+    // Signed out there's nothing to show, so no bell (6.6, decision 14)
+    await expect.element(page.getByRole("button", { name: /^Updates/ })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("link", { name: "Notifications" })).not.toBeInTheDocument();
+  });
+
+  it("shows the bell with the hint's unread count when signed in (6.6)", async () => {
+    hint(true, 2);
+    await renderChrome(<SiteHeader />);
+    await expect.element(page.getByRole("button", { name: "Updates, 2 unread" })).toBeVisible();
   });
 
   it("has a named main nav with the four links at their paths", async () => {

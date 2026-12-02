@@ -218,6 +218,50 @@ describe("generateSeed", () => {
       expect(homeTypes.has("accidental_damage")).toBe(true);
     });
 
+    describe("the claim page's notifications and reasons (6.6)", () => {
+      const sent = full.claims.filter((c) => c.status !== "draft");
+      const byRef = new Map(full.claims.map((c) => [c.reference, c]));
+      const claimNotes = full.notifications.filter((n) => n.type.startsWith("claim."));
+      const refOf = (n: { linkPath?: string | null }) => (n.linkPath ?? "").split("/").at(-1)!;
+      const ofType = (type: string, claimId: string | undefined) =>
+        claimNotes.filter((n) => n.type === type && byRef.get(refOf(n))?.id === claimId);
+      const reached = (claimId: string | undefined, to: string) =>
+        full.claimEvents.some(
+          (e) => e.claimId === claimId && e.type === "status_changed" && e.toStatus === to,
+        );
+
+      it("every claim notification links to /account/claims/{reference} of a real claim", () => {
+        expect(claimNotes.length).toBeGreaterThan(0);
+        for (const n of claimNotes) {
+          expect(n.linkPath, n.title).toMatch(/^\/account\/claims\/KRB-C-\d{5}$/);
+          expect(byRef.has(refOf(n)), refOf(n)).toBe(true);
+        }
+      });
+
+      it("each sent claim has one claim.received; each assessed claim one claim.message; each settled claim one claim.paid", () => {
+        for (const c of sent) {
+          expect(ofType("claim.received", c.id), c.reference).toHaveLength(1);
+          expect(ofType("claim.message", c.id), c.reference).toHaveLength(
+            reached(c.id, "assessing") ? 1 : 0,
+          );
+          expect(ofType("claim.paid", c.id), c.reference).toHaveLength(
+            c.status === "settled" ? 1 : 0,
+          );
+        }
+        const paid = claimNotes.find((n) => n.type === "claim.paid");
+        expect(paid?.title).toBe("Your payout was paid");
+        expect(paid?.body).toMatch(/^£[\d,]+\.\d{2} was paid for KRB-C-\d{5}\.$/);
+      });
+
+      it("every declined claim's status_changed → declined event has a note", () => {
+        const declined = full.claimEvents.filter(
+          (e) => e.type === "status_changed" && e.toStatus === "declined",
+        );
+        expect(declined.length).toBeGreaterThan(0);
+        for (const e of declined) expect(e.note).toBeTruthy();
+      });
+    });
+
     it("no policy has more than one draft", () => {
       const drafts = full.claims.filter((c) => c.status === "draft").map((c) => c.policyId);
       expect(new Set(drafts).size).toBe(drafts.length);

@@ -4,7 +4,7 @@ import { wholePounds } from "#/features/account/policy-labels";
 import type { SubmittedView } from "#/server/data/claims";
 
 // The Submitted page (6.5, decision 9; Figma 293:13845, 293:14094): the reference and what happens
-// next. No stepper, and no "What happens next" timeline: that's 6.6's tracker.
+// next. No stepper, and no "What happens next" timeline: "Track your claim" opens 6.6's claim page.
 
 export function SubmittedPage({ claim }: { claim: SubmittedView }) {
   return (
@@ -39,9 +39,17 @@ export function SubmittedPage({ claim }: { claim: SubmittedView }) {
           </div>
         </dl>
       </Card>
-      <a href="/account/claims" className="kb-btn kb-btn--accent kb-btn--lg claims__back">
-        <span>Back to claims</span>
-      </a>
+      <div className="claims__actions">
+        <a
+          href={`/account/claims/${claim.reference}`}
+          className="kb-btn kb-btn--accent kb-btn--lg claims__back"
+        >
+          <span>Track your claim</span>
+        </a>
+        <a href="/account/claims" className="kb-btn kb-btn--secondary kb-btn--lg claims__back">
+          <span>Back to claims</span>
+        </a>
+      </div>
     </div>
   );
 }

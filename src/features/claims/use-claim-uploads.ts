@@ -27,6 +27,8 @@ export interface UploadItem {
   thumbUrl: string | null;
   /** This browser's own preview of a picked photo, until the page is left */
   previewUrl: string | null;
+  /** When the server made it ready: the claim page's "Added {day}" (6.6) */
+  confirmedAt: Date | null;
 }
 
 const SOMETHING_WRONG = "Something went wrong. Please try again.";
@@ -46,35 +48,48 @@ function fromServer(
   files: MyClaimFile[],
   known: Map<string, UploadItem>,
   reference: string,
+  readyOnly: boolean,
 ): UploadItem[] {
   const seen: Record<ClaimFileKind, number> = { claim_photo: 0, claim_document: 0 };
-  return files
-    .filter((f): f is MyClaimFile & { kind: ClaimFileKind } => f.kind !== "review_photo")
-    .map((f) => {
-      seen[f.kind] += 1;
-      const local = known.get(f.id);
-      const state =
-        f.status === "ready" ? "ready" : f.status === "pending" ? "unfinished" : "refused";
-      return {
-        key: f.id,
-        fileId: f.id,
-        kind: f.kind,
-        name:
-          f.kind === "claim_document"
-            ? documentName(reference, seen[f.kind])
-            : (local?.name ?? `Photo ${seen[f.kind]}`),
-        sizeBytes: local?.sizeBytes ?? f.sizeBytes,
-        state,
-        progress: state === "ready" ? 1 : 0,
-        message: state === "refused" ? (local?.message ?? KIND_LIMITS[f.kind].typeMessage) : null,
-        thumbUrl: f.thumbUrl,
-        previewUrl: local?.previewUrl ?? null,
-      };
-    });
+  return (
+    files
+      .filter((f): f is MyClaimFile & { kind: ClaimFileKind } => f.kind !== "review_photo")
+      // A sent claim's unfinished and refused rows can't be removed, so aren't shown (6.6)
+      .filter((f) => !readyOnly || f.status === "ready")
+      .map((f) => {
+        seen[f.kind] += 1;
+        const local = known.get(f.id);
+        const state =
+          f.status === "ready" ? "ready" : f.status === "pending" ? "unfinished" : "refused";
+        return {
+          key: f.id,
+          fileId: f.id,
+          kind: f.kind,
+          name:
+            f.kind === "claim_document"
+              ? documentName(reference, seen[f.kind])
+              : (local?.name ?? `Photo ${seen[f.kind]}`),
+          sizeBytes: local?.sizeBytes ?? f.sizeBytes,
+          state,
+          progress: state === "ready" ? 1 : 0,
+          message: state === "refused" ? (local?.message ?? KIND_LIMITS[f.kind].typeMessage) : null,
+          thumbUrl: f.thumbUrl,
+          previewUrl: local?.previewUrl ?? null,
+          confirmedAt: f.confirmedAt,
+        };
+      })
+  );
 }
 
-export function useClaimUploads(claimId: string, reference: string, initial: MyClaimFile[]) {
-  const [items, setItems] = useState<UploadItem[]>(() => fromServer(initial, new Map(), reference));
+export function useClaimUploads(
+  claimId: string,
+  reference: string,
+  initial: MyClaimFile[],
+  { readyOnly = false }: { readyOnly?: boolean } = {},
+) {
+  const [items, setItems] = useState<UploadItem[]>(() =>
+    fromServer(initial, new Map(), reference, readyOnly),
+  );
   const latest = useRef(items);
   latest.current = items;
   const counter = useRef(0);
@@ -122,8 +137,10 @@ export function useClaimUploads(claimId: string, reference: string, initial: MyC
     setError((current) => (current === REFRESH_FAILED ? null : current));
     setItems((list) => {
       const known = new Map(list.filter((i) => i.fileId).map((i) => [i.fileId!, i]));
-      const local = list.filter((i) => !i.fileId && i.state === "refused");
-      return [...fromServer(files, known, reference), ...local];
+      // A sent claim's list leaves out refused rows, so this page keeps its own refusals until
+      // they're dismissed
+      const local = list.filter((i) => i.state === "refused" && (!i.fileId || readyOnly));
+      return [...fromServer(files, known, reference, readyOnly), ...local];
     });
   }
 
@@ -143,6 +160,7 @@ export function useClaimUploads(claimId: string, reference: string, initial: MyC
         message: index < free ? null : rule.countMessage,
         thumbUrl: null,
         previewUrl: index < free && rule.image ? URL.createObjectURL(file) : null,
+        confirmedAt: null,
       } satisfies UploadItem,
     }));
     setItems((list) => [...list, ...batch.map((b) => b.item)]);
@@ -206,6 +224,11 @@ export function useClaimUploads(claimId: string, reference: string, initial: MyC
     error,
     add,
     remove,
+    /** Clears a refused tile from this page only: a sent claim's rows can't be removed (6.6) */
+    dismiss: (item: UploadItem) => {
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+      setItems((list) => list.filter((i) => i.key !== item.key));
+    },
     /** Signed thumbnail links last 5 minutes: a broken one asks for fresh links */
     refresh: () => void refresh(),
   };

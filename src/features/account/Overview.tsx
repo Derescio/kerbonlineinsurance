@@ -9,6 +9,8 @@ import { startFromAccount } from "#/features/quote/journey-store";
 import { savingSentence } from "#/features/quote/multi-policy";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { formatPounds } from "#/features/rating/money";
+import { statusBadge } from "#/features/claims/status-labels";
+import type { OpenClaimsSummary } from "#/server/data/claims";
 import type { AccountCustomer } from "#/server/data/multi-policy";
 import type { NextPayment, PolicyListItem } from "#/server/data/policies";
 
@@ -32,7 +34,7 @@ import {
 } from "./overview-model";
 
 // The Overview at /account (6.1; Figma 01 258:3608, 02 258:3635, 03 258:3659): a greeting, the stat
-// cards and the customer's policies by what they insure. Open claims come in 6.6. The add-product
+// cards (Open claims since 6.6) and the customer's policies by what they insure. The add-product
 // card is 6.1b.
 
 export function Overview({
@@ -42,7 +44,10 @@ export function Overview({
   now,
   offers = [],
   customer = null,
+  openClaims = { count: 0, newest: null, newMessages: 0 },
 }: {
+  /** The Open claims card (6.6, decision 17) */
+  openClaims?: OpenClaimsSummary;
   name: string;
   policies: PolicyListItem[];
   nextPayment: NextPayment;
@@ -84,6 +89,7 @@ export function Overview({
                 : null
             }
           />
+          <OpenClaimsStat summary={openClaims} />
         </div>
       ) : null}
       <YourPolicies
@@ -174,6 +180,31 @@ function Stat({
         {children}
       </div>
     </Card>
+  );
+}
+
+/** "Open claims" (6.6, decision 17; Figma 304:9186, 304:9300): the count, the newest, new messages */
+function OpenClaimsStat({ summary }: { summary: OpenClaimsSummary }) {
+  const badge = summary.newest ? statusBadge(summary.newest.status) : null;
+  return (
+    <Stat label="Open claims" value={String(summary.count)}>
+      {summary.newest && badge ? (
+        <div className="ovw__claim">
+          <span className="ovw__claim-ref">{summary.newest.reference}</span>
+          <Badge tone={badge.tone}>{badge.label}</Badge>
+        </div>
+      ) : (
+        <p className="ovw__stat-sub">Nothing open</p>
+      )}
+      {summary.newMessages > 0 ? (
+        <p className="ovw__claim-new">
+          {summary.newMessages} new message{summary.newMessages === 1 ? "" : "s"}
+        </p>
+      ) : null}
+      <a href="/account/claims" className="ovw__stat-link ovw__claim-link">
+        View claims
+      </a>
+    </Stat>
   );
 }
 

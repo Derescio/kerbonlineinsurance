@@ -20,10 +20,6 @@ export const retrieveQuoteLink: SiteLink = {
 export const loginLink: SiteLink = { label: "Log in", href: "/login" };
 /** The header's "My account" menu when signed in (6.1, decision 8); Log out is an action beside it */
 export const accountMenuLinks: SiteLink[] = [{ label: "Overview", href: "/account" }];
-export const notificationsLink: SiteLink = {
-  label: "Notifications",
-  href: "/account/notifications",
-};
 
 // In the footer and the landing's quick actions (3.3), so the two can't drift apart
 export const accountLink: SiteLink = { label: "Go to your account", href: "/account" };

@@ -76,4 +76,8 @@
   .acct-header__nav li {
     flex-shrink: 0;
   }
+  /* The bell sits beside the avatar, not in the middle of the spread-out row (6.6, phone check) */
+  .acct-header__bar > .bell {
+    margin-left: auto;
+  }
 }

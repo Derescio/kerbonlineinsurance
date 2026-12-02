@@ -10,11 +10,17 @@ export function PhotoGrid({
   photos,
   onRemove,
   onExpired,
+  removable = true,
+  caption,
 }: {
   photos: UploadItem[];
   onRemove: (item: UploadItem) => void;
   /** A thumbnail's signed link has run out */
   onExpired: () => void;
+  /** False on a sent claim (6.6): its photos are a record, so an uploaded tile has no Remove */
+  removable?: boolean;
+  /** A line under an uploaded tile, e.g. "Added 25 Sep" (6.6) */
+  caption?: (item: UploadItem) => string | null;
 }) {
   if (photos.length === 0) return null;
   let shown = 0;
@@ -70,7 +76,7 @@ export function PhotoGrid({
                 <span>Uploading {Math.round(photo.progress * 100)}%</span>
                 <ProgressBar value={photo.progress} label={`Uploading ${photo.name}`} />
               </div>
-            ) : (
+            ) : removable ? (
               <IconButton
                 icon="x"
                 size="sm"
@@ -79,7 +85,10 @@ export function PhotoGrid({
                 className="claims__tile-action"
                 onClick={() => onRemove(photo)}
               />
-            )}
+            ) : null}
+            {caption?.(photo) ? (
+              <span className="claims__tile-caption">{caption(photo)}</span>
+            ) : null}
           </li>
         );
       })}

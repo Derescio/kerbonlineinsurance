@@ -7,6 +7,7 @@ import { Overview } from "#/features/account/Overview";
 import {
   getMyAddProductsFn,
   getMyNextPaymentFn,
+  getMyOpenClaimsSummaryFn,
   listMyPoliciesFn,
 } from "#/features/account/policies";
 import { todayIso } from "#/features/quote/schemas/dates";
@@ -33,10 +34,11 @@ export const Route = createFileRoute("/account")({
     return { summary };
   },
   loader: async ({ context }) => {
-    const [policies, nextPayment, addProducts] = await Promise.all([
+    const [policies, nextPayment, addProducts, openClaims] = await Promise.all([
       listMyPoliciesFn(),
       getMyNextPaymentFn(),
       getMyAddProductsFn(),
+      getMyOpenClaimsSummaryFn(),
     ]);
     // One instant for the server render and the browser's hydration (6.1, final review)
     const now = Date.now();
@@ -47,6 +49,7 @@ export const Route = createFileRoute("/account")({
       now,
       offers: addProductOffers(policies, todayIso(new Date(now)), addProducts.rates),
       customer: addProducts.customer,
+      openClaims,
     };
   },
   head: () => ({ meta: [{ title: "Your account · Kerb" }] }),
@@ -54,7 +57,8 @@ export const Route = createFileRoute("/account")({
 });
 
 function Account() {
-  const { summary, policies, nextPayment, now, offers, customer } = Route.useLoaderData();
+  const { summary, policies, nextPayment, now, offers, customer, openClaims } =
+    Route.useLoaderData();
   const notice = Route.useSearch();
   const navigate = useNavigate();
   useOneTimeToast(
@@ -81,6 +85,7 @@ function Account() {
         now={new Date(now)}
         offers={offers}
         customer={customer}
+        openClaims={openClaims}
       />
     </AccountShell>
   );

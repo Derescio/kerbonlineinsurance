@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { expectNoSeriousAxeViolations } from "./axe";
 import { buyCarPolicy, buyHomePolicy } from "./buy-policy";
-import { backdatePolicy, databaseUrl } from "./db";
+import { backdatePolicy, databaseUrl, sentClaim } from "./db";
 
 // Starting a claim (6.4): a car claim from the policy page, saved and resumed; a home claim from
 // the Claims tab; deleting a draft. Finishing one (6.5): the car claim gets two photos and a PDF,
@@ -139,9 +139,91 @@ test("car: start from the policy page, save and exit, resume, add photos and a P
   });
   await expect(page.getByText(/^Claim KRB-C-\d{5}$/)).toBeVisible();
   await axeAtEachWidth(page);
-  await page.getByRole("link", { name: "Back to claims" }).click();
+
+  // 6.6: the claim page, a photo added after submit, and the bell's first update
+  await page.getByRole("link", { name: "Track your claim" }).click();
+  await expect(page.getByRole("heading", { name: "We’ve received your claim" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const progress = page.getByRole("region", { name: "Claim progress" });
+  await expect(
+    progress.getByText("An assessor normally picks it up within 1–2 working days."),
+  ).toBeVisible();
+  await page.getByLabel("Add photos").setInputFiles(await photo(page, "later.jpg"));
+  await expect(
+    page.getByRole("region", { name: "Activity" }).getByText("You added 1 photo"),
+  ).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: /^Updates/ }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Updates" }).getByText("We’ve received your claim"),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.goto("/account/claims");
   await expect(page.getByText("Received", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue your claim" })).toHaveCount(0);
+});
+
+test("claim page: a handler's message, the bell, a reply, and a settled claim (6.6)", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const email = `delivered+e2e-claims-${Date.now()}@resend.dev`;
+  const reference = await buyCarPolicy(page, { email, plan: "annual" });
+  await backdatePolicy(email, reference);
+  const assessing = await sentClaim(email, reference, "assessing");
+  const settled = await sentClaim(email, reference, "settled");
+
+  // The Overview and the bell know about the handler's message
+  await page.goto("/account");
+  await page.waitForLoadState("networkidle");
+  const open = page.getByRole("group", { name: "Open claims" });
+  await expect(open.getByText("1 new message")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Updates, 1 unread" })).toBeVisible();
+  await axeAtEachWidth(page);
+  await page.getByRole("button", { name: "Updates, 1 unread" }).click();
+  await expect(page.getByRole("dialog", { name: "Updates" })).toBeVisible();
+  await expectNoSeriousAxeViolations(page);
+  await page.keyboard.press("Escape");
+
+  // The Claims centre row has the pill and opens the claim
+  await page.goto("/account/claims");
+  const row = page.getByRole("link", { name: new RegExp(assessing) });
+  await expect(row.getByText("New message")).toBeVisible();
+  await row.click();
+
+  await expect(page.getByRole("heading", { name: "Your claim is being assessed" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const step = page
+    .getByRole("region", { name: "Claim progress" })
+    .locator('[aria-current="step"]');
+  await expect(step).toContainText("Being assessed");
+  const messages = page.getByRole("region", { name: "Messages" });
+  await expect(messages.getByText("New", { exact: true })).toBeVisible();
+  await axeAtEachWidth(page);
+  await messages.getByLabel("Your message").fill("Here it is: KX19 ABC.");
+  await messages.getByRole("button", { name: "Send" }).click();
+  await expect(messages.getByText("Here it is: KX19 ABC.")).toBeVisible();
+  await expect(messages.getByText("Sending…")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Updates", exact: true })).toBeVisible({
+    timeout: 35_000,
+  });
+
+  await page.goto("/account/claims");
+  await expect(
+    page.getByRole("link", { name: new RegExp(assessing) }).getByText("New message"),
+  ).toHaveCount(0);
+
+  // A settled claim: the payout, and no reply box
+  await page.goto(`/account/claims/${settled}`);
+  await expect(page.getByRole("heading", { name: "Your claim is complete" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const settlement = page.getByRole("region", { name: "Settlement" });
+  await expect(settlement.getByText("£1,490.00")).toBeVisible();
+  await expect(page.getByLabel("Your message")).toHaveCount(0);
+  await expect(
+    page.getByText("This claim is closed. For anything new, start a claim."),
+  ).toBeVisible();
+  await axeAtEachWidth(page);
 });
 
 test("home: start from the Claims tab", async ({ page }) => {
@@ -182,11 +264,12 @@ test("home: start from the Claims tab", async ({ page }) => {
     timeout: 30_000,
   });
 
-  // A sent claim's steps go to its Submitted page
+  // A sent claim's steps go to its page (6.6)
   const submitted = page.url();
   await page.goto(submitted.replace(/\/submitted$/, "/review"));
-  await expect(page).toHaveURL(submitted);
+  await expect(page).toHaveURL(submitted.replace(/\/submitted$/, ""));
   await expect(page.getByRole("heading", { name: "We’ve received your claim" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Claim progress" })).toBeVisible();
 });
 
 test("delete a draft", async ({ page }) => {

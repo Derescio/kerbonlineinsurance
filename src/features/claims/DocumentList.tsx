@@ -13,9 +13,15 @@ export const megabytes = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} M
 export function DocumentList({
   documents,
   onRemove,
+  removable = true,
+  caption,
 }: {
   documents: UploadItem[];
   onRemove: (item: UploadItem) => void;
+  /** False on a sent claim (6.6): an uploaded PDF has no Remove; a refused one can be dismissed */
+  removable?: boolean;
+  /** Added to an uploaded row's meta, e.g. "Added 25 Sep" (6.6) */
+  caption?: (item: UploadItem) => string | null;
 }) {
   if (documents.length === 0) return null;
   return (
@@ -44,14 +50,14 @@ export function DocumentList({
                   {megabytes(doc.sizeBytes)} ·{" "}
                   {doc.state === "uploading"
                     ? `Uploading ${Math.round(doc.progress * 100)}%`
-                    : "Uploaded"}
+                    : (caption?.(doc) ?? "Uploaded")}
                 </span>
               )}
               {doc.state === "uploading" ? (
                 <ProgressBar value={doc.progress} label={`Uploading ${doc.name}`} />
               ) : null}
             </div>
-            {doc.state === "uploading" ? null : (
+            {doc.state === "uploading" || (!removable && !refused) ? null : (
               <IconButton
                 icon="x"
                 size="sm"

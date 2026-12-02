@@ -24,7 +24,7 @@ describe("ClaimsCentre", () => {
     await expect
       .element(page.getByRole("heading", { level: 1 }))
       .toHaveTextContent("We’ll help you get back on track.");
-    await expect.element(page.getByText("KR24 BXL · Volkswagen Golf")).toBeVisible();
+    await expect.element(page.getByText("KR24 BXL · Volkswagen Golf").first()).toBeVisible();
     await expect.element(page.getByText("Covered until 14 Mar 2027")).toBeVisible();
     await expect
       .element(page.getByRole("link", { name: "Start a new claim" }))
@@ -75,17 +75,22 @@ describe("ClaimsCentre", () => {
     await expect.element(page.getByRole("link", { name: "Continue your claim" })).toBeVisible();
   });
 
-  it("shows open claims with a status chip and past claims, neither as links", async () => {
+  it("links open and past claims to their pages, with the policy, Updated date, badge and New message (6.6)", async () => {
     await show();
     const progress = page.getByRole("region", { name: "Your claims in progress" });
-    await expect.element(progress.getByText("KRB-C-20931")).toBeVisible();
-    await expect.element(progress.getByText("In review")).toBeVisible();
-    await expect.element(progress.getByText("Escape of water")).toBeVisible();
+    const open = progress.getByRole("link", { name: /KRB-C-20931/ });
+    await expect.element(open).toHaveAttribute("href", "/account/claims/KRB-C-20931");
+    await expect.element(open.getByText("14 Elm Road · Leeds")).toBeVisible();
+    await expect.element(open.getByText("Updated 26 Sep")).toBeVisible();
+    await expect.element(open.getByText("Being assessed")).toBeVisible();
+    await expect.element(open.getByText("New message")).toBeVisible();
+
     const past = page.getByRole("region", { name: "Past claims" });
-    await expect.element(past.getByText("Glass damage · Settled")).toBeVisible();
-    await expect.element(past.getByText(/KRB-C-19682/)).toBeVisible();
-    expect(past.getByRole("link").elements()).toHaveLength(0);
-    expect(progress.getByRole("link", { name: /KRB-C-20931/ }).elements()).toHaveLength(0);
+    const old = past.getByRole("link", { name: /KRB-C-19682/ });
+    await expect.element(old).toHaveAttribute("href", "/account/claims/KRB-C-19682");
+    await expect.element(old.getByText("Paid")).toBeVisible();
+    await expect.element(old.getByText("KR24 BXL · Volkswagen Golf")).toBeVisible();
+    await expect.element(old.getByText("New message")).not.toBeInTheDocument();
   });
 
   it("Before you start opens with the 999 line", async () => {
