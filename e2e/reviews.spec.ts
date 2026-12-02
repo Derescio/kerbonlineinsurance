@@ -4,9 +4,9 @@ import { expectNoSeriousAxeViolations } from "./axe";
 import { buyCarPolicy } from "./buy-policy";
 import { databaseUrl, publishReview } from "./db";
 
-// Writing a review (6.7): from the Overview's "Leave a review" card, a 4-star review with two tags
-// and a photo; thanks; the card goes; the policy page shows it waiting for checks; an edit keeps it
-// pending. Then, published by the database (6.8's queue comes later), the policy page dates it and
+// Writing a review (6.7): from the Overview's "Leave a review" card, a 4-star review with two tags,
+// a title idea typed over (6.7b) and a photo; thanks; the card goes; the policy page shows it
+// waiting for checks; an edit keeps it pending. Then, published by the database (6.8's queue comes later), the policy page dates it and
 // the edit page warns it goes back for checks. The photo goes to the `kerb-dev` R2 bucket, so the
 // run needs the R2_* values in .env.local. Like the other account specs it needs E2E_DATABASE_URL
 // and a Stripe test publishable key, and skips without them. axe at 390, 768 and 1440 px.
@@ -69,9 +69,18 @@ test("write a review from the Overview, with tags and a photo, then edit it", as
   await axeAtEachWidth(page);
 
   await page.getByRole("radio", { name: "4 stars" }).check();
-  await page.getByRole("button", { name: "Price" }).click();
-  await page.getByRole("button", { name: "Claims" }).click();
-  await page.getByLabel("Give it a title").fill("Claim sorted fast");
+  await page.getByRole("button", { name: "Price", exact: true }).click();
+  await page.getByRole("button", { name: "Claims", exact: true }).click();
+  // A title idea (6.7b) fills the box; typing over it is still theirs to do
+  const ideas = page.getByRole("group", { name: "Title ideas", exact: true });
+  await ideas.getByRole("button", { name: "Claim sorted fast", exact: true }).click();
+  await expect(page.getByLabel("Give it a title")).toHaveValue("Claim sorted fast");
+  await expect(ideas.getByRole("button", { name: "Claim sorted fast" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByLabel("Give it a title").fill("Claim sorted fast, no fuss");
+  await expect(ideas).toHaveCount(0);
   await page
     .getByRole("textbox", { name: "Your review" })
     .fill("Sent photos from my phone the same evening and had the payout within two weeks.");
@@ -95,10 +104,10 @@ test("write a review from the Overview, with tags and a photo, then edit it", as
   await page.waitForLoadState("networkidle");
   const card = page.getByRole("region", { name: "Your review" });
   await expect(card.getByText("Waiting for checks")).toBeVisible();
-  await expect(card.getByText("Claim sorted fast")).toBeVisible();
+  await expect(card.getByText("Claim sorted fast, no fuss")).toBeVisible();
   await card.getByRole("link", { name: "Edit review" }).click();
 
-  await expect(page.getByLabel("Give it a title")).toHaveValue("Claim sorted fast");
+  await expect(page.getByLabel("Give it a title")).toHaveValue("Claim sorted fast, no fuss");
   // Typing before React hydrates is undone when it does (the stored value wins)
   await page.waitForLoadState("networkidle");
   await expect(page.getByRole("img", { name: "Photo 1" })).toBeVisible();

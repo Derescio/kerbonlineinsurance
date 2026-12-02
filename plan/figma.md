@@ -39,6 +39,7 @@ File: [Kerb Online Insurance](https://www.figma.com/design/ajpEaPwbWtwbsSmRheyDA
 | 6.7 / Review page (Empty, Filled, Errors, Sending, Saved · photo failure, Thanks, Editing · waiting for checks / published / not published; Web 1440, Tablet 768, Mobile 390) | `319:10662`–`319:10714` | 6.7 |
 | 6.7 / Overview / Leave a review (Web, Tablet, Mobile) | `323:9628`, `323:9688`, `323:9748` | 6.7 |
 | 6.7 / Policy page / Your review (None, Pending, Published, Rejected; Web, Tablet, Mobile) | `323:9924`–`323:11448` | 6.7 |
+| 6.7b / Review page · title ideas (Web 1440, Mobile 390) | `330:10089`, `330:10261` | 6.7b |
 
 ## Quote · Phase 5 additions, Web (`222:6701`)
 
