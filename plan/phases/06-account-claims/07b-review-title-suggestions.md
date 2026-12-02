@@ -1,6 +1,6 @@
 # 6.7b Review title ideas
 
-**Status:** building (idea from Damion's preview check of 6.7, 2 Dec 2026; chips chosen over a dropdown or placeholder, 2 Dec 2026; Damion sent the frames as the go-ahead, 2 Dec 2026)
+**Status:** done (idea from Damion's preview check of 6.7, 2 Dec 2026; chips chosen over a dropdown or placeholder, 2 Dec 2026; Damion sent the frames as the go-ahead, 2 Dec 2026; E2E passed locally on `dev`, 2 Dec 2026; Damion's preview check pending)
 **Phase:** 06-account-claims
 
 ## Goal
