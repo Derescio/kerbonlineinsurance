@@ -297,6 +297,9 @@
   gap: var(--space-3);
   font: 400 15px/22px var(--font-body);
 }
+.claim__details[hidden] {
+  display: none;
+}
 .claim__details-where {
   display: flex;
   flex-direction: column;

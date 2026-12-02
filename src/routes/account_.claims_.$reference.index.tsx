@@ -27,15 +27,13 @@ export const Route = createFileRoute("/account_/claims_/$reference/")({
     return { summary };
   },
   loader: async ({ context, params }) => {
-    // Taken before the read: everything up to now is in what the page shows (decision 10)
-    const now = Date.now();
     const read = await getMyClaimPageFn({ data: { reference: params.reference } });
     if (read.status === "draft") {
       const draft = await getMyClaimDraftFn({ data: { reference: params.reference } });
       if (draft.status === "draft") throw redirect({ href: draftHref(draftSummary(draft.claim)) });
       throw redirect({ to: "/account/claims" });
     }
-    return { summary: context.summary, claim: read.claim, now };
+    return { summary: context.summary, claim: read.claim };
   },
   head: ({ params }) => ({ meta: [{ title: `Claim ${params.reference} · Kerb` }] }),
   component: Claim,
@@ -56,7 +54,7 @@ function draftSummary(draft: {
 }
 
 function Claim() {
-  const { summary, claim, now } = Route.useLoaderData();
+  const { summary, claim } = Route.useLoaderData();
   useLiveRefresh();
   const markSeen = useCallback(
     (upTo: Date) =>
@@ -74,7 +72,8 @@ function Claim() {
     <AccountShell name={summary.user.name} current="claims">
       <ClaimPage
         claim={claim}
-        now={new Date(now)}
+        // The server's read time, so a fast client clock can't mark unseen messages (checkpoint 2)
+        now={claim.readAt}
         markSeen={markSeen}
         messages={
           <ClaimMessages
@@ -86,6 +85,8 @@ function Claim() {
         }
         files={
           <ClaimFiles
+            // A refresh that brings another tab's or staff's files starts the list afresh
+            key={claim.files.map((f) => f.id).join()}
             claimId={claim.id}
             reference={claim.reference}
             status={claim.status}

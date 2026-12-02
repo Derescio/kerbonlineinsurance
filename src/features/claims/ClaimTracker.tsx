@@ -57,6 +57,11 @@ function Stage({ stage }: { stage: TrackerStage }) {
       </span>
       <span className="claim__stage-text">
         <strong>{stage.label}</strong>
+        {stage.state === "current" ? null : (
+          <span className="kb-sr-only">
+            {stage.state === "done" ? "Completed" : "Not reached yet"}
+          </span>
+        )}
         {stage.at ? <span className="claim__stage-meta">{dateAtTime(stage.at)}</span> : null}
         {stage.detail ? <span className="claim__stage-meta">{stage.detail}</span> : null}
       </span>

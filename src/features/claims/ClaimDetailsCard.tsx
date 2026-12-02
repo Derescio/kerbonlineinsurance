@@ -39,38 +39,36 @@ export function ClaimDetailsCard({
         <Icon name="chevron-down" size={16} />
       </button>
       <p className="claim__small">To change these, send a message to your handler.</p>
-      {open ? (
-        <div id={panel} className="claim__details">
-          <p className="claim__details-type">{incidentLabel(product, details.incidentType)}</p>
-          <p className="claim__details-where">
-            {details.incidentAt ? <span>{dateAtTime(details.incidentAt)}</span> : null}
-            {details.location ? <span>{details.location}</span> : null}
-          </p>
-          {details.description ? <p className="claims__statement">{details.description}</p> : null}
-          {chips.length > 0 ? (
-            <ul className="claim__chips">
-              {chips.map((chip) => (
-                <li key={chip}>{chipLabel(product, chip)}</li>
-              ))}
-            </ul>
-          ) : null}
-          <ul className="claims__plain-list">
-            <li>
-              {details.policeAttended
-                ? `Police reference: ${details.policeReference ?? "Reported, no reference"}`
-                : "Police notified: No"}
-            </li>
-            {details.thirdParties.map((p, i) => (
-              <li key={i}>
-                {[p.name ?? "Another person", product === "car" ? p.registration : null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </li>
+      <div id={panel} className="claim__details" hidden={!open}>
+        <p className="claim__details-type">{incidentLabel(product, details.incidentType)}</p>
+        <p className="claim__details-where">
+          {details.incidentAt ? <span>{dateAtTime(details.incidentAt)}</span> : null}
+          {details.location ? <span>{details.location}</span> : null}
+        </p>
+        {details.description ? <p className="claims__statement">{details.description}</p> : null}
+        {chips.length > 0 ? (
+          <ul className="claim__chips">
+            {chips.map((chip) => (
+              <li key={chip}>{chipLabel(product, chip)}</li>
             ))}
-            <li>Your excess: {wholePounds(excessPence)}</li>
           </ul>
-        </div>
-      ) : null}
+        ) : null}
+        <ul className="claims__plain-list">
+          <li>
+            {details.policeAttended
+              ? `Police reference: ${details.policeReference ?? "Reported, no reference"}`
+              : "Police notified: No"}
+          </li>
+          {details.thirdParties.map((p, i) => (
+            <li key={i}>
+              {[p.name ?? "Another person", product === "car" ? p.registration : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </li>
+          ))}
+          <li>Your excess: {wholePounds(excessPence)}</li>
+        </ul>
+      </div>
     </Card>
   );
 }

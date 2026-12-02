@@ -36,6 +36,13 @@ describe("ClaimPage", () => {
     await expect.element(steps.nth(1).getByText("25 Sep 2026 at 09:12")).toBeVisible();
     await expect.element(steps.nth(2).getByText("Approved")).toBeVisible();
     await expect.element(steps.nth(3).getByText("9 Oct 2026 at 09:05")).toBeVisible();
+    // A screen reader hears which stages are done, not just the ticks
+    expect(progress().getByText("Completed", { exact: true }).elements()).toHaveLength(4);
+  });
+
+  it("tells a screen reader a stage is still to come", async () => {
+    await show("received");
+    expect(progress().getByText("Not reached yet", { exact: true }).elements()).toHaveLength(2);
   });
 
   it.each([
@@ -133,8 +140,12 @@ describe("ClaimPage", () => {
     await expect
       .element(details.getByText("To change these, send a message to your handler."))
       .toBeVisible();
-    await expect.element(details.getByText("Tesco car park, LS6")).not.toBeInTheDocument();
-    await userEvent.click(details.getByRole("button", { name: "Show details" }));
+    await expect.element(details.getByText("Tesco car park, LS6")).not.toBeVisible();
+    // The toggle always points at its panel, hidden or not
+    const toggle = details.getByRole("button", { name: "Show details" });
+    const panelId = toggle.element().getAttribute("aria-controls")!;
+    expect(document.getElementById(panelId)).not.toBeNull();
+    await userEvent.click(toggle);
     await expect.element(details.getByText("Collision or vehicle damage")).toBeVisible();
     await expect.element(details.getByText("24 Sep 2026 at 17:40")).toBeVisible();
     await expect.element(details.getByText("Tesco car park, LS6")).toBeVisible();

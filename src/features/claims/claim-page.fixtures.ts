@@ -110,6 +110,7 @@ export function claimPage(
     excessPence: 35_000,
     submittedAt: at("2026-09-24T16:58:00Z"),
     lastUpdatedAt: at("2026-09-25T08:12:00Z"),
+    readAt: at("2026-10-10T12:00:00Z"),
     handlerName: status === "received" ? null : "Priya Shah",
     details: {
       incidentType: "collision",

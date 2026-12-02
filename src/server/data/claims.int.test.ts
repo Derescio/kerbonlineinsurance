@@ -150,6 +150,15 @@ describe("getMyClaimPage", () => {
     expect(view.policyLine).not.toBe("");
   });
 
+  it("says when it read, by the server's clock, from before its reads", async () => {
+    const { actor, claim } = await fullClaim();
+    const before = new Date();
+    const page = await read(actor, claim.reference);
+    if (page.status !== "submitted") throw new Error("expected a sent claim");
+    expect(page.claim.readAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
+    expect(page.claim.readAt.getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
   it("never holds a staff user id", async () => {
     const { actor, claim, handler } = await fullClaim();
     const page = await read(actor, claim.reference);

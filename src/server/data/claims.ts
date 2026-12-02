@@ -530,6 +530,8 @@ export interface ClaimPageView {
   excessPence: number;
   submittedAt: Date;
   lastUpdatedAt: Date;
+  /** When this read began, by the server's clock: what "seen" reaches up to (decision 10) */
+  readAt: Date;
   /** The assigned handler's display name; never their user id */
   handlerName: string | null;
   details: ClaimDetailsView;
@@ -552,6 +554,8 @@ export const getMyClaimPage = defineRead(
     db,
   ): Promise<{ status: "submitted"; claim: ClaimPageView } | { status: "draft" }> => {
     if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+    // Before any read: everything up to here is in what the page will show
+    const readAt = new Date();
     const claim = await db.query.claims.findFirst({
       where: and(eq(claims.reference, reference), eq(claims.customerId, actor.customerId)),
     });
@@ -639,6 +643,7 @@ export const getMyClaimPage = defineRead(
           messages.at(-1)?.createdAt,
           ...ready.map((f) => f.confirmedAt ?? f.createdAt),
         ),
+        readAt,
         handlerName: handler?.displayName ?? null,
         details: {
           incidentType: claim.incidentType as IncidentType,
