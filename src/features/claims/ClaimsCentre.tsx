@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/actions/Button";
-import { Badge, type BadgeProps } from "#/components/display/Badge";
+import { Badge } from "#/components/display/Badge";
 import { Card } from "#/components/display/Card";
 import { Icon } from "#/components/display/Icon";
 import { Dialog } from "#/components/feedback/Dialog";
@@ -13,6 +13,7 @@ import type { ClaimRow, ClaimsCentre as Centre, DraftCard } from "#/server/data/
 
 import { incidentLabel } from "./incident";
 import { deleteMyClaimDraftFn } from "./server";
+import { statusBadge } from "./status-labels";
 
 // The Claims centre (6.4, decision 9; Figma Claims – Web step 1, 157:13103): the policies a claim
 // can be started on, claims in progress (drafts first), Before you start and past claims. Submitted
@@ -23,14 +24,6 @@ export type SavedNotice = "draft" | "deleted";
 const SAVED: Record<SavedNotice, string> = {
   draft: "Claim saved as a draft.",
   deleted: "Draft deleted.",
-};
-
-const STATUS: Record<string, { label: string; tone: BadgeProps["tone"] }> = {
-  received: { label: "Received", tone: "info" },
-  assessing: { label: "In review", tone: "info" },
-  approved: { label: "Approved", tone: "success" },
-  declined: { label: "Declined", tone: "danger" },
-  settled: { label: "Settled", tone: "success" },
 };
 
 const dayOf = (at: Date) => longDay(todayIso(new Date(at)));
@@ -171,7 +164,7 @@ export function ClaimsCentre({ centre, saved }: { centre: Centre; saved: SavedNo
           {centre.past.map((c) => (
             <Card key={c.reference} variant="sunken" className="claims__note">
               <p className="claims__h3">
-                {incidentLabel(c.product, c.incidentType)} · {STATUS[c.status]?.label ?? c.status}
+                {incidentLabel(c.product, c.incidentType)} · {statusBadge(c.status).label}
               </p>
               <p>
                 Claim {c.reference}
@@ -210,7 +203,7 @@ export function ClaimsCentre({ centre, saved }: { centre: Centre; saved: SavedNo
 }
 
 function OpenRow({ claim }: { claim: ClaimRow }) {
-  const status = STATUS[claim.status] ?? { label: claim.status, tone: "neutral" as const };
+  const status = statusBadge(claim.status);
   return (
     <li className="claims__open">
       <div className="claims__row-head">

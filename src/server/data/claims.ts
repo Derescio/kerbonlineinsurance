@@ -46,6 +46,31 @@ export interface ClaimEventView {
   createdAt: Date;
 }
 
+/** A claim's settlement as the customer sees it (6.6, decision 7) */
+export interface SettlementView {
+  approvedPence: number;
+  excessPence: number;
+  payoutPence: number;
+  payeeName: string;
+  accountLast4: string;
+  status: "scheduled" | "paid";
+  /** ISO day */
+  expectedOn: string;
+  paidAt: Date | null;
+}
+
+/** One message on a claim's thread (6.6, decision 8). Staff user ids never leave the server */
+export interface MessageView {
+  id: string;
+  from: "customer" | "staff";
+  /** A staff sender's display name; null for the customer, or a staff account that's gone */
+  senderName: string | null;
+  body: string;
+  createdAt: Date;
+  /** A staff message the customer hasn't seen */
+  isNew: boolean;
+}
+
 export type CustomerClaimDetail = ClaimSummary & {
   incidentLocation: string | null;
   description: string | null;

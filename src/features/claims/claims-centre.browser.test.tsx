@@ -79,10 +79,10 @@ describe("ClaimsCentre", () => {
     await show();
     const progress = page.getByRole("region", { name: "Your claims in progress" });
     await expect.element(progress.getByText("KRB-C-20931")).toBeVisible();
-    await expect.element(progress.getByText("In review")).toBeVisible();
+    await expect.element(progress.getByText("Being assessed")).toBeVisible();
     await expect.element(progress.getByText("Escape of water")).toBeVisible();
     const past = page.getByRole("region", { name: "Past claims" });
-    await expect.element(past.getByText("Glass damage · Settled")).toBeVisible();
+    await expect.element(past.getByText("Glass damage · Paid")).toBeVisible();
     await expect.element(past.getByText(/KRB-C-19682/)).toBeVisible();
     expect(past.getByRole("link").elements()).toHaveLength(0);
     expect(progress.getByRole("link", { name: /KRB-C-20931/ }).elements()).toHaveLength(0);
