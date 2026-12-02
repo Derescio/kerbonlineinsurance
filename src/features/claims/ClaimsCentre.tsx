@@ -13,6 +13,7 @@ import type { ClaimRow, ClaimsCentre as Centre, DraftCard } from "#/server/data/
 
 import { incidentLabel } from "./incident";
 import { deleteMyClaimDraftFn } from "./server";
+import { shortDate } from "./claim-page-model";
 import { statusBadge } from "./status-labels";
 
 // The Claims centre (6.4, decision 9; Figma Claims – Web step 1, 157:13103): the policies a claim
@@ -139,7 +140,7 @@ export function ClaimsCentre({ centre, saved }: { centre: Centre; saved: SavedNo
               );
             })}
             {centre.open.map((c) => (
-              <OpenRow key={c.reference} claim={c} />
+              <ClaimLinkRow key={c.reference} claim={c} />
             ))}
           </ul>
         </Card>
@@ -161,17 +162,11 @@ export function ClaimsCentre({ centre, saved }: { centre: Centre; saved: SavedNo
           <h2 id="claims-past" className="claims__h2">
             Past claims
           </h2>
-          {centre.past.map((c) => (
-            <Card key={c.reference} variant="sunken" className="claims__note">
-              <p className="claims__h3">
-                {incidentLabel(c.product, c.incidentType)} · {statusBadge(c.status).label}
-              </p>
-              <p>
-                Claim {c.reference}
-                {c.incidentAt ? ` · ${dayOf(c.incidentAt)}` : ""}
-              </p>
-            </Card>
-          ))}
+          <ul className="claims__list">
+            {centre.past.map((c) => (
+              <ClaimLinkRow key={c.reference} claim={c} />
+            ))}
+          </ul>
         </section>
       ) : null}
 
@@ -202,28 +197,23 @@ export function ClaimsCentre({ centre, saved }: { centre: Centre; saved: SavedNo
   );
 }
 
-function OpenRow({ claim }: { claim: ClaimRow }) {
+/** A sent claim, in progress or past, as a link to its page (6.6, decision 18; Figma 304:9402) */
+function ClaimLinkRow({ claim }: { claim: ClaimRow }) {
   const status = statusBadge(claim.status);
   return (
-    <li className="claims__open">
-      <div className="claims__row-head">
-        <p className="claims__row-title">{incidentLabel(claim.product, claim.incidentType)}</p>
-        <Badge tone={status.tone} dot>
-          {status.label}
-        </Badge>
-      </div>
-      <dl className="claims__facts">
-        <div>
-          <dt>Reference</dt>
-          <dd>{claim.reference}</dd>
-        </div>
-        {claim.incidentAt ? (
-          <div>
-            <dt>Date</dt>
-            <dd>{dayOf(claim.incidentAt)}</dd>
-          </div>
-        ) : null}
-      </dl>
+    <li>
+      <a href={`/account/claims/${claim.reference}`} className="claims__link-row">
+        <span className="claims__link-main">
+          <span className="claims__link-ref">{claim.reference}</span>
+          <span className="claims__link-policy">{claim.policyLine}</span>
+          <span className="claims__muted">Updated {shortDate(claim.updatedAt)}</span>
+        </span>
+        <span className="claims__link-side">
+          <Badge tone={status.tone}>{status.label}</Badge>
+          {claim.hasNewMessage ? <Badge tone="info">New message</Badge> : null}
+        </span>
+        <Icon name="chevron-right" size={20} />
+      </a>
     </li>
   );
 }

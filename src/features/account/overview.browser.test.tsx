@@ -31,6 +31,41 @@ function show(props: Partial<Parameters<typeof Overview>[0]> = {}) {
 const stat = (label: string) => page.getByRole("group", { name: label });
 /** Text somewhere in an element, not its whole text */
 
+describe("Overview: Open claims (6.6; Figma 304:9186, 304:9300)", () => {
+  const car = policy({ id: "car" });
+
+  it("shows the count, the newest claim with its badge, new messages and View claims", async () => {
+    await show({
+      policies: [car],
+      openClaims: {
+        count: 1,
+        newest: { reference: "KRB-C-20931", status: "assessing" },
+        newMessages: 1,
+      },
+    });
+    const card = stat("Open claims");
+    await expect.element(card.getByText("1", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("KRB-C-20931")).toBeVisible();
+    await expect.element(card.getByText("Being assessed")).toBeVisible();
+    await expect.element(card.getByText("1 new message")).toBeVisible();
+    await expect
+      .element(card.getByRole("link", { name: "View claims" }))
+      .toHaveAttribute("href", "/account/claims");
+  });
+
+  it("says Nothing open with none", async () => {
+    await show({ policies: [car] });
+    const card = stat("Open claims");
+    await expect.element(card.getByText("0", { exact: true })).toBeVisible();
+    await expect.element(card.getByText("Nothing open")).toBeVisible();
+  });
+
+  it("has no stat row, so no card, with no policies", async () => {
+    await show();
+    await expect.element(stat("Open claims")).not.toBeInTheDocument();
+  });
+});
+
 describe("Overview: a bundle whose home was cancelled (6.3d)", () => {
   it("names the car's own share of the saving, not the bundle's", async () => {
     const car = policy({
@@ -72,7 +107,7 @@ describe("Overview, frame 01: a car + home bundle", () => {
       .toHaveTextContent("Hi Maya, you’re covered.");
   });
 
-  it("has the three stat cards, and no Open claims yet", async () => {
+  it("has the four stat cards, Open claims last (6.6)", async () => {
     await show({ policies: [car, home], nextPayment: due });
     await expect.element(stat("Policies").getByText("2")).toBeVisible();
     await expect.element(stat("Next payment").getByText("£44.70")).toBeVisible();
@@ -82,7 +117,7 @@ describe("Overview, frame 01: a car + home bundle", () => {
       .toHaveAttribute("href", "/account/billing");
     await expect.element(stat("A year").getByText("£1,084.20")).toBeVisible();
     await expect.element(stat("A year").getByText("after your £96.00 bundle saving")).toBeVisible();
-    await expect.element(page.getByText("Open claims")).not.toBeInTheDocument();
+    await expect.element(stat("Open claims").getByText("Nothing open")).toBeVisible();
   });
 
   it("celebrates car + home with the saving, then the car by plate and the home by address", async () => {

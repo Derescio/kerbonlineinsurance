@@ -6,8 +6,33 @@
 }
 .ovw__stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Four cards with Open claims (6.6); two by two on a tablet */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
+}
+@media (max-width: 1023px) {
+  .ovw__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Open claims (6.6; Figma 304:9186) */
+.ovw__claim {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.ovw__claim-ref {
+  font: 500 14px/20px var(--font-mono);
+}
+.ovw__claim-new {
+  margin-top: var(--space-2);
+  color: var(--fg-brand);
+  font: 600 14px/20px var(--font-body);
+}
+.ovw__claim-link {
+  margin-top: var(--space-4);
 }
 .ovw__stat p {
   margin: 0;

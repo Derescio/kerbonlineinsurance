@@ -33,6 +33,15 @@ export const getMyAddProductsFn = createServerFn({ method: "GET" })
     },
   );
 
+/** The Overview's Open claims card (6.6, decision 17) */
+export const getMyOpenClaimsSummaryFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { getMyOpenClaimsSummary } = await import("#/server/data/claims");
+    return getMyOpenClaimsSummary(context.actor, {});
+  });
+
 export const getMyNextPaymentFn = createServerFn({ method: "GET" })
   .middleware([actorMiddleware])
   .handler(async ({ context }): Promise<NextPayment> => {

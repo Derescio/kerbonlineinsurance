@@ -1,3 +1,43 @@
+/* The Claims centre's sent claims as links (6.6; Figma 304:9402) */
+.claims__link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  text-decoration: none;
+}
+.claims__link-row:hover {
+  background: var(--bg-surface-hover);
+}
+.claims__link-row:focus-visible {
+  outline: 2px solid var(--fg-brand);
+  outline-offset: 2px;
+}
+.claims__link-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.claims__link-ref {
+  font: 500 14px/20px var(--font-mono);
+}
+.claims__link-policy {
+  font: 400 15px/22px var(--font-body);
+  overflow-wrap: anywhere;
+}
+.claims__link-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
 /* A sent claim's page (6.6; Figma 304:4975–304:5035) */
 .claim__back {
   display: inline-flex;
