@@ -1,6 +1,6 @@
 # 6.7b Review title ideas
 
-**Status:** spec, waiting for Damion's approval (idea from Damion's preview check of 6.7, 2 Dec 2026; chips chosen over a dropdown or placeholder, 2 Dec 2026)
+**Status:** building (idea from Damion's preview check of 6.7, 2 Dec 2026; chips chosen over a dropdown or placeholder, 2 Dec 2026; Damion sent the frames as the go-ahead, 2 Dec 2026)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -35,7 +35,7 @@ On the review page, once the customer has picked their stars, show up to three t
    - If they clear the box, the chips come back.
    - A title that came from a chip keeps the chips showing, even after the stars or tags change. The title is never rewritten on its own: a new rating offers new chips, and the customer decides.
    - **On the edit page** the saved title counts as their own, so the chips start hidden.
-5. **Look:** a small "Ideas" label, then the chips in a row that wraps, under the title box and above its error. They reuse the tag chips' outline style, so the page doesn't gain a new component look. They appear without animation, so there's no movement to switch off for reduced motion.
+5. **Look:** a small "Ideas" label (13px, muted), then the chips in a row that wraps (8px gaps), under the title field and its error, as the frames draw it. They reuse the tag chips' outline style, so the page doesn't gain a new component look. They appear without animation, so there's no movement to switch off for reduced motion.
 6. **The wording** lives in `src/features/reviews/title-ideas.ts`. Every idea is 3–80 characters, in sentence case, with no full stop:
 
    | Tag | Low (1–2 stars) | Middle (3) | High (4–5) |
@@ -55,7 +55,7 @@ On the review page, once the customer has picked their stars, show up to three t
 
 ## Figma
 
-Two frames are added next to 6.7's review-page frames, at 390 and 1440px. Each shows 4 stars and the Price and Claims tags, with the chips "Great price for the cover", "Claim sorted fast" and "Cheaper than I expected". "Claim sorted fast" is pressed and fills the title box. The brief is in the PR conversation, and the frames get rows in `plan/figma.md`.
+Two frames on page `32:15957`: "6.7b Review page · title ideas / Web 1440" (`330:10089`) and "/ Mobile 390" (`330:10261`), with the ideas group at `330:10181` and `330:10343`. The chips are the Tag component (`Selected=True` for the pressed one). Each shows 4 stars and the Price and Claims tags, with the chips "Great price for the cover", "Claim sorted fast" and "Cheaper than I expected". "Claim sorted fast" is pressed and fills the title box. On a phone the three chips wrap onto three lines. The frames get rows in `plan/figma.md`.
 
 ## Tests
 
