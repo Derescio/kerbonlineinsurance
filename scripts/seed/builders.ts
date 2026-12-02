@@ -1,4 +1,5 @@
 import { statusFor } from "#/features/quote/occupation";
+import { formatPounds } from "#/features/rating/money";
 import { priceQuote, quoteTotals, type PricedItem } from "#/features/rating/price-quote";
 import type { PricedAddon, PricedOption, RatingInputs } from "#/features/rating/types";
 import { itemRows, quoteStatus, type ItemDetails } from "#/server/data/quote-rows";
@@ -20,6 +21,19 @@ export const addDays = (d: Date, days: number) => new Date(d.getTime() + days * 
 const addMinutes = (d: Date, minutes: number) => new Date(d.getTime() + minutes * 60_000);
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const clampToWindow = (d: Date) => (d > SEED_TO ? SEED_TO : d);
+
+// The claim page's words (6.6): a status as the bell's update says it, and why a claim was declined
+const STATUS_WORDS: Record<string, string> = {
+  assessing: "being assessed",
+  approved: "approved",
+  declined: "declined",
+};
+const DECLINE_REASONS = [
+  "The damage happened before your cover started.",
+  "The policy doesn’t cover wear and tear.",
+  "The loss is below your excess, so there’s nothing for us to pay.",
+  "We couldn’t confirm the incident from the evidence provided.",
+] as const;
 
 // A home's answers that aren't rated, and its past claims (5.7). They're worked out from the
 // spec, not drawn, so adding them doesn't move any other seeded value.
@@ -894,8 +908,27 @@ export class SeedBuilder {
               ? ["assessing", "declined"]
               : ["assessing", "approved", "settled"];
 
+    // The bell, as the app writes it (6.6, decision 15): received at submit, an update per move,
+    // a new message when the handler first writes, and the payout when it's paid
+    const reference = row.reference;
+    const link = `/account/claims/${reference}`;
+    // Its own stream, so these additions don't move any other seeded value
+    const side = rng.fork(`claim-page:${reference}`);
+    this.notify(
+      side,
+      customerUserId,
+      at,
+      "claim.received",
+      "We’ve received your claim",
+      `Claim ${reference} was submitted.`,
+      link,
+    );
+    const handlerName =
+      this.plan.users.find((u) => u.id === handler.id)?.staff?.displayName ?? "Your claims handler";
+
     let from = "received";
     let version = 1;
+    let paidNotice: SeedPlan["notifications"][number] | null = null;
     for (const to of path) {
       step(to === "assessing" ? 2 : to === "settled" ? 8 : 7);
       if (to === "assessing") {
@@ -914,13 +947,24 @@ export class SeedBuilder {
           actor: handler.id,
           at: addMinutes(t, 30),
         });
-        this.messages(rng, id, customerUserId, handler.id, t);
+        const staffAt = this.messages(rng, id, customerUserId, handler.id, t);
+        this.notify(
+          side,
+          customerUserId,
+          staffAt,
+          "claim.message",
+          "You have a new message",
+          `${handlerName} replied to ${reference}.`,
+          link,
+        );
       } else {
         timeline.push({
           type: "status_changed",
           from,
           to,
           visibility: "customer",
+          // A decline always says why (6.6, decision 4)
+          note: to === "declined" ? side.pick(DECLINE_REASONS) : undefined,
           actor: handler.id,
           at: t,
         });
@@ -941,15 +985,18 @@ export class SeedBuilder {
           at: addMinutes(t, 5),
         });
       }
+      // One notification per move, drawn from the main stream as before. Paid's body takes the
+      // payout's figure, filled in once the settlement row exists below
       this.notify(
         rng,
         customerUserId,
         t,
-        "claim.updated",
-        "Your claim has an update",
-        `Your claim is now ${to}.`,
-        `/claims/${id}`,
+        to === "settled" ? "claim.paid" : "claim.updated",
+        to === "settled" ? "Your payout was paid" : "Your claim has an update",
+        `${reference} is now ${STATUS_WORDS[to] ?? to}.`,
+        link,
       );
+      if (to === "settled") paidNotice = this.plan.notifications.at(-1)!;
       from = to;
       version++;
     }
@@ -993,12 +1040,22 @@ export class SeedBuilder {
         createdAt: approvedAt,
         updatedAt: paidAt ?? approvedAt,
       });
+      if (paidNotice) {
+        paidNotice.body = `${formatPounds(Math.max(approved - policy.excessPence, 0))} was paid for ${reference}.`;
+      }
     }
     Object.assign(row, { version, updatedAt: t });
     return row;
   }
 
-  private messages(rng: Rng, claimId: string, customerUserId: string, handlerId: string, at: Date) {
+  /** The handler's first message and the customer's reply; returns when the handler wrote */
+  private messages(
+    rng: Rng,
+    claimId: string,
+    customerUserId: string,
+    handlerId: string,
+    at: Date,
+  ): Date {
     const staffAt = clampToWindow(addMinutes(at, 45));
     const replyAt = clampToWindow(addMinutes(at, rng.int(120, 1_440)));
     this.plan.claimMessages.push(
@@ -1020,6 +1077,7 @@ export class SeedBuilder {
         createdAt: replyAt,
       },
     );
+    return staffAt;
   }
 
   review(
