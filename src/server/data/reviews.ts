@@ -1,7 +1,7 @@
 import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 
-import { reviewFields } from "#/features/reviews/schema";
+import { ALREADY_REVIEWED, reviewFields } from "#/features/reviews/schema";
 import { shownAs } from "#/features/reviews/review-model";
 import { rejected } from "#/lib/validation";
 import type { Actor } from "#/server/auth/actor";
@@ -24,7 +24,7 @@ import { claimPolicyLine } from "./summaries";
 // (decision 5). The text is stored as typed (trimmed) and only ever shown as plain text. No audit
 // row: customer content writes aren't audited; 6.8's moderation decision is.
 
-export const ALREADY_REVIEWED = "You've already reviewed this policy.";
+export { ALREADY_REVIEWED } from "#/features/reviews/schema";
 
 export type { ReviewSummary } from "./review-rows";
 
@@ -34,7 +34,14 @@ export type MyReview = ReviewSummary & {
 };
 
 export interface ReviewPage {
-  policy: { reference: string; product: "car" | "home"; status: PolicyStatus; line: string };
+  policy: {
+    reference: string;
+    product: "car" | "home";
+    status: PolicyStatus;
+    line: string;
+    /** "Active since 12 Mar 2026" (Figma 319:10668) */
+    startsOn: string;
+  };
   /** How 6.9 will show the reviewer: "Jane C." */
   shownAs: string;
   review: MyReview | null;
@@ -54,6 +61,7 @@ async function myPolicy(db: Db | Tx, actor: Actor, reference: string) {
       product: policies.product,
       status: policies.status,
       quoteItemId: policies.quoteItemId,
+      startsOn: policies.startsOn,
     })
     .from(policies)
     .where(and(eq(policies.reference, reference), eq(policies.customerId, actor.customerId)));
@@ -104,6 +112,7 @@ export const getMyReviewPage = defineRead(
         reference: policy.reference,
         product: policy.product as "car" | "home",
         status: policy.status as PolicyStatus,
+        startsOn: policy.startsOn,
         line,
       },
       shownAs: shownAs(customer?.firstName ?? "", customer?.lastName ?? ""),

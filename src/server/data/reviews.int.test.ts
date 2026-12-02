@@ -234,10 +234,15 @@ describe("review photos", () => {
 
 describe("getMyReviewPage", () => {
   it("returns the policy line, shown-as name and nothing else before a review", async () => {
-    const { actor, policy } = await policyholder();
+    const { actor, policy } = await policyholder({ startsOn: "2026-03-12" });
     const page = await getMyReviewPage(actor, { reference: policy.reference });
     expect(page).toMatchObject({
-      policy: { reference: policy.reference, product: "car", status: "active" },
+      policy: {
+        reference: policy.reference,
+        product: "car",
+        status: "active",
+        startsOn: "2026-03-12",
+      },
       shownAs: "Jane C.",
       review: null,
     });

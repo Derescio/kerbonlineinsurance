@@ -16,6 +16,8 @@ export const TITLE_SHORT = "Add a title of at least 3 characters.";
 export const TITLE_LONG = "Keep the title to 80 characters.";
 export const BODY_SHORT = "Write at least 20 characters.";
 export const BODY_LONG = "Keep your review to 2,000 characters.";
+export const ALREADY_REVIEWED = "You've already reviewed this policy.";
+export const REVIEW_LIMITED = "You've sent a lot of reviews. Try again later.";
 
 export const REVIEW_TAG_LABELS: Record<ReviewTag, string> = {
   price: "Price",
