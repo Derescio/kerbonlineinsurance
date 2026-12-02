@@ -7,7 +7,7 @@ import { verifyAuditChain } from "#/server/audit/verify";
 import { resolveActor, type Actor } from "#/server/auth/actor";
 import { AuthzError, RateLimitError, type AuthzCode } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
-import { auditLog, files } from "#/server/db/schema";
+import { auditLog, claimEvents, files } from "#/server/db/schema";
 import { getAuditEnv } from "#/server/env";
 import { MB, UPLOAD_COPY } from "#/server/uploads/limits";
 import { setObjectStore } from "#/server/uploads/store";
@@ -297,8 +297,12 @@ describe("createUpload", () => {
 });
 
 describe("confirmUpload", () => {
-  async function uploaded(bytes: Uint8Array, input: Partial<CreateUploadInput> = {}) {
-    const ctx = await customerWithClaim();
+  async function uploaded(
+    bytes: Uint8Array,
+    input: Partial<CreateUploadInput> = {},
+    claimStatus = "assessing",
+  ) {
+    const ctx = await customerWithClaim(claimStatus);
     const result = await create(ctx.actor, photo(ctx.claim.id, input));
     if (!result.ok) throw new Error(result.error.message);
     const row = await fileRow(result.data.fileId);
@@ -358,6 +362,49 @@ describe("confirmUpload", () => {
     const read = vi.spyOn(store, "readFirstBytes");
     expect(await confirm(actor, fileId)).toMatchObject({ data: { status: "ready" } });
     expect(read).not.toHaveBeenCalled();
+  });
+
+  describe("on a sent claim's timeline (6.6, decision 6)", () => {
+    const eventsOf = (claimId: string) =>
+      getDb().select().from(claimEvents).where(eq(claimEvents.claimId, claimId));
+    const pdf = {
+      kind: "claim_document",
+      mime: "application/pdf",
+      thumbSizeBytes: undefined,
+    } as const;
+
+    it("confirming a photo on a received claim writes one file_added event, note photo, customer visibility", async () => {
+      const { actor, fileId, claim } = await uploaded(WEBP, {}, "received");
+      await confirm(actor, fileId);
+      expect(await eventsOf(claim.id)).toMatchObject([
+        { type: "file_added", visibility: "customer", note: "photo", actorUserId: actor.userId },
+      ]);
+    });
+
+    it("a document gives note document", async () => {
+      const { actor, fileId, claim } = await uploaded(PDF, pdf, "approved");
+      await confirm(actor, fileId);
+      expect(await eventsOf(claim.id)).toMatchObject([{ type: "file_added", note: "document" }]);
+    });
+
+    it("confirming on a draft writes no event", async () => {
+      const { actor, fileId, claim } = await uploaded(WEBP, {}, "draft");
+      await confirm(actor, fileId);
+      expect(await eventsOf(claim.id)).toEqual([]);
+    });
+
+    it("a rejected file writes no event", async () => {
+      const { actor, fileId, claim } = await uploaded(EXE, {}, "received");
+      expect(await confirm(actor, fileId)).toMatchObject({ data: { status: "rejected" } });
+      expect(await eventsOf(claim.id)).toEqual([]);
+    });
+
+    it("a repeat confirm writes no second event", async () => {
+      const { actor, fileId, claim } = await uploaded(WEBP, {}, "received");
+      await confirm(actor, fileId);
+      await confirm(actor, fileId);
+      expect(await eventsOf(claim.id)).toHaveLength(1);
+    });
   });
 
   it("never revives a file the cleanup already took", async () => {

@@ -42,6 +42,7 @@ import { getAuthEnv } from "#/server/env";
 import { queueEmail } from "#/server/jobs/email";
 
 import { defineWrite } from "./define";
+import { claimPagePath, notify } from "./notification-rows";
 import { claimPolicyLine } from "./summaries";
 
 // A customer's draft claims (6.4): start one, save step 1 and step 2, delete it. Each write is the
@@ -366,6 +367,14 @@ export const submitMyClaim = defineWrite(
       action: "claim.submitted",
       entityId: claim.id,
       changes: { status: { from: "draft", to: "received" } },
+    });
+    // The bell's first entry for a real claim (6.6, decision 15)
+    await notify(tx, {
+      userId: actor.userId,
+      type: "claim.received",
+      title: "We’ve received your claim",
+      body: `Claim ${reference} was submitted.`,
+      linkPath: claimPagePath(reference),
     });
 
     const [person] = await tx

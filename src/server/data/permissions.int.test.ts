@@ -455,7 +455,8 @@ describe("audit of staff views (4.5b)", () => {
 // checkout, webhook and lapse-job row helpers (5.6b); multi-policy-rows.ts is the one-item saving's
 // helpers behind the quote save and the checkout (6.1b); policy-version-rows.ts and
 // policy-change-rows.ts are a policy's version and change rows behind 6.3b's protected writes;
-// renewal-rows.ts is a renewal quote's row helpers behind the renewals job and 6.3e's writes.
+// renewal-rows.ts is a renewal quote's row helpers behind the renewals job and 6.3e's writes;
+// notification-rows.ts inserts the bell's rows inside other writes' transactions (6.6).
 const modules = import.meta.glob(
   [
     "./*.ts",
@@ -477,6 +478,7 @@ const modules = import.meta.glob(
     "!./policy-version-rows.ts",
     "!./policy-change-rows.ts",
     "!./renewal-rows.ts",
+    "!./notification-rows.ts",
   ],
   {
     eager: true,

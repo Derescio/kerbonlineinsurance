@@ -26,6 +26,7 @@ import {
   claims,
   files,
   jobs,
+  notifications,
   policies,
 } from "#/server/db/schema";
 import { setObjectStore } from "#/server/uploads/store";
@@ -599,6 +600,47 @@ describe("submitMyClaim", () => {
     expect(await getDb().select().from(auditLog)).toMatchObject([
       { actorUserId: actor.userId, changes: { status: { from: "draft", to: "received" } } },
     ]);
+  });
+
+  it("submit writes one claim.received notification with the copy and link (6.6, decision 15)", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    await submit(actor, reference, version);
+    expect(await getDb().select().from(notifications)).toMatchObject([
+      {
+        userId: actor.userId,
+        type: "claim.received",
+        title: "We’ve received your claim",
+        body: `Claim ${reference} was submitted.`,
+        linkPath: `/account/claims/${reference}`,
+        readAt: null,
+      },
+    ]);
+  });
+
+  it("a replayed submit writes no second notification", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    const key = randomUUID();
+    await submit(actor, reference, version, key);
+    await submit(actor, reference, version, key);
+    await submit(actor, reference, version);
+    expect(await getDb().select().from(notifications)).toHaveLength(1);
+  });
+
+  it("a rolled-back submit leaves no notification", async () => {
+    const { actor, customerId } = await customer();
+    const policy = await coverNow(customerId);
+    const { reference, version } = await readyDraft(actor, policy.reference);
+    failEmail.on = true;
+    try {
+      await expect(submit(actor, reference, version)).rejects.toThrow("email queue down");
+    } finally {
+      failEmail.on = false;
+    }
+    expect(await getDb().select().from(notifications)).toHaveLength(0);
   });
 
   it("five submits at once, as many as the pool holds, all commit", async () => {
