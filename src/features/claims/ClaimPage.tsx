@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { Badge } from "#/components/display/Badge";
 import { Icon } from "#/components/display/Icon";
@@ -27,12 +27,16 @@ export interface ClaimPageProps {
 
 export function ClaimPage({ claim, now, markSeen, messages, files }: ClaimPageProps) {
   const badge = CLAIM_STATUS_LABELS[claim.status];
-  const at = now.getTime();
+  // The latest read's time, for the effect below without re-running it on every refresh
+  const readAt = useRef(now);
+  readAt.current = now;
+  const changed = claim.lastUpdatedAt.getTime();
 
-  // Once per read: the first load, and each refresh that brings newer data (decision 10)
+  // On the first load, and on each refresh that brings something new (decision 10): a refresh
+  // with nothing new has nothing to mark
   useEffect(() => {
-    void markSeen(new Date(at)).catch(() => undefined);
-  }, [at, markSeen]);
+    void markSeen(readAt.current).catch(() => undefined);
+  }, [changed, markSeen]);
 
   return (
     <div className="claims claim">

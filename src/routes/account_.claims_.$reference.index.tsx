@@ -4,8 +4,15 @@ import { useCallback } from "react";
 import { AccountShell } from "#/features/account/AccountShell";
 import { requireSignedIn } from "#/features/auth/guard";
 import { getAccountSummary } from "#/features/auth/session";
+import { ClaimFiles } from "#/features/claims/ClaimFiles";
+import { ClaimMessages } from "#/features/claims/ClaimMessages";
 import { ClaimPage } from "#/features/claims/ClaimPage";
-import { getMyClaimDraftFn, getMyClaimPageFn, markMyClaimSeenFn } from "#/features/claims/server";
+import {
+  getMyClaimDraftFn,
+  getMyClaimPageFn,
+  markMyClaimSeenFn,
+  sendMyClaimMessageFn,
+} from "#/features/claims/server";
 import { draftHref } from "#/features/claims/ClaimsCentre";
 import { useLiveRefresh } from "#/features/claims/use-live-refresh";
 
@@ -56,9 +63,37 @@ function Claim() {
       markMyClaimSeenFn({ data: { reference: claim.reference, upTo: upTo.toISOString() } }),
     [claim.reference],
   );
+  const send = useCallback(
+    (body: string, key: string) =>
+      sendMyClaimMessageFn({
+        data: { input: { reference: claim.reference, body }, idempotencyKey: key },
+      }),
+    [claim.reference],
+  );
   return (
     <AccountShell name={summary.user.name} current="claims">
-      <ClaimPage claim={claim} now={new Date(now)} markSeen={markSeen} />
+      <ClaimPage
+        claim={claim}
+        now={new Date(now)}
+        markSeen={markSeen}
+        messages={
+          <ClaimMessages
+            status={claim.status}
+            handlerName={claim.handlerName}
+            messages={claim.messages}
+            send={send}
+          />
+        }
+        files={
+          <ClaimFiles
+            claimId={claim.id}
+            reference={claim.reference}
+            status={claim.status}
+            submittedAt={claim.submittedAt}
+            files={claim.files}
+          />
+        }
+      />
     </AccountShell>
   );
 }

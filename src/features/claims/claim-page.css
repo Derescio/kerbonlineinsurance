@@ -188,6 +188,108 @@
   letter-spacing: var(--tracking-heading);
 }
 
+/* Messages (Figma 304:4987, 304:5555–304:5903) */
+.claim__thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim__thread > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.claim__thread-day {
+  color: var(--fg-2);
+  font: 500 12px/16px var(--font-body);
+}
+.claim__bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  max-width: min(75%, 440px);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+}
+.claim__bubble--staff {
+  align-self: flex-start;
+  background: var(--bg-sunken);
+}
+.claim__bubble--mine {
+  align-self: flex-end;
+  background: var(--success-bg);
+}
+.claim__bubble--sending {
+  opacity: 0.6;
+}
+.claim__bubble-from {
+  color: var(--fg-1);
+  font: 600 13px/18px var(--font-body);
+}
+.claim__bubble-body {
+  color: var(--fg-1);
+  font: 400 15px/22px var(--font-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.claim__bubble-time {
+  color: var(--fg-2);
+  font: 400 12px/16px var(--font-body);
+}
+.claim__bubble-error {
+  color: var(--danger);
+  font: 500 13px/18px var(--font-body);
+}
+@media (max-width: 560px) {
+  .claim__bubble {
+    max-width: 90%;
+  }
+}
+.claim__composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claim__send {
+  align-self: flex-start;
+}
+.claim__closed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font: 400 15px/22px var(--font-body);
+}
+
+/* Photos and documents after submit */
+.claim__files-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claim__files-title {
+  margin: 0;
+  color: var(--fg-2);
+  font: 500 14px/20px var(--font-body);
+}
+.claim__add {
+  align-self: flex-start;
+}
+/* Inside the tile (it clips), along its foot */
+.claims__tile-caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  font: 500 12px/16px var(--font-body);
+  text-align: right;
+}
+
 /* Details */
 .claim__details {
   display: flex;
