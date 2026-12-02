@@ -17,6 +17,10 @@ overrides:
   # @vercel/functions → @vercel/oidc → @vercel/cli-exec → execa 5 pins cross-spawn ^7.0.3
   # (GHSA-ghv9-86vm-4v8m, fixed in 7.1.0). Drop once @vercel/functions depends on a patched one.
   "execa>cross-spawn": ^7.1.2
+  # drizzle-kit → @esbuild-kit/esm-loader → @esbuild-kit/core-utils pins esbuild 0.18.20
+  # (GHSA-67mh-4wv8-2f99, its dev server answers any site; fixed in 0.25.0). drizzle-kit only
+  # transforms the schema with it, never serves. Drop once a stable drizzle-kit drops @esbuild-kit.
+  "@esbuild-kit/core-utils>esbuild": ^0.25.0
 auditConfig:
   ignoreGhsas:
     # picomatch ReDoS through attacker-supplied extglobs; no patched release (4.0.7 is the latest).
