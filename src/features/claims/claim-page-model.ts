@@ -83,13 +83,15 @@ const LABELS: Record<StageKey, string> = {
 };
 
 const TODO_DETAIL: Partial<Record<StageKey, string>> = {
+  assessing: "An assessor reviews it.",
   decision: "We’ll tell you our decision.",
   paid: "Your agreed payout is sent.",
 };
 
-/** How far each status has got: the stages it has finished */
+/** How far each status has got: the stages it has finished. A received claim is at its first stage
+ * (Figma 304:4983), not past it */
 const DONE_THROUGH: Record<SubmittedStatus, number> = {
-  received: 1,
+  received: 0,
   assessing: 1,
   approved: 3,
   declined: 3,
@@ -111,8 +113,8 @@ export function trackerStages({ status, events }: TrackerInput): TrackerStage[] 
       firstAt(ordered, (e) => e.type === "settlement_paid") ??
       firstAt(ordered, changedTo("settled")),
   };
-  // Being assessed is done once a claim has moved past received, even if no event says so
-  const doneCount = status === "assessing" ? 1 : DONE_THROUGH[status];
+  // Being assessed is done once a claim has moved past it, even if no event says so
+  const doneCount = DONE_THROUGH[status];
   const keys: StageKey[] =
     status === "declined"
       ? ["received", "assessing", "decision"]
@@ -120,11 +122,13 @@ export function trackerStages({ status, events }: TrackerInput): TrackerStage[] 
 
   return keys.map((key, i) => {
     const state = i < doneCount ? "done" : i === doneCount ? "current" : "todo";
+    // Received is current from the moment it happens, so it shows that time instead (304:4983)
+    const timed = state === "done" || (state === "current" && key === "received");
     let detail: string | null = null;
-    if (state === "current") detail = "Current stage";
+    if (state === "current") detail = timed && when[key] ? null : "Current stage";
     else if (state === "todo") detail = TODO_DETAIL[key] ?? null;
     else if (key === "decision") detail = status === "declined" ? "Declined" : "Approved";
-    return { key, label: LABELS[key], state, at: state === "done" ? when[key] : null, detail };
+    return { key, label: LABELS[key], state, at: timed ? when[key] : null, detail };
   });
 }
 

@@ -320,6 +320,9 @@ The bell in the account header and the signed-in public header shows updates acr
 - **The bell is one component,** and CSS turns its panel into a full-width sheet under 768px. It handles Escape, clicking outside and returning focus to the bell itself. There's no focus trap in the phone sheet.
 - **A sent message returns `createdAt` as an ISO string** (`SentMessage`): a write's result is JSON, because a replay returns the stored copy.
 - **The claim page shows only ready files.** A pending or refused row can't be removed after submit. Refused uploads are cleared on the page only ("Dismiss"). "Add photos" and "Add documents" are plain buttons, as Figma `304:4987` draws, with no drop zone. The files section starts afresh when a refresh brings a file from another tab.
+- **From Damion's phone check on the preview** (1 Dec 2026):
+  - A received claim had "Being assessed" as its current stage. Figma `304:4983` makes "Claim received" the current stage, with its time, and "Being assessed" a stage to come ("An assessor reviews it."). The model now follows the frame.
+  - On a phone the account header spread its row out, so the bell sat mid-row. It now sits beside the avatar.
 - **A claim with no files** says "No photos added" and "No documents added", as 6.5's Review does. The counters ("0 of 10") show only while more can be added: received, being assessed or approved (Damion's check on `localhost`, 1 Dec 2026).
 - **Claims centre rows follow Figma `304:9402`:** reference, policy line, "Updated {day}", status, pill and chevron. They no longer name the incident type.
 - **The seed's additions draw from a per-claim fork** of the random stream (`claim-page:{reference}`). Extra draws on the main stream moved every later value, and left the 50-customer seed with no policy changes. The per-move notification keeps its main-stream draw. Settled's becomes `claim.paid`, with the payout filled in once the settlement is made.

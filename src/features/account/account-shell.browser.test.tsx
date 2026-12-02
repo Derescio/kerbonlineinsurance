@@ -88,6 +88,30 @@ describe("AccountShell", () => {
     await expect.element(page.getByRole("main")).toHaveTextContent("Body");
   });
 
+  it("puts the bell beside the avatar on a phone, not mid-row (6.6, phone check)", async () => {
+    await page.viewport(390, 800);
+    try {
+      await renderWithRouter(
+        <AccountShell name="Maya Patel" current="claims">
+          <p>Body</p>
+        </AccountShell>,
+        "/account/claims",
+      );
+      const bellBox = page
+        .getByRole("button", { name: /^Updates/ })
+        .element()
+        .getBoundingClientRect();
+      const avatar = page
+        .getByRole("button", { name: /account menu$/ })
+        .element()
+        .getBoundingClientRect();
+      expect(avatar.left - bellBox.right).toBeLessThan(40);
+      expect(avatar.left - bellBox.right).toBeGreaterThanOrEqual(0);
+    } finally {
+      await page.viewport(1280, 800);
+    }
+  });
+
   it.each([
     ["policies", "Policies"],
     ["claims", "Claims"],

@@ -56,15 +56,17 @@ describe("status labels and titles", () => {
 });
 
 describe("trackerStages", () => {
-  it("received: stage 1 done at the submitted event, Being assessed current, later stages todo", () => {
+  it("received: Claim received is current, with its time; the rest are to come (Figma 304:4983)", () => {
     const stages = trackerStages({ status: "received", events: [submitted] });
     expect(states(stages)).toEqual([
-      "received:done",
-      "assessing:current",
+      "received:current",
+      "assessing:todo",
       "decision:todo",
       "paid:todo",
     ]);
     expect(stages[0]!.at).toEqual(submitted.createdAt);
+    expect(stages[0]!.detail).toBeNull();
+    expect(stages[1]!.detail).toBe("An assessor reviews it.");
     expect(stages.map((s) => s.label)).toEqual([
       "Claim received",
       "Being assessed",

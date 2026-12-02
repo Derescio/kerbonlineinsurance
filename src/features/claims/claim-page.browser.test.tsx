@@ -42,7 +42,11 @@ describe("ClaimPage", () => {
 
   it("tells a screen reader a stage is still to come", async () => {
     await show("received");
-    expect(progress().getByText("Not reached yet", { exact: true }).elements()).toHaveLength(2);
+    expect(progress().getByText("Not reached yet", { exact: true }).elements()).toHaveLength(3);
+    // Received is the current stage, shown with when it happened (Figma 304:4983)
+    const current = progress().getByRole("listitem").nth(0);
+    await expect.element(current).toHaveAttribute("aria-current", "step");
+    await expect.element(current.getByText("24 Sep 2026 at 17:58")).toBeVisible();
   });
 
   it.each([
