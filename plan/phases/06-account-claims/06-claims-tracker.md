@@ -1,6 +1,6 @@
 # 6.6 The claim page: tracker, settlement, messages, files and the bell
 
-**Status:** spec approved by Damion, 1 Dec 2026 (approach A: Figma frames first, then build)
+**Status:** done (spec approved by Damion, 1 Dec 2026, approach A: Figma frames first, then build; E2E passed locally on `dev`, 1 Dec 2026; Damion's manual check pending)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -307,6 +307,36 @@ The bell in the account header and the signed-in public header shows updates acr
 - The data migration must be safe to run twice and on an empty table. It touches only rows matching `^/claims/[0-9a-f-]{36}$`.
 - Don't run component tests or the build while `vp dev` is up.
 - Before running the E2E, check port 3000 for an old `vp dev`.
+
+## Notes from the build
+
+- **Where the code is:**
+  - The reads are in `claims.ts`: `getMyClaimPage` (it also returns `readAt`, the server's time before its reads) and `getMyOpenClaimsSummary`. `sendMyClaimMessage` and `markMyClaimSeen` are in `claim-messages.ts`, and the bell's functions in `notifications.ts`.
+  - `notify()` and `claimPagePath()` live in `src/server/data/notification-rows.ts`, not `src/server/notifications/notify.ts`. A lint rule lets only `src/server/data/` touch the tables, and `*-rows.ts` is where helpers that run inside another write's transaction go (as with `job-rows.ts`). 6.10 imports them from there.
+  - The page is `ClaimPage` (with `ClaimTracker`, `ClaimActivity`, `SettlementCard`, `ClaimDetailsCard`, `ClaimMessages` and `ClaimFiles`). The model is `claim-page-model.ts`, the labels are `status-labels.ts`, and the route is `account_.claims_.$reference.index.tsx`.
+  - The bell is `src/components/site/NotificationBell.tsx`, and its server functions are in `src/features/notifications/server.ts`.
+- **"Seen" reaches up to the server's read time,** not the newest staff message. Otherwise a status update that came after the last message would stay unread, though the page showed it. The page marks again only when a refresh brings something new (`lastUpdatedAt` moves). The server also caps the cutoff at its own now, and compares at millisecond precision, since the column keeps microseconds and the page's dates don't. A notification that arrives after the page's read stays unread.
+- **The account header's bell asks for its own count after the page loads** (`countMyUnreadFn`), rather than "from its loader" as decision 14 said. Every account route renders the shell, and each would have needed the number passed in. The public header's bell takes its first count from the session hint. A session still owing its 2FA code gets 0.
+- **The bell is one component,** and CSS turns its panel into a full-width sheet under 768px. It handles Escape, clicking outside and returning focus to the bell itself. There's no focus trap in the phone sheet.
+- **A sent message returns `createdAt` as an ISO string** (`SentMessage`): a write's result is JSON, because a replay returns the stored copy.
+- **The claim page shows only ready files.** A pending or refused row can't be removed after submit. Refused uploads are cleared on the page only ("Dismiss"). "Add photos" and "Add documents" are plain buttons, as Figma `304:4987` draws, with no drop zone. The files section starts afresh when a refresh brings a file from another tab.
+- **Claims centre rows follow Figma `304:9402`:** reference, policy line, "Updated {day}", status, pill and chevron. They no longer name the incident type.
+- **The seed's additions draw from a per-claim fork** of the random stream (`claim-page:{reference}`). Extra draws on the main stream moved every later value, and left the 50-customer seed with no policy changes. The per-move notification keeps its main-stream draw. Settled's becomes `claim.paid`, with the payout filled in once the settlement is made.
+- **Migration `0032`** rewrites notification links only. Staging's current code doesn't read notifications, so it's safe to run on `dev` at any time.
+- **The E2E's handler side** is written by `e2e/db.ts`'s `sentClaim`, which only touches the spec's own account, since staff tools come in 6.10.
+- **Checkpoint reviews** (Sonnet, after Tasks 3 and 7) found nothing Critical or Important. Fixed from them:
+  - the notification cutoff, and capping a future cutoff at now;
+  - the server's read time;
+  - the files section's refresh;
+  - the tracker's "Completed" / "Not reached yet" for screen readers;
+  - the details toggle's `aria-controls`.
+- **Deferred minors:**
+  - A failed mark-seen waits for the next change before it tries again.
+  - A refused send (closed or empty) counts toward the 30-an-hour limit.
+  - A refresh can briefly show a sending bubble beside the server's copy.
+  - A new staff message that arrives on refresh isn't announced (no live region).
+  - The page's files come from their own read, a moment apart from the rest of the page.
+- **Found, not fixed:** the footer's and landing's "Track a claim" (`trackClaimLink`) still points at `/claims/track`, which doesn't exist. `/account/claims` is the natural target now.
 
 ## Commit message
 
