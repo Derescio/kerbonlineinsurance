@@ -286,6 +286,8 @@ export interface FileView {
   width: number | null;
   height: number | null;
   createdAt: Date;
+  /** When it became ready; the claim page's "Added {day}" (6.6, decision 6) */
+  confirmedAt: Date | null;
 }
 
 export interface FileLink {
@@ -305,6 +307,7 @@ const viewColumns = {
   width: files.width,
   height: files.height,
   createdAt: files.createdAt,
+  confirmedAt: files.confirmedAt,
   thumbKey: files.thumbKey,
 };
 

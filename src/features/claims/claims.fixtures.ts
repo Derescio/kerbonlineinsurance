@@ -47,6 +47,9 @@ export const centre: ClaimsCentre = {
       incidentType: "escape_of_water",
       incidentAt: new Date("2026-09-24T16:40:00Z"),
       status: "assessing",
+      policyLine: "14 Elm Road · Leeds",
+      updatedAt: new Date("2026-09-26T13:10:00Z"),
+      hasNewMessage: true,
     },
   ],
   past: [
@@ -56,6 +59,9 @@ export const centre: ClaimsCentre = {
       incidentType: "glass",
       incidentAt: new Date("2026-08-01T09:00:00Z"),
       status: "settled",
+      policyLine: "KR24 BXL · Volkswagen Golf",
+      updatedAt: new Date("2026-08-20T09:00:00Z"),
+      hasNewMessage: false,
     },
   ],
 };

@@ -36,6 +36,7 @@ function stored(kind: MyClaimFile["kind"], status: MyClaimFile["status"] = "read
     width: kind === "claim_photo" ? 2048 : null,
     height: kind === "claim_photo" ? 1366 : null,
     createdAt: new Date("2026-11-30T17:00:00Z"),
+    confirmedAt: null,
     thumbUrl:
       kind === "claim_photo" && status === "ready"
         ? "data:image/gif;base64,R0lGODlhAQABAAAAACw="
