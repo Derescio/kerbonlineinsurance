@@ -1,6 +1,6 @@
 # 6.7 Reviews, write: the review page, tags, photos and the "Leave a review" card
 
-**Status:** todo (spec approved by Damion, 2 Dec 2026, approach A: a page of its own per policy; Figma frames first, then build)
+**Status:** done (spec approved by Damion, 2 Dec 2026, approach A: a page of its own per policy; Figma frames first, then build; E2E passed locally on `dev`, 2 Dec 2026; Damion's manual check pending)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -198,6 +198,33 @@ Everything in decision 11.
 - Don't run component tests or the build while `vp dev` is up. Before the E2E, check port 3000 for an old `vp dev`.
 - Reuse `claimPolicyLine`/`policyTitle` (`summaries.ts`, `policy-labels.ts`) for the policy line, `Card`, the badge tones and 6.5's upload components.
 
+## Notes from the build
+
+- **Where the code is:**
+  - Data: `src/server/data/reviews.ts` (`getMyReviewPage`, `getMyReviewPrompt`, `submitMyReview`, `updateMyReview`) and `review-rows.ts` (the policy page's summary, read inside `getMyPolicy`). Turnstile: `src/server/security/turnstile.ts`.
+  - Page: `src/features/reviews/` (`ReviewPage`, `StarRating`, `TagPicker`, `ReviewPhotos` with `use-review-photos`, `ReviewThanks`, `YourReviewCard`, `LeaveReviewCard`, `StarsShown`). Route `account_.policies_.$reference_.review.tsx`.
+- **The frames added a line** under the policy: "Car insurance · Active since 12 Mar 2026". The page read returns the policy's `startsOn` for it. A cancelled or lapsed policy says "Started {date}". *(my call)*
+- **The policy card shows "Jane C. · Verified Kerb demo customer"**, as the frames draw, from the policyholder's name. It sits under Drivers (or the home) in the left column.
+- **Photo removals go before uploads** (decision 6 said uploads, then removals). The server counts every photo toward the 3, so swapping one on a review that has 3 would otherwise be refused.
+- **A photo that fails** leaves the form open with "Your review is saved. 1 photo didn’t upload." and "Try again" on that tile. When the last failed photo goes up (or is removed), the page shows Thanks. A removal the server refuses counts as a failure too.
+- **Stars are native radios:** the arrows move the choice. Home and End aren't added.
+- **One server function saves** (`saveMyReviewFn({ kind })`). The page takes `save`, `onStale` and `photoDeps` as props, as 6.6's messages do.
+- **The star gold** `#d4af37` comes from Figma's Rating / 5 Stars. It's a local custom property in `reviews.css`, since there's no token for it.
+- **The E2E waits for hydration** on each page before typing. Text typed before React hydrates is put back to the stored value when it does.
+- **Checkpoint reviews** (Sonnet, after Tasks 4 and 7). Fixed from them:
+  - the rating error now moves focus to the stars;
+  - Thanks waits for every photo of a save (it could show while one was still uploading).
+- **Deferred minors:**
+  - Titles accept line breaks.
+  - An emoji counts as 2 characters toward the limits.
+  - Saving an unchanged published review still sends it for checks again (the page warns).
+  - "Try again" and Remove stay enabled during a save.
+  - Focus is lost when a tile is removed or the third photo hides "Add photos".
+  - After "already reviewed", the form reloads from the stored review and drops what was typed.
+  - A server error on an unknown field (such as tags) shows nothing.
+- **Migration `0033`** adds `reviews.tags` and its check. Applied to `dev` by Damion on 2 Dec 2026.
+- **Flaky browser tests:** running the whole browser project, one quote or policy-change test times out per run, a different one each time, and each passes alone. It happens without 6.7's changes too.
+
 ## Commit message
 
 `feat: write a review of a policy with stars, tags, a title, your words and up to 3 photos, edit it later, and see it waiting for checks, from the Overview or the policy page`
@@ -205,4 +232,8 @@ Everything in decision 11.
 ## Sources
 
 - Phase row 6.7 and test row "Review schema" (`phase.md`); 4.2 decision 9; 4.10 (`engineering.md` §uploads); `engineering.md` §8 (idempotent writes) and §9 (Turnstile, CSP and plain-text public pages).
-- Figma: frames from [07-figma-brief.md](07-figma-brief.md), with node IDs added here once drawn.
+- Figma (drawn 2 Dec 2026, High Fidelity Wireframes `32:15957`):
+  - Review page `319:10662`–`319:10714`: Empty `319:10662`/`10664`/`10666`, Filled `319:10668`/`10670`/`10672`, Errors `319:10674`/`10676`/`10678`, Sending `319:10680`/`10682`/`10684`, Saved · photo failure `319:10686`/`10688`/`10690`, Thanks `319:10692`/`10694`/`10696`, Editing · waiting for checks `319:10698`/`10700`/`10702`, Editing · published `319:10704`/`10706`/`10708`, Editing · not published `319:10710`/`10712`/`10714` (Web / Tablet / Mobile).
+  - Overview · Leave a review `323:9628`, `323:9688`, `323:9748`.
+  - Policy page · Your review: None `323:9924`/`10060`/`10197`, Pending `323:10341`/`10477`/`10614`, Published `323:10758`/`10894`/`11031`, Rejected `323:11175`/`11311`/`11448`.
+  - Brief: [07-figma-brief.md](07-figma-brief.md).

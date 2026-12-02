@@ -73,7 +73,7 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 - [x] 6.4 **Claims overview + incident step**
 - [x] 6.5 **Damage + review + submit**: damage photos and claim documents (PDF)
 - [x] 6.6 **Claim tracker** (shows `claim_events` written by staff in 6.10), settlement card, messages, notification bell
-- [ ] 6.7 **Reviews: write**: review UI designed in Figma; uses the `reviews` table from 4.2; up to 3 photos; "Leave a review" card on the dashboard for policyholders
+- [x] 6.7 **Reviews: write**: review UI designed in Figma; uses the `reviews` table from 4.2; up to 3 photos; "Leave a review" card on the dashboard for policyholders
 - [ ] 6.8 **Admin area**: review moderation queue (approve / reject) + `/admin/users` role assignment (claims handler, admin, data uploader) and staff deactivation (audited) + `/admin/audit` viewer with chain check
 - [ ] 6.9 **Reviews: public**: `/reviews` page (average, filters) + latest reviews in the landing trust section; `/media/r/:fileId` photo route
 - [ ] 6.10 **Staff claims console**: designed in Figma first; `/staff/claims` queue + claim detail (photos, documents, notes); status changes write `claim_events`; staff views of claims and files audited; claim → approval Playwright journey
