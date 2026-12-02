@@ -27,7 +27,7 @@ Damion chose **A** (2 Dec 2026).
 
 ## What exists already
 
-- **The table** (4.2) is `reviews` in `src/server/db/schema/reviews.ts`. It has `policy_id` (unique: one review per policy), `customer_id`, `rating` (`smallint`, check 1–5), `title`, `body`, `status` (`pending | published | rejected`, default `pending`), `moderation_reason`, `published_at` (set exactly when published) and `created_at`/`updated_at`. A composite foreign key to `policies (id, customer_id)` means only the policy's holder can own its review. **No `tags` column.**
+- **The table** (4.2) is `reviews` in `src/server/db/schema/reviews.ts`. It has `policy_id` (unique: one review per policy), `customer_id`, `rating` (`smallint`, check 1–5), `title`, `body`, `status` (`pending | published | rejected`, default `pending`), `moderation_reason`, `published_at` (set exactly when published) and `created_at`/`updated_at`. A composite foreign key to `policies (id, customer_id)` means only the policy's holder can own its review. It had no `tags` column until this slice's migration `0033`.
 - **Photos** (4.10):
   - `review_photo` in `src/server/uploads/limits.ts` takes up to 3 images per review (JPEG, PNG, HEIC, WebP, re-encoded to WebP).
   - `createUpload` in `src/server/data/files.ts` accepts them only while the review is `pending` and the customer's own. Otherwise it refuses with "This review can't take new photos."
@@ -222,6 +222,10 @@ Everything in decision 11.
   - Focus is lost when a tile is removed or the third photo hides "Add photos".
   - After "already reviewed", the form reloads from the stored review and drops what was typed.
   - A server error on an unknown field (such as tags) shows nothing.
+  - A send that throws (a 500 or a dropped connection) keeps the spent Turnstile token, so the retry needs one more tick of the check.
+  - If a save went through but its answer was lost, and the customer edits the text before sending again, the second send is refused as a conflict and the form reloads the first text. No duplicate is stored.
+  - A photo that is neither ready nor deleted shows as a tile with no thumbnail and counts toward the 3 (it can be removed).
+- **Final review** (Sonnet, whole branch): no Critical or Important findings. The last three minors above are its.
 - **Migration `0033`** adds `reviews.tags` and its check. Applied to `dev` by Damion on 2 Dec 2026.
 - **Flaky browser tests:** running the whole browser project, one quote or policy-change test times out per run, a different one each time, and each passes alone. It happens without 6.7's changes too.
 
