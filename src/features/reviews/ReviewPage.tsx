@@ -22,6 +22,8 @@ import { ALREADY_REVIEWED, BODY_MAX, REVIEW_LIMITED, reviewFields } from "./sche
 import { ReviewPhotos } from "./ReviewPhotos";
 import { StarRating } from "./StarRating";
 import { TagPicker } from "./TagPicker";
+import { titleIdeas } from "./title-ideas";
+import { TitleIdeas } from "./TitleIdeas";
 import { ReviewThanks } from "./ReviewThanks";
 import { useReviewPhotos, type PhotoDeps } from "./use-review-photos";
 
@@ -89,6 +91,8 @@ export function ReviewPage({
   const [rating, setRating] = useState<number | null>(review?.rating ?? null);
   const [tags, setTags] = useState<ReviewTag[]>(review?.tags ?? []);
   const [title, setTitle] = useState(review?.title ?? "");
+  // A title they typed (or saved before) hides the ideas until it's cleared (6.7b, decision 4)
+  const [titleOwn, setTitleOwn] = useState(Boolean(review?.title.trim()));
   const [body, setBody] = useState(review?.body ?? "");
   const [token, setToken] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
@@ -278,17 +282,30 @@ export function ReviewPage({
               }}
             />
             <TagPicker value={tags} onChange={setTags} />
-            <Input
-              label="Give it a title"
-              name="title"
-              value={title}
-              error={errors.title}
-              aria-invalid={errors.title ? true : undefined}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                clear("title");
-              }}
-            />
+            <div className="review__field">
+              <Input
+                label="Give it a title"
+                name="title"
+                value={title}
+                error={errors.title}
+                aria-invalid={errors.title ? true : undefined}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setTitleOwn(e.target.value.trim() !== "");
+                  clear("title");
+                }}
+              />
+              {titleOwn ? null : (
+                <TitleIdeas
+                  ideas={titleIdeas(rating, tags)}
+                  title={title}
+                  onPick={(idea) => {
+                    setTitle(idea);
+                    clear("title");
+                  }}
+                />
+              )}
+            </div>
             <div className="review__field">
               <Textarea
                 label="Your review"

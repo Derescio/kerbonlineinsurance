@@ -215,6 +215,102 @@ describe("ReviewPage: writing", () => {
   });
 });
 
+describe("ReviewPage: title ideas", () => {
+  // 6.7b, decisions 1–5; Figma 330:10181
+  const ideas = () => page.getByRole("group", { name: "Ideas" });
+  const idea = (name: string) => ideas().getByRole("button", { name, exact: true });
+  const tag = (name: string) => page.getByRole("button", { name, exact: true });
+
+  it("shows no ideas until the stars are picked", async () => {
+    await show();
+    await tag("Claims").click();
+    expect(ideas().elements()).toHaveLength(0);
+    await stars(4).click();
+    await expect.element(ideas()).toBeVisible();
+  });
+
+  it("matches the ideas to the stars and the tags, and changes them as those change", async () => {
+    await show();
+    await stars(4).click();
+    await tag("Claims").click();
+    await tag("Price").click();
+    expect(
+      ideas()
+        .getByRole("button")
+        .elements()
+        .map((b) => b.textContent),
+    ).toEqual(["Great price for the cover", "Claim sorted fast", "Cheaper than I expected"]);
+    await stars(1).click();
+    await expect.element(idea("Too expensive for what you get")).toBeVisible();
+    expect(idea("Claim sorted fast").elements()).toHaveLength(0);
+  });
+
+  it("fills the title on a tap, clears its error, keeps focus on the idea and shows it pressed", async () => {
+    await show();
+    await page.getByRole("button", { name: "Pass robot check" }).click();
+    await send().click();
+    await expect.element(page.getByText("There are 3 things to check")).toBeVisible();
+    await stars(4).click();
+    await tag("Claims").click();
+    await idea("Claim sorted fast").click();
+    await expect.element(title()).toHaveValue("Claim sorted fast");
+    await expect.element(title()).not.toHaveAttribute("aria-invalid");
+    await expect.element(idea("Claim sorted fast")).toHaveFocus();
+    await expect.element(idea("Claim sorted fast")).toHaveAttribute("aria-pressed", "true");
+    await expect.element(idea("Claim handled well")).toHaveAttribute("aria-pressed", "false");
+    await idea("Claim handled well").click();
+    await expect.element(title()).toHaveValue("Claim handled well");
+  });
+
+  it("works from the keyboard", async () => {
+    await show();
+    await stars(4).click();
+    idea("Really happy with Kerb").element().focus();
+    await userEvent.keyboard(" ");
+    await expect.element(title()).toHaveValue("Really happy with Kerb");
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(title()).toHaveValue("Would recommend");
+  });
+
+  it("hides the ideas once you type your own title, and brings them back when it's cleared", async () => {
+    await show();
+    await stars(4).click();
+    await userEvent.fill(title(), "My own words");
+    expect(ideas().elements()).toHaveLength(0);
+    await userEvent.fill(title(), "   ");
+    await expect.element(ideas()).toBeVisible();
+  });
+
+  it("keeps a chosen idea's title when the stars change, and offers new ideas", async () => {
+    await show();
+    await stars(4).click();
+    await tag("Claims").click();
+    await idea("Claim sorted fast").click();
+    await stars(2).click();
+    await expect.element(title()).toHaveValue("Claim sorted fast");
+    await expect.element(idea("Claim took too long")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("sends a chosen idea like any other title", async () => {
+    await show();
+    await stars(4).click();
+    await idea("Really happy with Kerb").click();
+    await userEvent.fill(body(), "Sent photos the same evening and had the payout in two weeks.");
+    await page.getByRole("button", { name: "Pass robot check" }).click();
+    await send().click();
+    expect(save.mock.calls[0]![1].input.title).toBe("Really happy with Kerb");
+  });
+
+  it("starts with no ideas on the edit page, where the saved title is theirs", async () => {
+    await show(reviewPage(myReview()));
+    await expect.element(title()).toHaveValue("Claim sorted fast");
+    expect(ideas().elements()).toHaveLength(0);
+    await userEvent.clear(title());
+    await expect.element(ideas()).toBeVisible();
+  });
+});
+
 describe("ReviewPage: editing", () => {
   it("opens filled in, with the status and Save changes, and sends an update", async () => {
     await show(reviewPage(myReview()));

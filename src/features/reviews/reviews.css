@@ -181,6 +181,18 @@
   gap: var(--space-2);
 }
 
+/* Title ideas (6.7b; Figma 330:10181) */
+.review__ideas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.review__ideas-label {
+  margin: 0;
+  color: var(--fg-3);
+  font: 400 13px/18px var(--font-body);
+}
+
 /* Thanks */
 .review__thanks {
   display: flex;
