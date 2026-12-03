@@ -1,0 +1,141 @@
+# 6.8 Admin console and review moderation
+
+**Status:** spec, waiting for Damion's approval (split from the admin area into 6.8, 6.8b and 6.8c, Damion, 2 Dec 2026; fixed reasons over free text, Damion, 2 Dec 2026)
+**Phase:** 06-account-claims
+
+## Goal
+
+An admin signs in and opens the staff console at `/admin`. They work through the reviews customers have sent (6.7):
+- **Approve** publishes a review.
+- **Reject** needs one reason from a fixed list.
+- **Take down** moves a published review to rejected, also with a reason.
+
+The customer gets a bell notification either way. Their policy page already shows where the review stands.
+
+6.8 also builds the **console layout**: the dark sidebar from Figma's "Ops · Admin" page. It's built once here, and 6.8b (users), 6.8c (audit), 6.10 (claims), 6.11 (referrals) and 6.12 (imports) add their pages to it.
+
+**Why:** since 6.7, every review waits as `pending`, with nobody able to approve it. 6.9's public `/reviews` page shows only published ones. Until 7.7's AI check, a person decides every review.
+
+## Approaches
+
+- **Split the admin area** (chosen, Damion, 2 Dec 2026). 6.8 is the console and moderation, 6.8b is staff users, and 6.8c is the audit viewer. Moderation goes first, because reviews are piling up and 6.9 needs published ones. Building all three as one slice was about three times 6.7's size.
+- **Rejection reasons: a fixed list** (chosen, Damion, 2 Dec 2026, "in future it can be amended"). Free text would be more flexible, but it can't be counted in Phase 9, and an admin could send a customer something unprofessional. The list can grow later through a migration.
+
+## What exists already
+
+- **The table** `reviews` (4.2, 6.7) has:
+  - `status` (`pending | published | rejected`);
+  - `moderation_reason` (free text, never set by the app yet; the seed writes "Contains personal details" on rejected rows);
+  - `published_at`, with a check that it's set exactly when the status is `published`;
+  - `updated_at`.
+
+  The data contract drops `moderation_reason`.
+- **The customer's side** (6.7): `reviewStatusLine()` shows "Not published" with `moderationReason` as its detail, or the guidelines line when there's no reason. Editing a review sets it back to `pending` and clears the reason and the published date.
+- **Permissions** ([permissions.ts](../../../src/server/auth/permissions.ts)): `reviews.moderate` is admin only. `defineRead` and `defineWrite` check it, and `assertNoConflict` refuses staff acting on their own customer record.
+- **The staff guard** ([_staff.tsx](../../../src/routes/_staff.tsx)): a pathless layout. Guests go to log in, customers go to `/account`, and staff without 2FA, or whose session hasn't given its code, go to the 2FA pages. `/staff` is a placeholder page ("The staff area opens in 6.10").
+- **Staff file links:** `staffGetFileUrl` only covers claim files, and writes `file.viewed`. Review photos (`review_photo`, up to 3, 4.10) have no staff link yet.
+- **The bell** (6.6): `notify(tx, {userId, type, title, body, linkPath})` in [notification-rows.ts](../../../src/server/data/notification-rows.ts) inserts in the caller's transaction. Any `area.verb` type works, with no migration.
+- **Audit:** `audit(tx, {actor, action, entityId, changes})`, with actions registered in [actions.ts](../../../src/server/audit/actions.ts). There are no review actions yet.
+- **Figma:** "Ops · Admin" (`184:3886`, Account · Web) draws the console:
+  - a dark green sidebar with the "kerb ops" wordmark, nav items with icons and an optional count badge, and the signed-in person at the bottom (initials, name and role);
+  - a date line and a page title;
+  - cards on a sunken background.
+
+  It's drawn at 1280 for customers, policies and payments, which aren't in any slice. **There's no review frame.**
+
+## Decisions
+
+1. **Routes** live under the `_staff` guard:
+   - `/admin` redirects to `/admin/reviews`.
+   - `/admin/reviews?status=pending|published|rejected` defaults to `pending`.
+
+   The `/staff` placeholder stays until 6.10. **A claims handler** who opens `/admin/reviews` sees the console with an empty nav and "You don't have access to reviews.", rather than a crash. The data layer refuses them anyway.
+2. **The console layout** is `StaffConsole`, built from the Figma page:
+   - **Sidebar:** the "kerb ops" wordmark, then the nav. **Nav lists only built tools the person has permission for**: in 6.8 that's just "Reviews", with the pending count as its badge. At the bottom are the person's initials, display name and role ("Admin"), and "Log out".
+   - **Main:** the page title, a sunken background and cards.
+   - **Under 1024px** the sidebar becomes a top bar with the wordmark and a "Menu" button that opens the nav as a sheet. It's built for desktop first, but staff can work from a phone.
+
+   The layout imports no server functions. The route's loader passes the person and the counts (the shared-component rule from 6.6).
+3. **The queue** has three tabs: **Waiting** (pending, oldest first), **Published** (newest published first) and **Rejected** (newest first). Each tab shows its count, and lists load 20 at a time with "Show more", using keyset paging on (date, id).
+4. **A review card** shows:
+   - the stars and rating word, the tags, the title and the full text (plain text, as everywhere), and photo thumbnails;
+   - "Jane C. · Car insurance · KRB-482913", and sent or edited times ("Sent 2 Dec 2026, 14:05"; "Edited …" when `updated_at` is after `created_at`);
+   - on Rejected, the reason, and on Published, the published date.
+
+   A thumbnail opens the full photo in a dialog. **No free customer details** beyond that line: no email, address or phone.
+5. **Actions:**
+   - **Waiting:** "Approve" and "Reject".
+   - **Published:** "Take down".
+   - **Rejected:** "Approve", to correct a mistake.
+
+   Reject and Take down open a dialog to choose one reason (radio buttons) with "Reject review" or "Take down review". Approve has no dialog: it acts at once, and the card leaves the list with a toast ("Review published").
+6. **The reasons** are codes stored in `moderation_reason`:
+
+   | Code | Shown to staff and customer |
+   |---|---|
+   | `personal_details` | Contains personal details |
+   | `offensive` | Offensive language |
+   | `not_about_kerb` | Not about Kerb insurance |
+   | `advertising` | Advertising or spam |
+   | `unsuitable_photo` | A photo isn't suitable |
+
+   They live in `reviewRejectReasons` in `values.ts`, with labels in `src/features/reviews/schema.ts`. The customer's status line maps the code to its label. An unknown code falls back to the guidelines line.
+7. **Migration `0034`:**
+   - It first converts existing rows: "Contains personal details" becomes `personal_details`, and any other value becomes `null`. This follows the data-first rule from 0018.
+   - Then it adds `reviews_moderation_reason_check` (null, or one of the codes) and `moderated_at timestamptz`, set on every decision.
+   - The data contract **keeps** `moderation_reason` (now codes, no free text) and `moderated_at`, so Phase 9 can count reasons and time to decision.
+   - Who decided stays in the audit log only.
+8. **Writes:**
+   - `staffApproveReview({reviewId, seenUpdatedAt})` sets `published`, `published_at = now()`, `moderation_reason = null` and `moderated_at = now()`.
+   - `staffRejectReview({reviewId, reason, seenUpdatedAt})` sets `rejected`, the reason, `published_at = null` and `moderated_at`. It serves both Reject and Take down.
+
+   Both:
+   - need `reviews.moderate` and `assertNoConflict`;
+   - **refuse a stale decision.** The update matches `updated_at = seenUpdatedAt`. If no row matches, the answer is `REVIEW_CHANGED`, and the page says "This review changed while you were looking. Reload to see it." This covers a customer's edit and a second admin;
+   - refuse a no-op, such as approving an already published review, with the same message;
+   - write the audit row, `review.published` or `review.rejected`, with `{from, to, reason}`, plus a bell notification, in one transaction;
+   - are idempotent with keys `review.approve` and `review.reject`. There's no rate limit for staff.
+9. **The customer's notification** links to `/account/policies/{reference}`:
+   - Approved: "Your review is live", with body "Thanks for reviewing your car insurance. It’s now on our site."
+   - Rejected: "Your review wasn’t published", with body "Reason: {label}. You can edit it and send it again."
+
+   Car or home follows the policy. There's no email.
+10. **Reads:**
+    - `staffListReviews({status, after?})` returns up to 20 review rows, each with the policy reference and product, "shown as", and photo thumbnail links.
+    - `staffReviewCounts()` returns `{pending, published, rejected}`.
+    - `staffGetReviewPhotoUrl({fileId})` returns a full-size link.
+
+    All of them need `reviews.moderate`. **Opening review photos isn't audited:** the customer sent them to be published, unlike claim files. The decisions are audited. *(my call)* The permission suite gets a row for each.
+11. **Not in 6.8:**
+    - users and deactivation (6.8b) and the audit viewer (6.8c);
+    - editing a customer's words, a staff-only note, free-text reasons, removing a single photo, and email to the customer;
+    - bulk actions;
+    - the public pages (6.9);
+    - the AI check (7.7).
+
+## Figma
+
+Draw first, with [08-figma-brief.md](08-figma-brief.md): the console with the Waiting, Published and Rejected tabs, the reject dialog, the photo dialog, the empty and no-access states, and a review that changed, at Web 1440 and Mobile 390.
+
+## In scope
+
+- Migration `0034`, `reviewRejectReasons`, the data-contract change and the seed's codes.
+- `src/server/data/review-moderation.ts`: the reads and writes above, with audit actions `review.published` and `review.rejected`, and permission-suite rows.
+- `StaffConsole` and the `/admin` routes; the review queue, card and dialogs.
+- The customer status line mapping a code to its label.
+- `plan/figma.md` rows.
+
+## Tests
+
+| Kind | What |
+|---|---|
+| Unit | Reason codes ↔ labels, and an unknown code falls back. The status line shows each label |
+| Integration | Approve sets published, `published_at` and `moderated_at`, clears the reason, and writes one audit row and one notification. Reject and Take down set the reason and clear `published_at`. A stale `seenUpdatedAt` (the customer edited; another admin decided) gives `REVIEW_CHANGED` and writes nothing. A no-op is refused. An idempotent replay gives the same answer, once. A customer and a claims handler are refused every function. An admin can't moderate their own review. Lists page by keyset without repeats. Counts. The migration's check refuses an unknown code |
+| Component | Console nav shows only Reviews, with its count. The phone menu opens and closes, with focus. Tabs and counts. A card shows plain text (a `<script>` title as text). Approve gives a toast and removes the card. The reject dialog needs a reason, with focus and Escape. `REVIEW_CHANGED` gives the reload message. A handler sees "You don't have access to reviews." Empty states |
+| E2E | Seeded admin with 2FA, and a customer who sent a review (6.7's journey): the admin approves it → the customer's policy page shows "Published" and the bell has "Your review is live". Then the admin takes it down with "Contains personal details" → the customer sees "Not published · Contains personal details". axe on the queue, the dialog and the phone menu at 390, 768 and 1440px |
+
+## Done when
+
+- An admin can approve, reject and take down reviews from `/admin/reviews`, each with an audit row and a bell notification for the customer.
+- The console layout is in place for 6.8b and 6.8c.
+- Preview checked by Damion, including a phone.
