@@ -54,3 +54,18 @@ It should feel calm and quick: an admin reads, decides and moves on.
 10. **No access** (a claims handler): the console with an empty nav and a card "You don’t have access to reviews."
 
 Mobile 390: frames 1, 4, 6 and 8 and the open menu. The rest follow the same rules.
+
+## Redraw: differences to fix (2 Dec 2026)
+
+The first drawing (`335:10358` to `335:11277`, 12 frames) went its own way. Damion chose to redraw it to this brief. Delete or move those frames, then draw the frames above. Fix these:
+
+1. **No detail page.** Drop "Review details", "Approve review" and "Reject review" as pages, and the "← All reviews" link. Moderation happens on the review cards in the queue, and Reject and Take down open a **dialog** over the queue.
+2. **No table.** The queue is full review cards (stars, tags, title, full text, photo thumbnails, policy line, dates), with the actions on each card.
+3. **Tabs, not filters.** Use "Waiting 12", "Published 48" and "Rejected 3", with no "All reviews" option, no search box and no "Sort by". Keep "Show more" under the list in place of "Showing 1–5 of 5 reviews".
+4. **No "Customer and policy" panel.** Show only "Jane C. · Car insurance · KRB-482913": no full name ("Jane Carter"), no vehicle or registration, no "Active since", and no "Verified Kerb demo customer".
+5. **No Approve confirmation.** Approve acts at once. Draw the "Review published" toast instead (frame 7).
+6. **The reasons are the fixed five** in frame 4. There's no "Other", and the wording is exactly: "Contains personal details", "Offensive language", "Not about Kerb insurance", "Advertising or spam", "A photo isn’t suitable". Use the dialog copy from frames 4 and 5, plus the "Choose a reason." error state.
+7. **Sidebar person:** "Rosa Alvarez · Admin", not "Operations", with a "Log out" link under it, on web and in the mobile top bar or menu.
+8. **Keep from the first drawing:** the status badge wording "Waiting for checks", "Published" and "Not published" (it matches the customer's policy page), the sidebar and wordmark, the stars, and the tag pills.
+9. **Draw the missing frames:** Published (with "Take down"), Rejected (with the reason), the take-down dialog, the photo dialog, the toast, the review-changed alert, the three empty states, no access, and the phone menu open as a sheet.
+10. **Sample data:** use the text above. The first drawing's review text and dates (6 Oct) differ from it.
