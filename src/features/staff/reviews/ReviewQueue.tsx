@@ -4,7 +4,13 @@ import { Button } from "#/components/actions/Button";
 import { useToast } from "#/components/feedback/Toaster";
 import type { ReviewStatus } from "#/server/db/schema/values";
 
-import type { ModerationReview, QueueActions, ReviewCounts, ReviewPage } from "../types";
+import type {
+  ModerationReview,
+  QueueActions,
+  ReviewCounts,
+  ReviewCursor,
+  ReviewPage,
+} from "../types";
 import { ModerationCard } from "./ModerationCard";
 import "#/features/reviews/reviews.css";
 import "./review-queue.css";
@@ -47,6 +53,8 @@ export function ReviewQueue({
   const [extras, setExtras] = useState<ModerationReview[]>([]);
   /** undefined until Show more has been used; then the cursor it returned */
   const [moreNext, setMoreNext] = useState<ReviewPage["next"] | undefined>(undefined);
+  /** The cursor each Show more page was read from */
+  const [cursors, setCursors] = useState<ReviewCursor[]>([]);
   const [loading, setLoading] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
   /** The card to focus once a decided card has left: its id, or null for the page heading */
@@ -75,12 +83,29 @@ export function ReviewQueue({
     onChanged();
   }
 
+  /**
+   * Reload from a card: the route re-reads the first page, and the pages Show more loaded are read
+   * again from the same cursors, so a card from page 2 comes back fresh too (final review I2)
+   */
+  async function reload() {
+    onChanged();
+    if (cursors.length === 0) return;
+    try {
+      const pages = await Promise.all(cursors.map((after) => actions.loadMore(status, after)));
+      setExtras(pages.flatMap((p) => p.reviews));
+      setMoreNext(pages.at(-1)!.next);
+    } catch {
+      setMoreFailed(true);
+    }
+  }
+
   async function showMore() {
     if (!next) return;
     setLoading(true);
     setMoreFailed(false);
     try {
       const page = await actions.loadMore(status, next);
+      setCursors((used) => [...used, next]);
       setExtras((shown) => [...shown, ...page.reviews]);
       setMoreNext(page.next);
     } catch {
@@ -124,7 +149,7 @@ export function ReviewQueue({
               actions={actions}
               onDecided={decided}
               onPublished={() => toast({ tone: "success", title: "Review published" })}
-              onReload={onChanged}
+              onReload={() => void reload()}
             />
           ))}
         </div>

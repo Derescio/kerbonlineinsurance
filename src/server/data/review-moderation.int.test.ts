@@ -9,6 +9,7 @@ import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
 import { auditLog, files, notifications, reviews } from "#/server/db/schema";
 import { setObjectStore } from "#/server/uploads/store";
+import { UPLOAD_COPY } from "#/server/uploads/limits";
 import { MemoryObjectStore } from "#/server/uploads/store-memory";
 import { env } from "#/test/auth";
 import { truncateAll } from "#/test/db";
@@ -22,6 +23,7 @@ import {
   staffRejectReview,
   staffReviewCounts,
 } from "./review-moderation";
+import { confirmUpload } from "./files";
 
 // Staff moderating reviews (6.8, decisions 3 and 7–10)
 
@@ -418,6 +420,28 @@ describe("staffListReviews", () => {
       [other.id],
     );
     expect(await staffReviewCounts(admin, {})).toEqual({ pending: 1, published: 1, rejected: 0 });
+  });
+});
+
+describe("photos still uploading (final review I1)", () => {
+  it("a photo confirmed after the review was approved is refused, and never goes live", async () => {
+    const admin = await staff(["admin"]);
+    const { customer, review } = await customerReview();
+    const uploading = await makeFile({ reviewId: review.id, status: "pending" });
+    // The queue shows only ready photos, so the admin sees none here
+    const [row] = (await staffListReviews(admin, { status: "pending" })).reviews;
+    expect(row!.photos).toEqual([]);
+    expect((await approve(admin, review.id, await seen(admin, review.id, "pending"))).ok).toBe(
+      true,
+    );
+    const asCustomer = (await resolveActor(getDb(), customer.userId))!;
+    const late = await confirmUpload(asCustomer, { input: { fileId: uploading.id } }, ctx);
+    expect(late).toEqual({
+      ok: false,
+      error: expect.objectContaining({ message: UPLOAD_COPY.reviewClosed }),
+    });
+    const [file] = await getDb().select().from(files).where(eq(files.id, uploading.id));
+    expect(file!.status).not.toBe("ready");
   });
 });
 

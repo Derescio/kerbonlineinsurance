@@ -190,6 +190,17 @@ export const confirmUpload = defineWrite(fileInput, {}, async (actor, { fileId }
   if (file.status !== "pending") {
     return { fileId, status: file.status as FileStatus, message: null } satisfies UploadResult;
   }
+  // A review photo goes live only on a pending review: once staff have decided, a photo confirmed
+  // late would be one they never saw (6.8, final review). The row lock waits for a decision in
+  // flight, which also locks the review.
+  if (file.reviewId) {
+    const [review] = await tx
+      .select({ status: reviews.status })
+      .from(reviews)
+      .where(eq(reviews.id, file.reviewId))
+      .for("update");
+    if (review?.status !== "pending") return rejected(UPLOAD_COPY.reviewClosed);
+  }
 
   const store = getObjectStore();
   const keys = keysOf(file);

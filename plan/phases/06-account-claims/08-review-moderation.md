@@ -189,3 +189,7 @@ The layout follows "Ops · Admin" (`184:3886`): the sidebar with "Reviews" and i
   - `PhotoDialog` briefly shows the previous link on reopen, and focus drops when Next or Previous becomes disabled.
   - The Log out link is 32px tall.
   - The dialog title flips while a take-down dialog closes.
+- **Final review fixes:**
+  - A review photo confirmed after a decision is refused (`confirmUpload` checks the review is pending, under a row lock that waits for a decision in flight). The queue shows, and decisions compare, ready photos only.
+  - Reload on a card from "Show more" re-reads those pages too.
+  - Deferred: expression indexes for the queue's `date_trunc` sort if volume grows; a staff-code race between two E2E runs at once; an edited review moving to the end of Waiting on Reload.

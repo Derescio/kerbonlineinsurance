@@ -365,3 +365,29 @@ describe("after a refresh", () => {
     await expect.element(dialog.getByText("Check the fields.")).toBeVisible();
   });
 });
+
+describe("Reload on a card from Show more (final review I2)", () => {
+  it("re-reads the loaded pages, so the card gets its buttons back", async () => {
+    const third = () =>
+      moderationReview({ id: "019a0000-0000-7000-8000-000000000003", title: "Third" });
+    actions.loadMore.mockImplementation(async () => ({ reviews: [third()], next: null }));
+    actions.approve.mockResolvedValueOnce({ ok: false, error: { message: REVIEW_CHANGED } });
+    await page.viewport(1440, 900);
+    await renderWithRouter(
+      <Refreshing
+        read={() => ({
+          reviews: [moderationReview(), { ...tomsReview }],
+          next: { at: "2026-12-02T08:12:00.000Z", id: tomsReview.id },
+        })}
+      />,
+      "/admin/reviews",
+    );
+    await page.getByRole("button", { name: "Show more" }).click();
+    const card3 = card("Third");
+    await card3.getByRole("button", { name: "Approve" }).click();
+    await card3.getByRole("button", { name: "Reload" }).click();
+    await expect.element(card3.getByRole("button", { name: "Approve" })).toBeVisible();
+    expect(actions.loadMore).toHaveBeenCalledTimes(2);
+    expect(actions.loadMore.mock.calls[1]).toEqual(actions.loadMore.mock.calls[0]);
+  });
+});

@@ -123,7 +123,7 @@ async function photosOf(db: Db, reviewIds: string[]) {
       thumbKey: files.thumbKey,
     })
     .from(files)
-    .where(and(inArray(files.reviewId, reviewIds), ne(files.status, "deleted")))
+    .where(and(inArray(files.reviewId, reviewIds), eq(files.status, "ready")))
     .orderBy(asc(files.createdAt), asc(files.id));
   for (const row of rows) {
     const list = byReview.get(row.reviewId!) ?? [];
@@ -218,7 +218,7 @@ async function photosChanged(tx: Tx, reviewId: string, seen: readonly string[]) 
   const rows = await tx
     .select({ id: files.id })
     .from(files)
-    .where(and(eq(files.reviewId, reviewId), ne(files.status, "deleted")));
+    .where(and(eq(files.reviewId, reviewId), eq(files.status, "ready")));
   const now = new Set(rows.map((r) => r.id));
   return now.size !== new Set(seen).size || seen.some((id) => !now.has(id));
 }
@@ -241,7 +241,10 @@ async function targetOf(tx: Tx, actor: Actor, reviewId: string): Promise<Target>
     .from(reviews)
     .innerJoin(policies, eq(policies.id, reviews.policyId))
     .innerJoin(customers, eq(customers.id, reviews.customerId))
-    .where(eq(reviews.id, reviewId));
+    .where(eq(reviews.id, reviewId))
+    // Held until the decision commits, so a photo confirmed meanwhile waits and then sees the
+    // new status (confirmUpload refuses a review that is not pending)
+    .for("update", { of: reviews });
   if (!row) throw new AuthzError("NOT_FOUND");
   assertNoConflict(actor, row.customerId);
   return row;
