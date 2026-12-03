@@ -75,7 +75,7 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 - [x] 6.6 **Claim tracker** (shows `claim_events` written by staff in 6.10), settlement card, messages, notification bell
 - [x] 6.7 **Reviews: write**: review UI designed in Figma; uses the `reviews` table from 4.2; up to 3 photos; "Leave a review" card on the dashboard for policyholders
 - [x] 6.7b **Review title ideas**: chips under the title, matched to the stars and tags, that fill it with a tap
-- [ ] 6.8 **Admin console and review moderation**: the console layout + review moderation queue (approve / reject)
+- [x] 6.8 **Admin console and review moderation**: the console layout + review moderation queue (approve / reject)
 - [ ] 6.8b **Admin users**: `/admin/users` role assignment (claims handler, admin, data uploader) and staff deactivation (audited)
 - [ ] 6.8c **Audit viewer**: `/admin/audit` viewer with chain check
 - [ ] 6.9 **Reviews: public**: `/reviews` page (average, filters) + latest reviews in the landing trust section; `/media/r/:fileId` photo route

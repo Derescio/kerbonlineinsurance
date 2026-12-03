@@ -103,10 +103,8 @@ export function ReviewQueue({
                 href={`/admin/reviews?status=${tab.status}`}
                 className="review-queue__tab"
                 aria-current={tab.status === status ? "page" : undefined}
-                aria-label={`${tab.label}, ${counts[tab.status]}`}
               >
-                {tab.label}
-                <span className="review-queue__count">{counts[tab.status]}</span>
+                {tab.label} <span className="review-queue__count">{counts[tab.status]}</span>
               </a>
             </li>
           ))}

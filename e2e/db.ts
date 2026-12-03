@@ -10,7 +10,7 @@ export const databaseUrl = process.env.E2E_DATABASE_URL ?? "";
 // Only ever touches an address a spec just made, so a mis-set E2E_DATABASE_URL can't confirm
 // anyone else
 const OWN_EMAIL =
-  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews)-\d+@resend\.dev$/;
+  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate)-\d+@resend\.dev$/;
 
 export async function confirmEmailInDatabase(email: string): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
@@ -177,8 +177,8 @@ export async function policyEndsOn(email: string, reference: string): Promise<st
 }
 
 /**
- * Publishes the review of a spec's own policy, as 6.8's admin queue will (6.7): until then nothing
- * in the app can publish one.
+ * Publishes the review of a spec's own policy straight in the database (6.7). The admin queue
+ * publishes since 6.8 (review-moderation.spec.ts); the reviews spec keeps this shortcut.
  */
 export async function publishReview(email: string, reference: string): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
@@ -189,6 +189,86 @@ export async function publishReview(email: string, reference: string): Promise<v
   try {
     const result = await client.query(
       `update reviews set status = 'published', published_at = now()
+       where policy_id = (select p.id from policies p
+                          join customers c on c.id = p.customer_id
+                          join users u on u.id = c.user_id
+                          where p.reference = $1 and u.email = $2)`,
+      [reference, email],
+    );
+    expect(result.rowCount, "the review must be the new account's").toBe(1);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Makes a spec's own new account an admin (6.8), as `auth:make-admin` does but with no audit row:
+ * this is test set-up. The next free H-### staff code. The account still has to turn on 2FA before
+ * the staff area lets it in.
+ */
+export async function makeStaffAdmin(email: string, displayName: string): Promise<void> {
+  if (!OWN_EMAIL.test(email)) {
+    throw new Error(`Refusing to make ${email} staff: not an address a spec created`);
+  }
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query("begin");
+    const user = await client.query<{ id: string }>("select id from users where email = $1", [
+      email,
+    ]);
+    expect(user.rowCount, "the new account must exist").toBe(1);
+    const next = await client.query<{ n: number }>(
+      "select coalesce(max(substring(staff_code from 3)::int), 0) + 1 as n from staff_members",
+    );
+    const n = Number(next.rows[0]!.n);
+    expect(n, "no free H-### staff code left").toBeLessThan(1000);
+    const userId = user.rows[0]!.id;
+    await client.query(
+      "insert into staff_members (user_id, display_name, staff_code) values ($1, $2, $3)",
+      [userId, displayName, `H-${String(n).padStart(3, "0")}`],
+    );
+    await client.query("insert into staff_roles (user_id, role) values ($1, 'admin')", [userId]);
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback");
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+/** Deactivates a spec's admin once the run is done, so no test admin stays live on `dev` */
+export async function deactivateStaff(email: string): Promise<void> {
+  if (!OWN_EMAIL.test(email)) {
+    throw new Error(`Refusing to deactivate ${email}: not an address a spec created`);
+  }
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query(
+      `update staff_members set deactivated_at = now()
+       where user_id = (select id from users where email = $1) and deactivated_at is null`,
+      [email],
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Backdates a spec's own review to 2020 (6.8), so it's first in the admin's Waiting tab (oldest
+ * first) however many reviews `dev` holds.
+ */
+export async function backdateReview(email: string, reference: string): Promise<void> {
+  if (!OWN_EMAIL.test(email)) {
+    throw new Error(`Refusing to backdate a review of ${reference}: not a policy a spec created`);
+  }
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query(
+      `update reviews set created_at = '2020-01-01T09:00:00Z', updated_at = '2020-01-01T09:00:00Z'
        where policy_id = (select p.id from policies p
                           join customers c on c.id = p.customer_id
                           join users u on u.id = c.user_id

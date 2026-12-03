@@ -1,6 +1,6 @@
 # 6.8 Admin console and review moderation
 
-**Status:** spec approved by Damion, 2 Dec 2026, with three changes: the stale check compares at millisecond precision and with the status (moderation was to leave `updated_at` alone, changed during the build because 0002's trigger moves it as the data watermark; see decision 8); a customer's edit clears `moderated_at`; a take-down has its own notification. (Split from the admin area into 6.8, 6.8b and 6.8c, Damion, 2 Dec 2026; fixed reasons over free text, Damion, 2 Dec 2026.)
+**Status:** done (E2E passed locally on `dev`, 2 Dec 2026; Damion's preview check pending). Spec approved by Damion, 2 Dec 2026, with three changes: the stale check compares at millisecond precision and with the status (moderation was to leave `updated_at` alone, changed during the build because 0002's trigger moves it as the data watermark; see decision 8); a customer's edit clears `moderated_at`; a take-down has its own notification. (Split from the admin area into 6.8, 6.8b and 6.8c, Damion, 2 Dec 2026; fixed reasons over free text, Damion, 2 Dec 2026.)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -158,3 +158,34 @@ The layout follows "Ops · Admin" (`184:3886`): the sidebar with "Reviews" and i
 - An admin can approve, reject and take down reviews from `/admin/reviews`, each with an audit row and a bell notification for the customer.
 - The console layout is in place for 6.8b and 6.8c.
 - Preview checked by Damion, including a phone.
+
+## Notes from the build
+
+- **Where the code is:**
+  - Data: `src/server/data/review-moderation.ts` (`staffListReviews`, `staffReviewCounts`, `staffGetReviewPhotoUrl`, `getStaffConsole`, `staffApproveReview`, `staffRejectReview`). `linkFor` moved to `file-rows.ts` so both photo links share it.
+  - UI: `src/features/staff/` (`StaffConsole`, `types.ts`, `server.ts`) and `src/features/staff/reviews/` (`ReviewQueue`, `ModerationCard`, `ReasonDialog`, `PhotoDialog`, `NoReviewAccess`). Routes: `src/routes/_staff/admin.tsx`, `admin/index.tsx`, `admin/reviews.tsx`.
+  - E2E: `e2e/review-moderation.spec.ts`, with `makeStaffAdmin`, `deactivateStaff` and `backdateReview` in `e2e/db.ts`.
+- **Changed from the approved spec:**
+  - **Decisions move `updated_at`** (decision 8). Migration 0002's `reviews_set_updated_at` trigger forces it, because it's the data pipeline's watermark. So "Edited" shows on Waiting cards only.
+  - **Photo changes count as "changed"** (decision 8). Decisions send `seenPhotoIds`, from the checkpoint 1 review.
+  - **`0034` backfills `moderated_at`**: from `published_at` for published reviews and `updated_at` for rejected ones. It does this **before** converting the reasons, because the conversion `UPDATE` fires the trigger and would stamp the migration time.
+- **Calls made in the build:**
+  - Badge tones follow the redrawn frames: Waiting is amber, Published green, Not published red.
+  - Only Approve has a toast. A rejected or taken-down card just leaves the list.
+  - Tabs and nav are plain links.
+  - Pages loaded with "Show more" survive a decision's refresh.
+  - Focus moves to the next card's heading when a card leaves.
+- **E2E on `dev`:**
+  - The spec makes a fresh account an admin, turns on 2FA through the staff set-up page, and deactivates the admin at the end.
+  - It backdates its own review to 2020, so it's first in Waiting whatever else `dev` holds.
+  - On `dev`, the 6.7 review page never goes network-idle on a direct load, so the spec waits for the Turnstile token instead.
+- **Deferred minors** (from the two checkpoint reviews):
+  - No database check that a rejected review has `moderated_at`.
+  - No test that a replay after `REVIEW_CHANGED` runs again.
+  - No test of a photo without a thumbnail.
+  - The reject key is per card, so a network failure followed by a different reason costs one conflict.
+  - `ReasonDialog` keeps the last reason after a "changed" close, and Escape while busy closes it.
+  - A log-out failure from inside the phone menu toasts behind the sheet.
+  - `PhotoDialog` briefly shows the previous link on reopen, and focus drops when Next or Previous becomes disabled.
+  - The Log out link is 32px tall.
+  - The dialog title flips while a take-down dialog closes.

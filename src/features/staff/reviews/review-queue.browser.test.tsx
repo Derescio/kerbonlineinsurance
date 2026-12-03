@@ -52,14 +52,14 @@ describe("tabs", () => {
   it("are links with counts, the current one marked", async () => {
     await show();
     const tabs = page.getByRole("navigation", { name: "Review status" });
-    const waiting = tabs.getByRole("link", { name: "Waiting, 12" });
+    const waiting = tabs.getByRole("link", { name: "Waiting 12" });
     await expect.element(waiting).toHaveAttribute("aria-current", "page");
     await expect.element(waiting).toHaveAttribute("href", "/admin/reviews?status=pending");
     await expect
-      .element(tabs.getByRole("link", { name: "Published, 48" }))
+      .element(tabs.getByRole("link", { name: "Published 48" }))
       .toHaveAttribute("href", "/admin/reviews?status=published");
     await expect
-      .element(tabs.getByRole("link", { name: "Rejected, 3" }))
+      .element(tabs.getByRole("link", { name: "Rejected 3" }))
       .not.toHaveAttribute("aria-current");
   });
 });

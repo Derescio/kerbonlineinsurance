@@ -99,11 +99,15 @@ function StaffNav({ data, current }: { data: StaffConsoleData; current: StaffToo
               href="/admin/reviews"
               className="staff-nav__link"
               aria-current={current === "reviews" ? "page" : undefined}
-              aria-label={reviews.pending > 0 ? `Reviews, ${reviews.pending} waiting` : undefined}
             >
               <Icon name="message-circle" size={18} />
-              <span className="staff-nav__label">Reviews</span>
-              {reviews.pending > 0 && <span className="staff-nav__count">{reviews.pending}</span>}
+              <span className="staff-nav__label">Reviews</span>{" "}
+              {reviews.pending > 0 && (
+                <span className="staff-nav__count">
+                  {reviews.pending}
+                  <span className="kb-sr-only"> waiting</span>
+                </span>
+              )}
             </a>
           </li>
         )}
