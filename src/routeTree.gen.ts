@@ -46,6 +46,7 @@ import { Route as QuoteQuoteHomeRouteImport } from './routes/_quote/quote.home'
 import { Route as QuoteQuoteRetrieveRouteImport } from './routes/_quote/quote.retrieve'
 import { Route as StaffAdminIndexRouteImport } from './routes/_staff/admin/index'
 import { Route as StaffAdminReviewsRouteImport } from './routes/_staff/admin/reviews'
+import { Route as StaffAdminUsersRouteImport } from './routes/_staff/admin/users'
 import { Route as AccountClaimsNewRouteImport } from './routes/account_.claims_.new'
 import { Route as AccountPoliciesReferenceRouteImport } from './routes/account_.policies_.$reference'
 import { Route as AccountSettingsSecurityRouteImport } from './routes/account_.settings_.security'
@@ -246,6 +247,11 @@ const StaffAdminReviewsRoute = StaffAdminReviewsRouteImport.update({
   path: '/reviews',
   getParentRoute: () => StaffAdminRoute,
 } as any)
+const StaffAdminUsersRoute = StaffAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => StaffAdminRoute,
+} as any)
 const AccountClaimsNewRoute = AccountClaimsNewRouteImport.update({
   id: '/account_/claims_/new',
   path: '/account/claims/new',
@@ -379,6 +385,7 @@ export interface FileRoutesByFullPath {
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
   '/admin/reviews': typeof StaffAdminReviewsRoute
+  '/admin/users': typeof StaffAdminUsersRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
@@ -431,6 +438,7 @@ export interface FileRoutesByTo {
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
   '/admin/reviews': typeof StaffAdminReviewsRoute
+  '/admin/users': typeof StaffAdminUsersRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
@@ -489,6 +497,7 @@ export interface FileRoutesById {
   '/_quote/quote/home': typeof QuoteQuoteHomeRoute
   '/_quote/quote/retrieve': typeof QuoteQuoteRetrieveRoute
   '/_staff/admin/reviews': typeof StaffAdminReviewsRoute
+  '/_staff/admin/users': typeof StaffAdminUsersRoute
   '/account_/claims_/new': typeof AccountClaimsNewRoute
   '/account_/policies_/$reference': typeof AccountPoliciesReferenceRoute
   '/account_/settings_/security': typeof AccountSettingsSecurityRoute
@@ -544,6 +553,7 @@ export interface FileRouteTypes {
     | '/quote/home'
     | '/quote/retrieve'
     | '/admin/reviews'
+    | '/admin/users'
     | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
@@ -596,6 +606,7 @@ export interface FileRouteTypes {
     | '/quote/home'
     | '/quote/retrieve'
     | '/admin/reviews'
+    | '/admin/users'
     | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
@@ -653,6 +664,7 @@ export interface FileRouteTypes {
     | '/_quote/quote/home'
     | '/_quote/quote/retrieve'
     | '/_staff/admin/reviews'
+    | '/_staff/admin/users'
     | '/account_/claims_/new'
     | '/account_/policies_/$reference'
     | '/account_/settings_/security'
@@ -973,6 +985,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAdminReviewsRouteImport
       parentRoute: typeof StaffAdminRoute
     }
+    '/_staff/admin/users': {
+      id: '/_staff/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof StaffAdminUsersRouteImport
+      parentRoute: typeof StaffAdminRoute
+    }
     '/account_/claims_/new': {
       id: '/account_/claims_/new'
       path: '/account/claims/new'
@@ -1162,11 +1181,13 @@ const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
 interface StaffAdminRouteChildren {
   StaffAdminReviewsRoute: typeof StaffAdminReviewsRoute
+  StaffAdminUsersRoute: typeof StaffAdminUsersRoute
   StaffAdminIndexRoute: typeof StaffAdminIndexRoute
 }
 
 const StaffAdminRouteChildren: StaffAdminRouteChildren = {
   StaffAdminReviewsRoute: StaffAdminReviewsRoute,
+  StaffAdminUsersRoute: StaffAdminUsersRoute,
   StaffAdminIndexRoute: StaffAdminIndexRoute,
 }
 

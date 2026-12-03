@@ -1,3 +1,4 @@
+import type { WriteResult } from "#/lib/validation";
 import type {
   Product,
   ReviewRejectReason,
@@ -122,4 +123,25 @@ export interface ChangeRolesInput {
   userId: string;
   seenRoles: StaffRole[];
   roles: StaffRole[];
+}
+
+/** The staff page's server calls, passed in by the route so the components import no server module */
+export interface StaffActions {
+  add: (
+    input: AddStaffInput,
+    idempotencyKey: string,
+  ) => Promise<WriteResult<{ userId: string; staffCode: string; roles: StaffRole[] }>>;
+  changeRoles: (
+    input: ChangeRolesInput,
+    idempotencyKey: string,
+  ) => Promise<WriteResult<{ userId: string; roles: StaffRole[] }>>;
+  deactivate: (
+    userId: string,
+    idempotencyKey: string,
+  ) => Promise<WriteResult<{ userId: string; revokedSessions: number; returnedClaims: number }>>;
+  reactivate: (
+    userId: string,
+    idempotencyKey: string,
+  ) => Promise<WriteResult<{ userId: string; roles: StaffRole[] }>>;
+  openClaimCount: (userId: string) => Promise<{ count: number }>;
 }

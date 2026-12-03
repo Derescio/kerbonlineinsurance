@@ -21,7 +21,13 @@ function AdminLayout() {
   return (
     <StaffConsole
       data={data}
-      current={pathname.startsWith("/admin/reviews") ? "reviews" : null}
+      current={
+        pathname.startsWith("/admin/reviews")
+          ? "reviews"
+          : pathname.startsWith("/admin/users")
+            ? "staff"
+            : null
+      }
       now={now}
       onLogOut={logOutHome}
     >
