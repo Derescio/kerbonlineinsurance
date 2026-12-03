@@ -209,7 +209,13 @@ export const updateMyReview = defineWrite(
     const policy = await myPolicy(tx, actor, input.reference);
     const [row] = await tx
       .update(reviews)
-      .set({ ...stored(input), status: "pending", moderationReason: null, publishedAt: null })
+      .set({
+        ...stored(input),
+        status: "pending",
+        moderationReason: null,
+        publishedAt: null,
+        moderatedAt: null,
+      })
       .where(and(eq(reviews.policyId, policy.id), eq(reviews.customerId, actor.customerId!)))
       .returning({ id: reviews.id });
     if (!row) throw new AuthzError("NOT_FOUND");

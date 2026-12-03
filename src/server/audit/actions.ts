@@ -27,6 +27,11 @@ export const AUDIT_ACTIONS = {
   },
   "account.closed": { entityType: "user", description: "An account was closed" },
   "file.viewed": { entityType: "file", description: "A staff member opened a claim file" },
+  "review.published": { entityType: "review", description: "A staff member published a review" },
+  "review.rejected": {
+    entityType: "review",
+    description: "A staff member rejected a review, or took a published one down",
+  },
   "policy.purchased": { entityType: "policy", description: "A customer bought a policy" },
   "payment.refunded": {
     entityType: "checkout_session",

@@ -5,7 +5,11 @@ import { getDb, type Db } from "#/server/db/client";
 export type { Db };
 import { claims, files, reviews } from "#/server/db/schema";
 import type { Tx } from "#/server/db/tx";
-import type { FileStatus } from "#/server/db/schema/values";
+import type { FileMime, FileStatus } from "#/server/db/schema/values";
+import { LINK_SECONDS } from "#/server/uploads/limits";
+import { getObjectStore } from "#/server/uploads/store";
+
+import type { FileLink } from "./files";
 
 // The upload row helpers behind the account hooks (4.7, filled in by 4.10) and the daily cleanup.
 // Plain functions, not defineRead: their callers already know who is asking, so the permission
@@ -116,4 +120,21 @@ export async function markPurged(
         ),
       ),
     );
+}
+
+/** A file's presigned links, for a caller that has already checked who may open it */
+export async function linkFor(file: {
+  id: string;
+  objectKey: string;
+  thumbKey: string | null;
+  mime: string;
+}): Promise<FileLink> {
+  const store = getObjectStore();
+  return {
+    fileId: file.id,
+    url: await store.presignGet(file.objectKey),
+    thumbUrl: file.thumbKey ? await store.presignGet(file.thumbKey) : null,
+    mime: file.mime as FileMime,
+    expiresInSeconds: LINK_SECONDS,
+  };
 }

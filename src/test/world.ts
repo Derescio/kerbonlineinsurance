@@ -8,6 +8,7 @@ import {
   makeFile,
   makePolicy,
   makeReferral,
+  makeReview,
   makeStaff,
 } from "./factories";
 
@@ -49,6 +50,9 @@ export async function buildWorld() {
   const referralA = await makeReferral({ customerId: customerA.id });
   // A ready photo on A's claim (4.10)
   const fileA = await makeFile({ claimId: claimA.id });
+  // A pending review of A's policy with one ready photo (6.8)
+  const reviewA = await makeReview({ policyId: policyA.id, customerId: customerA.id });
+  const reviewPhotoA = await makeFile({ reviewId: reviewA.id });
 
   const policyB = await makePolicy({ customerId: customerB.id });
   const claimB = await makeClaim({ customerId: customerB.id, policyId: policyB.id });
@@ -72,6 +76,8 @@ export async function buildWorld() {
       draftClaimA,
       referralA,
       fileA,
+      reviewA,
+      reviewPhotoA,
       policyB,
       claimB,
       adminClaim,

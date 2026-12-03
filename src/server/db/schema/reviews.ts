@@ -12,7 +12,7 @@ import {
 
 import { createdAt, id, oneOf, updatedAt } from "./columns";
 import { policies } from "./policies";
-import { reviewStatuses, reviewTags, type ReviewTag } from "./values";
+import { reviewRejectReasons, reviewStatuses, reviewTags, type ReviewTag } from "./values";
 
 // One review per policy, by the customer who holds it (4.2, decision 9; the UI is 6.7)
 export const reviews = pgTable(
@@ -31,8 +31,11 @@ export const reviews = pgTable(
       .notNull()
       .default(sql`'{}'::text[]`),
     status: text().notNull().default("pending"),
+    // One of reviewRejectReasons on a rejected review (6.8, decision 6), otherwise null
     moderationReason: text(),
     publishedAt: timestamp({ withTimezone: true }),
+    // When staff last decided (6.8, decision 7); a customer's edit clears it. Not $onUpdate.
+    moderatedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -42,6 +45,10 @@ export const reviews = pgTable(
     check(
       "reviews_tags_check",
       sql`${t.tags} <@ array[${sql.raw(reviewTags.map((tag) => `'${tag}'`).join(", "))}]::text[]`,
+    ),
+    check(
+      "reviews_moderation_reason_check",
+      sql`${t.moderationReason} is null or ${oneOf(t.moderationReason, reviewRejectReasons)}`,
     ),
     check(
       "reviews_published_at_check",

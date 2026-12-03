@@ -1,0 +1,20 @@
+import type { StaffConsoleData } from "./types";
+
+// The console as an admin and as a claims handler see it (6.8, frames 338:11040 and 338:14243)
+
+export const adminConsole: StaffConsoleData = {
+  displayName: "Rosa Alvarez",
+  initials: "RA",
+  roleLabel: "Admin",
+  nav: { reviews: { pending: 12 } },
+};
+
+export const handlerConsole: StaffConsoleData = {
+  displayName: "Sam Patel",
+  initials: "SP",
+  roleLabel: "Claims handler",
+  nav: { reviews: null },
+};
+
+/** Wednesday 2 December 2026, 09:00 in London */
+export const NOW = Date.parse("2026-12-02T09:00:00Z");

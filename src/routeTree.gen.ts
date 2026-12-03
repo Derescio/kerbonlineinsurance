@@ -24,6 +24,7 @@ import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteCookiesRouteImport } from './routes/_site/cookies'
 import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
+import { Route as StaffAdminRouteImport } from './routes/_staff/admin'
 import { Route as StaffStaffRouteImport } from './routes/_staff/staff'
 import { Route as AccountBillingRouteImport } from './routes/account_.billing'
 import { Route as AccountClaimsRouteImport } from './routes/account_.claims'
@@ -43,6 +44,8 @@ import { Route as QuoteQuoteCarRouteImport } from './routes/_quote/quote.car'
 import { Route as QuoteQuoteComingSoonRouteImport } from './routes/_quote/quote.coming-soon'
 import { Route as QuoteQuoteHomeRouteImport } from './routes/_quote/quote.home'
 import { Route as QuoteQuoteRetrieveRouteImport } from './routes/_quote/quote.retrieve'
+import { Route as StaffAdminIndexRouteImport } from './routes/_staff/admin/index'
+import { Route as StaffAdminReviewsRouteImport } from './routes/_staff/admin/reviews'
 import { Route as AccountClaimsNewRouteImport } from './routes/account_.claims_.new'
 import { Route as AccountPoliciesReferenceRouteImport } from './routes/account_.policies_.$reference'
 import { Route as AccountSettingsSecurityRouteImport } from './routes/account_.settings_.security'
@@ -132,6 +135,11 @@ const SitePrivacyRoute = SitePrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
   getParentRoute: () => SiteRoute,
+} as any)
+const StaffAdminRoute = StaffAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => StaffRoute,
 } as any)
 const StaffStaffRoute = StaffStaffRouteImport.update({
   id: '/staff',
@@ -227,6 +235,16 @@ const QuoteQuoteRetrieveRoute = QuoteQuoteRetrieveRouteImport.update({
   id: '/quote/retrieve',
   path: '/quote/retrieve',
   getParentRoute: () => QuoteRoute,
+} as any)
+const StaffAdminIndexRoute = StaffAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StaffAdminRoute,
+} as any)
+const StaffAdminReviewsRoute = StaffAdminReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => StaffAdminRoute,
 } as any)
 const AccountClaimsNewRoute = AccountClaimsNewRouteImport.update({
   id: '/account_/claims_/new',
@@ -341,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof AuthSignupRoute
   '/cookies': typeof SiteCookiesRoute
   '/privacy': typeof SitePrivacyRoute
+  '/admin': typeof StaffAdminRouteWithChildren
   '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
   '/account/claims': typeof AccountClaimsRoute
@@ -359,6 +378,7 @@ export interface FileRoutesByFullPath {
   '/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/admin/reviews': typeof StaffAdminReviewsRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
@@ -368,6 +388,7 @@ export interface FileRoutesByFullPath {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/quote/': typeof QuoteQuoteIndexRoute
+  '/admin/': typeof StaffAdminIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
   '/account/claims/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
@@ -409,6 +430,7 @@ export interface FileRoutesByTo {
   '/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/admin/reviews': typeof StaffAdminReviewsRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
@@ -418,6 +440,7 @@ export interface FileRoutesByTo {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/quote': typeof QuoteQuoteIndexRoute
+  '/admin': typeof StaffAdminIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
   '/account/claims/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
@@ -445,6 +468,7 @@ export interface FileRoutesById {
   '/_auth/signup': typeof AuthSignupRoute
   '/_site/cookies': typeof SiteCookiesRoute
   '/_site/privacy': typeof SitePrivacyRoute
+  '/_staff/admin': typeof StaffAdminRouteWithChildren
   '/_staff/staff': typeof StaffStaffRoute
   '/account_/billing': typeof AccountBillingRoute
   '/account_/claims': typeof AccountClaimsRoute
@@ -464,6 +488,7 @@ export interface FileRoutesById {
   '/_quote/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/_quote/quote/home': typeof QuoteQuoteHomeRoute
   '/_quote/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/_staff/admin/reviews': typeof StaffAdminReviewsRoute
   '/account_/claims_/new': typeof AccountClaimsNewRoute
   '/account_/policies_/$reference': typeof AccountPoliciesReferenceRoute
   '/account_/settings_/security': typeof AccountSettingsSecurityRoute
@@ -473,6 +498,7 @@ export interface FileRoutesById {
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/_quote/quote/': typeof QuoteQuoteIndexRoute
+  '/_staff/admin/': typeof StaffAdminIndexRoute
   '/_quote/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/_quote/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
   '/account_/claims_/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
@@ -498,6 +524,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/cookies'
     | '/privacy'
+    | '/admin'
     | '/staff'
     | '/account/billing'
     | '/account/claims'
@@ -516,6 +543,7 @@ export interface FileRouteTypes {
     | '/quote/coming-soon'
     | '/quote/home'
     | '/quote/retrieve'
+    | '/admin/reviews'
     | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
@@ -525,6 +553,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/quote/'
+    | '/admin/'
     | '/quote/covered/$quoteId'
     | '/quote/pay/$quoteId'
     | '/account/claims/$reference/documents'
@@ -566,6 +595,7 @@ export interface FileRouteTypes {
     | '/quote/coming-soon'
     | '/quote/home'
     | '/quote/retrieve'
+    | '/admin/reviews'
     | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
@@ -575,6 +605,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/quote'
+    | '/admin'
     | '/quote/covered/$quoteId'
     | '/quote/pay/$quoteId'
     | '/account/claims/$reference/documents'
@@ -601,6 +632,7 @@ export interface FileRouteTypes {
     | '/_auth/signup'
     | '/_site/cookies'
     | '/_site/privacy'
+    | '/_staff/admin'
     | '/_staff/staff'
     | '/account_/billing'
     | '/account_/claims'
@@ -620,6 +652,7 @@ export interface FileRouteTypes {
     | '/_quote/quote/coming-soon'
     | '/_quote/quote/home'
     | '/_quote/quote/retrieve'
+    | '/_staff/admin/reviews'
     | '/account_/claims_/new'
     | '/account_/policies_/$reference'
     | '/account_/settings_/security'
@@ -629,6 +662,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/_quote/quote/'
+    | '/_staff/admin/'
     | '/_quote/quote/covered/$quoteId'
     | '/_quote/quote/pay/$quoteId'
     | '/account_/claims_/$reference/documents'
@@ -785,6 +819,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitePrivacyRouteImport
       parentRoute: typeof SiteRoute
     }
+    '/_staff/admin': {
+      id: '/_staff/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof StaffAdminRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/_staff/staff': {
       id: '/_staff/staff'
       path: '/staff'
@@ -917,6 +958,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/quote/retrieve'
       preLoaderRoute: typeof QuoteQuoteRetrieveRouteImport
       parentRoute: typeof QuoteRoute
+    }
+    '/_staff/admin/': {
+      id: '/_staff/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof StaffAdminIndexRouteImport
+      parentRoute: typeof StaffAdminRoute
+    }
+    '/_staff/admin/reviews': {
+      id: '/_staff/admin/reviews'
+      path: '/reviews'
+      fullPath: '/admin/reviews'
+      preLoaderRoute: typeof StaffAdminReviewsRouteImport
+      parentRoute: typeof StaffAdminRoute
     }
     '/account_/claims_/new': {
       id: '/account_/claims_/new'
@@ -1105,11 +1160,27 @@ const SiteRouteChildren: SiteRouteChildren = {
 
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
+interface StaffAdminRouteChildren {
+  StaffAdminReviewsRoute: typeof StaffAdminReviewsRoute
+  StaffAdminIndexRoute: typeof StaffAdminIndexRoute
+}
+
+const StaffAdminRouteChildren: StaffAdminRouteChildren = {
+  StaffAdminReviewsRoute: StaffAdminReviewsRoute,
+  StaffAdminIndexRoute: StaffAdminIndexRoute,
+}
+
+const StaffAdminRouteWithChildren = StaffAdminRoute._addFileChildren(
+  StaffAdminRouteChildren,
+)
+
 interface StaffRouteChildren {
+  StaffAdminRoute: typeof StaffAdminRouteWithChildren
   StaffStaffRoute: typeof StaffStaffRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
+  StaffAdminRoute: StaffAdminRouteWithChildren,
   StaffStaffRoute: StaffStaffRoute,
 }
 

@@ -164,7 +164,7 @@ describe("updateMyReview", () => {
     await submit(actor, policy.reference);
     await getDb()
       .update(reviews)
-      .set({ status: "published", publishedAt: new Date(), moderationReason: "ok" })
+      .set({ status: "published", publishedAt: new Date(), moderatedAt: new Date() })
       .where(eq(reviews.policyId, policy.id));
     const result = await update(actor, policy.reference, { title: "Even better", tags: [] });
     expect(result.ok).toBe(true);
@@ -174,6 +174,7 @@ describe("updateMyReview", () => {
       status: "pending",
       publishedAt: null,
       moderationReason: null,
+      moderatedAt: null,
     });
   });
 
@@ -182,10 +183,14 @@ describe("updateMyReview", () => {
     await submit(actor, policy.reference);
     await getDb()
       .update(reviews)
-      .set({ status: "rejected", moderationReason: "Contains personal details" })
+      .set({ status: "rejected", moderationReason: "personal_details", moderatedAt: new Date() })
       .where(eq(reviews.policyId, policy.id));
     await update(actor, policy.reference);
-    expect(await reviewOf(policy.id)).toMatchObject({ status: "pending", moderationReason: null });
+    expect(await reviewOf(policy.id)).toMatchObject({
+      status: "pending",
+      moderationReason: null,
+      moderatedAt: null,
+    });
   });
 
   it("is NOT_FOUND with no review, or on another customer's policy", async () => {

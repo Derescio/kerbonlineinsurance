@@ -40,6 +40,9 @@ File: [Kerb Online Insurance](https://www.figma.com/design/ajpEaPwbWtwbsSmRheyDA
 | 6.7 / Overview / Leave a review (Web, Tablet, Mobile) | `323:9628`, `323:9688`, `323:9748` | 6.7 |
 | 6.7 / Policy page / Your review (None, Pending, Published, Rejected; Web, Tablet, Mobile) | `323:9924`–`323:11448` | 6.7 |
 | 6.7b / Review page · title ideas (Web 1440, Mobile 390) | `330:10089`, `330:10261` | 6.7b |
+| 6.8 / Reviews (Waiting, Published, Rejected, Review changed, Review published toast; empty Waiting, Published, Rejected; No access; Web 1440, and Waiting and Review changed at Mobile 390) | `338:11040`, `338:11504`, `338:11662`, `338:11807`, `338:13817`, `338:13943`, `338:14054`, `338:14150`, `338:14243`; mobile `338:11278`, `338:12048` | 6.8 |
+| 6.8 / Reject dialog (Reason selected, Choose a reason error), Take down dialog, Photo dialog (Web 1440, Mobile 390) | Reject `338:12246`/`338:12942`, error `338:12491`/`338:13169`; Take down `338:12717`; Photo `338:13377`/`338:13597` | 6.8 |
+| 6.8 / Console menu · Open (Mobile 390) | `338:14345` | 6.8 |
 
 ## Quote · Phase 5 additions, Web (`222:6701`)
 
@@ -121,7 +124,7 @@ Drawn by Damion on 12 Nov 2026 after the 5.4 manual check, and built in 5.4b. Th
 | Account · Settings | `182:3249` | Personal details (view, editing), notifications, payment methods, communication preferences; 06 Security `276:3822`, 07 Turn off two-factor `276:3885`, 08 Sign out everywhere `276:3900` (added 22 Nov 2026) | 6.3 |
 | Account · Policy | `183:3502` | Policy overview, plus the six "Make a change" dialogs. 02 Change car `183:3785` has Current mileage in place of the date (25 Nov 2026). Added by Damion on 25 Nov 2026 for 6.3c: 02b Change car, not found `282:3977`; 02c Change car, choose manually `282:4033`; 08 Home policy, Make a change `282:4089`; 09 Update contents `282:4145`; 10 Update security `282:4201`; 11 Change cover (home) `282:4257` | 6.3b, 6.3c |
 | Account · Overview | `258:3602` | 01 Overview `258:3608`, 02 one lapsed policy `258:3635`, 03 no policies yet `258:3659`, 04 avatar menu `258:3683`. Drawn 18 Nov 2026. The bell and Open claims wait for 6.6; the add-product card is 6.1b | 6.1, 6.1b |
-| Ops · Admin | `184:3886` | Overview, customers, policies, payments, customer panel, refund dialog | 6.8 |
+| Ops · Admin | `184:3886` | Overview, customers, policies, payments, customer panel, refund dialog. 6.8 builds its sidebar and page layout as `StaffConsole`; the review queue is on High Fidelity Wireframes (`338:11040` onwards) | 6.8 |
 
 ## Kerbie (`187:2850`)
 

@@ -4,10 +4,29 @@ import {
   BODY_LONG,
   BODY_SHORT,
   RATING_REQUIRED,
+  reasonLabel,
+  REVIEW_REJECT_REASON_LABELS,
   reviewFields,
   TITLE_LONG,
   TITLE_SHORT,
 } from "./schema";
+
+import { reviewRejectReasons } from "#/server/db/schema/values";
+
+describe("rejection reasons", () => {
+  it("labels every code, and gives null for an unknown code or none", () => {
+    expect(reviewRejectReasons.map((code) => REVIEW_REJECT_REASON_LABELS[code])).toEqual([
+      "Contains personal details",
+      "Offensive language",
+      "Not about Kerb insurance",
+      "Advertising or spam",
+      "A photo isn’t suitable",
+    ]);
+    expect(reasonLabel("advertising")).toBe("Advertising or spam");
+    expect(reasonLabel("whatever")).toBeNull();
+    expect(reasonLabel(null)).toBeNull();
+  });
+});
 
 const good = { rating: 4, tags: [], title: "Claim sorted fast", body: "x".repeat(20) };
 

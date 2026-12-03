@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { reviewTags, type ReviewTag } from "#/server/db/schema/values";
+import { reviewTags, type ReviewRejectReason, type ReviewTag } from "#/server/db/schema/values";
 
 // A review's fields (6.7, decisions 3 and 4). Shared by the form and the server's writes. Lengths
 // are measured after trimming; the text is kept as typed, line breaks and all, and only ever shown
@@ -27,6 +27,21 @@ export const REVIEW_TAG_LABELS: Record<ReviewTag, string> = {
   claims: "Claims",
   renewal: "Renewal",
 };
+
+/** What staff choose and the customer reads when a review isn't published (6.8, decision 6) */
+export const REVIEW_REJECT_REASON_LABELS: Record<ReviewRejectReason, string> = {
+  personal_details: "Contains personal details",
+  offensive: "Offensive language",
+  not_about_kerb: "Not about Kerb insurance",
+  advertising: "Advertising or spam",
+  unsuitable_photo: "A photo isn’t suitable",
+};
+
+/** A stored reason's label; null for none, or for a code this build doesn't know */
+export function reasonLabel(code: string | null): string | null {
+  if (code === null || !Object.hasOwn(REVIEW_REJECT_REASON_LABELS, code)) return null;
+  return REVIEW_REJECT_REASON_LABELS[code as ReviewRejectReason];
+}
 
 export const RATING_WORDS: Record<1 | 2 | 3 | 4 | 5, string> = {
   1: "Poor",
