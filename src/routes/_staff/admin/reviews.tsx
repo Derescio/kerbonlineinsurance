@@ -1,7 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { z } from "zod";
 
-import { staffListReviewsFn, staffReviewCountsFn } from "#/features/staff/server";
+import { NoReviewAccess } from "#/features/staff/reviews/NoReviewAccess";
+import { ReviewQueue } from "#/features/staff/reviews/ReviewQueue";
+import {
+  staffApproveReviewFn,
+  staffGetReviewPhotoUrlFn,
+  staffListReviewsFn,
+  staffRejectReviewFn,
+  staffReviewCountsFn,
+} from "#/features/staff/server";
+import type { QueueActions } from "#/features/staff/types";
 
 // The review queue (6.8, decisions 1 and 3). A person without reviews.moderate (a claims handler)
 // gets the console with the no-access card, not an error: the data layer refuses them anyway.
@@ -24,6 +33,26 @@ export const Route = createFileRoute("/_staff/admin/reviews")({
   component: ReviewsRoute,
 });
 
+/** The queue's server calls, handed to the shared components */
+const actions: QueueActions = {
+  approve: (input, idempotencyKey) => staffApproveReviewFn({ data: { input, idempotencyKey } }),
+  reject: (input, idempotencyKey) => staffRejectReviewFn({ data: { input, idempotencyKey } }),
+  loadMore: (status, after) => staffListReviewsFn({ data: { status, after } }),
+  photoUrl: (fileId) => staffGetReviewPhotoUrlFn({ data: { fileId } }),
+};
+
 function ReviewsRoute() {
-  return <h1>Reviews</h1>;
+  const loaded = Route.useLoaderData();
+  const router = useRouter();
+  if (loaded.noAccess) return <NoReviewAccess />;
+  return (
+    <ReviewQueue
+      key={loaded.status}
+      status={loaded.status}
+      counts={loaded.counts}
+      first={loaded.first}
+      actions={actions}
+      onChanged={() => void router.invalidate()}
+    />
+  );
 }

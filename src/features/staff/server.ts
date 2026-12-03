@@ -6,9 +6,16 @@ import type { WriteResult } from "#/lib/validation";
 import { AuthzError } from "#/server/auth/errors";
 import { actorMiddleware } from "#/server/auth/middleware";
 import type { FileLink } from "#/server/data/files";
-import type { ReviewRejectReason, ReviewStatus } from "#/server/db/schema/values";
+import type { ReviewStatus } from "#/server/db/schema/values";
 
-import type { ReviewCounts, ReviewCursor, ReviewPage, StaffConsoleData } from "./types";
+import type {
+  DecisionInput,
+  RejectInput,
+  ReviewCounts,
+  ReviewCursor,
+  ReviewPage,
+  StaffConsoleData,
+} from "./types";
 
 // The staff console's server functions (6.8). Server modules are imported inside the handlers so
 // the database stays server-side; StaffConsole and the queue get these as props from the routes.
@@ -61,23 +68,15 @@ export const staffGetReviewPhotoUrlFn = createServerFn({ method: "GET" })
     return orNotFound(() => staffGetReviewPhotoUrl(context.actor, data));
   });
 
-export interface DecisionInput {
+export type ServerDecisionResult = WriteResult<{
   reviewId: string;
-  seenUpdatedAt: string;
-  seenPhotoIds: string[];
-}
-
-export type RejectInput = DecisionInput & {
-  from: "pending" | "published";
-  reason: ReviewRejectReason;
-};
-
-export type DecisionResult = WriteResult<{ reviewId: string; status: "published" | "rejected" }>;
+  status: "published" | "rejected";
+}>;
 
 export const staffApproveReviewFn = createServerFn({ method: "POST" })
   .middleware([actorMiddleware])
   .validator((data: { input: DecisionInput; idempotencyKey: string }) => data)
-  .handler(async ({ context, data }): Promise<DecisionResult> => {
+  .handler(async ({ context, data }): Promise<ServerDecisionResult> => {
     const { staffApproveReview } = await import("#/server/data/review-moderation");
     return staffApproveReview(context.actor, data, { headers: getRequestHeaders() });
   });
@@ -85,7 +84,7 @@ export const staffApproveReviewFn = createServerFn({ method: "POST" })
 export const staffRejectReviewFn = createServerFn({ method: "POST" })
   .middleware([actorMiddleware])
   .validator((data: { input: RejectInput; idempotencyKey: string }) => data)
-  .handler(async ({ context, data }): Promise<DecisionResult> => {
+  .handler(async ({ context, data }): Promise<ServerDecisionResult> => {
     const { staffRejectReview } = await import("#/server/data/review-moderation");
     return staffRejectReview(context.actor, data, { headers: getRequestHeaders() });
   });
