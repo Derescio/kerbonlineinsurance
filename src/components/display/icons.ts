@@ -42,6 +42,7 @@ import {
   TriangleAlert,
   User,
   UserPlus,
+  Users,
   Wrench,
   X,
 } from "lucide-react";
@@ -94,6 +95,7 @@ export const icons = {
   "triangle-alert": TriangleAlert,
   user: User,
   "user-plus": UserPlus,
+  users: Users,
   wrench: Wrench,
   x: X,
 } as const;

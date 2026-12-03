@@ -3,6 +3,7 @@ import type {
   ReviewRejectReason,
   ReviewStatus,
   ReviewTag,
+  StaffRole,
 } from "#/server/db/schema/values";
 
 // What the staff console and the review queue receive (6.8). Types and copy only, so the shared
@@ -51,7 +52,33 @@ export interface StaffConsoleData {
   initials: string;
   roleLabel: string;
   /** One entry per built tool; null when the person may not use it */
-  nav: { reviews: { pending: number } | null };
+  nav: { reviews: { pending: number } | null; staff: Record<string, never> | null };
+}
+
+/** How each role reads, in the console and on the staff page (6.8b) */
+export const ROLE_LABELS: Record<StaffRole, string> = {
+  admin: "Admin",
+  claims_handler: "Claims handler",
+};
+
+/** One row of the staff page (6.8b, decision 2) */
+export interface StaffMember {
+  userId: string;
+  displayName: string;
+  staffCode: string;
+  email: string;
+  roles: StaffRole[];
+  startedAt: Date;
+  deactivatedAt: Date | null;
+  /** The admin looking at the page */
+  isYou: boolean;
+}
+
+export type StaffStatus = "active" | "deactivated";
+
+export interface StaffListing {
+  members: StaffMember[];
+  counts: { active: number; deactivated: number };
 }
 
 /** What a decision sends: the review as the admin saw it (6.8, decision 8) */

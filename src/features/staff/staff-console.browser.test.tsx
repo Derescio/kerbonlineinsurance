@@ -4,7 +4,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { renderWithRouter } from "#/test/router";
 
 import { adminConsole, handlerConsole, NOW } from "./console.fixtures";
-import { StaffConsole } from "./StaffConsole";
+import { StaffConsole, type StaffTool } from "./StaffConsole";
 import type { StaffConsoleData } from "./types";
 
 // The staff console layout (6.8, decision 2; Figma 184:3886, 338:11040 and 338:14345)
@@ -15,10 +15,14 @@ beforeEach(() => {
   onLogOut.mockReset().mockResolvedValue(null);
 });
 
-async function show(data: StaffConsoleData = adminConsole, width = 1440) {
+async function show(
+  data: StaffConsoleData = adminConsole,
+  width = 1440,
+  current: StaffTool = "reviews",
+) {
   await page.viewport(width, 900);
   return renderWithRouter(
-    <StaffConsole data={data} current="reviews" now={NOW} onLogOut={onLogOut}>
+    <StaffConsole data={data} current={current} now={NOW} onLogOut={onLogOut}>
       <h1>Reviews</h1>
     </StaffConsole>,
     "/admin/reviews",
@@ -26,15 +30,33 @@ async function show(data: StaffConsoleData = adminConsole, width = 1440) {
 }
 
 describe("the sidebar", () => {
-  it("shows kerb ops and one nav link, Reviews, with its badge, as the current page", async () => {
+  it("shows kerb ops and the nav links, Reviews with its badge as the current page", async () => {
     await show();
     await expect.element(page.getByRole("img", { name: "Kerb ops" }).first()).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Staff tools" });
-    expect(nav.getByRole("link").elements()).toHaveLength(1);
+    expect(nav.getByRole("link").elements()).toHaveLength(2);
     const reviews = nav.getByRole("link", { name: "Reviews 12 waiting" });
     await expect.element(reviews).toHaveAttribute("href", "/admin/reviews");
     // The name above carries the badge: "12" shown, " waiting" for screen readers
     await expect.element(reviews).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows Staff under Reviews, marked as the current page on the staff page (6.8b)", async () => {
+    await show(adminConsole, 1440, "staff");
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    const links = nav.getByRole("link").elements();
+    expect(links.map((l) => l.textContent?.trim())).toEqual(["Reviews 12 waiting", "Staff"]);
+    const staff = nav.getByRole("link", { name: "Staff", exact: true });
+    await expect.element(staff).toHaveAttribute("href", "/admin/users");
+    await expect.element(staff).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows no Staff link without staff access", async () => {
+    await show({ ...adminConsole, nav: { reviews: { pending: 12 }, staff: null } });
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    await expect
+      .element(nav.getByRole("link", { name: "Staff", exact: true }))
+      .not.toBeInTheDocument();
   });
 
   it("shows the person, their role and Log out", async () => {

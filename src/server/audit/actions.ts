@@ -6,6 +6,18 @@ export const AUDIT_ACTIONS = {
   "claim.submitted": { entityType: "claim", description: "A customer submitted a claim" },
   "referral.viewed": { entityType: "quote_item", description: "A staff member opened a referral" },
   "staff.added": { entityType: "user", description: "Someone was made staff" },
+  "staff.roles_changed": {
+    entityType: "user",
+    description: "An admin added or removed a staff member's roles",
+  },
+  "staff.deactivated": {
+    entityType: "user",
+    description: "An admin deactivated a staff member, ending their sessions",
+  },
+  "staff.reactivated": {
+    entityType: "user",
+    description: "An admin reactivated a deactivated staff member",
+  },
   "two_factor.disabled": { entityType: "user", description: "Two-factor was turned off" },
   "sessions.revoked_all": { entityType: "user", description: "Signed out everywhere" },
   "two_factor.reset": {

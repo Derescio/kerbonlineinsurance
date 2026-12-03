@@ -116,6 +116,12 @@ const cases: Case[] = [
     owner: "A",
   },
   { read: data.getStaffConsole, input: () => ({}), owner: null },
+  { read: data.staffListMembers, input: () => ({ status: "active" }), owner: null },
+  {
+    read: data.staffOpenClaimCount,
+    input: (w) => ({ userId: w.handler!.userId }),
+    owner: null,
+  },
 ];
 
 const actorNames = [
