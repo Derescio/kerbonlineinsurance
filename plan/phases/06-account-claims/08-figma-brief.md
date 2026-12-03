@@ -55,7 +55,7 @@ It should feel calm and quick: an admin reads, decides and moves on.
 
 Mobile 390: frames 1, 4, 6 and 8 and the open menu. The rest follow the same rules.
 
-## Redraw: differences to fix (2 Dec 2026)
+## Redraw: differences to fix (2 Dec 2026, done: frames `338:11040` to `338:14345`)
 
 The first drawing (`335:10358` to `335:11277`, 12 frames) went its own way. Damion chose to redraw it to this brief. Delete or move those frames, then draw the frames above. Fix these:
 

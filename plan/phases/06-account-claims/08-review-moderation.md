@@ -117,7 +117,24 @@ The customer gets a bell notification either way. Their policy page already show
 
 ## Figma
 
-Draw first, with [08-figma-brief.md](08-figma-brief.md): the console with the Waiting, Published and Rejected tabs, the reject dialog, the photo dialog, the empty and no-access states, and a review that changed, at Web 1440 and Mobile 390.
+Drawn 2 Dec 2026 from [08-figma-brief.md](08-figma-brief.md), on High Fidelity Wireframes `32:15957`. A first drawing with a review table and a detail page was redrawn to the brief (Damion's choice). The frames are `6.8 / <screen> / <state> / <width>`:
+
+| Screen | Web 1440 | Mobile 390 |
+|---|---|---|
+| Reviews · Waiting (two cards, "Show more") | `338:11040` | `338:11278` |
+| Reviews · Published ("Take down") | `338:11504` | |
+| Reviews · Rejected (reason, "Approve") | `338:11662` | |
+| Reviews · Review changed (inline alert, "Reload") | `338:11807` | `338:12048` |
+| Reject dialog · Reason selected | `338:12246` | `338:12942` |
+| Reject dialog · "Choose a reason." error | `338:12491` | `338:13169` |
+| Take down dialog · Reason selected | `338:12717` | |
+| Photo dialog · Photo 1 of 2 | `338:13377` | `338:13597` |
+| Reviews · "Review published" toast | `338:13817` | |
+| Empty · Waiting, Published, Rejected | `338:13943`, `338:14054`, `338:14150` | |
+| No access (claims handler) | `338:14243` | |
+| Console menu · Open (sheet) | | `338:14345` |
+
+The layout follows "Ops · Admin" (`184:3886`): the sidebar with "Reviews" and its count badge, and "Rosa Alvarez · Admin" with "Log out" at the bottom; the date line ("Wednesday 2 December 2026") and the page title; the tabs with counts; cards on the sunken background. The status badges say "Waiting for checks", "Published" and "Not published", as on the customer's policy page. The Rejected card shows the reason and "Rejected {date}" as plain lines.
 
 ## In scope
 
