@@ -148,3 +148,7 @@ Drawn 3 Dec 2026 from [08b-figma-brief.md](08b-figma-brief.md), on High Fidelity
   - The claims line clears while the Deactivate dialog closes; a screen reader may miss it if it loads after opening.
   - After a deactivate or reactivate the row leaves the tab, so focus falls to the page.
   - An idle dialog stores an unused idempotency key.
+- **Final review** (no Critical or Important). Deferred:
+  - `make-admin` creating the same person's staff row during an Add gives an error page rather than "They're already staff.".
+  - The returned-claim note keeps the deactivated person's display name in internal `claim_events`.
+  - The list and its tab counts are two reads, so a count can be off by one during a concurrent change.
