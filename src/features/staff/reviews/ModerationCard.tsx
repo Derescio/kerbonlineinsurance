@@ -8,7 +8,7 @@ import { clockTime, longDate } from "#/features/claims/claim-page-model";
 import { RATING_WORDS, reasonLabel, REVIEW_TAG_LABELS } from "#/features/reviews/schema";
 import { StarsShown } from "#/features/reviews/StarsShown";
 import { useIdempotencyKey, writeOutcome } from "#/lib/writes";
-import type { ReviewRejectReason } from "#/server/db/schema/values";
+import type { Product, ReviewRejectReason } from "#/server/db/schema/values";
 
 import { REVIEW_CHANGED, type ModerationReview, type QueueActions } from "../types";
 import { PhotoDialog } from "./PhotoDialog";
@@ -23,7 +23,11 @@ const BADGES = {
   rejected: { tone: "danger", label: "Not published" },
 } as const;
 
-const PRODUCTS = { car: "Car insurance", home: "Home insurance" } as const;
+const PRODUCTS: Record<Product, string> = {
+  car: "Car insurance",
+  home: "Home insurance",
+  business: "Business insurance",
+};
 
 const at = (d: Date) => `${longDate(d)}, ${clockTime(d)}`;
 

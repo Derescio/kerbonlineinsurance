@@ -193,3 +193,6 @@ The layout follows "Ops · Admin" (`184:3886`): the sidebar with "Reviews" and i
   - A review photo confirmed after a decision is refused (`confirmUpload` checks the review is pending, under a row lock that waits for a decision in flight). The queue shows, and decisions compare, ready photos only.
   - Reload on a card from "Show more" re-reads those pages too.
   - Deferred: expression indexes for the queue's `date_trunc` sort if volume grows; a staff-code race between two E2E runs at once; an edited review moving to the end of Waiting on Reload.
+- **Preview check fixes (Damion, 3 Dec 2026):**
+  - Stars showed black with no empty outlines. 6.7's star colours were scoped to its own wrappers, and now include `.review-mod`.
+  - A business policy's card showed "Jack T. ·· KRB-…" with no product. The card now labels all three products.

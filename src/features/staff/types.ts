@@ -1,4 +1,9 @@
-import type { ReviewRejectReason, ReviewStatus, ReviewTag } from "#/server/db/schema/values";
+import type {
+  Product,
+  ReviewRejectReason,
+  ReviewStatus,
+  ReviewTag,
+} from "#/server/db/schema/values";
 
 // What the staff console and the review queue receive (6.8). Types and copy only, so the shared
 // UI can import them without pulling in a server module.
@@ -15,7 +20,7 @@ export interface ModerationReview {
   reason: ReviewRejectReason | null;
   /** "Jane C." */
   shownAs: string;
-  product: "car" | "home";
+  product: Product;
   reference: string;
   createdAt: Date;
   updatedAt: Date;

@@ -391,3 +391,25 @@ describe("Reload on a card from Show more (final review I2)", () => {
     expect(actions.loadMore.mock.calls[1]).toEqual(actions.loadMore.mock.calls[0]);
   });
 });
+
+describe("found on the preview (Damion, 3 Dec 2026)", () => {
+  it("names a business policy's product", async () => {
+    await show([
+      moderationReview({ product: "business", reference: "KRB-900877", shownAs: "Jack T." }),
+    ]);
+    await expect
+      .element(card("Claim sorted fast").getByText("Jack T. · Business insurance · KRB-900877"))
+      .toBeVisible();
+  });
+
+  it("draws the stars in gold, with the empty ones outlined", async () => {
+    await show([moderationReview({ rating: 3 })]);
+    const stars = card("Claim sorted fast").getByRole("img", { name: "3 out of 5 stars" });
+    const [on, off] = [
+      stars.element().querySelector(".review-stars__star--on")!,
+      stars.element().querySelector(".review-stars__star:not(.review-stars__star--on)")!,
+    ];
+    expect(getComputedStyle(on).fill).toBe("rgb(212, 175, 55)");
+    expect(getComputedStyle(off).stroke).not.toBe("none");
+  });
+});

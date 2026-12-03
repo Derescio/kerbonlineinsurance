@@ -18,6 +18,7 @@ import type { Db } from "#/server/db/client";
 import { customers, files, policies, reviews } from "#/server/db/schema";
 import {
   reviewRejectReasons,
+  type Product,
   reviewStatuses,
   type ReviewRejectReason,
   type ReviewStatus,
@@ -102,7 +103,7 @@ export const staffListReviews = defineRead(
         tags: row.tags as ReviewTag[],
         status: row.status as ReviewStatus,
         reason: row.reason as ReviewRejectReason | null,
-        product: row.product as "car" | "home",
+        product: row.product as Product,
         shownAs: shownAs(firstName, lastName),
         photos: photos.get(row.id) ?? [],
       })),

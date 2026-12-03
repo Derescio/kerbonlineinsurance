@@ -2,7 +2,8 @@
 
 .review,
 .review-card,
-.leave-review {
+.leave-review,
+.review-mod {
   /* Rating / 5 Stars (Figma 104:2502): the star gold and the empty star's outline */
   --review-star: #d4af37;
   --review-star-empty: var(--border-strong);
