@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import { renderWithRouter } from "#/test/router";
+
+import { adminConsole, handlerConsole, NOW } from "./console.fixtures";
+import { StaffConsole } from "./StaffConsole";
+import type { StaffConsoleData } from "./types";
+
+// The staff console layout (6.8, decision 2; Figma 184:3886, 338:11040 and 338:14345)
+
+const onLogOut = vi.fn();
+
+beforeEach(() => {
+  onLogOut.mockReset().mockResolvedValue(null);
+});
+
+async function show(data: StaffConsoleData = adminConsole, width = 1440) {
+  await page.viewport(width, 900);
+  return renderWithRouter(
+    <StaffConsole data={data} current="reviews" now={NOW} onLogOut={onLogOut}>
+      <h1>Reviews</h1>
+    </StaffConsole>,
+    "/admin/reviews",
+  );
+}
+
+describe("the sidebar", () => {
+  it("shows kerb ops and one nav link, Reviews, with its badge, as the current page", async () => {
+    await show();
+    await expect.element(page.getByRole("img", { name: "Kerb ops" }).first()).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    expect(nav.getByRole("link").elements()).toHaveLength(1);
+    const reviews = nav.getByRole("link", { name: "Reviews, 12 waiting" });
+    await expect.element(reviews).toHaveAttribute("href", "/admin/reviews");
+    await expect.element(reviews).toHaveAttribute("aria-current", "page");
+    await expect.element(reviews.getByText("12")).toBeVisible();
+  });
+
+  it("shows the person, their role and Log out", async () => {
+    await show();
+    await expect.element(page.getByText("Rosa Alvarez")).toBeVisible();
+    await expect.element(page.getByText("Admin", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("RA", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Log out" }).click();
+    expect(onLogOut).toHaveBeenCalledOnce();
+  });
+
+  it("says so in a toast when logging out fails", async () => {
+    onLogOut.mockResolvedValue("We couldn’t log you out. Try again in a minute.");
+    await show();
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect.element(page.getByText("Still signed in")).toBeVisible();
+  });
+
+  it("lists no tools for someone who may use none of them", async () => {
+    await show(handlerConsole);
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    await expect.element(nav).toBeInTheDocument();
+    expect(nav.getByRole("link").elements()).toHaveLength(0);
+    await expect.element(page.getByText("Claims handler")).toBeVisible();
+  });
+
+  it("dates the page in London", async () => {
+    await show();
+    await expect.element(page.getByText("Wednesday 2 December 2026")).toBeVisible();
+  });
+
+  it("renders the page inside main", async () => {
+    await show();
+    await expect
+      .element(page.getByRole("main").getByRole("heading", { name: "Reviews" }))
+      .toBeVisible();
+  });
+});
+
+describe("on a phone", () => {
+  it("swaps the sidebar for a top bar with Menu", async () => {
+    await show(adminConsole, 390);
+    await expect
+      .element(page.getByRole("navigation", { name: "Staff tools" }))
+      .not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "Menu" })).toBeVisible();
+  });
+
+  it("opens the menu as a sheet with focus on Close, and Escape returns focus to Menu", async () => {
+    await show(adminConsole, 390);
+    const menu = page.getByRole("button", { name: "Menu" });
+    await menu.click();
+    const sheet = page.getByRole("dialog", { name: "Menu" });
+    await expect.element(sheet).toBeVisible();
+    await expect.element(sheet.getByRole("button", { name: "Close" })).toHaveFocus();
+    await expect
+      .element(sheet.getByRole("link", { name: "Reviews, 12 waiting" }))
+      .toHaveAttribute("aria-current", "page");
+    await expect.element(sheet.getByText("Rosa Alvarez")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(sheet).not.toBeInTheDocument();
+    await expect.element(menu).toHaveFocus();
+  });
+
+  it("closes the sheet with Close", async () => {
+    await show(adminConsole, 390);
+    await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("dialog", { name: "Menu" }).getByRole("button", { name: "Close" }).click();
+    await expect.element(page.getByRole("dialog", { name: "Menu" })).not.toBeInTheDocument();
+  });
+});
