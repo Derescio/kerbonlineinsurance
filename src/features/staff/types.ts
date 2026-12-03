@@ -9,6 +9,12 @@ import type {
 // What the staff console and the review queue receive (6.8). Types and copy only, so the shared
 // UI can import them without pulling in a server module.
 
+/** A staff change made from a stale page (6.8b, decision 7) */
+export const STAFF_CHANGED = "This person changed while you were looking. Reload to see them.";
+
+/** A staff change from a session whose code is over 2 hours old: open "Confirm it's you" (6.8b) */
+export const NOT_FRESH = "Confirm it's you to continue.";
+
 export const REVIEW_CHANGED = "This review changed while you were looking. Reload to see it.";
 
 export interface ModerationReview {
@@ -103,4 +109,17 @@ export interface QueueActions {
   reject: (input: RejectInput, idempotencyKey: string) => Promise<DecisionResult>;
   loadMore: (status: ReviewStatus, after: ReviewCursor) => Promise<ReviewPage>;
   photoUrl: (fileId: string) => Promise<{ url: string }>;
+}
+
+/** What the staff page's writes send (6.8b, decision 8) */
+export interface AddStaffInput {
+  email: string;
+  displayName: string;
+  roles: StaffRole[];
+}
+
+export interface ChangeRolesInput {
+  userId: string;
+  seenRoles: StaffRole[];
+  roles: StaffRole[];
 }
