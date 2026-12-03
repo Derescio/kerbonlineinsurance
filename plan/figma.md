@@ -43,6 +43,9 @@ File: [Kerb Online Insurance](https://www.figma.com/design/ajpEaPwbWtwbsSmRheyDA
 | 6.8 / Reviews (Waiting, Published, Rejected, Review changed, Review published toast; empty Waiting, Published, Rejected; No access; Web 1440, and Waiting and Review changed at Mobile 390) | `338:11040`, `338:11504`, `338:11662`, `338:11807`, `338:13817`, `338:13943`, `338:14054`, `338:14150`, `338:14243`; mobile `338:11278`, `338:12048` | 6.8 |
 | 6.8 / Reject dialog (Reason selected, Choose a reason error), Take down dialog, Photo dialog (Web 1440, Mobile 390) | Reject `338:12246`/`338:12942`, error `338:12491`/`338:13169`; Take down `338:12717`; Photo `338:13377`/`338:13597` | 6.8 |
 | 6.8 / Console menu · Open (Mobile 390) | `338:14345` | 6.8 |
+| 6.8b / Staff (Active, Deactivated, empty Deactivated, Added toast, Changed, No access; Web 1440, and Active at Mobile 390) | `344:14651`, `344:15018`, `344:15082`, `344:15372`, `344:15756`, `344:15931`; mobile `344:14849` | 6.8b |
+| 6.8b / Add staff (Default, Email not found), Change roles (Priya Shah, Own admin access, Refused), Deactivate, Reactivate, Confirm it's you (Web 1440, and Add staff and Deactivate at Mobile 390) | Add `344:15244`/`344:16944`, not found `344:15308`; Change roles `344:15436`, `344:15500`, `344:15564`; Deactivate `344:15628`/`344:17126`; Reactivate `344:15692`; Confirm `344:15820` | 6.8b |
+| 6.8b / Console menu · Open, with Staff (Mobile 390) | `344:17255` | 6.8b |
 
 ## Quote · Phase 5 additions, Web (`222:6701`)
 
