@@ -7,7 +7,7 @@ import { REVIEW_CHANGED, type ModerationReview } from "#/features/staff/types";
 import { resolveActor, type Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
-import { auditLog, notifications, reviews } from "#/server/db/schema";
+import { auditLog, files, notifications, reviews } from "#/server/db/schema";
 import { setObjectStore } from "#/server/uploads/store";
 import { MemoryObjectStore } from "#/server/uploads/store-memory";
 import { env } from "#/test/auth";
@@ -58,8 +58,18 @@ async function seen(actor: Actor, id: string, status: "pending" | "published" | 
   return JSON.parse(JSON.stringify(row.updatedAt)) as string;
 }
 
-const approve = (actor: Actor, reviewId: string, seenUpdatedAt: string, key = randomUUID()) =>
-  staffApproveReview(actor, { input: { reviewId, seenUpdatedAt }, idempotencyKey: key }, ctx);
+const approve = (
+  actor: Actor,
+  reviewId: string,
+  seenUpdatedAt: string,
+  key = randomUUID(),
+  seenPhotoIds: string[] = [],
+) =>
+  staffApproveReview(
+    actor,
+    { input: { reviewId, seenUpdatedAt, seenPhotoIds }, idempotencyKey: key },
+    ctx,
+  );
 
 const reject = (
   actor: Actor,
@@ -68,10 +78,11 @@ const reject = (
   from: "pending" | "published",
   reason = "personal_details",
   key = randomUUID(),
+  seenPhotoIds: string[] = [],
 ) =>
   staffRejectReview(
     actor,
-    { input: { reviewId, seenUpdatedAt, from, reason }, idempotencyKey: key },
+    { input: { reviewId, seenUpdatedAt, seenPhotoIds, from, reason }, idempotencyKey: key },
     ctx,
   );
 
@@ -233,6 +244,32 @@ describe("a decision on a review that changed", () => {
     expect((await rowOf(review.id)).status).toBe("pending");
     expect(await auditsOf(review.id)).toHaveLength(0);
     expect(await notesOf(customer.userId)).toHaveLength(0);
+  });
+
+  it("is REVIEW_CHANGED when the photos changed after the admin read it", async () => {
+    const admin = await staff(["admin"]);
+    const { review } = await customerReview();
+    const kept = await makeFile({ reviewId: review.id });
+    const seenAt = await seen(admin, review.id, "pending");
+    // The customer adds a photo: files change, the review row doesn't
+    const added = await makeFile({ reviewId: review.id });
+    const late = await approve(admin, review.id, seenAt, randomUUID(), [kept.id]);
+    expect(late.ok === false && late.error.message).toBe(REVIEW_CHANGED);
+    expect((await rowOf(review.id)).status).toBe("pending");
+    // A removed photo is a change too; the set as it is now goes through
+    await getDb().update(files).set({ status: "deleted" }).where(eq(files.id, kept.id));
+    const both = [kept.id, added.id];
+    const stale = await reject(
+      admin,
+      review.id,
+      seenAt,
+      "pending",
+      "offensive",
+      randomUUID(),
+      both,
+    );
+    expect(stale.ok === false && stale.error.message).toBe(REVIEW_CHANGED);
+    expect((await approve(admin, review.id, seenAt, randomUUID(), [added.id])).ok).toBe(true);
   });
 
   it("is REVIEW_CHANGED when another admin decided first", async () => {

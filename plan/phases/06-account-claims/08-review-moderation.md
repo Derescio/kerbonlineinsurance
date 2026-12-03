@@ -86,13 +86,13 @@ The customer gets a bell notification either way. Their policy page already show
    - The data contract **keeps** `moderation_reason` (now codes, no free text) and `moderated_at`, so Phase 9 can count reasons and time to decision.
    - Who decided stays in the audit log only.
 8. **Writes:**
-   - `staffApproveReview({reviewId, seenUpdatedAt})` sets `published`, `published_at = now()`, `moderation_reason = null` and `moderated_at = now()`.
-   - `staffRejectReview({reviewId, reason, seenUpdatedAt, from})` sets `rejected`, the reason, `published_at = null` and `moderated_at`. It serves both Reject (`from: "pending"`) and Take down (`from: "published"`).
+   - `staffApproveReview({reviewId, seenUpdatedAt, seenPhotoIds})` sets `published`, `published_at = now()`, `moderation_reason = null` and `moderated_at = now()`.
+   - `staffRejectReview({reviewId, reason, seenUpdatedAt, seenPhotoIds, from})` sets `rejected`, the reason, `published_at = null` and `moderated_at`. It serves both Reject (`from: "pending"`) and Take down (`from: "published"`).
 
    Both:
    - need `reviews.moderate` and `assertNoConflict`;
    - **move `updated_at`, as every change does.** *(Changed during the build, 2 Dec 2026: the approved spec said to leave it alone, but 0002's `reviews_set_updated_at` trigger moves it on every update because it's the data pipeline's watermark. A decision that left it alone would never reach Phase 9.)* So "Edited" shows on **Waiting cards only**. A pending review's `updated_at` moves only when the customer edits it, so `updatedAt > createdAt` is true there;
-   - **refuse a stale decision.** The update matches `date_trunc('milliseconds', updated_at) = seenUpdatedAt` (a JS `Date` has no microseconds) **and** the status the action starts from: Approve from `pending` or `rejected`, Reject from `pending`, Take down from `published`. If no row matches, the answer is `REVIEW_CHANGED`, and the page says "This review changed while you were looking. Reload to see it." The time catches a customer's edit, and the status catches a second admin;
+   - **refuse a stale decision.** The update matches `date_trunc('milliseconds', updated_at) = seenUpdatedAt` (a JS `Date` has no microseconds) **and** the status the action starts from: Approve from `pending` or `rejected`, Reject from `pending`, Take down from `published`. If no row matches, the answer is `REVIEW_CHANGED`, and the page says "This review changed while you were looking. Reload to see it." The time catches a customer's edit, and the status catches a second admin. *(Added during the build: photos live in `files`, so a photo added or removed doesn't move `updated_at`. The decision also sends the photo ids the admin saw, and a different set is `REVIEW_CHANGED` too.)*;
    - so a no-op, such as approving an already published review, is refused the same way;
    - write the audit row, `review.published` or `review.rejected`, with `{from, to, reason}`, plus a bell notification, in one transaction;
    - are idempotent with keys `review.approve` and `review.reject`. There's no rate limit for staff.

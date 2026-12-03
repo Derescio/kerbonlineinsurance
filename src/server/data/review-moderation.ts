@@ -206,7 +206,22 @@ export const getStaffConsole = defineRead(
   },
 );
 
-const decisionBase = { reviewId: z.uuid(), seenUpdatedAt: z.iso.datetime() };
+const decisionBase = {
+  reviewId: z.uuid(),
+  seenUpdatedAt: z.iso.datetime(),
+  // Photos live in files, so adding or removing one leaves the review's updated_at alone
+  seenPhotoIds: z.array(z.uuid()).max(10),
+};
+
+/** True when the review's photos aren't the ones the admin saw */
+async function photosChanged(tx: Tx, reviewId: string, seen: readonly string[]) {
+  const rows = await tx
+    .select({ id: files.id })
+    .from(files)
+    .where(and(eq(files.reviewId, reviewId), ne(files.status, "deleted")));
+  const now = new Set(rows.map((r) => r.id));
+  return now.size !== new Set(seen).size || seen.some((id) => !now.has(id));
+}
 
 interface Target {
   customerId: string;
@@ -272,6 +287,9 @@ export const staffApproveReview = defineWrite(
     // Only that status, so the audit row's `from` is the one the update replaced
     const from = before!.status as ReviewStatus;
     if (from !== "pending" && from !== "rejected") return rejected(REVIEW_CHANGED);
+    if (await photosChanged(tx, input.reviewId, input.seenPhotoIds)) {
+      return rejected(REVIEW_CHANGED);
+    }
     const done = await decide(tx, input, [from], {
       status: "published",
       publishedAt: new Date(),
@@ -306,6 +324,9 @@ export const staffRejectReview = defineWrite(
   async (actor, input, tx) => {
     requirePermission(actor, "reviews.moderate");
     const target = await targetOf(tx, actor, input.reviewId);
+    if (await photosChanged(tx, input.reviewId, input.seenPhotoIds)) {
+      return rejected(REVIEW_CHANGED);
+    }
     const done = await decide(tx, input, [input.from], {
       status: "rejected",
       publishedAt: null,

@@ -145,8 +145,8 @@
   - `staffReviewCounts({}) → { pending: number; published: number; rejected: number }` (access `reviews.moderate`, own reviews left out).
   - `staffGetReviewPhotoUrl({ fileId }) → FileLink` (access `reviews.moderate`). It matches a `ready` `review_photo` only, with `assertNoConflict` on the review's customer, and is **not audited**.
   - `getStaffConsole({}) → { displayName: string; initials: string; roleLabel: string; nav: { reviews: { pending: number } | null } }` (access `signed_in`). It throws `NOT_FOUND` unless `actor.staff`, and `nav.reviews` is null without `reviews.moderate`.
-  - `staffApproveReview`: input `{ reviewId: uuid, seenUpdatedAt: z.iso.datetime() }`, returning `WriteResult<{ reviewId: string; status: "published" }>`.
-  - `staffRejectReview`: input `{ reviewId, seenUpdatedAt, from: "pending" | "published", reason: z.enum(reviewRejectReasons) }`, returning `WriteResult<{ reviewId: string; status: "rejected" }>`.
+  - `staffApproveReview`: input `{ reviewId: uuid, seenUpdatedAt: z.iso.datetime(), seenPhotoIds: uuid[] }` (the non-deleted photos the card showed), returning `WriteResult<{ reviewId: string; status: "published" }>`.
+  - `staffRejectReview`: input `{ reviewId, seenUpdatedAt, seenPhotoIds, from: "pending" | "published", reason: z.enum(reviewRejectReasons) }`, returning `WriteResult<{ reviewId: string; status: "rejected" }>`.
   - `REVIEW_CHANGED` (exported string).
 
 - [ ] **Step 1: Write failing integration tests** in `review-moderation.int.test.ts`. Follow `reviews.int.test.ts`'s setup, using `buildWorld()`, `MemoryObjectStore`, and pending reviews inserted by SQL.
