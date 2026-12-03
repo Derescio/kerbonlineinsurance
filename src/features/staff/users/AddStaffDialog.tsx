@@ -16,10 +16,15 @@ type Fields = Partial<Record<"email" | "displayName" | "roles", string>>;
 
 export const CHOOSE_A_ROLE = "Choose at least one role.";
 
+/** Admin first, as the frames show; later roles (6.12) follow */
+export const ROLE_ORDER: readonly StaffRole[] = [
+  "admin",
+  ...staffRoles.filter((role) => role !== "admin"),
+];
+
 /** "Claims handler", or "Admin and Claims handler" */
 export const roleWords = (roles: readonly StaffRole[]) =>
-  staffRoles
-    .filter((r) => roles.includes(r))
+  ROLE_ORDER.filter((r) => roles.includes(r))
     .map((r) => ROLE_LABELS[r])
     .join(" and ");
 

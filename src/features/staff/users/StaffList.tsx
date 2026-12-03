@@ -6,7 +6,6 @@ import { Alert } from "#/components/feedback/Alert";
 import { useToast } from "#/components/feedback/Toaster";
 import { ConfirmDialog } from "#/features/auth/two-factor/ConfirmDialog";
 import { longDate } from "#/features/claims/claim-page-model";
-import { staffRoles } from "#/server/db/schema/values";
 
 import {
   ROLE_LABELS,
@@ -16,7 +15,7 @@ import {
   type StaffMember,
   type StaffStatus,
 } from "../types";
-import { AddStaffDialog } from "./AddStaffDialog";
+import { AddStaffDialog, ROLE_ORDER } from "./AddStaffDialog";
 import { ConfirmStaffDialog } from "./ConfirmStaffDialog";
 import { RolesDialog } from "./RolesDialog";
 import "./staff-users.css";
@@ -28,9 +27,6 @@ const TABS: { status: StaffStatus; label: string }[] = [
   { status: "active", label: "Active" },
   { status: "deactivated", label: "Deactivated" },
 ];
-
-/** Admin first, as the frames show; later roles (6.12) follow */
-const ROLE_ORDER = ["admin" as const, ...staffRoles.filter((role) => role !== "admin")];
 
 type Open =
   | { kind: "add" }

@@ -1,6 +1,6 @@
 # 6.8b Admin users
 
-**Status:** approved by Damion, 3 Dec 2026; Figma drawn (Damion chose reactivation, one page with dialogs, and the 6.8c/6.10 follow-ups below).
+**Status:** done (E2E passed locally on `dev`, 3 Dec 2026; Damion's preview check pending). Approved by Damion, 3 Dec 2026; Figma drawn (Damion chose reactivation, one page with dialogs, and the 6.8c/6.10 follow-ups below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -123,3 +123,28 @@ Drawn 3 Dec 2026 from [08b-figma-brief.md](08b-figma-brief.md), on High Fidelity
 - An admin can add staff, change roles, deactivate and reactivate from `/admin/users`, each audited, with the guards above.
 - A deactivated person is signed out at once and their open claims are back in the queue.
 - Preview checked by Damion, including a phone.
+
+## Notes from the build
+
+- **Where the code is:**
+  - Data: `src/server/data/staff-admin.ts` (`staffListMembers`, `staffOpenClaimCount`, `staffAddMember`, `staffChangeRoles`, `staffDeactivate`, `staffReactivate`).
+  - UI: `src/features/staff/users/` (`StaffList`, `AddStaffDialog`, `RolesDialog`, `ConfirmStaffDialog`, `RoleChoices`, `NoStaffAccess`, `use-staff-write.ts`). Route: `src/routes/_staff/admin/users.tsx`.
+  - E2E: `e2e/staff-admin.spec.ts`, with `sessionCount` in `e2e/db.ts`.
+- **Changed from the approved spec:**
+  - **The acting admin is checked again under the staff lock** (checkpoint review 1). The actor is read when the request begins, so an admin deactivated or demoted while their request waited would otherwise still finish a change. They now get FORBIDDEN. This makes the last-admin guard (decision 7) unreachable through a single write: the actor is always a usable admin, and the self guard covers them. The guard stays as a backstop.
+  - **The add response holds ids only** (`userId`, `staffCode`, `roles`), because idempotency rows keep responses for 24 hours. The toast uses the name the admin typed.
+- **Calls made in the build:**
+  - Role badges and role sentences put Admin first, as the frames do.
+  - Deactivate waits for the open-claim count, so the admin always sees the claims line before confirming.
+  - "Enter their email." for an empty email field (not in the spec's list).
+  - Saving unchanged roles succeeds with no audit row.
+  - The E2E waits for a dialog's open animation before axe: mid-fade, axe reads the hint text as too faint.
+- **Deferred minors** (from the two checkpoint reviews):
+  - `make-admin` and Add staff racing for one code can deadlock (Postgres aborts one; re-run `make-admin`).
+  - Reactivate doesn't re-check a closure (a deactivated staff row already blocks the account's deletion).
+  - The concurrency test doesn't prove the two calls overlapped.
+  - Dialogs can be closed with Escape while a change is in flight; a refusal then lands in a closed dialog (the list still refreshes on success).
+  - The open-claim count's `.then` doesn't catch a malformed answer, which would leave Deactivate disabled.
+  - The claims line clears while the Deactivate dialog closes; a screen reader may miss it if it loads after opening.
+  - After a deactivate or reactivate the row leaves the tab, so focus falls to the page.
+  - An idle dialog stores an unused idempotency key.
