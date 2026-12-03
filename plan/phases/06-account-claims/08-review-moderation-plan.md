@@ -79,7 +79,7 @@
 2. **A never-edited review.** `updated_at` came from `defaultNow()` with microseconds, and the browser sends back milliseconds. Approve must still match. Task 2 tests a row inserted by SQL `now()` and approved with the `updatedAt` the list returned (after its JSON round trip, as an ISO string).
 3. **Two admins act on one card.** Admin B, who saw `pending`, rejects after A approved. B gets `REVIEW_CHANGED`, with one audit row and one notification in total. Task 2 tests this.
 4. **Paging across equal timestamps and microseconds.** "Show more" must never repeat or skip a review when several share a millisecond. Task 2 tests 25 rows with the same `updated_at`, read in two pages.
-5. **Moderating leaves "Edited" honest.** After an approve, `updated_at` is unchanged, so a never-edited review shows no "Edited". Task 2 asserts `updatedAt` is unchanged, and Task 4 asserts no "Edited" line when the two times are equal.
+5. **"Edited" stays honest.** A decision moves `updated_at` (0002's watermark trigger; ruled during Task 2), so "Edited" shows on Waiting cards only. Task 2 asserts that `updatedAt` moves. Task 4 asserts no "Edited" line on a Published or Rejected card, and none on a Waiting card when the two times are equal.
 
 ---
 

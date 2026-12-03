@@ -1,6 +1,6 @@
 # 6.8 Admin console and review moderation
 
-**Status:** spec approved by Damion, 2 Dec 2026, with three changes: the stale check compares at millisecond precision and with the status, and moderation leaves `updated_at` alone; a customer's edit clears `moderated_at`; a take-down has its own notification. (Split from the admin area into 6.8, 6.8b and 6.8c, Damion, 2 Dec 2026; fixed reasons over free text, Damion, 2 Dec 2026.)
+**Status:** spec approved by Damion, 2 Dec 2026, with three changes: the stale check compares at millisecond precision and with the status (moderation was to leave `updated_at` alone, changed during the build because 0002's trigger moves it as the data watermark; see decision 8); a customer's edit clears `moderated_at`; a take-down has its own notification. (Split from the admin area into 6.8, 6.8b and 6.8c, Damion, 2 Dec 2026; fixed reasons over free text, Damion, 2 Dec 2026.)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -59,7 +59,7 @@ The customer gets a bell notification either way. Their policy page already show
 3. **The queue** has three tabs: **Waiting** (pending, oldest first), **Published** (newest published first) and **Rejected** (newest first). Each tab shows its count, and lists load 20 at a time with "Show more", using keyset paging on (date, id).
 4. **A review card** shows:
    - the stars and rating word, the tags, the title and the full text (plain text, as everywhere), and photo thumbnails;
-   - "Jane C. · Car insurance · KRB-482913", and sent or edited times ("Sent 2 Dec 2026, 14:05"; "Edited …" when `updated_at` is after `created_at`);
+   - "Jane C. · Car insurance · KRB-482913", and sent or edited times ("Sent 2 Dec 2026, 14:05"; on Waiting cards only, "Edited …" when `updated_at` is after `created_at`);
    - on Rejected, the reason, and on Published, the published date.
 
    A thumbnail opens the full photo in a dialog. **No free customer details** beyond that line: no email, address or phone.
@@ -91,7 +91,7 @@ The customer gets a bell notification either way. Their policy page already show
 
    Both:
    - need `reviews.moderate` and `assertNoConflict`;
-   - **leave `updated_at` alone.** The update sets `updated_at` to itself, overriding `$onUpdate`, so it keeps meaning "the customer's last change" and "Edited" on a card stays true;
+   - **move `updated_at`, as every change does.** *(Changed during the build, 2 Dec 2026: the approved spec said to leave it alone, but 0002's `reviews_set_updated_at` trigger moves it on every update because it's the data pipeline's watermark. A decision that left it alone would never reach Phase 9.)* So "Edited" shows on **Waiting cards only**. A pending review's `updated_at` moves only when the customer edits it, so `updatedAt > createdAt` is true there;
    - **refuse a stale decision.** The update matches `date_trunc('milliseconds', updated_at) = seenUpdatedAt` (a JS `Date` has no microseconds) **and** the status the action starts from: Approve from `pending` or `rejected`, Reject from `pending`, Take down from `published`. If no row matches, the answer is `REVIEW_CHANGED`, and the page says "This review changed while you were looking. Reload to see it." The time catches a customer's edit, and the status catches a second admin;
    - so a no-op, such as approving an already published review, is refused the same way;
    - write the audit row, `review.published` or `review.rejected`, with `{from, to, reason}`, plus a bell notification, in one transaction;
@@ -149,7 +149,7 @@ The layout follows "Ops · Admin" (`184:3886`): the sidebar with "Reviews" and i
 | Kind | What |
 |---|---|
 | Unit | Reason codes ↔ labels, and an unknown code falls back. The status line shows each label |
-| Integration | Approve sets published, `published_at` and `moderated_at`, clears the reason, leaves `updated_at` unchanged, and writes one audit row and one notification. Reject and Take down set the reason and clear `published_at`, each with its own notification title. A never-edited review (a microsecond `updated_at` from `defaultNow()`) can be approved with the time the list returned. A stale `seenUpdatedAt` (the customer edited) or a changed status (another admin decided) gives `REVIEW_CHANGED` and writes nothing. A customer's edit clears `moderated_at`. A no-op is refused. An idempotent replay gives the same answer, once. A customer and a claims handler are refused every function. An admin can't moderate their own review. Lists page by keyset without repeats. Counts. The migration's check refuses an unknown code |
+| Integration | Approve sets published, `published_at` and `moderated_at`, clears the reason, moves `updated_at` (the watermark), and writes one audit row and one notification. Reject and Take down set the reason and clear `published_at`, each with its own notification title. A never-edited review (a microsecond `updated_at` from `defaultNow()`) can be approved with the time the list returned. A stale `seenUpdatedAt` (the customer edited) or a changed status (another admin decided) gives `REVIEW_CHANGED` and writes nothing. A customer's edit clears `moderated_at`. A no-op is refused. An idempotent replay gives the same answer, once. A customer and a claims handler are refused every function. An admin can't moderate their own review. Lists page by keyset without repeats. Counts. The migration's check refuses an unknown code |
 | Component | Console nav shows only Reviews, with its count. The phone menu opens and closes, with focus. Tabs and counts. A card shows plain text (a `<script>` title as text). Approve gives a toast and removes the card. The reject dialog needs a reason, with focus and Escape. `REVIEW_CHANGED` gives the reload message. A handler sees "You don't have access to reviews." Empty states |
 | E2E | An admin made in the test, with no seeded secret: register a fresh user, turn on 2FA on the settings page with `totpNow` (as `settings.spec.ts` does), promote them to admin in the test database as `auth:make-admin` does, and sign in again with a code. A customer who sent a review (6.7's journey): the admin approves it → the customer's policy page shows "Published" and the bell has "Your review is live". Then the admin takes it down with "Contains personal details" → the customer sees "Not published · Contains personal details". axe on the queue, the dialog and the phone menu at 390, 768 and 1440px |
 

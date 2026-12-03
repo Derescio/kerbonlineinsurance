@@ -118,6 +118,14 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A staff member opened a referral",
     "entityType": "quote_item",
   },
+  "review.published": {
+    "description": "A staff member published a review",
+    "entityType": "review",
+  },
+  "review.rejected": {
+    "description": "A staff member rejected a review, or took a published one down",
+    "entityType": "review",
+  },
   "sessions.revoked_all": {
     "description": "Signed out everywhere",
     "entityType": "user",

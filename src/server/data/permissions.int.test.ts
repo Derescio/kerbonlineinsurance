@@ -108,6 +108,14 @@ const cases: Case[] = [
     owner: "A",
   },
   { read: data.staffGetFileUrl, input: (w) => ({ fileId: w.records.fileA.id }), owner: "A" },
+  { read: data.staffListReviews, input: () => ({ status: "pending" }), owner: null },
+  { read: data.staffReviewCounts, input: () => ({}), owner: null },
+  {
+    read: data.staffGetReviewPhotoUrl,
+    input: (w) => ({ fileId: w.records.reviewPhotoA.id }),
+    owner: "A",
+  },
+  { read: data.getStaffConsole, input: () => ({}), owner: null },
 ];
 
 const actorNames = [

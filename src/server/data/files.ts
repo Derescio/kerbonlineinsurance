@@ -26,6 +26,7 @@ import { detectType, MAGIC_BYTES } from "#/server/uploads/magic";
 import { getObjectStore } from "#/server/uploads/store";
 
 import { defineRead, defineWrite, rejected } from "./define";
+import { linkFor } from "./file-rows";
 
 // Uploads (4.10). The browser asks createUpload for a signed link, PUTs the file straight to R2,
 // then calls confirmUpload, which reads the object's first bytes. Ownership goes through the
@@ -324,22 +325,6 @@ function toView({ thumbKey: _thumbKey, ...row }: ViewRow): FileView {
     kind: row.kind as FileKind,
     status: row.status as FileStatus,
     mime: row.mime as FileMime,
-  };
-}
-
-async function linkFor(file: {
-  id: string;
-  objectKey: string;
-  thumbKey: string | null;
-  mime: string;
-}): Promise<FileLink> {
-  const store = getObjectStore();
-  return {
-    fileId: file.id,
-    url: await store.presignGet(file.objectKey),
-    thumbUrl: file.thumbKey ? await store.presignGet(file.thumbKey) : null,
-    mime: file.mime as FileMime,
-    expiresInSeconds: LINK_SECONDS,
   };
 }
 

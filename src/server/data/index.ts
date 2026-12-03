@@ -17,6 +17,8 @@ export * from "./quotes";
 export * from "./referrals";
 // Reviews (6.7): the review page and the Overview prompt, signed in; submit and edit are writes
 export * from "./reviews";
+// Review moderation (6.8): the queue, counts, photo links and the console, staff only; approve and reject are writes
+export * from "./review-moderation";
 // Account settings (6.3): personal details and recent activity, signed in; the mobile save is a write
 export * from "./settings";
 // Not protected reads: the account state and what's on file (4.7), for callers that already know
