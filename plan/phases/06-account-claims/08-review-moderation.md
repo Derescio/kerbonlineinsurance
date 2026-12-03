@@ -1,6 +1,6 @@
 # 6.8 Admin console and review moderation
 
-**Status:** spec, waiting for Damion's approval (split from the admin area into 6.8, 6.8b and 6.8c, Damion, 2 Dec 2026; fixed reasons over free text, Damion, 2 Dec 2026)
+**Status:** spec approved by Damion, 2 Dec 2026, with three changes: the stale check compares at millisecond precision and with the status, and moderation leaves `updated_at` alone; a customer's edit clears `moderated_at`; a take-down has its own notification. (Split from the admin area into 6.8, 6.8b and 6.8c, Damion, 2 Dec 2026; fixed reasons over free text, Damion, 2 Dec 2026.)
 **Phase:** 06-account-claims
 
 ## Goal
@@ -27,7 +27,7 @@ The customer gets a bell notification either way. Their policy page already show
   - `status` (`pending | published | rejected`);
   - `moderation_reason` (free text, never set by the app yet; the seed writes "Contains personal details" on rejected rows);
   - `published_at`, with a check that it's set exactly when the status is `published`;
-  - `updated_at`.
+  - `updated_at`, which `$onUpdate` moves forward on every Drizzle write ([columns.ts](../../../src/server/db/schema/columns.ts)). Postgres stores it to the microsecond, and a JS `Date` holds only milliseconds.
 
   The data contract drops `moderation_reason`.
 - **The customer's side** (6.7): `reviewStatusLine()` shows "Not published" with `moderationReason` as its detail, or the guidelines line when there's no reason. Editing a review sets it back to `pending` and clears the reason and the published date.
@@ -82,22 +82,24 @@ The customer gets a bell notification either way. Their policy page already show
    They live in `reviewRejectReasons` in `values.ts`, with labels in `src/features/reviews/schema.ts`. The customer's status line maps the code to its label. An unknown code falls back to the guidelines line.
 7. **Migration `0034`:**
    - It first converts existing rows: "Contains personal details" becomes `personal_details`, and any other value becomes `null`. This follows the data-first rule from 0018.
-   - Then it adds `reviews_moderation_reason_check` (null, or one of the codes) and `moderated_at timestamptz`, set on every decision.
+   - Then it adds `reviews_moderation_reason_check` (null, or one of the codes) and `moderated_at timestamptz`, set on every decision. A customer's edit (6.7's `updateReview`) clears it along with the reason and the published date, so "time to decision" counts from the version that was sent.
    - The data contract **keeps** `moderation_reason` (now codes, no free text) and `moderated_at`, so Phase 9 can count reasons and time to decision.
    - Who decided stays in the audit log only.
 8. **Writes:**
    - `staffApproveReview({reviewId, seenUpdatedAt})` sets `published`, `published_at = now()`, `moderation_reason = null` and `moderated_at = now()`.
-   - `staffRejectReview({reviewId, reason, seenUpdatedAt})` sets `rejected`, the reason, `published_at = null` and `moderated_at`. It serves both Reject and Take down.
+   - `staffRejectReview({reviewId, reason, seenUpdatedAt, from})` sets `rejected`, the reason, `published_at = null` and `moderated_at`. It serves both Reject (`from: "pending"`) and Take down (`from: "published"`).
 
    Both:
    - need `reviews.moderate` and `assertNoConflict`;
-   - **refuse a stale decision.** The update matches `updated_at = seenUpdatedAt`. If no row matches, the answer is `REVIEW_CHANGED`, and the page says "This review changed while you were looking. Reload to see it." This covers a customer's edit and a second admin;
-   - refuse a no-op, such as approving an already published review, with the same message;
+   - **leave `updated_at` alone.** The update sets `updated_at` to itself, overriding `$onUpdate`, so it keeps meaning "the customer's last change" and "Edited" on a card stays true;
+   - **refuse a stale decision.** The update matches `date_trunc('milliseconds', updated_at) = seenUpdatedAt` (a JS `Date` has no microseconds) **and** the status the action starts from: Approve from `pending` or `rejected`, Reject from `pending`, Take down from `published`. If no row matches, the answer is `REVIEW_CHANGED`, and the page says "This review changed while you were looking. Reload to see it." The time catches a customer's edit, and the status catches a second admin;
+   - so a no-op, such as approving an already published review, is refused the same way;
    - write the audit row, `review.published` or `review.rejected`, with `{from, to, reason}`, plus a bell notification, in one transaction;
    - are idempotent with keys `review.approve` and `review.reject`. There's no rate limit for staff.
 9. **The customer's notification** links to `/account/policies/{reference}`:
    - Approved: "Your review is live", with body "Thanks for reviewing your car insurance. It’s now on our site."
    - Rejected: "Your review wasn’t published", with body "Reason: {label}. You can edit it and send it again."
+   - Taken down: "We’ve taken your review down", with the same body. The audit action stays `review.rejected`, with `from: published`.
 
    Car or home follows the policy. There's no email.
 10. **Reads:**
@@ -130,9 +132,9 @@ Draw first, with [08-figma-brief.md](08-figma-brief.md): the console with the Wa
 | Kind | What |
 |---|---|
 | Unit | Reason codes ↔ labels, and an unknown code falls back. The status line shows each label |
-| Integration | Approve sets published, `published_at` and `moderated_at`, clears the reason, and writes one audit row and one notification. Reject and Take down set the reason and clear `published_at`. A stale `seenUpdatedAt` (the customer edited; another admin decided) gives `REVIEW_CHANGED` and writes nothing. A no-op is refused. An idempotent replay gives the same answer, once. A customer and a claims handler are refused every function. An admin can't moderate their own review. Lists page by keyset without repeats. Counts. The migration's check refuses an unknown code |
+| Integration | Approve sets published, `published_at` and `moderated_at`, clears the reason, leaves `updated_at` unchanged, and writes one audit row and one notification. Reject and Take down set the reason and clear `published_at`, each with its own notification title. A never-edited review (a microsecond `updated_at` from `defaultNow()`) can be approved with the time the list returned. A stale `seenUpdatedAt` (the customer edited) or a changed status (another admin decided) gives `REVIEW_CHANGED` and writes nothing. A customer's edit clears `moderated_at`. A no-op is refused. An idempotent replay gives the same answer, once. A customer and a claims handler are refused every function. An admin can't moderate their own review. Lists page by keyset without repeats. Counts. The migration's check refuses an unknown code |
 | Component | Console nav shows only Reviews, with its count. The phone menu opens and closes, with focus. Tabs and counts. A card shows plain text (a `<script>` title as text). Approve gives a toast and removes the card. The reject dialog needs a reason, with focus and Escape. `REVIEW_CHANGED` gives the reload message. A handler sees "You don't have access to reviews." Empty states |
-| E2E | Seeded admin with 2FA, and a customer who sent a review (6.7's journey): the admin approves it → the customer's policy page shows "Published" and the bell has "Your review is live". Then the admin takes it down with "Contains personal details" → the customer sees "Not published · Contains personal details". axe on the queue, the dialog and the phone menu at 390, 768 and 1440px |
+| E2E | An admin made in the test, with no seeded secret: register a fresh user, turn on 2FA on the settings page with `totpNow` (as `settings.spec.ts` does), promote them to admin in the test database as `auth:make-admin` does, and sign in again with a code. A customer who sent a review (6.7's journey): the admin approves it → the customer's policy page shows "Published" and the bell has "Your review is live". Then the admin takes it down with "Contains personal details" → the customer sees "Not published · Contains personal details". axe on the queue, the dialog and the phone menu at 390, 768 and 1440px |
 
 ## Done when
 
