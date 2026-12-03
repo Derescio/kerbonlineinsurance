@@ -31,16 +31,20 @@ describe("reviewStatusLine", () => {
     ).toEqual({ label: "Published 6 Oct 2026", tone: "success", detail: null });
   });
 
-  it("gives a rejected review its reason, or the guidelines line", () => {
+  it("gives a rejected review its reason's label, or the guidelines line", () => {
     expect(
       reviewStatusLine({
         status: "rejected",
         publishedAt: null,
-        moderationReason: "Contains personal details",
+        moderationReason: "personal_details",
       }),
     ).toEqual({ label: "Not published", tone: "warning", detail: "Contains personal details" });
     expect(
-      reviewStatusLine({ status: "rejected", publishedAt: null, moderationReason: "  " }),
+      reviewStatusLine({ status: "rejected", publishedAt: null, moderationReason: "whatever" })
+        .detail,
+    ).toBe("It didn’t meet our review guidelines.");
+    expect(
+      reviewStatusLine({ status: "rejected", publishedAt: null, moderationReason: null }),
     ).toEqual({
       label: "Not published",
       tone: "warning",

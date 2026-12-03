@@ -117,6 +117,37 @@ describe("Postgres integrity rules", () => {
       );
     });
 
+    it("refuses a moderation reason not on the list, and takes a code or none", async () => {
+      const policy = await makePolicy();
+      const values = {
+        policyId: policy.id,
+        customerId: policy.customerId,
+        rating: 2,
+        title: "Poor",
+        body: "Poor",
+        status: "rejected",
+      };
+      await expectRefused(
+        db()
+          .insert(reviews)
+          .values({ ...values, moderationReason: "Contains personal details" }),
+        CHECK,
+        "reviews_moderation_reason_check",
+      );
+      await db()
+        .insert(reviews)
+        .values({ ...values, moderationReason: "personal_details" });
+      const other = await makePolicy();
+      await db()
+        .insert(reviews)
+        .values({
+          ...values,
+          policyId: other.id,
+          customerId: other.customerId,
+          moderationReason: null,
+        });
+    });
+
     it("defaults a review's tags to an empty list", async () => {
       const policy = await makePolicy();
       const [row] = await db()

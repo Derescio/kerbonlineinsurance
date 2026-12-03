@@ -67,7 +67,7 @@ describe("YourReviewCard", () => {
   });
 
   it("gives a rejected review its reason and Edit and resend", async () => {
-    await showCard(summary({ status: "rejected", moderationReason: "Contains personal details" }));
+    await showCard(summary({ status: "rejected", moderationReason: "personal_details" }));
     await expect.element(card().getByText("Not published")).toBeVisible();
     await expect.element(card().getByText("Contains personal details")).toBeVisible();
     await expect.element(card().getByRole("link", { name: "Edit and resend" })).toBeVisible();

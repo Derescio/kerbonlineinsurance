@@ -334,9 +334,7 @@ describe("ReviewPage: editing", () => {
   });
 
   it("shows why a review wasn't published", async () => {
-    await show(
-      reviewPage(myReview({ status: "rejected", moderationReason: "Contains personal details" })),
-    );
+    await show(reviewPage(myReview({ status: "rejected", moderationReason: "personal_details" })));
     await expect.element(page.getByText("Not published")).toBeVisible();
     await expect.element(page.getByText("Contains personal details")).toBeVisible();
   });

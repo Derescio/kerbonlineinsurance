@@ -859,12 +859,14 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "tags",
         "status",
         "published_at",
+        // Codes from reviewRejectReasons (6.8), no free text; and when staff decided
+        "moderation_reason",
+        "moderated_at",
         "created_at",
         "updated_at",
       ),
       title: "drop",
       body: "drop",
-      moderation_reason: "drop",
     },
   },
   notifications: {

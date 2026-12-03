@@ -1096,8 +1096,9 @@ export class SeedBuilder {
       body: text.body,
       tags: [...text.tags],
       status,
-      moderationReason: status === "rejected" ? "Contains personal details" : null,
+      moderationReason: status === "rejected" ? "personal_details" : null,
       publishedAt: status === "published" ? addDays(at, 1) : null,
+      moderatedAt: status === "pending" ? null : addDays(at, 1),
       createdAt: at,
       updatedAt: status === "pending" ? at : addDays(at, 1),
     });

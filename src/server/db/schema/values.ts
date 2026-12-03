@@ -190,6 +190,16 @@ export const settlementStatuses = ["scheduled", "paid"] as const;
 export const reviewStatuses = ["pending", "published", "rejected"] as const;
 export type ReviewStatus = (typeof reviewStatuses)[number];
 
+/** Why a review isn't published (6.8, decision 6): a fixed list, so Phase 9 can count them */
+export const reviewRejectReasons = [
+  "personal_details",
+  "offensive",
+  "not_about_kerb",
+  "advertising",
+  "unsuitable_photo",
+] as const;
+export type ReviewRejectReason = (typeof reviewRejectReasons)[number];
+
 /** What a review is about (6.7, decision 4): ticked on the form, for Phase 9's rating by topic */
 export const reviewTags = [
   "price",
