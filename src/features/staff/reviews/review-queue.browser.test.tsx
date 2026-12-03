@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { useState } from "react";
+
 import { renderWithRouter } from "#/test/router";
 
 import { REVIEW_CHANGED, type ModerationReview, type QueueActions } from "../types";
@@ -285,5 +287,81 @@ describe("empty states and no access", () => {
     await renderWithRouter(<NoReviewAccess />, "/admin/reviews");
     await expect.element(page.getByRole("heading", { name: "Reviews" })).toBeVisible();
     await expect.element(page.getByText("You don’t have access to reviews.")).toBeVisible();
+  });
+});
+
+/** The route around the queue: onChanged re-reads the first page, as router.invalidate() does */
+function Refreshing({
+  read,
+}: {
+  read: () => { reviews: ModerationReview[]; next: null | { at: string; id: string } };
+}) {
+  const [first, setFirst] = useState(read);
+  return (
+    <ReviewQueue
+      status="pending"
+      counts={counts}
+      first={first}
+      actions={actions}
+      onChanged={() => setFirst(read())}
+    />
+  );
+}
+
+describe("after a refresh", () => {
+  it("a changed card gets its buttons back once reloaded", async () => {
+    actions.approve.mockResolvedValueOnce({ ok: false, error: { message: REVIEW_CHANGED } });
+    await page.viewport(1440, 900);
+    await renderWithRouter(
+      <Refreshing
+        read={() => ({ reviews: [moderationReview(), { ...tomsReview }], next: null })}
+      />,
+      "/admin/reviews",
+    );
+    const jane = card("Claim sorted fast");
+    await jane.getByRole("button", { name: "Approve" }).click();
+    await jane.getByRole("button", { name: "Reload" }).click();
+    await expect.element(jane.getByText(/changed while you were looking/)).not.toBeInTheDocument();
+    await expect.element(jane.getByRole("button", { name: "Approve" })).toBeVisible();
+  });
+
+  it("keeps the pages loaded with Show more after a decision", async () => {
+    const third = moderationReview({ id: "019a0000-0000-7000-8000-000000000003", title: "Third" });
+    actions.loadMore.mockResolvedValue({ reviews: [third], next: null });
+    let decided = false;
+    await page.viewport(1440, 900);
+    await renderWithRouter(
+      <Refreshing
+        read={() => ({
+          reviews: decided ? [{ ...tomsReview }] : [moderationReview(), { ...tomsReview }],
+          next: { at: "2026-12-02T08:12:00.000Z", id: tomsReview.id },
+        })}
+      />,
+      "/admin/reviews",
+    );
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect.element(card("Third")).toBeVisible();
+    decided = true;
+    await card("Claim sorted fast").getByRole("button", { name: "Approve" }).click();
+    await expect.element(card("Claim sorted fast")).not.toBeInTheDocument();
+    await expect.element(card("Third")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the next card's heading when a card leaves", async () => {
+    await show();
+    await card("Claim sorted fast").getByRole("button", { name: "Approve" }).click();
+    await expect.element(card("Claim sorted fast")).not.toBeInTheDocument();
+    await expect.element(page.getByRole("heading", { name: "Renewal price jumped" })).toHaveFocus();
+  });
+
+  it("shows a failed reject inside the dialog", async () => {
+    actions.reject.mockResolvedValue({ ok: false, error: { message: "Check the fields." } });
+    await show();
+    await card("Claim sorted fast").getByRole("button", { name: "Reject" }).click();
+    const dialog = page.getByRole("dialog", { name: "Reject this review?" });
+    await dialog.getByText("Offensive language").click();
+    await dialog.getByRole("button", { name: "Reject review" }).click();
+    await expect.element(dialog.getByText("Check the fields.")).toBeVisible();
   });
 });

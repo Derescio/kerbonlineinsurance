@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { Button } from "#/components/actions/Button";
 import { Badge } from "#/components/display/Badge";
@@ -58,6 +58,9 @@ export function ModerationCard({
   const [notice, setNotice] = useState<Notice>(null);
   const [dialog, setDialog] = useState<"reject" | "takedown" | null>(null);
   const [photo, setPhoto] = useState<number | null>(null);
+
+  // A reloaded review is a fresh start: the changed alert goes and the buttons come back
+  useEffect(() => setNotice(null), [review]);
 
   const seen = {
     reviewId: review.id,
@@ -139,7 +142,7 @@ export function ModerationCard({
           ))}
         </ul>
       )}
-      <h2 className="review-mod__title" id={titleId}>
+      <h2 className="review-mod__title" id={titleId} tabIndex={-1} data-review-heading={review.id}>
         {review.title}
       </h2>
       <p className="review-mod__body">{review.body}</p>
@@ -188,7 +191,7 @@ export function ModerationCard({
           {REVIEW_CHANGED}
         </Alert>
       )}
-      {notice?.kind === "error" && (
+      {notice?.kind === "error" && dialog === null && (
         <Alert tone="danger" announce>
           {notice.message}
         </Alert>
@@ -226,7 +229,11 @@ export function ModerationCard({
         open={dialog !== null}
         mode={dialog ?? "reject"}
         busy={busy === "reject"}
-        onCancel={() => setDialog(null)}
+        failure={notice?.kind === "error" ? notice.message : null}
+        onCancel={() => {
+          setDialog(null);
+          setNotice(null);
+        }}
         onConfirm={reject}
       />
       <PhotoDialog

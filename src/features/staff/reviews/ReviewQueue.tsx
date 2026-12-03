@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "#/components/actions/Button";
 import { useToast } from "#/components/feedback/Toaster";
@@ -39,16 +39,41 @@ export function ReviewQueue({
   onChanged: () => void;
 }) {
   const toast = useToast();
-  const [reviews, setReviews] = useState<ModerationReview[]>(first.reviews);
-  const [next, setNext] = useState(first.next);
+  const list = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The first page comes from the route and is replaced on every refresh; pages loaded with Show
+  // more are kept across a refresh, so a decision doesn't send the admin back to the top
+  const [base, setBase] = useState<ModerationReview[]>(first.reviews);
+  const [extras, setExtras] = useState<ModerationReview[]>([]);
+  /** undefined until Show more has been used; then the cursor it returned */
+  const [moreNext, setMoreNext] = useState<ReviewPage["next"] | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
+  /** The card to focus once a decided card has left: its id, or null for the page heading */
+  const [focusAfter, setFocusAfter] = useState<string | null | undefined>(undefined);
 
-  // A fresh first page (another tab, or a reload after a decision) replaces what was shown
+  useEffect(() => setBase(first.reviews), [first]);
+
+  const reviews = [...base, ...extras.filter((e) => !base.some((b) => b.id === e.id))];
+  const next = moreNext === undefined ? first.next : moreNext;
+
   useEffect(() => {
-    setReviews(first.reviews);
-    setNext(first.next);
-  }, [first]);
+    if (focusAfter === undefined) return;
+    const target = focusAfter
+      ? list.current?.querySelector<HTMLElement>(`[data-review-heading="${focusAfter}"]`)
+      : null;
+    (target ?? heading.current)?.focus();
+    setFocusAfter(undefined);
+  }, [focusAfter, reviews.length]);
+
+  function decided(id: string) {
+    const at = reviews.findIndex((r) => r.id === id);
+    const neighbour = reviews[at + 1] ?? reviews[at - 1] ?? null;
+    setBase((shown) => shown.filter((r) => r.id !== id));
+    setExtras((shown) => shown.filter((r) => r.id !== id));
+    setFocusAfter(neighbour?.id ?? null);
+    onChanged();
+  }
 
   async function showMore() {
     if (!next) return;
@@ -56,11 +81,8 @@ export function ReviewQueue({
     setMoreFailed(false);
     try {
       const page = await actions.loadMore(status, next);
-      setReviews((shown) => [
-        ...shown,
-        ...page.reviews.filter((r) => !shown.some((s) => s.id === r.id)),
-      ]);
-      setNext(page.next);
+      setExtras((shown) => [...shown, ...page.reviews]);
+      setMoreNext(page.next);
     } catch {
       setMoreFailed(true);
     } finally {
@@ -70,7 +92,7 @@ export function ReviewQueue({
 
   return (
     <section className="review-queue" aria-labelledby="review-queue-title">
-      <h1 id="review-queue-title" className="review-queue__title">
+      <h1 id="review-queue-title" className="review-queue__title" ref={heading} tabIndex={-1}>
         Reviews
       </h1>
       <nav className="review-queue__tabs" aria-label="Review status">
@@ -96,16 +118,13 @@ export function ReviewQueue({
           <p>{EMPTY[status]}</p>
         </div>
       ) : (
-        <div className="review-queue__list">
+        <div className="review-queue__list" ref={list}>
           {reviews.map((review) => (
             <ModerationCard
               key={review.id}
               review={review}
               actions={actions}
-              onDecided={(id) => {
-                setReviews((shown) => shown.filter((r) => r.id !== id));
-                onChanged();
-              }}
+              onDecided={decided}
               onPublished={() => toast({ tone: "success", title: "Review published" })}
               onReload={onChanged}
             />

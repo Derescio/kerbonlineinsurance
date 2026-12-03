@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Button } from "#/components/actions/Button";
+import { Alert } from "#/components/feedback/Alert";
 import { Dialog } from "#/components/feedback/Dialog";
 import { Radio } from "#/components/forms/Radio";
 import { RadioGroup } from "#/components/forms/RadioGroup";
@@ -29,12 +30,15 @@ export function ReasonDialog({
   open,
   mode,
   busy,
+  failure,
   onCancel,
   onConfirm,
 }: {
   open: boolean;
   mode: "reject" | "takedown";
   busy: boolean;
+  /** A failed send, shown in the dialog: the card behind it is inert while it's open */
+  failure: string | null;
   onCancel: () => void;
   onConfirm: (reason: ReviewRejectReason) => void;
 }) {
@@ -73,6 +77,11 @@ export function ReasonDialog({
         </>
       }
     >
+      {open && failure && (
+        <Alert tone="danger" announce>
+          {failure}
+        </Alert>
+      )}
       {open && (
         <RadioGroup legend="Reason" error={error ?? undefined}>
           {reviewRejectReasons.map((code) => (
