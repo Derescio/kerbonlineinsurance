@@ -174,7 +174,6 @@ describe("staffAddMember", () => {
       data: {
         userId: sam.id,
         staffCode: "H-004",
-        displayName: "Sam Patel",
         roles: ["claims_handler"],
       },
     });
@@ -196,7 +195,9 @@ describe("staffAddMember", () => {
       displayName: "  Sam Patel ",
       roles: ["admin"],
     });
-    expect(result).toMatchObject({ ok: true, data: { userId: sam.id, displayName: "Sam Patel" } });
+    expect(result).toMatchObject({ ok: true, data: { userId: sam.id } });
+    const [row] = await getDb().select().from(staffMembers).where(eq(staffMembers.userId, sam.id));
+    expect(row!.displayName).toBe("Sam Patel");
   });
 
   it.each([
@@ -473,24 +474,24 @@ describe("staffReactivate", () => {
 });
 
 describe("the last admin", () => {
-  const LAST = "Kerb needs at least one active admin.";
+  // The acting admin is checked again under the lock (checkpoint review I1), so the actor always
+  // counts as one usable admin and the self guard covers the rest: the last-admin guard stays as
+  // a backstop. These tests pin what holds from the outside.
 
-  it("can't be deactivated or demoted by another admin, even with an admin who has no 2FA", async () => {
+  it("an admin who turned off 2FA can't act, so can't remove the only usable admin", async () => {
     const { rosa } = await anAdmin();
-    // Priya acts with 2FA on, then turns it off: her actor still passes, but she no longer counts,
-    // so Rosa is the only admin who can open the console
     const priya = await member("Priya Shah", ["admin"]);
     const priyaActor = await actorOf(priya.userId);
     await getDb().update(users).set({ twoFactorEnabled: false }).where(eq(users.id, priya.userId));
 
-    const demote = await changeRoles(priyaActor, {
-      userId: rosa.userId,
-      seenRoles: ["admin"],
-      roles: ["claims_handler"],
-    });
-    expect(demote).toMatchObject({ ok: false, error: { message: LAST } });
-    const off = await deactivate(priyaActor, rosa.userId);
-    expect(off).toMatchObject({ ok: false, error: { message: LAST } });
+    await expect(
+      changeRoles(priyaActor, {
+        userId: rosa.userId,
+        seenRoles: ["admin"],
+        roles: ["claims_handler"],
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(deactivate(priyaActor, rosa.userId)).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(await rolesOf(rosa.userId)).toEqual(["admin"]);
   });
 
@@ -499,7 +500,7 @@ describe("the last admin", () => {
     const priya = await backupAdmin();
     const priyaActor = await actorOf(priya.userId);
 
-    const [a, b] = await Promise.all([
+    const results = await Promise.allSettled([
       changeRoles(admin, { userId: priya.userId, seenRoles: ["admin"], roles: ["claims_handler"] }),
       changeRoles(priyaActor, {
         userId: rosa.userId,
@@ -508,7 +509,8 @@ describe("the last admin", () => {
       }),
     ]);
 
-    expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
+    const succeeded = results.filter((r) => r.status === "fulfilled" && r.value.ok);
+    expect(succeeded).toHaveLength(1);
     const admins = await getDb().select().from(staffRoles).where(eq(staffRoles.role, "admin"));
     expect(admins).toHaveLength(1);
   });
@@ -552,5 +554,23 @@ describe("access", () => {
         add(actor, { email: "x@kerb.example", displayName: "X", roles: ["admin"] }),
       ).rejects.toBeInstanceOf(AuthzError);
     }
+  });
+});
+
+describe("an admin who lost access while their page was open", () => {
+  it("can't make a staff change with the access they had when the request began", async () => {
+    const { admin } = await anAdmin();
+    const priya = await backupAdmin();
+    const sam = await member("Sam Patel", ["claims_handler"]);
+    // Priya's request began while she was an admin; Rosa deactivates her before it runs
+    const priyaBefore = await actorOf(priya.userId);
+    expect((await deactivate(admin, priya.userId)).ok).toBe(true);
+
+    await expect(deactivate(priyaBefore, sam.userId)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const [row] = await getDb()
+      .select()
+      .from(staffMembers)
+      .where(eq(staffMembers.userId, sam.userId));
+    expect(row!.deactivatedAt).toBeNull();
   });
 });

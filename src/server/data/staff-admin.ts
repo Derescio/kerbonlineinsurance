@@ -13,6 +13,7 @@ import type { ValidationFailure } from "#/lib/validation";
 import { OPEN_CLAIM_STATUSES } from "#/server/account/constants";
 import { audit } from "#/server/audit/audit";
 import { requireFresh, requirePermission, type Actor } from "#/server/auth/actor";
+import { AuthzError } from "#/server/auth/errors";
 import { claimEvents, claims, sessions, staffMembers, staffRoles, users } from "#/server/db/schema";
 import { staffRoles as roleValues, type StaffRole } from "#/server/db/schema/values";
 import { withSavepoint, type Tx } from "#/server/db/tx";
@@ -112,8 +113,26 @@ async function freshAdmin(actor: Actor): Promise<ValidationFailure | null> {
   return null;
 }
 
-async function lock(tx: Tx) {
+/**
+ * Takes the staff lock, then checks the acting admin again: the actor was read when the request
+ * began, and another admin may have deactivated or demoted them while this one waited.
+ */
+async function lock(tx: Tx, actor: Actor) {
   await tx.execute(sql`select pg_advisory_xact_lock(${STAFF_LOCK_KEY}::bigint)`);
+  const [still] = await tx
+    .select({ userId: staffRoles.userId })
+    .from(staffRoles)
+    .innerJoin(staffMembers, eq(staffMembers.userId, staffRoles.userId))
+    .innerJoin(users, eq(users.id, staffRoles.userId))
+    .where(
+      and(
+        eq(staffRoles.userId, actor.userId),
+        eq(staffRoles.role, "admin"),
+        isNull(staffMembers.deactivatedAt),
+        eq(users.twoFactorEnabled, true),
+      ),
+    );
+  if (!still) throw new AuthzError("FORBIDDEN");
 }
 
 /** Admins who can open the console: active, with 2FA on (decision 7) */
@@ -198,7 +217,7 @@ export const staffAddMember = defineWrite(
     before: freshAdmin,
   },
   async (actor, { email, displayName, roles }, tx) => {
-    await lock(tx);
+    await lock(tx, actor);
     const [user] = await tx
       .select({ id: users.id, emailVerified: users.emailVerified })
       .from(users)
@@ -230,7 +249,8 @@ export const staffAddMember = defineWrite(
     }
     await tx.insert(staffRoles).values(roles.map((role) => ({ userId: user.id, role })));
     await audit(tx, { actor, action: "staff.added", entityId: user.id, changes: { roles } });
-    return { userId: user.id, staffCode: staffCode!, displayName, roles };
+    // Ids and codes only: idempotency rows keep the response for 24 hours
+    return { userId: user.id, staffCode: staffCode!, roles };
   },
 );
 
@@ -243,7 +263,7 @@ export const staffChangeRoles = defineWrite(
   }),
   { idempotent: { action: "staff.roles" }, before: freshAdmin },
   async (actor, { userId, seenRoles, roles }, tx) => {
-    await lock(tx);
+    await lock(tx, actor);
     const target = await targetOf(tx, userId);
     if (!target || target.deactivatedAt) return rejected(STAFF_CHANGED);
     const current = await rolesOf(tx, userId);
@@ -281,7 +301,7 @@ export const staffDeactivate = defineWrite(
   memberInput,
   { idempotent: { action: "staff.deactivate" }, before: freshAdmin },
   async (actor, { userId }, tx) => {
-    await lock(tx);
+    await lock(tx, actor);
     const target = await targetOf(tx, userId);
     if (!target || target.deactivatedAt) return rejected(STAFF_CHANGED);
     if (userId === actor.userId) return rejected(OWN_ADMIN);
@@ -327,7 +347,7 @@ export const staffReactivate = defineWrite(
   memberInput,
   { idempotent: { action: "staff.reactivate" }, before: freshAdmin },
   async (actor, { userId }, tx) => {
-    await lock(tx);
+    await lock(tx, actor);
     const target = await targetOf(tx, userId);
     if (!target || !target.deactivatedAt) return rejected(STAFF_CHANGED);
     await tx
