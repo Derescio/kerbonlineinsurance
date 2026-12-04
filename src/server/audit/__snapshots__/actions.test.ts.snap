@@ -134,6 +134,18 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "Someone was made staff",
     "entityType": "user",
   },
+  "staff.deactivated": {
+    "description": "An admin deactivated a staff member, ending their sessions",
+    "entityType": "user",
+  },
+  "staff.reactivated": {
+    "description": "An admin reactivated a deactivated staff member",
+    "entityType": "user",
+  },
+  "staff.roles_changed": {
+    "description": "An admin added or removed a staff member's roles",
+    "entityType": "user",
+  },
   "two_factor.disabled": {
     "description": "Two-factor was turned off",
     "entityType": "user",

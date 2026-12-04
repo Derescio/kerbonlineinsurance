@@ -470,7 +470,7 @@ describe("getStaffConsole", () => {
       displayName: "Rosa Alvarez",
       initials: "RA",
       roleLabel: "Admin",
-      nav: { reviews: { pending: 1 } },
+      nav: { reviews: { pending: 1 }, staff: {} },
     });
   });
 
@@ -480,7 +480,7 @@ describe("getStaffConsole", () => {
       displayName: "Sam",
       initials: "S",
       roleLabel: "Claims handler",
-      nav: { reviews: null },
+      nav: { reviews: null, staff: null },
     });
   });
 

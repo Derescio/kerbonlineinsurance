@@ -11,7 +11,7 @@ import "./staff-console.css";
 // by every staff page from 6.8 on, so it imports no server functions: the /admin route's loader
 // passes the person and the counts in, and the route passes the log-out action.
 
-export type StaffTool = "reviews";
+export type StaffTool = "reviews" | "staff";
 
 export interface StaffConsoleProps {
   data: StaffConsoleData;
@@ -89,7 +89,7 @@ function Brand() {
 }
 
 function StaffNav({ data, current }: { data: StaffConsoleData; current: StaffTool | null }) {
-  const reviews = data.nav.reviews;
+  const { reviews, staff } = data.nav;
   return (
     <nav className="staff-nav" aria-label="Staff tools">
       <ul>
@@ -108,6 +108,18 @@ function StaffNav({ data, current }: { data: StaffConsoleData; current: StaffToo
                   <span className="kb-sr-only"> waiting</span>
                 </span>
               )}
+            </a>
+          </li>
+        )}
+        {staff && (
+          <li>
+            <a
+              href="/admin/users"
+              className="staff-nav__link"
+              aria-current={current === "staff" ? "page" : undefined}
+            >
+              <Icon name="users" size={18} />
+              <span className="staff-nav__label">Staff</span>
             </a>
           </li>
         )}

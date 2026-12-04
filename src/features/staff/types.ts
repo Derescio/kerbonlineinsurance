@@ -1,12 +1,20 @@
+import type { WriteResult } from "#/lib/validation";
 import type {
   Product,
   ReviewRejectReason,
   ReviewStatus,
   ReviewTag,
+  StaffRole,
 } from "#/server/db/schema/values";
 
 // What the staff console and the review queue receive (6.8). Types and copy only, so the shared
 // UI can import them without pulling in a server module.
+
+/** A staff change made from a stale page (6.8b, decision 7) */
+export const STAFF_CHANGED = "This person changed while you were looking. Reload to see them.";
+
+/** A staff change from a session whose code is over 2 hours old: open "Confirm it's you" (6.8b) */
+export const NOT_FRESH = "Confirm it's you to continue.";
 
 export const REVIEW_CHANGED = "This review changed while you were looking. Reload to see it.";
 
@@ -51,7 +59,33 @@ export interface StaffConsoleData {
   initials: string;
   roleLabel: string;
   /** One entry per built tool; null when the person may not use it */
-  nav: { reviews: { pending: number } | null };
+  nav: { reviews: { pending: number } | null; staff: Record<string, never> | null };
+}
+
+/** How each role reads, in the console and on the staff page (6.8b) */
+export const ROLE_LABELS: Record<StaffRole, string> = {
+  admin: "Admin",
+  claims_handler: "Claims handler",
+};
+
+/** One row of the staff page (6.8b, decision 2) */
+export interface StaffMember {
+  userId: string;
+  displayName: string;
+  staffCode: string;
+  email: string;
+  roles: StaffRole[];
+  startedAt: Date;
+  deactivatedAt: Date | null;
+  /** The admin looking at the page */
+  isYou: boolean;
+}
+
+export type StaffStatus = "active" | "deactivated";
+
+export interface StaffListing {
+  members: StaffMember[];
+  counts: { active: number; deactivated: number };
 }
 
 /** What a decision sends: the review as the admin saw it (6.8, decision 8) */
@@ -76,4 +110,38 @@ export interface QueueActions {
   reject: (input: RejectInput, idempotencyKey: string) => Promise<DecisionResult>;
   loadMore: (status: ReviewStatus, after: ReviewCursor) => Promise<ReviewPage>;
   photoUrl: (fileId: string) => Promise<{ url: string }>;
+}
+
+/** What the staff page's writes send (6.8b, decision 8) */
+export interface AddStaffInput {
+  email: string;
+  displayName: string;
+  roles: StaffRole[];
+}
+
+export interface ChangeRolesInput {
+  userId: string;
+  seenRoles: StaffRole[];
+  roles: StaffRole[];
+}
+
+/** The staff page's server calls, passed in by the route so the components import no server module */
+export interface StaffActions {
+  add: (
+    input: AddStaffInput,
+    idempotencyKey: string,
+  ) => Promise<WriteResult<{ userId: string; staffCode: string; roles: StaffRole[] }>>;
+  changeRoles: (
+    input: ChangeRolesInput,
+    idempotencyKey: string,
+  ) => Promise<WriteResult<{ userId: string; roles: StaffRole[] }>>;
+  deactivate: (
+    userId: string,
+    idempotencyKey: string,
+  ) => Promise<WriteResult<{ userId: string; revokedSessions: number; returnedClaims: number }>>;
+  reactivate: (
+    userId: string,
+    idempotencyKey: string,
+  ) => Promise<WriteResult<{ userId: string; roles: StaffRole[] }>>;
+  openClaimCount: (userId: string) => Promise<{ count: number }>;
 }

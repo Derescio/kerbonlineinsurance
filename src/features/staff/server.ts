@@ -9,6 +9,11 @@ import type { FileLink } from "#/server/data/files";
 import type { ReviewStatus } from "#/server/db/schema/values";
 
 import type {
+  AddStaffInput,
+  ChangeRolesInput,
+  StaffActions,
+  StaffListing,
+  StaffStatus,
   DecisionInput,
   RejectInput,
   ReviewCounts,
@@ -87,4 +92,62 @@ export const staffRejectReviewFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<ServerDecisionResult> => {
     const { staffRejectReview } = await import("#/server/data/review-moderation");
     return staffRejectReview(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+// ---- The staff page (6.8b) ----
+
+export const staffListMembersFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { status: StaffStatus }) => input)
+  .handler(async ({ context, data }): Promise<StaffListing> => {
+    noStore();
+    const { staffListMembers } = await import("#/server/data/staff-admin");
+    return orNotFound(() => staffListMembers(context.actor, data));
+  });
+
+export const staffOpenClaimCountFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { userId: string }) => ({ userId: String(input?.userId ?? "") }))
+  .handler(async ({ context, data }): Promise<{ count: number }> => {
+    noStore();
+    const { staffOpenClaimCount } = await import("#/server/data/staff-admin");
+    return orNotFound(() => staffOpenClaimCount(context.actor, data));
+  });
+
+type Answer<K extends keyof StaffActions> = Awaited<ReturnType<StaffActions[K]>>;
+
+export const staffAddMemberFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: { input: AddStaffInput; idempotencyKey: string }) => data)
+  .handler(async ({ context, data }): Promise<Answer<"add">> => {
+    noStore();
+    const { staffAddMember } = await import("#/server/data/staff-admin");
+    return staffAddMember(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+export const staffChangeRolesFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: { input: ChangeRolesInput; idempotencyKey: string }) => data)
+  .handler(async ({ context, data }): Promise<Answer<"changeRoles">> => {
+    noStore();
+    const { staffChangeRoles } = await import("#/server/data/staff-admin");
+    return staffChangeRoles(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+export const staffDeactivateFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: { input: { userId: string }; idempotencyKey: string }) => data)
+  .handler(async ({ context, data }): Promise<Answer<"deactivate">> => {
+    noStore();
+    const { staffDeactivate } = await import("#/server/data/staff-admin");
+    return staffDeactivate(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+export const staffReactivateFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: { input: { userId: string }; idempotencyKey: string }) => data)
+  .handler(async ({ context, data }): Promise<Answer<"reactivate">> => {
+    noStore();
+    const { staffReactivate } = await import("#/server/data/staff-admin");
+    return staffReactivate(context.actor, data, { headers: getRequestHeaders() });
   });

@@ -6,6 +6,7 @@ import { shownAs } from "#/features/reviews/review-model";
 import { REVIEW_REJECT_REASON_LABELS } from "#/features/reviews/schema";
 import {
   REVIEW_CHANGED,
+  ROLE_LABELS,
   type ModerationReview,
   type ReviewCounts,
   type ReviewPage,
@@ -177,8 +178,6 @@ export const staffGetReviewPhotoUrl = defineRead(
   },
 );
 
-const ROLE_LABELS: Record<string, string> = { admin: "Admin", claims_handler: "Claims handler" };
-
 function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   const first = words[0]?.charAt(0) ?? "";
@@ -197,11 +196,12 @@ export const getStaffConsole = defineRead(
     return {
       displayName,
       initials: initialsOf(displayName),
-      roleLabel: (role && ROLE_LABELS[role]) ?? "Staff",
+      roleLabel: (role && ROLE_LABELS[role as keyof typeof ROLE_LABELS]) ?? "Staff",
       nav: {
         reviews: permissions.has("reviews.moderate")
           ? { pending: (await countsFor(db, actor)).pending }
           : null,
+        staff: permissions.has("staff.manage") ? {} : null,
       },
     };
   },

@@ -10,7 +10,7 @@ export const databaseUrl = process.env.E2E_DATABASE_URL ?? "";
 // Only ever touches an address a spec just made, so a mis-set E2E_DATABASE_URL can't confirm
 // anyone else
 const OWN_EMAIL =
-  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate)-\d+@resend\.dev$/;
+  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate|staffadmin|staffnew)-\d+@resend\.dev$/;
 
 export async function confirmEmailInDatabase(email: string): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
@@ -276,6 +276,24 @@ export async function backdateReview(email: string, reference: string): Promise<
       [reference, email],
     );
     expect(result.rowCount, "the review must be the new account's").toBe(1);
+  } finally {
+    await client.end();
+  }
+}
+
+/** How many sessions an account the spec made has (6.8b: none once it's deactivated) */
+export async function sessionCount(email: string): Promise<number> {
+  if (!OWN_EMAIL.test(email)) {
+    throw new Error(`Refusing to read ${email}'s sessions: not an address a spec created`);
+  }
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query<{ n: string }>(
+      "select count(*) as n from sessions where user_id = (select id from users where email = $1)",
+      [email],
+    );
+    return Number(result.rows[0]!.n);
   } finally {
     await client.end();
   }
