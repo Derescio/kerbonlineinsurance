@@ -43,14 +43,20 @@ export function AuditLog({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [checking, setChecking] = useState(false);
   const [outcome, setOutcome] = useState<VerifyOutcome | null>(null);
+  const [failed, setFailed] = useState(false);
   const filters = filtersOf(search);
   const filterCount = chipsOf(search, personLabel).length;
 
   const verify = async () => {
     setChecking(true);
+    setFailed(false);
     try {
       setOutcome(await actions.verify());
       onChanged();
+    } catch {
+      // A check that didn't run must never look like one that passed
+      setOutcome(null);
+      setFailed(true);
     } finally {
       setChecking(false);
     }
@@ -67,6 +73,12 @@ export function AuditLog({
         </Button>
       </div>
       <p className="audit__last">{lastCheckLine(lastCheck)}</p>
+
+      {failed && (
+        <Alert tone="danger" announce>
+          We couldn’t run the check. Try again in a minute.
+        </Alert>
+      )}
 
       {outcome && (
         <div className="audit__verify">
@@ -120,17 +132,25 @@ export function AuditLog({
         </div>
       ) : (
         <div className="audit__table-wrap">
-          <table className="audit__table">
+          <table className="audit__table" role="table">
             <caption className="kb-sr-only">Audit log rows, newest first</caption>
-            <thead>
-              <tr>
-                <th scope="col">Time</th>
-                <th scope="col">Person</th>
-                <th scope="col">Activity</th>
-                <th scope="col">Record</th>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Time
+                </th>
+                <th scope="col" role="columnheader">
+                  Person
+                </th>
+                <th scope="col" role="columnheader">
+                  Activity
+                </th>
+                <th scope="col" role="columnheader">
+                  Record
+                </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {page.rows.map((row) => (
                 <AuditRowItem key={row.id} row={row} search={search} onNavigate={onNavigate} />
               ))}

@@ -152,7 +152,8 @@
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   box-shadow: var(--shadow-1);
-  overflow: hidden;
+  /* Scrolls rather than clipping the Record column at tablet widths */
+  overflow-x: auto;
 }
 .audit__table {
   width: 100%;

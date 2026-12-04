@@ -72,6 +72,8 @@ export function PersonPicker({
       } else {
         setError(ERRORS[found.error]);
       }
+    } catch {
+      setError("We couldn’t look that up. Try again.");
     } finally {
       setFinding(false);
     }

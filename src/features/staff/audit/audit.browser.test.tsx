@@ -151,17 +151,42 @@ describe("filters", () => {
     expect(onNavigate).toHaveBeenLastCalledWith({ action: "staff.deactivated" });
   });
 
-  it("Record and the days apply on Enter; a bad day isn't sent", async () => {
+  it("Record id and the days apply on Enter, each keeping what was applied before", async () => {
     await show({ search: { type: "user" } });
     await page.getByLabelText("Record id").fill("71a2c8d9");
     await userEvent.keyboard("{Enter}");
     expect(onNavigate).toHaveBeenLastCalledWith({ type: "user", id: "71a2c8d9" });
     await page.getByLabelText("From").fill("2026-12-03");
     await userEvent.keyboard("{Enter}");
-    expect(onNavigate).toHaveBeenLastCalledWith({ type: "user", from: "2026-12-03" });
+    // The URL hasn't caught up yet (the mock doesn't re-render): the id applied a moment ago stays
+    expect(onNavigate).toHaveBeenLastCalledWith({
+      type: "user",
+      id: "71a2c8d9",
+      from: "2026-12-03",
+    });
+  });
+
+  it("a bad day says how to write it and isn't sent", async () => {
+    await show();
     await page.getByLabelText("To").fill("2026-13-40");
     await userEvent.keyboard("{Enter}");
-    expect(onNavigate).toHaveBeenLastCalledWith({ type: "user" });
+    await expect.element(page.getByText("Use yyyy-mm-dd, e.g. 2026-12-03.")).toBeVisible();
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it("a day typed then a select changed keeps both (the blur applies first)", async () => {
+    await show();
+    await page.getByLabelText("From").fill("2026-12-03");
+    // Leaving the field applies it; the URL hasn't caught up when the select changes
+    await userEvent.tab();
+    expect(onNavigate).toHaveBeenLastCalledWith({ from: "2026-12-03" });
+    await page.getByLabelText("Action").selectOptions("All staff actions");
+    expect(onNavigate).toHaveBeenLastCalledWith({ from: "2026-12-03", action: "staff" });
+  });
+
+  it("Record id waits for a record type", async () => {
+    await show();
+    await expect.element(page.getByLabelText("Record id")).toBeDisabled();
   });
 
   it("shows a chip per filter, each removable", async () => {
@@ -210,6 +235,42 @@ describe("filters", () => {
     await expect.element(page.getByLabelText("Action")).not.toBeVisible();
     await page.getByRole("button", { name: "Filters (2)" }).click();
     await expect.element(page.getByLabelText("Action")).toBeVisible();
+  });
+});
+
+describe("links and failures", () => {
+  it("a ctrl-click on a row link is left to the browser (a new tab)", async () => {
+    await show();
+    await row(893)
+      .getByRole("link", { name: "Priya Shah (H-002)" })
+      .click({ modifiers: ["ControlOrMeta"] });
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it("Verify says so when the check itself fails", async () => {
+    actions.verify.mockRejectedValue(new Error("network"));
+    await show();
+    await page.getByRole("button", { name: "Verify chain" }).click();
+    await expect
+      .element(page.getByText("We couldn’t run the check. Try again in a minute."))
+      .toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Verify chain" })).toBeEnabled();
+  });
+
+  it("Find says so when the lookup itself fails", async () => {
+    actions.findPerson.mockRejectedValue(new Error("network"));
+    await show();
+    await page.getByRole("button", { name: "Person Anyone" }).click();
+    await page.getByLabelText("Customer by email").fill("jane@example.com");
+    await page.getByRole("button", { name: "Find" }).click();
+    await expect.element(page.getByText("We couldn’t look that up. Try again.")).toBeVisible();
+  });
+
+  it("keeps the table's rows and headers on a phone", async () => {
+    await show({ width: 390 });
+    expect(page.getByRole("columnheader").elements()).toHaveLength(4);
+    await expect.element(row(893)).toBeVisible();
+    expect(row(893).getByRole("cell").elements()).toHaveLength(4);
   });
 });
 

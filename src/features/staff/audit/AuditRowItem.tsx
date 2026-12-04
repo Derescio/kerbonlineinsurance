@@ -24,6 +24,16 @@ export function AuditRowItem({
       href={auditHref(to)}
       className="audit-link"
       onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+        // A new tab or window (ctrl, cmd, shift, middle click) is the browser's to open
+        if (
+          e.defaultPrevented ||
+          e.button !== 0 ||
+          e.metaKey ||
+          e.ctrlKey ||
+          e.shiftKey ||
+          e.altKey
+        )
+          return;
         e.preventDefault();
         onNavigate(to);
       }}
@@ -40,22 +50,22 @@ export function AuditRowItem({
 
   return (
     <>
-      <tr className="audit-row">
-        <td className="audit-row__time">
+      <tr className="audit-row" role="row">
+        <td className="audit-row__time" role="cell">
           <span>{formatAuditTime(row.createdAt)}</span>
           <span className="audit-row__id">#{row.id}</span>
         </td>
-        <td className="audit-row__who">
+        <td className="audit-row__who" role="cell">
           {row.actor.userId === null
             ? row.actor.label
             : link(withFilters(search, { person: row.actor.userId }), row.actor.label)}
           {row.roleLabel && <span className="audit-row__role">{row.roleLabel}</span>}
         </td>
-        <td className="audit-row__what">
+        <td className="audit-row__what" role="cell">
           <span>{row.description}</span>
           <code className="audit-row__action">{row.action}</code>
         </td>
-        <td className="audit-row__record">
+        <td className="audit-row__record" role="cell">
           {link(
             withFilters(search, { type: row.entityType, id: row.entityId }),
             recordLabel(row.entityType, row.entityId),
@@ -72,8 +82,8 @@ export function AuditRowItem({
         </td>
       </tr>
       {open && (
-        <tr className="audit-row__details-row">
-          <td colSpan={4}>
+        <tr className="audit-row__details-row" role="row">
+          <td colSpan={4} role="cell">
             <ul id={detailsId} className="audit-row__details">
               {details.length === 0 ? (
                 <li>No details recorded.</li>

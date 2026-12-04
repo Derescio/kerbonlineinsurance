@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { Icon } from "#/components/display/Icon";
 import { Tag } from "#/components/display/Tag";
@@ -33,7 +33,17 @@ export function AuditFilters({
   onNavigate: (search: AuditSearch) => void;
 }) {
   const f = filtersOf(search);
-  const apply = (patch: Partial<Filters>) => onNavigate(withFilters(search, patch));
+  // What was last applied: a field's blur navigates, and a click that follows it lands before the
+  // URL (and so `search`) has caught up, so each change builds on this rather than on `search`
+  const latest = useRef(search);
+  useEffect(() => {
+    latest.current = search;
+  }, [search]);
+  const apply = (patch: Partial<Filters>) => {
+    const next = withFilters(latest.current, patch);
+    latest.current = next;
+    onNavigate(next);
+  };
   const chips = chipsOf(search, personLabel);
 
   return (
@@ -60,19 +70,23 @@ export function AuditFilters({
           label="Record id"
           placeholder="Record id"
           value={f.id ?? ""}
+          // An id only means something with its type (decision 2)
+          disabled={!f.type}
           onCommit={(id) => apply({ id: id || undefined })}
         />
         <CommitInput
           label="From"
           placeholder="yyyy-mm-dd"
           value={f.from ?? ""}
-          onCommit={(from) => apply({ from: isDay(from) ? from : undefined })}
+          validate={dayError}
+          onCommit={(from) => apply({ from: from || undefined })}
         />
         <CommitInput
           label="To"
           placeholder="yyyy-mm-dd"
           value={f.to ?? ""}
-          onCommit={(to) => apply({ to: isDay(to) ? to : undefined })}
+          validate={dayError}
+          onCommit={(to) => apply({ to: to || undefined })}
         />
         <p className="audit-filters__zone">Europe/London</p>
       </div>
@@ -116,28 +130,49 @@ function ActionSelect({ value, onChange }: { value: string; onChange: (v?: strin
   );
 }
 
+/** Empty clears the day; anything else must be a real day */
+function dayError(value: string): string | undefined {
+  return value === "" || isDay(value) ? undefined : "Use yyyy-mm-dd, e.g. 2026-12-03.";
+}
+
 /** A text field that applies its value on Enter or blur, only when it changed */
 function CommitInput({
   label,
   placeholder,
   value,
+  disabled,
+  validate,
   onCommit,
 }: {
   label: string;
   placeholder: string;
   value: string;
+  disabled?: boolean;
+  validate?: (value: string) => string | undefined;
   onCommit: (value: string) => void;
 }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  const [error, setError] = useState<string | undefined>();
+  const applied = useRef(value);
+  useEffect(() => {
+    setDraft(value);
+    setError(undefined);
+    applied.current = value;
+  }, [value]);
   const commit = () => {
     const next = draft.trim();
-    if (next !== value) onCommit(next);
+    const problem = validate?.(next);
+    setError(problem);
+    if (problem || next === applied.current) return;
+    applied.current = next;
+    onCommit(next);
   };
   return (
     <Input
       label={label}
       placeholder={placeholder}
+      disabled={disabled}
+      error={error}
       value={draft}
       autoComplete="off"
       spellCheck={false}
