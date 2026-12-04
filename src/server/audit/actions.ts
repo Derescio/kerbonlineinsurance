@@ -119,6 +119,10 @@ export const AUDIT_ACTIONS = {
     entityType: "policy",
     description: "A policy ended without a renewal: the customer opted out, or it wasn't paid",
   },
+  "audit.verified": {
+    entityType: "audit_log",
+    description: "An admin checked the audit log hadn't been tampered with",
+  },
 } as const;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

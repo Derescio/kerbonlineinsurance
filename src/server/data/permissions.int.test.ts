@@ -117,6 +117,11 @@ const cases: Case[] = [
   },
   { read: data.getStaffConsole, input: () => ({}), owner: null },
   { read: data.staffListMembers, input: () => ({ status: "active" }), owner: null },
+  { read: data.auditList, input: () => ({ filters: {} }), owner: null },
+  { read: data.auditStaffPeople, input: () => ({}), owner: null },
+  { read: data.auditFindPerson, input: () => ({ email: "nobody@example.com" }), owner: null },
+  { read: data.auditPersonLabel, input: (w) => ({ userId: w.handler!.userId }), owner: null },
+  { read: data.auditLastCheck, input: () => ({}), owner: null },
   {
     read: data.staffOpenClaimCount,
     input: (w) => ({ userId: w.handler!.userId }),

@@ -6,14 +6,14 @@ export const adminConsole: StaffConsoleData = {
   displayName: "Rosa Alvarez",
   initials: "RA",
   roleLabel: "Admin",
-  nav: { reviews: { pending: 12 }, staff: {} },
+  nav: { reviews: { pending: 12 }, staff: {}, audit: {} },
 };
 
 export const handlerConsole: StaffConsoleData = {
   displayName: "Sam Patel",
   initials: "SP",
   roleLabel: "Claims handler",
-  nav: { reviews: null, staff: null },
+  nav: { reviews: null, staff: null, audit: null },
 };
 
 /** Wednesday 2 December 2026, 09:00 in London */

@@ -59,7 +59,11 @@ export interface StaffConsoleData {
   initials: string;
   roleLabel: string;
   /** One entry per built tool; null when the person may not use it */
-  nav: { reviews: { pending: number } | null; staff: Record<string, never> | null };
+  nav: {
+    reviews: { pending: number } | null;
+    staff: Record<string, never> | null;
+    audit: Record<string, never> | null;
+  };
 }
 
 /** How each role reads, in the console and on the staff page (6.8b) */
@@ -144,4 +148,56 @@ export interface StaffActions {
     idempotencyKey: string,
   ) => Promise<WriteResult<{ userId: string; roles: StaffRole[] }>>;
   openClaimCount: (userId: string) => Promise<{ count: number }>;
+}
+
+/** The audit log's filters, as the URL holds them (6.8c, decision 2) */
+export interface AuditFilters {
+  /** A user id: rows they did, and rows about their account */
+  person?: string;
+  /** One action (`staff.added`) or a whole area (`staff`) */
+  action?: string;
+  type?: string;
+  /** Only with `type` */
+  id?: string;
+  /** UK days, `yyyy-mm-dd`, inclusive */
+  from?: string;
+  to?: string;
+}
+
+export type AuditActorKind = "staff" | "customer" | "system" | "closed" | "deleted";
+
+/** One audit row as the viewer shows it: no hashes, no IP hash, no customer name or email */
+export interface AuditRow {
+  id: number;
+  createdAt: Date;
+  actor: { kind: AuditActorKind; userId: string | null; label: string };
+  roleLabel: string | null;
+  action: string;
+  description: string;
+  entityType: string;
+  entityId: string;
+  changes: Record<string, unknown> | null;
+  reason: string | null;
+  requestId: string | null;
+}
+
+/** A page of the log, newest first; `newer` is the `after` cursor, `older` the `before` one */
+export interface AuditPage {
+  rows: AuditRow[];
+  newer: number | null;
+  older: number | null;
+}
+
+/** A person for the filter: a staff member from the picker, or the chip's label */
+export interface AuditPerson {
+  userId: string;
+  kind: AuditActorKind;
+  label: string;
+  deactivated: boolean;
+}
+
+export interface AuditLastCheck {
+  at: Date;
+  byLabel: string;
+  ok: boolean;
 }
