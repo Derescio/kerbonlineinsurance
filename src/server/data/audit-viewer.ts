@@ -162,7 +162,7 @@ export const auditList = defineRead(
       description: describeAction(r.action),
       entityType: r.entityType,
       entityId: r.entityId,
-      changes: (r.changes as Record<string, unknown> | null) ?? null,
+      changes: (r.changes as Record<string, AuditValue> | null) ?? null,
       reason: r.reason,
       requestId: r.requestId,
     }));

@@ -3,12 +3,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders, setResponseHeader } from "@tanstack/react-start/server";
 
 import type { WriteResult } from "#/lib/validation";
-import { AuthzError } from "#/server/auth/errors";
+import { AuthzError, RateLimitError } from "#/server/auth/errors";
 import { actorMiddleware } from "#/server/auth/middleware";
 import type { FileLink } from "#/server/data/files";
 import type { ReviewStatus } from "#/server/db/schema/values";
 
 import type {
+  AuditLastCheck,
+  AuditPage,
+  AuditPerson,
+  AuditSearch,
+  VerifyOutcome,
   AddStaffInput,
   ChangeRolesInput,
   StaffActions,
@@ -150,4 +155,68 @@ export const staffReactivateFn = createServerFn({ method: "POST" })
     noStore();
     const { staffReactivate } = await import("#/server/data/staff-admin");
     return staffReactivate(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+// The audit log (6.8c). The email lookup is a POST, so a customer's email never sits in a URL.
+
+export const auditListFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: AuditSearch) => input)
+  .handler(async ({ context, data }): Promise<AuditPage> => {
+    noStore();
+    const { auditList } = await import("#/server/data/audit-viewer");
+    const { before, after, ...filters } = data;
+    return orNotFound(() => auditList(context.actor, { filters, before, after }));
+  });
+
+export const auditStaffPeopleFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }): Promise<AuditPerson[]> => {
+    noStore();
+    const { auditStaffPeople } = await import("#/server/data/audit-viewer");
+    return orNotFound(() => auditStaffPeople(context.actor, {}));
+  });
+
+export const auditPersonLabelFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((data: { userId: string }) => data)
+  .handler(async ({ context, data }): Promise<AuditPerson> => {
+    noStore();
+    const { auditPersonLabel } = await import("#/server/data/audit-viewer");
+    return orNotFound(() => auditPersonLabel(context.actor, data));
+  });
+
+export const auditLastCheckFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }): Promise<AuditLastCheck | null> => {
+    noStore();
+    const { auditLastCheck } = await import("#/server/data/audit-viewer");
+    return orNotFound(() => auditLastCheck(context.actor, {}));
+  });
+
+export const auditFindPersonFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: { email: string }) => data)
+  .handler(
+    async ({
+      context,
+      data,
+    }): Promise<{ userId: string } | { error: "not_found" | "rate_limited" }> => {
+      noStore();
+      const { auditFindPerson } = await import("#/server/data/audit-viewer");
+      try {
+        return await orNotFound(() => auditFindPerson(context.actor, data));
+      } catch (error) {
+        if (error instanceof RateLimitError) return { error: "rate_limited" };
+        throw error;
+      }
+    },
+  );
+
+export const auditVerifyFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }): Promise<VerifyOutcome> => {
+    noStore();
+    const { auditVerify } = await import("#/server/data/audit-viewer");
+    return orNotFound(() => auditVerify(context.actor));
   });

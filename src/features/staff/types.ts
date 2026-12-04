@@ -1,4 +1,5 @@
 import type { WriteResult } from "#/lib/validation";
+import type { JsonValue } from "#/server/audit/chain";
 import type {
   Product,
   ReviewRejectReason,
@@ -176,7 +177,8 @@ export interface AuditRow {
   description: string;
   entityType: string;
   entityId: string;
-  changes: Record<string, unknown> | null;
+  /** Field names and non-personal values only, as audit_log holds them */
+  changes: Record<string, JsonValue> | null;
   reason: string | null;
   requestId: string | null;
 }
@@ -219,3 +221,14 @@ export type VerifyOutcome =
       reason: "anchor_unreadable" | "anchor_row_missing" | "anchor_hash_mismatch";
       checkedAt: Date;
     };
+
+/** The audit page's URL: the filters plus at most one paging cursor */
+export type AuditSearch = AuditFilters & { before?: number; after?: number };
+
+/** The audit page's server calls, passed in by the route so the components import no server module */
+export interface AuditActions {
+  findPerson: (
+    email: string,
+  ) => Promise<{ userId: string } | { error: "not_found" | "rate_limited" }>;
+  verify: () => Promise<VerifyOutcome>;
+}

@@ -130,7 +130,7 @@ function StaffNav({ data, current }: { data: StaffConsoleData; current: StaffToo
               className="staff-nav__link"
               aria-current={current === "audit" ? "page" : undefined}
             >
-              <Icon name="shield-check" size={18} />
+              <Icon name="clock" size={18} />
               <span className="staff-nav__label">Audit log</span>
             </a>
           </li>

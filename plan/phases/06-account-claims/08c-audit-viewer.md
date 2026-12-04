@@ -1,6 +1,6 @@
 # 6.8c Audit viewer
 
-**Status:** approved by Damion, 4 Dec 2026 (verify on the spot; customers found by exact email). Figma to be drawn from [08c-figma-brief.md](08c-figma-brief.md).
+**Status:** approved by Damion, 4 Dec 2026 (verify on the spot; customers found by exact email). Figma drawn 4 Dec 2026 (frames below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -96,7 +96,29 @@ So person, record, action and date are equal filters that combine, and none lead
 
 ## Figma
 
-To be drawn from `08c-figma-brief.md` (written after approval), in 6.8's console with "Reviews", "Staff" and "Audit log" in the nav. Frames: list (no filters), filtered by a staff member, filtered by a customer email (chip), record filter, a row expanded, empty result, Verify chain (checking, intact, broken), last-check line, no-access card, the users page with "View activity"; phone frames for the list, the filters and a row card.
+Drawn 4 Dec 2026 from [08c-figma-brief.md](08c-figma-brief.md), on High Fidelity Wireframes `32:15957`, in 6.8's console with "Reviews", "Staff" and "Audit log" in the nav.
+
+| Screen | Web 1440 | Tablet 768 | Mobile 390 |
+|---|---|---|---|
+| Audit log · Newest | `349:12471` | `349:12498` | `349:12509` |
+| Audit log · Filtered, older page, details | `349:13132` | | `349:13430` |
+| Person picker (mobile: the filters sheet) | `349:13624` | | `349:13882` |
+| Customer lookup · Not found | `349:14055` | | |
+| Customer lookup · Rate limited | `349:14262` | | |
+| Action filter · Grouped by area | `349:14601` | | |
+| Verify chain · Checking | `349:14847` | | |
+| Verify chain · Intact, earlier anchors set aside | `349:15082` | | `349:15317` |
+| Verify chain · Chain broken (hash mismatch) | `349:15437` | | `349:15715` |
+| Verify chain · Broken link | `349:17660` | | |
+| Verify chain · Bad genesis | `349:17896` | | |
+| Verify chain · Unknown signing key | `349:18132` | | |
+| Verify chain · Daily anchor mismatch | `349:15838` | | |
+| Verify chain · Daily anchor unreadable | `349:16065` | | |
+| Verify chain · Empty log verified | `349:16292` | | |
+| Audit log · Empty results | `349:16634` | | `349:16847` |
+| Audit log · No access | `349:16944` | | `349:17165` |
+| Staff · View activity · Active | `349:17272` | | `349:17434` |
+| Staff · View activity · Deactivated | `349:17571` | | |
 
 ## In scope
 

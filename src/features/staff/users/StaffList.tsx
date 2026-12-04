@@ -188,6 +188,13 @@ function StaffRow({
         ))}
       </div>
       <div className="staff-row__actions">
+        {/* Their rows on the audit log (6.8c, decision 10) */}
+        <a
+          className="staff-row__activity"
+          href={`/admin/audit?person=${encodeURIComponent(member.userId)}`}
+        >
+          View activity
+        </a>
         {member.deactivatedAt ? (
           <Button variant="secondary" size="sm" onClick={() => onOpen("reactivate")}>
             Reactivate
