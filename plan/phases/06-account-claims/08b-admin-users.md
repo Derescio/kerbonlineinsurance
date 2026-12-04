@@ -1,6 +1,6 @@
 # 6.8b Admin users
 
-**Status:** done (E2E passed locally on `dev`, 3 Dec 2026; Damion's preview check pending). Approved by Damion, 3 Dec 2026; Figma drawn (Damion chose reactivation, one page with dialogs, and the 6.8c/6.10 follow-ups below).
+**Status:** done (E2E passed locally on `dev`, 3 Dec 2026; preview checked by Damion, including a phone, 4 Dec 2026; merged in #131). Approved by Damion, 3 Dec 2026; Figma drawn (Damion chose reactivation, one page with dialogs, and the 6.8c/6.10 follow-ups below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -152,3 +152,5 @@ Drawn 3 Dec 2026 from [08b-figma-brief.md](08b-figma-brief.md), on High Fidelity
   - `make-admin` creating the same person's staff row during an Add gives an error page rather than "They're already staff.".
   - The returned-claim note keeps the deactivated person's display name in internal `claim_events`.
   - The list and its tab counts are two reads, so a count can be off by one during a concurrent change.
+- **Preview check (Damion, 4 Dec 2026):** the list, the phone cards, Add staff (his own account, H-011), Deactivate and Reactivate all as drawn.
+  - Deactivating the seed's handler ("Sam from Kerb claims", H-001) on `dev`, which is also staging, returned its 58 open claims to the queue. Reactivating doesn't give them back (decision 6). To restore them, reassign the claims whose internal note reads "Returned to the queue: Sam from Kerb claims was deactivated" and that are still unassigned. Test deactivation on a fresh account, not the seed's staff.
