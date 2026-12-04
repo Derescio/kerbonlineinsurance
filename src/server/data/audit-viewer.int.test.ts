@@ -297,7 +297,8 @@ describe("people", () => {
     const { eq } = await import("drizzle-orm");
     await getDb()
       .update(staffMembers)
-      .set({ deactivatedAt: new Date() })
+      // After started_at, which the database sets to the microsecond
+      .set({ deactivatedAt: new Date(Date.now() + 60_000) })
       .where(eq(staffMembers.userId, lee.userId));
 
     const people = await auditStaffPeople(rosa, {});

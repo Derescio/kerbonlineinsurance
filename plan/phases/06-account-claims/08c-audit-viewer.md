@@ -1,6 +1,6 @@
 # 6.8c Audit viewer
 
-**Status:** approved by Damion, 4 Dec 2026 (verify on the spot; customers found by exact email). Figma drawn 4 Dec 2026 (frames below).
+**Status:** done (E2E passed locally on `dev`, with dev's chain intact, 4 Dec 2026). Approved by Damion, 4 Dec 2026 (verify on the spot; customers found by exact email); Figma drawn 4 Dec 2026 (frames below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -141,3 +141,30 @@ Drawn 4 Dec 2026 from [08c-figma-brief.md](08c-figma-brief.md), on High Fidelity
 - Verify chain shows intact or the first broken row in plain English, and each check is audited.
 - "View activity" on `/admin/users` opens that person's activity.
 - Preview checked by Damion, including a phone.
+
+## Notes from the build
+
+- **Where the code is:**
+  - Data: `src/server/data/audit-viewer.ts` (`auditList`, `auditStaffPeople`, `auditFindPerson`, `auditPersonLabel`, `auditLastCheck`, `auditVerify`).
+  - UI: `src/features/staff/audit/` (`AuditLog`, `AuditFilters`, `PersonPicker`, `AuditRowItem`, `NoAuditAccess`, `catalog.ts` for what the filters accept, `search.ts` for the URL, `format.ts` for the copy). Route: `src/routes/_staff/admin/audit.tsx`.
+  - E2E: `e2e/audit-viewer.spec.ts`.
+- **Changed from the approved spec:**
+  - **The frames win on layout:** a table on a wide screen and cards on a phone; on a phone "Filters (n)" folds the panel in place, not a sheet; dates are `yyyy-mm-dd` text fields (a bad one says "Use yyyy-mm-dd, e.g. 2026-12-03."); the nav icon is a clock; a chip's remove button reads "Remove {chip}" (the shared `Tag`).
+  - **Record id waits for a record type** (checkpoint review 2): an id alone filtered nothing.
+  - **An area matches its listed actions, and a person is two indexed lookups** (checkpoint review 1), rather than `LIKE 'area.%'` and an `OR`. Days outside 2000–2100 are dropped: Postgres can't add a day to 31 Dec 9999.
+  - **Verify chain is marked as a write** (`kind: "write"`), so the permission suite's census of reads skips it; its refusals are tested in its own file.
+- **Calls made in the build:**
+  - `auditStaffPeople` added for the person picker.
+  - Row links (actor, record) keep the other filters and drop the cursor; ctrl, cmd and middle clicks open a new tab.
+  - A check or a lookup that fails says so ("We couldn’t run the check. Try again in a minute.", "We couldn’t look that up. Try again."), so a failed check never looks like a quiet pass.
+  - A filter applied by leaving a field isn't lost to a click that lands before the URL catches up.
+  - Explicit table roles on the rows, for Safari's card layout on a phone.
+- **Deferred minors** (from the two checkpoint reviews):
+  - Composite indexes `(actor_user_id, id)`, `(entity_type, entity_id, id)` and `(action, id)`: see "Later".
+  - The closed-account check runs for staff and system rows too (at most 51 a page, indexed).
+  - Opening the Person picker leaves focus on its button (Tab reaches the panel next).
+  - An old Verify result stays shown across filter changes while the last-check line refreshes.
+  - A typed but unfound email stays in the picker's state after it closes.
+  - On a phone, folded filters show only their count, not the chips.
+  - Every filter change also re-reads the staff list and the last check.
+  - 6.8b's `staff-users.css` uses `outline: 2px solid var(--focus-ring)`, but `--focus-ring` is a box-shadow value, so those outlines don't draw (pre-existing).

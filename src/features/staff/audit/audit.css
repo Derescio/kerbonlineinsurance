@@ -203,6 +203,8 @@
   white-space: nowrap;
 }
 .audit-link {
+  /* Block-level in a cell, so not exempt as inline text: at least a 24px target (WCAG 2.5.8) */
+  min-height: 24px;
   color: var(--green-700);
   text-decoration: underline;
   text-underline-offset: 3px;
