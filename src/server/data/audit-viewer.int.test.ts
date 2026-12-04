@@ -186,6 +186,25 @@ describe("auditList", () => {
     expect(june.rows.map((r) => r.entityId)).toEqual(["june"]);
   });
 
+  it("drops days Postgres can't hold instead of failing (year 0, 31 Dec 9999)", async () => {
+    const { rosa, sam } = await world();
+    await write(sam, "claim.viewed", "c1");
+
+    const page = await auditList(rosa, { filters: { from: "0000-01-01", to: "9999-12-31" } });
+
+    expect(page.rows.map((r) => r.entityId)).toEqual(["c1"]);
+  });
+
+  it("an area holding an underscore matches only its own actions", async () => {
+    const { rosa, jane } = await world();
+    await write(jane, "two_factor.disabled", jane.userId);
+    await write(rosa, "staff.added", jane.userId);
+
+    const { rows } = await auditList(rosa, { filters: { action: "two_factor" } });
+
+    expect(rows.map((r) => r.action)).toEqual(["two_factor.disabled"]);
+  });
+
   it('actors resolve to staff "{name} ({code})", Customer, System, Closed account, Deleted account', async () => {
     const { rosa, sam, jane, carl } = await world();
     await write(sam, "claim.viewed", "c1");

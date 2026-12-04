@@ -1,7 +1,12 @@
-import { and, asc, desc, eq, gt, lt, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 
-import { cleanFilters, describeAction, roleLabelOf } from "#/features/staff/audit/catalog";
+import {
+  actionsInArea,
+  cleanFilters,
+  describeAction,
+  roleLabelOf,
+} from "#/features/staff/audit/catalog";
 import type {
   AuditActorKind,
   AuditFilters,
@@ -47,15 +52,17 @@ function closedFlag(userId: SQL | typeof auditLog.actorUserId) {
 function filterSql(f: AuditFilters): SQL[] {
   const where: SQL[] = [];
   if (f.person) {
+    // Two branches, each on its own index, rather than an OR the planner estimates badly
     where.push(
-      sql`(${auditLog.actorUserId} = ${f.person} or (${auditLog.entityType} = 'user' and ${auditLog.entityId} = ${f.person}))`,
+      sql`${auditLog.id} in (select id from ${auditLog} where ${auditLog.actorUserId} = ${f.person} union all select id from ${auditLog} where ${auditLog.entityType} = 'user' and ${auditLog.entityId} = ${f.person})`,
     );
   }
   if (f.action) {
     where.push(
       f.action.includes(".")
         ? eq(auditLog.action, f.action)
-        : sql`${auditLog.action} like ${`${f.action}.%`}`,
+        : // An area is its known actions: the action index serves it, and no LIKE wildcards
+          inArray(auditLog.action, actionsInArea(f.action)),
     );
   }
   if (f.type) {
@@ -207,7 +214,8 @@ export const auditFindPerson = defineRead(
     const [row] = await db
       .select({ id: users.id })
       .from(users)
-      .where(sql`lower(${users.email}) = ${normalised}`)
+      // Emails are stored lowercased (as 6.8b's Add staff relies on), so the unique index serves it
+      .where(eq(users.email, normalised))
       .limit(1);
     return row ? { userId: row.id } : { error: "not_found" };
   },

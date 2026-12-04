@@ -83,6 +83,7 @@ So person, record, action and date are equal filters that combine, and none lead
 ## Later
 
 - **Move Verify chain to a job** when a check on production takes longer than about 60 seconds: a 4.11 job, with the page showing the latest result and the daily anchor job verifying every night (approach B).
+- **Composite indexes for filtered pages** (checkpoint review 1): `(actor_user_id, id)`, `(entity_type, entity_id, id)` and `(action, id)` in place of the lone `action` index, so a rare filter with `order by id desc limit 51` never walks the primary key. Not needed at today's size (about 1,200 rows on `dev`); add them when a filtered page is slow.
 - Links from a record to its staff page (a claim to 6.10's claim page, a referral to 6.11's), as those pages are built.
 - Exporting a filtered view (CSV) for a regulator.
 

@@ -14,6 +14,11 @@ export function areaOf(action: string): string {
 
 export const AUDIT_AREAS = [...new Set(AUDIT_ACTION_NAMES.map(areaOf))].sort();
 
+/** Every action in an area, for an exact match */
+export function actionsInArea(area: string): string[] {
+  return AUDIT_ACTION_NAMES.filter((a) => areaOf(a) === area);
+}
+
 export const AUDIT_ENTITY_TYPES = [
   ...new Set(Object.values(AUDIT_ACTIONS).map((a) => a.entityType as string)),
 ].sort();
@@ -28,9 +33,11 @@ export function describeAction(action: string): string {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** A real calendar day as `yyyy-mm-dd` */
+/** A real calendar day as `yyyy-mm-dd`, in years Postgres's date arithmetic always holds */
 export function isDay(value: string): boolean {
   if (!DAY.test(value)) return false;
+  const year = Number(value.slice(0, 4));
+  if (year < 2000 || year > 2100) return false;
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
