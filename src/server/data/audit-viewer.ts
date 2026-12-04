@@ -14,8 +14,17 @@ import type {
   AuditPage,
   AuditPerson,
   AuditRow,
+  VerifyOutcome,
 } from "#/features/staff/types";
-import type { Db } from "#/server/db/client";
+import { ANCHOR_PREFIX, verifyAgainstAnchors } from "#/server/audit/anchor";
+import { audit } from "#/server/audit/audit";
+import type { AuditValue } from "#/server/audit/chain";
+import { verifyAuditChain } from "#/server/audit/verify";
+import { requirePermission, type Actor } from "#/server/auth/actor";
+import { getDb, type Db } from "#/server/db/client";
+import { withTx } from "#/server/db/tx";
+import { getAuditEnv } from "#/server/env";
+import { getObjectStore, type ObjectStore } from "#/server/uploads/store";
 import { limit } from "#/server/db/rate-limit";
 import { accountClosures, auditLog, staffMembers, users } from "#/server/db/schema";
 
@@ -274,3 +283,68 @@ export const auditLastCheck = defineRead(
     return { at: row.at, byLabel, ok: row.ok };
   },
 );
+
+/** `2026-12-03` from `audit-anchors/2026-12-03.json` */
+function anchorDayOf(key: string): string | null {
+  const day = key.slice(ANCHOR_PREFIX.length).replace(/\.json$/, "");
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+}
+
+/**
+ * Verify chain (decision 8). Not a defineWrite: that runs everything in one transaction with a 10 s
+ * statement timeout, and the walk must run outside it. The walk reads in batches on the pool;
+ * only the audit.verified row is written in a transaction. No idempotency key: a second click is
+ * another check, audited as one.
+ */
+export async function auditVerify(
+  actor: Actor | null,
+  deps: { store?: Pick<ObjectStore, "list" | "getText"> } = {},
+): Promise<VerifyOutcome> {
+  const known = requirePermission(actor, "audit.read");
+  const db = getDb();
+
+  let outcome: VerifyOutcome;
+  let entityId = "0";
+  const chain = await verifyAuditChain(db.$client, getAuditEnv());
+  if (!chain.ok) {
+    entityId = String(chain.rowId);
+    outcome = {
+      ok: false,
+      kind: "chain",
+      rowId: chain.rowId,
+      reason: chain.reason,
+      checkedAt: new Date(),
+    };
+  } else {
+    if (chain.lastId !== null) entityId = String(chain.lastId);
+    const anchors = await verifyAgainstAnchors(db.$client, deps.store ?? getObjectStore());
+    outcome = anchors.ok
+      ? {
+          ok: true,
+          rows: chain.rows,
+          anchors: anchors.anchors,
+          otherChains: anchors.otherChains,
+          checkedAt: new Date(),
+        }
+      : {
+          ok: false,
+          kind: "anchor",
+          anchorDay: anchorDayOf(anchors.anchor),
+          reason: anchors.reason,
+          checkedAt: new Date(),
+        };
+    if (!anchors.ok) entityId = "0";
+  }
+
+  const changes: Record<string, AuditValue> = outcome.ok
+    ? { ok: true, rows: outcome.rows, anchors: outcome.anchors }
+    : {
+        ok: false,
+        failedRowId: outcome.kind === "chain" ? outcome.rowId : null,
+        reason: outcome.reason,
+      };
+  await withTx(db, (tx) =>
+    audit(tx, { actor: known, action: "audit.verified", entityId, changes }),
+  );
+  return outcome;
+}

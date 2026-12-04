@@ -10,7 +10,9 @@ import { accountClosures } from "#/server/db/schema";
 import type { StaffRole } from "#/server/db/schema/values";
 import { withTx } from "#/server/db/tx";
 import { env } from "#/test/auth";
-import { truncateAll } from "#/test/db";
+import { ANCHOR_PREFIX } from "#/server/audit/anchor";
+import { MemoryObjectStore } from "#/server/uploads/store-memory";
+import { tamper, truncateAll } from "#/test/db";
 import { makeStaff, makeUser } from "#/test/factories";
 
 import {
@@ -19,6 +21,7 @@ import {
   auditList,
   auditPersonLabel,
   auditStaffPeople,
+  auditVerify,
 } from "./audit-viewer";
 
 // Admins reading the audit log (6.8c)
@@ -338,5 +341,131 @@ describe("people", () => {
       byLabel: "Rosa Alvarez (H-001)",
       ok: true,
     });
+  });
+});
+
+describe("auditVerify", () => {
+  const rowsOf = async () =>
+    (
+      await getDb().$client.query<{ id: string; hash: string; key_version: string }>(
+        "select id, hash, key_version from audit_log order by id",
+      )
+    ).rows;
+
+  /** An anchor for a row, as the daily job writes it */
+  async function anchor(store: MemoryObjectStore, day: string, rowId: string, genesis?: string) {
+    const rows = await rowsOf();
+    const row = rows.find((r) => r.id === rowId)!;
+    await store.putObject(
+      `${ANCHOR_PREFIX}${day}.json`,
+      JSON.stringify({
+        lastId: Number(row.id),
+        lastHash: row.hash,
+        keyVersion: row.key_version,
+        genesisHash: genesis ?? rows[0]!.hash,
+        anchoredAt: `${day}T03:00:00.000Z`,
+      }),
+      "application/json",
+    );
+  }
+
+  async function verifiedRows() {
+    return (
+      await getDb().$client.query<{ entity_id: string; changes: Record<string, unknown> }>(
+        "select entity_id, changes from audit_log where action = 'audit.verified' order by id",
+      )
+    ).rows;
+  }
+
+  it("an intact chain gives ok with rows and anchors, and writes one audit.verified row", async () => {
+    const { rosa, sam } = await world();
+    for (let i = 0; i < 3; i++) await write(sam, "claim.viewed", `c${i}`);
+    const store = new MemoryObjectStore();
+    await anchor(store, "2026-12-03", (await rowsOf())[1]!.id);
+
+    const result = await auditVerify(rosa, { store });
+
+    expect(result).toMatchObject({ ok: true, rows: 3, anchors: 1, otherChains: 0 });
+    const last = (await rowsOf())[2]!.id;
+    expect(await verifiedRows()).toEqual([
+      { entity_id: last, changes: { ok: true, rows: 3, anchors: 1 } },
+    ]);
+  });
+
+  it("an altered row gives hash_mismatch at that row and is still audited", async () => {
+    const { rosa, sam } = await world();
+    for (let i = 0; i < 3; i++) await write(sam, "claim.viewed", `c${i}`);
+    const altered = Number((await rowsOf())[1]!.id);
+    await tamper("update audit_log set reason = 'edited' where id = $1", [altered]);
+
+    const result = await auditVerify(rosa, { store: new MemoryObjectStore() });
+
+    expect(result).toMatchObject({
+      ok: false,
+      kind: "chain",
+      rowId: altered,
+      reason: "hash_mismatch",
+    });
+    expect(await verifiedRows()).toEqual([
+      {
+        entity_id: String(altered),
+        changes: { ok: false, failedRowId: altered, reason: "hash_mismatch" },
+      },
+    ]);
+  });
+
+  it("an anchor whose row is gone gives an anchor failure with its day", async () => {
+    const { rosa, sam } = await world();
+    for (let i = 0; i < 3; i++) await write(sam, "claim.viewed", `c${i}`);
+    const store = new MemoryObjectStore();
+    const newest = (await rowsOf())[2]!.id;
+    await anchor(store, "2026-12-03", newest);
+    await tamper("delete from audit_log where id = $1", [newest]);
+
+    const result = await auditVerify(rosa, { store });
+
+    expect(result).toMatchObject({
+      ok: false,
+      kind: "anchor",
+      anchorDay: "2026-12-03",
+      reason: "anchor_row_missing",
+    });
+    expect((await verifiedRows())[0]).toMatchObject({
+      entity_id: "0",
+      changes: { ok: false, failedRowId: null, reason: "anchor_row_missing" },
+    });
+  });
+
+  it("anchors of another chain are counted in otherChains", async () => {
+    const { rosa, sam } = await world();
+    await write(sam, "claim.viewed", "c1");
+    const store = new MemoryObjectStore();
+    await anchor(store, "2026-11-01", (await rowsOf())[0]!.id, "a".repeat(64));
+
+    expect(await auditVerify(rosa, { store })).toMatchObject({
+      ok: true,
+      anchors: 0,
+      otherChains: 1,
+    });
+  });
+
+  it("an empty log gives ok with 0 rows", async () => {
+    const { rosa } = await world();
+
+    expect(await auditVerify(rosa, { store: new MemoryObjectStore() })).toMatchObject({
+      ok: true,
+      rows: 0,
+      anchors: 0,
+    });
+    expect(await verifiedRows()).toEqual([
+      { entity_id: "0", changes: { ok: true, rows: 0, anchors: 0 } },
+    ]);
+  });
+
+  it("a customer and a claims handler are refused, and nothing is written", async () => {
+    const { sam, jane } = await world();
+    await expect(auditVerify(sam)).rejects.toBeInstanceOf(AuthzError);
+    await expect(auditVerify(jane)).rejects.toBeInstanceOf(AuthzError);
+    expect(await verifiedRows()).toEqual([]);
   });
 });

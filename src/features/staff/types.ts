@@ -201,3 +201,21 @@ export interface AuditLastCheck {
   byLabel: string;
   ok: boolean;
 }
+
+/** What Verify chain found (6.8c, decision 8); `anchorDay` is `yyyy-mm-dd` from the anchor's key */
+export type VerifyOutcome =
+  | { ok: true; rows: number; anchors: number; otherChains: number; checkedAt: Date }
+  | {
+      ok: false;
+      kind: "chain";
+      rowId: number;
+      reason: "bad_genesis" | "broken_link" | "unknown_key_version" | "hash_mismatch";
+      checkedAt: Date;
+    }
+  | {
+      ok: false;
+      kind: "anchor";
+      anchorDay: string | null;
+      reason: "anchor_unreadable" | "anchor_row_missing" | "anchor_hash_mismatch";
+      checkedAt: Date;
+    };
