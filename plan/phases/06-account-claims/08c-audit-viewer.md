@@ -1,6 +1,6 @@
 # 6.8c Audit viewer
 
-**Status:** done (E2E passed locally on `dev`, with dev's chain intact, 4 Dec 2026). Approved by Damion, 4 Dec 2026 (verify on the spot; customers found by exact email); Figma drawn 4 Dec 2026 (frames below).
+**Status:** done (E2E passed locally on `dev`, with dev's chain intact, 4 Dec 2026; preview checked by Damion, including a phone, 5 Dec 2026). Approved by Damion, 4 Dec 2026 (verify on the spot; customers found by exact email); Figma drawn 4 Dec 2026 (frames below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -170,3 +170,4 @@ Drawn 4 Dec 2026 from [08c-figma-brief.md](08c-figma-brief.md), on High Fidelity
   - Every filter change also re-reads the staff list and the last check.
   - From the final review: a `to` before `from` quietly shows nothing; a row whose action or record type later leaves `AUDIT_ACTIONS` loses its area and record filters; Verify chain has no rate limit or `maxDuration` yet (see "Later").
   - 6.8b's `staff-users.css` uses `outline: 2px solid var(--focus-ring)`, but `--focus-ring` is a box-shadow value, so those outlines don't draw (pre-existing).
+- **Preview check (Damion, 5 Dec 2026):** the list, a person and record filter (one row), Verify chain ("Chain intact. 1,171 rows checked, 2 daily anchors match … 1 anchor from an earlier database set aside", the last-check line naming him), the phone cards with "Filters (0)", and a customer found by email (the URL held only the id; their sign-out, two-factor, phone and purchase rows listed). The chips first drew dark green, the shared tag's "selected" style; they now draw light green as the frames do (5a77a66).
