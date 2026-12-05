@@ -121,6 +121,24 @@
 .staff-row__actions {
   justify-content: flex-end;
 }
+.staff-row__activity {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  color: var(--green-700);
+  font-size: var(--text-body-s);
+  font-weight: 600;
+  text-decoration: none;
+}
+.staff-row__activity:hover {
+  text-decoration: underline;
+}
+.staff-row__activity:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
 
 @media (max-width: 767px) {
   .staff-row {

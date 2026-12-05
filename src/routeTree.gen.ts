@@ -45,6 +45,7 @@ import { Route as QuoteQuoteComingSoonRouteImport } from './routes/_quote/quote.
 import { Route as QuoteQuoteHomeRouteImport } from './routes/_quote/quote.home'
 import { Route as QuoteQuoteRetrieveRouteImport } from './routes/_quote/quote.retrieve'
 import { Route as StaffAdminIndexRouteImport } from './routes/_staff/admin/index'
+import { Route as StaffAdminAuditRouteImport } from './routes/_staff/admin/audit'
 import { Route as StaffAdminReviewsRouteImport } from './routes/_staff/admin/reviews'
 import { Route as StaffAdminUsersRouteImport } from './routes/_staff/admin/users'
 import { Route as AccountClaimsNewRouteImport } from './routes/account_.claims_.new'
@@ -242,6 +243,11 @@ const StaffAdminIndexRoute = StaffAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => StaffAdminRoute,
 } as any)
+const StaffAdminAuditRoute = StaffAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => StaffAdminRoute,
+} as any)
 const StaffAdminReviewsRoute = StaffAdminReviewsRouteImport.update({
   id: '/reviews',
   path: '/reviews',
@@ -384,6 +390,7 @@ export interface FileRoutesByFullPath {
   '/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/admin/audit': typeof StaffAdminAuditRoute
   '/admin/reviews': typeof StaffAdminReviewsRoute
   '/admin/users': typeof StaffAdminUsersRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
@@ -437,6 +444,7 @@ export interface FileRoutesByTo {
   '/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/admin/audit': typeof StaffAdminAuditRoute
   '/admin/reviews': typeof StaffAdminReviewsRoute
   '/admin/users': typeof StaffAdminUsersRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
@@ -496,6 +504,7 @@ export interface FileRoutesById {
   '/_quote/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/_quote/quote/home': typeof QuoteQuoteHomeRoute
   '/_quote/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/_staff/admin/audit': typeof StaffAdminAuditRoute
   '/_staff/admin/reviews': typeof StaffAdminReviewsRoute
   '/_staff/admin/users': typeof StaffAdminUsersRoute
   '/account_/claims_/new': typeof AccountClaimsNewRoute
@@ -552,6 +561,7 @@ export interface FileRouteTypes {
     | '/quote/coming-soon'
     | '/quote/home'
     | '/quote/retrieve'
+    | '/admin/audit'
     | '/admin/reviews'
     | '/admin/users'
     | '/account/claims/new'
@@ -605,6 +615,7 @@ export interface FileRouteTypes {
     | '/quote/coming-soon'
     | '/quote/home'
     | '/quote/retrieve'
+    | '/admin/audit'
     | '/admin/reviews'
     | '/admin/users'
     | '/account/claims/new'
@@ -663,6 +674,7 @@ export interface FileRouteTypes {
     | '/_quote/quote/coming-soon'
     | '/_quote/quote/home'
     | '/_quote/quote/retrieve'
+    | '/_staff/admin/audit'
     | '/_staff/admin/reviews'
     | '/_staff/admin/users'
     | '/account_/claims_/new'
@@ -978,6 +990,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffAdminIndexRouteImport
       parentRoute: typeof StaffAdminRoute
     }
+    '/_staff/admin/audit': {
+      id: '/_staff/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof StaffAdminAuditRouteImport
+      parentRoute: typeof StaffAdminRoute
+    }
     '/_staff/admin/reviews': {
       id: '/_staff/admin/reviews'
       path: '/reviews'
@@ -1180,12 +1199,14 @@ const SiteRouteChildren: SiteRouteChildren = {
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
 interface StaffAdminRouteChildren {
+  StaffAdminAuditRoute: typeof StaffAdminAuditRoute
   StaffAdminReviewsRoute: typeof StaffAdminReviewsRoute
   StaffAdminUsersRoute: typeof StaffAdminUsersRoute
   StaffAdminIndexRoute: typeof StaffAdminIndexRoute
 }
 
 const StaffAdminRouteChildren: StaffAdminRouteChildren = {
+  StaffAdminAuditRoute: StaffAdminAuditRoute,
   StaffAdminReviewsRoute: StaffAdminReviewsRoute,
   StaffAdminUsersRoute: StaffAdminUsersRoute,
   StaffAdminIndexRoute: StaffAdminIndexRoute,

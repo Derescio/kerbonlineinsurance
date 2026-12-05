@@ -46,6 +46,10 @@ File: [Kerb Online Insurance](https://www.figma.com/design/ajpEaPwbWtwbsSmRheyDA
 | 6.8b / Staff (Active, Deactivated, empty Deactivated, Added toast, Changed, No access; Web 1440, and Active at Mobile 390) | `344:14651`, `344:15018`, `344:15082`, `344:15372`, `344:15756`, `344:15931`; mobile `344:14849` | 6.8b |
 | 6.8b / Add staff (Default, Email not found), Change roles (Priya Shah, Own admin access, Refused), Deactivate, Reactivate, Confirm it's you (Web 1440, and Add staff and Deactivate at Mobile 390) | Add `344:15244`/`344:16944`, not found `344:15308`; Change roles `344:15436`, `344:15500`, `344:15564`; Deactivate `344:15628`/`344:17126`; Reactivate `344:15692`; Confirm `344:15820` | 6.8b |
 | 6.8b / Console menu · Open, with Staff (Mobile 390) | `344:17255` | 6.8b |
+| 6.8c / Audit log (Newest at Web 1440, Tablet 768 and Mobile 390; Filtered, older page, details; Empty results; No access) | Newest `349:12471`/`349:12498`/`349:12509`; Filtered `349:13132`/`349:13430`; Empty `349:16634`/`349:16847`; No access `349:16944`/`349:17165` | 6.8c |
+| 6.8c / Person picker, Customer lookup (Not found, Rate limited), Action filter (Grouped by area) | Picker `349:13624`, mobile filters `349:13882`; Not found `349:14055`; Rate limited `349:14262`; Action `349:14601` | 6.8c |
+| 6.8c / Verify chain (Checking, Intact, Chain broken, Broken link, Bad genesis, Unknown signing key, Daily anchor mismatch, Daily anchor unreadable, Empty log verified) | `349:14847`, `349:15082`/`349:15317`, `349:15437`/`349:15715`, `349:17660`, `349:17896`, `349:18132`, `349:15838`, `349:16065`, `349:16292` | 6.8c |
+| 6.8c / Staff · View activity (Active, Deactivated) | `349:17272`/`349:17434`, `349:17571` | 6.8c |
 
 ## Quote · Phase 5 additions, Web (`222:6701`)
 

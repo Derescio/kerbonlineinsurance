@@ -26,7 +26,9 @@ function AdminLayout() {
           ? "reviews"
           : pathname.startsWith("/admin/users")
             ? "staff"
-            : null
+            : pathname.startsWith("/admin/audit")
+              ? "audit"
+              : null
       }
       now={now}
       onLogOut={logOutHome}

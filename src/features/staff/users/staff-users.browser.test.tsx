@@ -59,6 +59,22 @@ const refused = (message: string, fields: Record<string, string> = {}) => ({
 });
 
 describe("the list", () => {
+  it("links each row to that person's activity on the audit log, on both tabs (6.8c)", async () => {
+    await show();
+    await expect
+      .element(row("Priya Shah").getByRole("link", { name: "View activity" }))
+      .toHaveAttribute("href", `/admin/audit?person=${priya.userId}`);
+    await expect
+      .element(row("Rosa Alvarez").getByRole("link", { name: "View activity" }))
+      .toBeVisible();
+  });
+
+  it("links a deactivated person's activity too (6.8c)", async () => {
+    await show("deactivated");
+    const links = page.getByRole("link", { name: "View activity" }).elements();
+    expect(links.length).toBeGreaterThan(0);
+  });
+
   it("has tabs as links with counts, the current one marked", async () => {
     await show();
     const tabs = page.getByRole("navigation", { name: "Staff status" });

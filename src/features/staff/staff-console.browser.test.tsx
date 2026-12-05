@@ -34,7 +34,7 @@ describe("the sidebar", () => {
     await show();
     await expect.element(page.getByRole("img", { name: "Kerb ops" }).first()).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Staff tools" });
-    expect(nav.getByRole("link").elements()).toHaveLength(2);
+    expect(nav.getByRole("link").elements()).toHaveLength(3);
     const reviews = nav.getByRole("link", { name: "Reviews 12 waiting" });
     await expect.element(reviews).toHaveAttribute("href", "/admin/reviews");
     // The name above carries the badge: "12" shown, " waiting" for screen readers
@@ -45,17 +45,37 @@ describe("the sidebar", () => {
     await show(adminConsole, 1440, "staff");
     const nav = page.getByRole("navigation", { name: "Staff tools" });
     const links = nav.getByRole("link").elements();
-    expect(links.map((l) => l.textContent?.trim())).toEqual(["Reviews 12 waiting", "Staff"]);
+    expect(links.map((l) => l.textContent?.trim())).toEqual([
+      "Reviews 12 waiting",
+      "Staff",
+      "Audit log",
+    ]);
     const staff = nav.getByRole("link", { name: "Staff", exact: true });
     await expect.element(staff).toHaveAttribute("href", "/admin/users");
     await expect.element(staff).toHaveAttribute("aria-current", "page");
   });
 
   it("shows no Staff link without staff access", async () => {
-    await show({ ...adminConsole, nav: { reviews: { pending: 12 }, staff: null } });
+    await show({ ...adminConsole, nav: { reviews: { pending: 12 }, staff: null, audit: {} } });
     const nav = page.getByRole("navigation", { name: "Staff tools" });
     await expect
       .element(nav.getByRole("link", { name: "Staff", exact: true }))
+      .not.toBeInTheDocument();
+  });
+
+  it("shows Audit log after Staff, marked as the current page on the audit page (6.8c)", async () => {
+    await show(adminConsole, 1440, "audit");
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    const audit = nav.getByRole("link", { name: "Audit log", exact: true });
+    await expect.element(audit).toHaveAttribute("href", "/admin/audit");
+    await expect.element(audit).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows no Audit log link without audit access", async () => {
+    await show({ ...adminConsole, nav: { reviews: { pending: 12 }, staff: {}, audit: null } });
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    await expect
+      .element(nav.getByRole("link", { name: "Audit log", exact: true }))
       .not.toBeInTheDocument();
   });
 

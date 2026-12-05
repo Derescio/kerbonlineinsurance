@@ -202,6 +202,7 @@ export const getStaffConsole = defineRead(
           ? { pending: (await countsFor(db, actor)).pending }
           : null,
         staff: permissions.has("staff.manage") ? {} : null,
+        audit: permissions.has("audit.read") ? {} : null,
       },
     };
   },
