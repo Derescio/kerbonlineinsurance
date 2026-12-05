@@ -32,11 +32,12 @@ beforeAll(async () => {
   await migrate(drizzle({ client }), { migrationsFolder: "drizzle" });
 }, 60_000);
 
+// As long as beforeAll gets: dropping a database can pass the default 10s on a busy CI runner
 afterAll(async () => {
   await client?.end();
   await admin.query(`drop database if exists ${name} with (force)`);
   await admin.end();
-});
+}, 60_000);
 
 describe("emptyDatabase", () => {
   it("leaves an empty public schema and no migrations table", async () => {
