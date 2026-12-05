@@ -83,6 +83,9 @@ const config = defineConfig({
         files: [
           "src/server/data/**",
           "src/server/db/**",
+          // Reads anyone may make (6.9): published reviews and their photos. Outside data/, whose
+          // permission suite requires every read to check a permission.
+          "src/server/public/**",
           "src/test/**",
           "scripts/**",
           "**/*.int.test.ts",
