@@ -153,6 +153,7 @@ Drawn 4 Dec 2026 from [08c-figma-brief.md](08c-figma-brief.md), on High Fidelity
   - **Record id waits for a record type** (checkpoint review 2): an id alone filtered nothing.
   - **An area matches its listed actions, and a person is two indexed lookups** (checkpoint review 1), rather than `LIKE 'area.%'` and an `OR`. Days outside 2000–2100 are dropped: Postgres can't add a day to 31 Dec 9999.
   - **Verify chain is marked as a write** (`kind: "write"`), so the permission suite's census of reads skips it; its refusals are tested in its own file.
+- **Final review** (no Critical): a NUL byte in `person` or `id` is now dropped (Postgres refuses it, so the page errored), and changing the record type clears the old id. The anchor-mismatch sentence stays as the frame has it: a rollback followed by new writes is exactly what a mismatched anchor hash means.
 - **Calls made in the build:**
   - `auditStaffPeople` added for the person picker.
   - Row links (actor, record) keep the other filters and drop the cursor; ctrl, cmd and middle clicks open a new tab.
@@ -167,4 +168,5 @@ Drawn 4 Dec 2026 from [08c-figma-brief.md](08c-figma-brief.md), on High Fidelity
   - A typed but unfound email stays in the picker's state after it closes.
   - On a phone, folded filters show only their count, not the chips.
   - Every filter change also re-reads the staff list and the last check.
+  - From the final review: a `to` before `from` quietly shows nothing; a row whose action or record type later leaves `AUDIT_ACTIONS` loses its area and record filters; Verify chain has no rate limit or `maxDuration` yet (see "Later").
   - 6.8b's `staff-users.css` uses `outline: 2px solid var(--focus-ring)`, but `--focus-ring` is a box-shadow value, so those outlines don't draw (pre-existing).

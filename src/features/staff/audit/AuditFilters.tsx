@@ -64,7 +64,8 @@ export function AuditFilters({
             { value: "", label: "Any type" },
             ...AUDIT_ENTITY_TYPES.map((t) => ({ value: t, label: recordTypeLabel(t) })),
           ]}
-          onChange={(e) => apply({ type: e.target.value || undefined })}
+          // An id belongs to its type, so a new type starts without one
+          onChange={(e) => apply({ type: e.target.value || undefined, id: undefined })}
         />
         <CommitInput
           label="Record id"

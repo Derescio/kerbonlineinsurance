@@ -184,6 +184,12 @@ describe("filters", () => {
     expect(onNavigate).toHaveBeenLastCalledWith({ from: "2026-12-03", action: "staff" });
   });
 
+  it("changing the record type clears the id, which belonged to the old type", async () => {
+    await show({ search: { type: "claim", id: "c1" } });
+    await page.getByLabelText("Record", { exact: true }).selectOptions("Policy");
+    expect(onNavigate).toHaveBeenLastCalledWith({ type: "policy" });
+  });
+
   it("Record id waits for a record type", async () => {
     await show();
     await expect.element(page.getByLabelText("Record id")).toBeDisabled();
