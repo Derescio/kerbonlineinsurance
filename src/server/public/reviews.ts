@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 
 import { shownAs } from "#/features/reviews/review-model";
 import {
@@ -56,7 +56,7 @@ export async function publicReviewSummary(filters: {
     .innerJoin(policies, eq(policies.id, reviews.policyId))
     .where(scope);
   const tagRows = await db
-    .select({ tag: sql<string>`t.tag`, count: sql<number>`count(*)::int` })
+    .select({ tag: sql<string>`t.tag`, count: sql<number>`count(distinct ${reviews.id})::int` })
     .from(reviews)
     .innerJoin(policies, eq(policies.id, reviews.policyId))
     .innerJoin(sql`unnest(${reviews.tags}) as t(tag)`, sql`true`)
@@ -113,6 +113,8 @@ async function listReviews(
           ),
           eq(files.kind, "review_photo"),
           eq(files.status, "ready"),
+          // Cards show the thumbnail, so a photo with none would be a broken image
+          isNotNull(files.thumbKey),
         ),
       )
       .orderBy(asc(files.createdAt), asc(files.id));
