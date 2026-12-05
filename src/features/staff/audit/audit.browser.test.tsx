@@ -226,6 +226,13 @@ describe("filters", () => {
     });
   });
 
+  it("draws chips light, as the frames do, not as a selected toggle", async () => {
+    await show({ search: { action: "staff" } });
+    const chip = page.getByRole("button", { name: "Remove staff" }).element().closest(".kb-tag")!;
+    expect(chip.classList.contains("kb-tag--selected")).toBe(false);
+    expect(chip.classList.contains("audit-chip")).toBe(true);
+  });
+
   it("a customer's chip reads Customer account and a short id", async () => {
     await show({
       search: { person: CUSTOMER_ID },

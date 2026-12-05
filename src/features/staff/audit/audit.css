@@ -55,6 +55,13 @@
   color: var(--fg-2);
   font-size: var(--text-body-s);
 }
+/* Light green, as the frames draw them (349:13132), not the dark "selected" toggle */
+.audit-chip,
+.audit-chip.kb-tag--static:hover {
+  border-color: var(--green-100);
+  background: var(--green-50);
+  color: var(--green-700);
+}
 .audit-filters__chips {
   display: flex;
   flex-wrap: wrap;

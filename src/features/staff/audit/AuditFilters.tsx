@@ -95,7 +95,7 @@ export function AuditFilters({
         <ul className="audit-filters__chips" aria-label="Filters set">
           {chips.map((chip) => (
             <li key={chip.key}>
-              <Tag selected onRemove={() => apply(chip.clear)}>
+              <Tag className="audit-chip" onRemove={() => apply(chip.clear)}>
                 {chip.label}
               </Tag>
             </li>
