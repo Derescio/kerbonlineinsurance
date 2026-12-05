@@ -56,6 +56,7 @@ import { Route as ApiCronDailyRouteImport } from './routes/api/cron/daily'
 import { Route as ApiCronJobsRouteImport } from './routes/api/cron/jobs'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
+import { Route as MediaRFileIdRouteImport } from './routes/media/r.$fileId'
 import { Route as QuoteQuoteCoveredQuoteIdRouteImport } from './routes/_quote/quote.covered.$quoteId'
 import { Route as QuoteQuotePayQuoteIdRouteImport } from './routes/_quote/quote.pay.$quoteId'
 import { Route as AccountClaimsReferenceIndexRouteImport } from './routes/account_.claims_.$reference.index'
@@ -65,6 +66,7 @@ import { Route as AccountClaimsReferenceReviewRouteImport } from './routes/accou
 import { Route as AccountClaimsReferenceSubmittedRouteImport } from './routes/account_.claims_.$reference.submitted'
 import { Route as AccountClaimsReferenceWhatHappenedRouteImport } from './routes/account_.claims_.$reference.what-happened'
 import { Route as AccountPoliciesReferenceReviewRouteImport } from './routes/account_.policies_.$reference_.review'
+import { Route as MediaRFileIdThumbRouteImport } from './routes/media/r.$fileId.thumb'
 import { Route as ApiPoliciesReferenceDocumentsKindRouteImport } from './routes/api/policies.$reference.documents.$kind'
 
 const AuthRoute = AuthRouteImport.update({
@@ -299,6 +301,11 @@ const ApiWebhooksStripeRoute = ApiWebhooksStripeRouteImport.update({
   path: '/api/webhooks/stripe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MediaRFileIdRoute = MediaRFileIdRouteImport.update({
+  id: '/media/r/$fileId',
+  path: '/media/r/$fileId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuoteQuoteCoveredQuoteIdRoute =
   QuoteQuoteCoveredQuoteIdRouteImport.update({
     id: '/quote/covered/$quoteId',
@@ -352,6 +359,11 @@ const AccountPoliciesReferenceReviewRoute =
     path: '/account/policies/$reference/review',
     getParentRoute: () => rootRouteImport,
   } as any)
+const MediaRFileIdThumbRoute = MediaRFileIdThumbRouteImport.update({
+  id: '/thumb',
+  path: '/thumb',
+  getParentRoute: () => MediaRFileIdRoute,
+} as any)
 const ApiPoliciesReferenceDocumentsKindRoute =
   ApiPoliciesReferenceDocumentsKindRouteImport.update({
     id: '/api/policies/$reference/documents/$kind',
@@ -401,6 +413,7 @@ export interface FileRoutesByFullPath {
   '/api/cron/jobs': typeof ApiCronJobsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/quote/': typeof QuoteQuoteIndexRoute
   '/admin/': typeof StaffAdminIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
@@ -411,6 +424,7 @@ export interface FileRoutesByFullPath {
   '/account/claims/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account/policies/$reference/review': typeof AccountPoliciesReferenceReviewRoute
+  '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
   '/account/claims/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
@@ -455,6 +469,7 @@ export interface FileRoutesByTo {
   '/api/cron/jobs': typeof ApiCronJobsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/quote': typeof QuoteQuoteIndexRoute
   '/admin': typeof StaffAdminIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
@@ -465,6 +480,7 @@ export interface FileRoutesByTo {
   '/account/claims/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account/policies/$reference/review': typeof AccountPoliciesReferenceReviewRoute
+  '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
   '/account/claims/$reference': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
@@ -515,6 +531,7 @@ export interface FileRoutesById {
   '/api/cron/jobs': typeof ApiCronJobsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/_quote/quote/': typeof QuoteQuoteIndexRoute
   '/_staff/admin/': typeof StaffAdminIndexRoute
   '/_quote/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
@@ -525,6 +542,7 @@ export interface FileRoutesById {
   '/account_/claims_/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account_/claims_/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account_/policies_/$reference_/review': typeof AccountPoliciesReferenceReviewRoute
+  '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
   '/account_/claims_/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
@@ -572,6 +590,7 @@ export interface FileRouteTypes {
     | '/api/cron/jobs'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/media/r/$fileId'
     | '/quote/'
     | '/admin/'
     | '/quote/covered/$quoteId'
@@ -582,6 +601,7 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/submitted'
     | '/account/claims/$reference/what-happened'
     | '/account/policies/$reference/review'
+    | '/media/r/$fileId/thumb'
     | '/account/claims/$reference/'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesByTo: FileRoutesByTo
@@ -626,6 +646,7 @@ export interface FileRouteTypes {
     | '/api/cron/jobs'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/media/r/$fileId'
     | '/quote'
     | '/admin'
     | '/quote/covered/$quoteId'
@@ -636,6 +657,7 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/submitted'
     | '/account/claims/$reference/what-happened'
     | '/account/policies/$reference/review'
+    | '/media/r/$fileId/thumb'
     | '/account/claims/$reference'
     | '/api/policies/$reference/documents/$kind'
   id:
@@ -685,6 +707,7 @@ export interface FileRouteTypes {
     | '/api/cron/jobs'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/media/r/$fileId'
     | '/_quote/quote/'
     | '/_staff/admin/'
     | '/_quote/quote/covered/$quoteId'
@@ -695,6 +718,7 @@ export interface FileRouteTypes {
     | '/account_/claims_/$reference/submitted'
     | '/account_/claims_/$reference/what-happened'
     | '/account_/policies_/$reference_/review'
+    | '/media/r/$fileId/thumb'
     | '/account_/claims_/$reference/'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesById: FileRoutesById
@@ -726,6 +750,7 @@ export interface RootRouteChildren {
   ApiCronJobsRoute: typeof ApiCronJobsRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
   ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
+  MediaRFileIdRoute: typeof MediaRFileIdRouteWithChildren
   AccountClaimsReferenceDocumentsRoute: typeof AccountClaimsReferenceDocumentsRoute
   AccountClaimsReferenceIncidentRoute: typeof AccountClaimsReferenceIncidentRoute
   AccountClaimsReferenceReviewRoute: typeof AccountClaimsReferenceReviewRoute
@@ -1067,6 +1092,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksStripeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/media/r/$fileId': {
+      id: '/media/r/$fileId'
+      path: '/media/r/$fileId'
+      fullPath: '/media/r/$fileId'
+      preLoaderRoute: typeof MediaRFileIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_quote/quote/covered/$quoteId': {
       id: '/_quote/quote/covered/$quoteId'
       path: '/quote/covered/$quoteId'
@@ -1129,6 +1161,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/account/policies/$reference/review'
       preLoaderRoute: typeof AccountPoliciesReferenceReviewRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/media/r/$fileId/thumb': {
+      id: '/media/r/$fileId/thumb'
+      path: '/thumb'
+      fullPath: '/media/r/$fileId/thumb'
+      preLoaderRoute: typeof MediaRFileIdThumbRouteImport
+      parentRoute: typeof MediaRFileIdRoute
     }
     '/api/policies/$reference/documents/$kind': {
       id: '/api/policies/$reference/documents/$kind'
@@ -1228,6 +1267,18 @@ const StaffRouteChildren: StaffRouteChildren = {
 
 const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
 
+interface MediaRFileIdRouteChildren {
+  MediaRFileIdThumbRoute: typeof MediaRFileIdThumbRoute
+}
+
+const MediaRFileIdRouteChildren: MediaRFileIdRouteChildren = {
+  MediaRFileIdThumbRoute: MediaRFileIdThumbRoute,
+}
+
+const MediaRFileIdRouteWithChildren = MediaRFileIdRoute._addFileChildren(
+  MediaRFileIdRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   QuoteRoute: QuoteRouteWithChildren,
@@ -1255,6 +1306,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCronJobsRoute: ApiCronJobsRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
   ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
+  MediaRFileIdRoute: MediaRFileIdRouteWithChildren,
   AccountClaimsReferenceDocumentsRoute: AccountClaimsReferenceDocumentsRoute,
   AccountClaimsReferenceIncidentRoute: AccountClaimsReferenceIncidentRoute,
   AccountClaimsReferenceReviewRoute: AccountClaimsReferenceReviewRoute,
