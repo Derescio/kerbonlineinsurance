@@ -24,12 +24,16 @@ import {
 const render = async (ui: ReactNode) => (await renderWithRouter(ui)).screen;
 
 describe("TrustStrip", () => {
-  it('the trust strip shows "4.2 ★ from 128 reviews" linking to /reviews with "From verified Kerb demo customers"', async () => {
+  it("the trust strip's rating tile reads 4.2 with stars and 128 reviews, the whole tile linking to /reviews", async () => {
     await render(<TrustStrip rating={{ average: 4.2, count: 128 }} />);
+    const tile = page.getByRole("link", {
+      name: "4.2 out of 5. 128 reviews from verified Kerb demo customers",
+    });
+    await expect.element(tile).toHaveAttribute("href", "/reviews");
     await expect
-      .element(page.getByRole("link", { name: "4.2 ★ from 128 reviews" }))
-      .toHaveAttribute("href", "/reviews");
-    await expect.element(page.getByText("From verified Kerb demo customers")).toBeVisible();
+      .element(page.getByText("128 reviews from verified Kerb demo customers"))
+      .toBeVisible();
+    expect(getComputedStyle(tile.element()).textDecorationLine).toBe("none");
     await expect.element(page.getByText("Reviews coming soon")).not.toBeInTheDocument();
   });
 
@@ -57,20 +61,35 @@ describe("WhatCustomersSay", () => {
     title: "Easy to buy, one hiccup",
   });
 
-  it("shows three cards, text cut with Read more to /reviews, and See all reviews", async () => {
-    await render(<WhatCustomersSay reviews={[publicReview(), tomsReview, third]} />);
+  it("features the highest rated quote on the green, the others beside it, words before who said them", async () => {
+    await render(<WhatCustomersSay reviews={[tomsReview, publicReview(), third]} count={128} />);
     await expect.element(page.getByRole("heading", { name: "What customers say" })).toBeVisible();
-    expect(page.getByRole("article").elements()).toHaveLength(3);
-    const more = page.getByRole("link", { name: "Read more of Jane C.’s review" });
-    await expect.element(more).toHaveAttribute("href", "/reviews");
-    const body = page
-      .getByText(/My car was hit/)
-      .first()
-      .element();
-    expect(getComputedStyle(body).webkitLineClamp).toBe("3");
+    const quotes = page.getByRole("article").elements();
+    expect(quotes).toHaveLength(3);
+    // Jane's 5 stars beat Tom's 2, though Tom's is newer
+    expect(quotes[0]!.className).toContain("says__quote--featured");
+    expect(quotes[0]!.querySelector("h3")?.textContent).toBe("Claim sorted in a week");
+    const jane = page.getByRole("article", { name: "Claim sorted in a week" });
+    await expect.element(jane.getByText("Jane C.")).toBeVisible();
     await expect
-      .element(page.getByRole("link", { name: "See all reviews" }))
+      .element(jane.getByText("Car insurance · Verified Kerb demo customer"))
+      .toBeVisible();
+    await expect.element(jane.getByRole("img", { name: "5 out of 5 stars" })).toBeVisible();
+    // The words first, then the stars and the name
+    const text = quotes[0]!.textContent ?? "";
+    expect(text.indexOf("My car was hit")).toBeLessThan(text.indexOf("Jane C."));
+    const body = jane.getByText(/My car was hit/).element();
+    expect(getComputedStyle(body).webkitLineClamp).toBe("5");
+    expect(page.getByRole("link", { name: /Read more/ }).elements()).toHaveLength(0);
+    await expect
+      .element(page.getByRole("link", { name: "See all 128 reviews" }))
       .toHaveAttribute("href", "/reviews");
+  });
+
+  it("one review fills the row on its own", async () => {
+    const { container } = await render(<WhatCustomersSay reviews={[publicReview()]} />);
+    expect(container.querySelector(".says__grid--single")).not.toBeNull();
+    await expect.element(page.getByRole("link", { name: "See all reviews" })).toBeVisible();
   });
 
   it("is absent with no reviews", async () => {
@@ -201,7 +220,9 @@ describe("LandingPage", () => {
     const { container } = await render(<LandingPage reviews={reviews} />);
     const h2s = [...container.querySelectorAll("h2")].map((h) => h.textContent);
     expect(h2s.slice(1, 3)).toEqual(["What customers say", "Insurance for every situation"]);
-    await expect.element(page.getByRole("link", { name: "4.2 ★ from 128 reviews" })).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: /^4\.2 out of 5\. 128 reviews/ }))
+      .toBeVisible();
   });
 
   it("with no published reviews, says Reviews coming soon and hides What customers say", async () => {

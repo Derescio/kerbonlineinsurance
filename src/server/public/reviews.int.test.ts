@@ -23,9 +23,10 @@ async function published(
     tags?: ReviewTag[];
     status?: "published" | "pending" | "rejected";
     title?: string;
+    firstName?: string;
   } = {},
 ) {
-  const customer = await makeCustomer({ firstName: "Jane", lastName: "Carter" });
+  const customer = await makeCustomer({ firstName: over.firstName ?? "Jane", lastName: "Carter" });
   const policy = await makePolicy({ customerId: customer.id, product: over.product ?? "car" });
   const status = over.status ?? "published";
   clock += 60_000;
@@ -148,7 +149,19 @@ describe("public review reads", () => {
 
   it("latestPublicReviews(3) gives the three newest", async () => {
     const ids = [];
-    for (let i = 0; i < 5; i++) ids.push((await published()).review.id);
+    for (const firstName of ["Ann", "Ben", "Cal", "Dee", "Eve"])
+      ids.push((await published({ firstName, title: `From ${firstName}` })).review.id);
     expect((await latestPublicReviews(3)).map((r) => r.id)).toEqual(ids.slice(2).reverse());
+  });
+
+  it("latestPublicReviews skips a name already shown and text already shown", async () => {
+    const ann = await published({ firstName: "Ann", title: "Fair price" });
+    const ben = await published({ firstName: "Ben", title: "Quick claim" });
+    const cal = await published({ firstName: "Cal", title: "Quick claim" }); // Ben's text, newer
+    const annAgain = await published({ firstName: "Ann", title: "Renewed again" });
+    const latest = (await latestPublicReviews(3)).map((r) => r.id);
+    expect(latest).toEqual([annAgain.review.id, cal.review.id]);
+    expect(latest).not.toContain(ben.review.id);
+    expect(latest).not.toContain(ann.review.id);
   });
 });

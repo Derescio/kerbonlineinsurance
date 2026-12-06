@@ -21,7 +21,7 @@ export function LandingPage({ reviews }: { reviews?: LandingReviews }) {
     <>
       <Hero />
       <TrustStrip rating={average === null ? null : { average, count: reviews!.summary.count }} />
-      <WhatCustomersSay reviews={reviews?.latest ?? []} />
+      <WhatCustomersSay reviews={reviews?.latest ?? []} count={reviews?.summary.count} />
       <InsuranceTypes />
       <HowItWorks />
       <QuickActions />

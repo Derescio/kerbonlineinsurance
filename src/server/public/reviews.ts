@@ -150,6 +150,27 @@ export async function publicReviewList(
   };
 }
 
+/** How far back the landing page looks for reviews from different people */
+const LATEST_POOL = 50;
+
+/**
+ * The landing page's latest reviews: newest first, but one per name shown and never the same text
+ * twice, so one customer (or a run of test reviews on dev) can't fill the section.
+ */
 export async function latestPublicReviews(limit: number): Promise<PublicReview[]> {
-  return (await listReviews({}, limit)).map((r) => r.review);
+  const seenNames = new Set<string>();
+  const seenTexts = new Set<string>();
+  const picked: PublicReview[] = [];
+  for (const { review } of await listReviews({}, Math.max(limit, LATEST_POOL))) {
+    const text = `${review.title}
+${review.body}`
+      .trim()
+      .toLowerCase();
+    if (seenNames.has(review.shownAs) || seenTexts.has(text)) continue;
+    seenNames.add(review.shownAs);
+    seenTexts.add(text);
+    picked.push(review);
+    if (picked.length === limit) break;
+  }
+  return picked;
 }

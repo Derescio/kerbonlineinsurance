@@ -60,7 +60,9 @@ test("anyone reads published reviews, filters them and opens a photo", async ({ 
 
 test("the landing page's trust stat links to /reviews", async ({ page }) => {
   await page.goto("/");
-  const stat = page.getByRole("link", { name: /^\d\.\d ★ from \d+ reviews?$/ });
+  const stat = page.getByRole("link", {
+    name: /^\d\.\d out of 5\. \d+ reviews? from verified Kerb demo customers$/,
+  });
   test.skip((await stat.count()) === 0, "No published reviews on this database");
   await expect(page.getByRole("heading", { name: "What customers say" })).toBeVisible();
   await stat.click();
