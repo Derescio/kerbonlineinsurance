@@ -50,6 +50,8 @@ File: [Kerb Online Insurance](https://www.figma.com/design/ajpEaPwbWtwbsSmRheyDA
 | 6.8c / Person picker, Customer lookup (Not found, Rate limited), Action filter (Grouped by area) | Picker `349:13624`, mobile filters `349:13882`; Not found `349:14055`; Rate limited `349:14262`; Action `349:14601` | 6.8c |
 | 6.8c / Verify chain (Checking, Intact, Chain broken, Broken link, Bad genesis, Unknown signing key, Daily anchor mismatch, Daily anchor unreadable, Empty log verified) | `349:14847`, `349:15082`/`349:15317`, `349:15437`/`349:15715`, `349:17660`, `349:17896`, `349:18132`, `349:15838`, `349:16065`, `349:16292` | 6.8c |
 | 6.8c / Staff · View activity (Active, Deactivated) | `349:17272`/`349:17434`, `349:17571` | 6.8c |
+| 6.9 / Reviews (All at Web 1440, Tablet 768 and Mobile 390; Car; 2 stars, also Mobile; No matches; No reviews yet; Photo open, also Mobile) | All `356:14435`/`356:14469`/`356:14473`; Car `356:14439`; 2 stars `356:14443`/`356:14477`; No matches `356:14447`; No reviews yet `356:14451`; Photo open `356:14455`/`356:14481` | 6.9 |
+| 6.9 / Landing (Trust strip with rating; What customers say; Web 1440 and Mobile 390) | Trust strip `356:14459`/`356:14485`; What customers say `356:14464`/`356:14490` | 6.9 |
 
 ## Quote · Phase 5 additions, Web (`222:6701`)
 

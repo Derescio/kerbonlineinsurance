@@ -7,6 +7,8 @@ export interface DialogProps {
   open: boolean;
   /** Called on Escape, scrim click or the close button. Omit to make it non-dismissable. */
   onClose?: () => void;
+  /** The close button's accessible name; "Close" unless set. */
+  closeLabel?: string;
   /** Names the dialog. */
   title: ReactNode;
   /** Describes the dialog; read when it opens. */
@@ -31,6 +33,7 @@ export interface DialogProps {
 export function Dialog({
   open,
   onClose,
+  closeLabel = "Close",
   title,
   description,
   actions,
@@ -70,7 +73,7 @@ export function Dialog({
       {onClose && !sheet ? (
         <IconButton
           icon="x"
-          label="Close"
+          label={closeLabel}
           size="sm"
           className="kb-dialog__close"
           onClick={onClose}

@@ -60,6 +60,17 @@ describe("MemoryObjectStore", () => {
     await expect(store.delete("missing")).resolves.toBeUndefined();
   });
 
+  it("streams a whole object, and null for a missing one", async () => {
+    const store = new MemoryObjectStore();
+    store.put("k", new Uint8Array([1, 2, 3]), "image/webp");
+    const got = await store.getStream("k");
+    expect(got?.size).toBe(3);
+    expect(new Uint8Array(await new Response(got!.body).arrayBuffer())).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    expect(await store.getStream("missing")).toBeNull();
+  });
+
   it("signs links that name the key", async () => {
     const store = new MemoryObjectStore();
     expect(await store.presignPut("a/b.webp")).toBe("memory://put/a/b.webp");
