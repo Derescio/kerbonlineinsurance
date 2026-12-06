@@ -17,7 +17,7 @@ test("anyone reads published reviews, filters them and opens a photo", async ({ 
   const none = page.getByText("No reviews yet.", { exact: false });
   test.skip(await none.isVisible(), "No published reviews on this database");
 
-  await expect(page.getByText(/^from \d+ reviews$/)).toBeVisible();
+  await expect(page.getByText(/^from \d+ reviews?$/)).toBeVisible();
   await expect(page.getByRole("article").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
 
@@ -48,7 +48,10 @@ test("anyone reads published reviews, filters them and opens a photo", async ({ 
     await thumb.first().click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText(/^Photo 1 of \d+$/)).toBeVisible();
-    await expect(dialog.getByRole("img")).toHaveJSProperty("complete", true);
+    // Loaded, not broken: `complete` is true for a failed image too
+    await expect
+      .poll(() => dialog.getByRole("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
     await expectNoSeriousAxeViolations(page);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
@@ -57,7 +60,7 @@ test("anyone reads published reviews, filters them and opens a photo", async ({ 
 
 test("the landing page's trust stat links to /reviews", async ({ page }) => {
   await page.goto("/");
-  const stat = page.getByRole("link", { name: /^\d\.\d ★ from \d+ reviews$/ });
+  const stat = page.getByRole("link", { name: /^\d\.\d ★ from \d+ reviews?$/ });
   test.skip((await stat.count()) === 0, "No published reviews on this database");
   await expect(page.getByRole("heading", { name: "What customers say" })).toBeVisible();
   await stat.click();

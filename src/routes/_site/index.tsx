@@ -19,14 +19,19 @@ const EMPTY_SUMMARY: PublicReviewSummary = {
 const landingHeaders = createServerOnlyFn(() => publicCacheHeaders());
 
 export const Route = createFileRoute("/_site/")({
-  headers: () => landingHeaders(),
+  // A fallback after a failed read isn't cached, so the CDN doesn't keep it once the database is back
+  headers: ({ loaderData }) =>
+    loaderData?.fallback ? { "Cache-Control": "no-store" } : landingHeaders(),
   // The real rating and the three latest reviews (6.9): published reviews only, so still cacheable
   // If the read fails the page still shows, as before 6.9: "Reviews coming soon" and no reviews
   loader: () =>
-    landingReviewsFn().catch((error: unknown) => {
-      console.error("landing reviews: read failed", (error as Error).name);
-      return { summary: EMPTY_SUMMARY, latest: [] };
-    }),
+    landingReviewsFn().then(
+      (reviews) => ({ ...reviews, fallback: false }),
+      (error: unknown) => {
+        console.error("landing reviews: read failed", (error as Error).name);
+        return { summary: EMPTY_SUMMARY, latest: [], fallback: true };
+      },
+    ),
   component: LandingRoute,
 });
 

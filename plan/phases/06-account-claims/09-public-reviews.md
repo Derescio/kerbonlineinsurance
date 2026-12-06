@@ -135,8 +135,12 @@ Drawn 5 Dec 2026 from [09-figma-brief.md](09-figma-brief.md), on High Fidelity W
 - **Photos are cached 5 minutes, not long and immutable** as the phase table first said. A take-down has to reach them within the window.
 - **Checkpoint review 1** (no Critical or Important): it fixed listing a photo with no thumbnail (a broken image) and a tag repeated within one review counting twice.
 - **Checkpoint review 2:** it fixed the dead end on an empty product filter. If the landing page's review read fails, the page still shows ("Reviews coming soon"). It also fixed the plural and the photo dialog's run-together description.
+- **Final review** (no Critical): the landing page's fallback after a failed read is sent `no-store`, so the CDN doesn't keep "Reviews coming soon" once the database is back. The E2E now checks the full-size photo actually loads, and allows "1 review".
 - **Deferred minors:**
   - The photo route doesn't check the product.
   - No `Range` support on photos.
   - Junk query keys get separate CDN entries.
+  - A photo with no thumbnail is reachable at its full-size URL, though never listed.
+  - A same-filters revalidation (e.g. back navigation) doesn't refresh an already-loaded list; a filter change does.
+  - The anonymous server functions have no rate limit of their own; they share the CDN cache and the platform's limits.
   - Test gaps: ties within the same millisecond in the cursor, a `.x5` average, a review taken down after publishing in the photo test, and `R2ObjectStore.getStream`.
