@@ -24,6 +24,7 @@ import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteCookiesRouteImport } from './routes/_site/cookies'
 import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
+import { Route as SiteReviewsRouteImport } from './routes/_site/reviews'
 import { Route as StaffAdminRouteImport } from './routes/_staff/admin'
 import { Route as StaffStaffRouteImport } from './routes/_staff/staff'
 import { Route as AccountBillingRouteImport } from './routes/account_.billing'
@@ -138,6 +139,11 @@ const SiteCookiesRoute = SiteCookiesRouteImport.update({
 const SitePrivacyRoute = SitePrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
+  getParentRoute: () => SiteRoute,
+} as any)
+const SiteReviewsRoute = SiteReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
   getParentRoute: () => SiteRoute,
 } as any)
 const StaffAdminRoute = StaffAdminRouteImport.update({
@@ -383,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof AuthSignupRoute
   '/cookies': typeof SiteCookiesRoute
   '/privacy': typeof SitePrivacyRoute
+  '/reviews': typeof SiteReviewsRoute
   '/admin': typeof StaffAdminRouteWithChildren
   '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
@@ -440,6 +447,7 @@ export interface FileRoutesByTo {
   '/signup': typeof AuthSignupRoute
   '/cookies': typeof SiteCookiesRoute
   '/privacy': typeof SitePrivacyRoute
+  '/reviews': typeof SiteReviewsRoute
   '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
   '/account/claims': typeof AccountClaimsRoute
@@ -500,6 +508,7 @@ export interface FileRoutesById {
   '/_auth/signup': typeof AuthSignupRoute
   '/_site/cookies': typeof SiteCookiesRoute
   '/_site/privacy': typeof SitePrivacyRoute
+  '/_site/reviews': typeof SiteReviewsRoute
   '/_staff/admin': typeof StaffAdminRouteWithChildren
   '/_staff/staff': typeof StaffStaffRoute
   '/account_/billing': typeof AccountBillingRoute
@@ -560,6 +569,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/cookies'
     | '/privacy'
+    | '/reviews'
     | '/admin'
     | '/staff'
     | '/account/billing'
@@ -617,6 +627,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/cookies'
     | '/privacy'
+    | '/reviews'
     | '/staff'
     | '/account/billing'
     | '/account/claims'
@@ -676,6 +687,7 @@ export interface FileRouteTypes {
     | '/_auth/signup'
     | '/_site/cookies'
     | '/_site/privacy'
+    | '/_site/reviews'
     | '/_staff/admin'
     | '/_staff/staff'
     | '/account_/billing'
@@ -866,6 +878,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy'
       fullPath: '/privacy'
       preLoaderRoute: typeof SitePrivacyRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_site/reviews': {
+      id: '/_site/reviews'
+      path: '/reviews'
+      fullPath: '/reviews'
+      preLoaderRoute: typeof SiteReviewsRouteImport
       parentRoute: typeof SiteRoute
     }
     '/_staff/admin': {
@@ -1226,12 +1245,14 @@ const QuoteRouteWithChildren = QuoteRoute._addFileChildren(QuoteRouteChildren)
 interface SiteRouteChildren {
   SiteCookiesRoute: typeof SiteCookiesRoute
   SitePrivacyRoute: typeof SitePrivacyRoute
+  SiteReviewsRoute: typeof SiteReviewsRoute
   SiteIndexRoute: typeof SiteIndexRoute
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
   SiteCookiesRoute: SiteCookiesRoute,
   SitePrivacyRoute: SitePrivacyRoute,
+  SiteReviewsRoute: SiteReviewsRoute,
   SiteIndexRoute: SiteIndexRoute,
 }
 

@@ -24,3 +24,13 @@ export function parseReviewsSearch(raw: Record<string, unknown>): PublicReviewFi
   if (reviewTags.includes(raw.tag as ReviewTag)) filters.tag = raw.tag as ReviewTag;
   return filters;
 }
+
+/** /reviews with these filters, in a fixed order, for links that work without JavaScript */
+export function reviewsHref(filters: PublicReviewFilters): string {
+  const params = new URLSearchParams();
+  if (filters.product) params.set("product", filters.product);
+  if (filters.stars) params.set("stars", String(filters.stars));
+  if (filters.tag) params.set("tag", filters.tag);
+  const query = params.toString();
+  return query ? `/reviews?${query}` : "/reviews";
+}
