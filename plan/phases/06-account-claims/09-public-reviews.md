@@ -1,6 +1,6 @@
 # 6.9 Public reviews
 
-**Status:** approved by Damion, 5 Dec 2026 (no replies; filters on the server; photos checked on every request). Figma drawn 5 Dec 2026 (frames below).
+**Status:** done (E2E passed locally on `dev`, 5 Dec 2026; preview to check). Approved by Damion, 5 Dec 2026 (no replies; filters on the server; photos checked on every request). Figma drawn 5 Dec 2026 (frames below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -115,3 +115,28 @@ Drawn 5 Dec 2026 from [09-figma-brief.md](09-figma-brief.md), on High Fidelity W
 - The landing page shows the real rating and the latest reviews, and stays as today with none.
 - A review's photos are public while it's published and stop within 5 minutes of a takedown.
 - Preview checked by Damion, including a phone.
+
+## Notes from the build
+
+- **Where the code is:**
+  - Reads: `src/server/public/reviews.ts` (`publicReviewSummary`, `publicReviewList`, `latestPublicReviews`) and `src/server/public/review-photos.ts` (`reviewPhotoResponse`). `src/server/public/` may query the database (a lint override in `vite.config.ts`); it holds anonymous reads only, outside the permission suite.
+  - UI: `src/features/reviews/public/` (`ReviewsPage`, `ReviewSummary`, `ReviewFilters`, `PublicReviewCard`, `PhotoDialog`, `NextStep`, `FilterLink`, `search.ts`, `copy.ts`, `server.ts`) and `src/features/landing/` (`TrustStrip`, `WhatCustomersSay`). Routes: `src/routes/_site/reviews.tsx`, `src/routes/media/r.$fileId.ts` and `r.$fileId.thumb.ts`.
+  - `ObjectStore.getStream` streams an object from R2.
+  - E2E: `e2e/public-reviews.spec.ts`; `e2e/review-moderation.spec.ts` gained the visitor's view.
+- **No migration** (decision 7). On `dev` the list sorts about 200 rows in memory. Its sort key is the millisecond-truncated `published_at` that the cursor uses, which a plain `(status, published_at desc, id)` index can't serve. Revisit if published reviews reach the thousands.
+- **Changed from the approved spec:**
+  - The quote buttons go to `/quote?type=car|home`, as the landing's do. There is no `/quote/car` route.
+  - The reads list car and home reviews only.
+  - A product with no reviews keeps the filters and says "No reviews match these filters." "No reviews yet" shows only when nothing is published at all (checkpoint review 2).
+  - Counts of one read "1 review", not "1 reviews".
+  - **The frames win:** the line "From Kerb demo customers" sits under the score; the photo dialog is titled with the reviewer's name; the rating stat sits on the accent.
+  - The landing frames' redrawn "Fast Claims" and "24/7 Support" stats are not built. They are outside 6.9, and "24/7" contradicts "7 days a week".
+  - `Dialog` gained `closeLabel`, so the photo dialog's close button reads "Close photo".
+- **Photos are cached 5 minutes, not long and immutable** as the phase table first said. A take-down has to reach them within the window.
+- **Checkpoint review 1** (no Critical or Important): it fixed listing a photo with no thumbnail (a broken image) and a tag repeated within one review counting twice.
+- **Checkpoint review 2:** it fixed the dead end on an empty product filter. If the landing page's review read fails, the page still shows ("Reviews coming soon"). It also fixed the plural and the photo dialog's run-together description.
+- **Deferred minors:**
+  - The photo route doesn't check the product.
+  - No `Range` support on photos.
+  - Junk query keys get separate CDN entries.
+  - Test gaps: ties within the same millisecond in the cursor, a `.x5` average, a review taken down after publishing in the photo test, and `R2ObjectStore.getStream`.

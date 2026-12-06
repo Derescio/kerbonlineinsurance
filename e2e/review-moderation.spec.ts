@@ -95,6 +95,9 @@ test("an admin approves a customer's review, then takes it down with a reason", 
 
   // 2. A new account, made an admin, turns on two-factor where the staff area sends it
   const adminContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  // A third, signed-out visitor for /reviews (6.9)
+  const visitorContext = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  const visitor = await visitorContext.newPage();
   const admin = await adminContext.newPage();
   try {
     await admin.goto("/signup");
@@ -151,6 +154,12 @@ test("an admin approves a customer's review, then takes it down with a reason", 
     // 4. The customer sees it published, and the bell says so
     await expectCustomerSees(page, reference, "Published", "Your review is live");
 
+    // 4b. Anyone sees it on /reviews (6.9): the newest 4-star car review, so on the first page.
+    // vp dev has no CDN, so there's no 5-minute cache to wait out.
+    await visitor.goto("/reviews?product=car&stars=4");
+    await expect(visitor.getByRole("heading", { name: "Car reviews", exact: true })).toBeVisible();
+    await expect(visitor.getByRole("article", { name: title })).toBeVisible();
+
     // 5. Taken down from Published (newest first, so at the top) with a reason
     await admin.goto("/admin/reviews?status=published");
     await admin.waitForLoadState("networkidle");
@@ -171,7 +180,13 @@ test("an admin approves a customer's review, then takes it down with a reason", 
       "We’ve taken your review down",
     );
     await expect(review.getByText("Contains personal details")).toBeVisible();
+
+    // 7. And it's gone from /reviews (6.9)
+    await visitor.goto("/reviews?product=car&stars=4");
+    await expect(visitor.getByRole("heading", { name: "Car reviews", exact: true })).toBeVisible();
+    await expect(visitor.getByRole("article", { name: title })).toHaveCount(0);
   } finally {
+    await visitorContext.close();
     await adminContext.close();
     await deactivateStaff(adminEmail);
   }
