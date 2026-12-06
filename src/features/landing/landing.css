@@ -820,7 +820,12 @@
   font-size: 18px;
   line-height: 28px;
 }
+/* A short quote sits down by its footer; the spare height goes above the quote mark */
+.says__quote--featured::before {
+  margin-top: auto;
+}
 .says__quote--featured .says__by {
+  margin-top: 0;
   border-top-color: var(--border-inverse);
 }
 .says__quote--featured .says__who {
