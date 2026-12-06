@@ -617,3 +617,114 @@
     align-self: flex-start;
   }
 }
+
+/* The rating stat (6.9; 356:14459, 356:14485): the first stat, on the accent, linking to /reviews */
+.trust__stat--rating {
+  padding-inline: var(--space-6);
+  border-left: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+}
+.trust__stat--rating:first-child {
+  padding-left: var(--space-6);
+}
+.trust__stat--rating + .trust__stat {
+  border-left: 0;
+}
+.trust__rating {
+  color: var(--fg-on-accent, var(--green-900));
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.15em;
+}
+.trust__rating:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+.trust__stat--rating .trust__caption {
+  color: var(--green-900);
+}
+
+/* What customers say (6.9; 356:14464 web, 356:14490 mobile) */
+.says {
+  --review-star: #d4af37;
+  --review-star-empty: var(--border-strong);
+}
+.says__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+.says__heading {
+  margin: 0;
+  color: var(--fg-1);
+  font: 700 32px/38px var(--font-display);
+  letter-spacing: -0.02em;
+}
+.says__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.says__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-5);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.says__card p,
+.says__card h3 {
+  margin: 0;
+}
+.says__name {
+  color: var(--fg-1);
+  font: 600 15px/20px var(--font-body);
+}
+.says__verified {
+  color: var(--fg-brand);
+  font: 400 13px/18px var(--font-body);
+}
+.says__product {
+  color: var(--fg-3);
+  font: 400 13px/18px var(--font-body);
+}
+.says__title {
+  color: var(--fg-1);
+  font: 600 18px/24px var(--font-display);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.says__body {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  color: var(--fg-2);
+  font: 400 15px/22px var(--font-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.says__more {
+  margin-top: auto;
+  color: var(--fg-brand);
+  font: 600 14px/20px var(--font-body);
+}
+@media (max-width: 767.98px) {
+  .says__list {
+    grid-template-columns: 1fr;
+  }
+  .says__all {
+    width: 100%;
+  }
+}

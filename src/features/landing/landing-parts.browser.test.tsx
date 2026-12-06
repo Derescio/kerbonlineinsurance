@@ -12,11 +12,27 @@ import { InsuranceTypes } from "./InsuranceTypes";
 import { LandingPage } from "./LandingPage";
 import { QuickActions } from "./QuickActions";
 import { TrustStrip } from "./TrustStrip";
+import { WhatCustomersSay } from "./WhatCustomersSay";
+import {
+  emptySummary,
+  publicReview,
+  summary,
+  tomsReview,
+} from "#/features/reviews/public/public-reviews.fixtures";
 
 // The landing's quote buttons are router <Link>s (5.1), so each part renders in a router
 const render = async (ui: ReactNode) => (await renderWithRouter(ui)).screen;
 
 describe("TrustStrip", () => {
+  it('the trust strip shows "4.2 ★ from 128 reviews" linking to /reviews with "From verified Kerb demo customers"', async () => {
+    await render(<TrustStrip rating={{ average: 4.2, count: 128 }} />);
+    await expect
+      .element(page.getByRole("link", { name: "4.2 ★ from 128 reviews" }))
+      .toHaveAttribute("href", "/reviews");
+    await expect.element(page.getByText("From verified Kerb demo customers")).toBeVisible();
+    await expect.element(page.getByText("Reviews coming soon")).not.toBeInTheDocument();
+  });
+
   it("has three stats, with the rating slot waiting for real reviews", async () => {
     const { container } = await render(<TrustStrip />);
     const stats = [...container.querySelectorAll("li")].map((li) => li.textContent);
@@ -31,6 +47,35 @@ describe("TrustStrip", () => {
     expect(text).not.toMatch(/[\d,]+\s+(customer\s+)?reviews/i); // From 12,400 customer reviews
     expect(text).not.toMatch(/★|\bFCA\b|firm reference|FRN/i);
     expect(container.querySelector("svg")).toBeNull();
+  });
+});
+
+describe("WhatCustomersSay", () => {
+  const third = publicReview({
+    id: "00000000-0000-4000-8000-000000000003",
+    shownAs: "Priya S.",
+    title: "Easy to buy, one hiccup",
+  });
+
+  it("shows three cards, text cut with Read more to /reviews, and See all reviews", async () => {
+    await render(<WhatCustomersSay reviews={[publicReview(), tomsReview, third]} />);
+    await expect.element(page.getByRole("heading", { name: "What customers say" })).toBeVisible();
+    expect(page.getByRole("article").elements()).toHaveLength(3);
+    const more = page.getByRole("link", { name: "Read more of Jane C.’s review" });
+    await expect.element(more).toHaveAttribute("href", "/reviews");
+    const body = page
+      .getByText(/My car was hit/)
+      .first()
+      .element();
+    expect(getComputedStyle(body).webkitLineClamp).toBe("3");
+    await expect
+      .element(page.getByRole("link", { name: "See all reviews" }))
+      .toHaveAttribute("href", "/reviews");
+  });
+
+  it("is absent with no reviews", async () => {
+    const { container } = await render(<WhatCustomersSay reviews={[]} />);
+    expect(container.textContent).toBe("");
   });
 });
 
@@ -149,5 +194,19 @@ describe("LandingPage", () => {
       "H2 Already with Kerb?",
       "H2 See your price in two minutes.",
     ]);
+  });
+
+  it("puts What customers say after the trust strip when there are reviews", async () => {
+    const reviews = { summary: { ...summary }, latest: [publicReview()] };
+    const { container } = await render(<LandingPage reviews={reviews} />);
+    const h2s = [...container.querySelectorAll("h2")].map((h) => h.textContent);
+    expect(h2s.slice(1, 3)).toEqual(["What customers say", "Insurance for every situation"]);
+    await expect.element(page.getByRole("link", { name: "4.2 ★ from 128 reviews" })).toBeVisible();
+  });
+
+  it("with no published reviews, says Reviews coming soon and hides What customers say", async () => {
+    await render(<LandingPage reviews={{ summary: emptySummary, latest: [] }} />);
+    await expect.element(page.getByText("Reviews coming soon")).toBeVisible();
+    await expect.element(page.getByText("What customers say")).not.toBeInTheDocument();
   });
 });

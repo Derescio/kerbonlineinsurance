@@ -156,7 +156,7 @@ describe("ReviewsPage", () => {
     await expect
       .element(page.getByRole("link", { name: "Retrieve a saved quote" }).first())
       .toHaveAttribute("href", "/quote/retrieve");
-    screen.unmount();
+    await screen.unmount();
     await show();
     await expect
       .element(page.getByRole("link", { name: "Get a quote" }).first())
