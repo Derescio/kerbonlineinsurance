@@ -1,6 +1,6 @@
 import { REVIEW_TAG_LABELS } from "../schema";
 import { StarsShown } from "../StarsShown";
-import { spreadScope, VERIFIED_LINE } from "./copy";
+import { reviewCount, spreadScope, VERIFIED_LINE } from "./copy";
 import { FilterLink } from "./FilterLink";
 import type { PublicReviewFilters, PublicReviewSummary, StarCount } from "./types";
 
@@ -24,7 +24,7 @@ export function ReviewSummary({
         <div className="public-summary__score">
           <p className="public-summary__average">{summary.average?.toFixed(1)}</p>
           <StarsShown rating={Math.round(summary.average ?? 0)} size={20} />
-          <p className="public-summary__count">from {summary.count} reviews</p>
+          <p className="public-summary__count">from {reviewCount(summary.count)}</p>
           <p className="public-summary__source">From Kerb demo customers</p>
         </div>
         <div className="public-summary__spread">
@@ -42,7 +42,7 @@ export function ReviewSummary({
                     current={filters.stars === n}
                   >
                     <span className="public-spread__stars">
-                      {n}★<span className="kb-sr-only"> {count} reviews</span>
+                      {n}★<span className="kb-sr-only"> {reviewCount(count)}</span>
                     </span>
                     <span className="public-spread__bar" aria-hidden="true">
                       <span style={{ width: `${share}%` }} />

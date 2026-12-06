@@ -29,12 +29,7 @@ export function PhotoDialog({
       closeLabel="Close photo"
       size="lg"
       title={shownAs}
-      description={
-        <>
-          <span className="public-photo__count">{counter}</span>
-          <span className="public-photo__verified">Verified Kerb demo customer</span>
-        </>
-      }
+      description={counter}
       actions={
         total > 1 ? (
           <>
@@ -48,6 +43,7 @@ export function PhotoDialog({
         ) : undefined
       }
     >
+      <p className="public-photo__verified">Verified Kerb demo customer</p>
       <div className="public-photo">
         {id ? (
           <img key={id} src={`/media/r/${id}`} alt={`${counter} from ${shownAs}’s review`} />

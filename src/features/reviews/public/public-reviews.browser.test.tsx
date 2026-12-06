@@ -175,6 +175,19 @@ describe("ReviewsPage", () => {
     await expect.element(page.getByText("Mentioned most")).not.toBeInTheDocument();
   });
 
+  it("a product with no reviews keeps the filters, with no summary and Show all reviews", async () => {
+    await show({ summary: emptySummary, page: { reviews: [], next: null } }, { product: "home" });
+    await expect.element(page.getByText("No reviews match these filters.")).toBeVisible();
+    await expect.element(page.getByText(/^No reviews yet/)).not.toBeInTheDocument();
+    await expect.element(page.getByRole("link", { name: "Car", exact: true })).toBeVisible();
+    await expect.element(page.getByText(/^from \d+ review/)).not.toBeInTheDocument();
+  });
+
+  it("one review reads from 1 review", async () => {
+    await show({ summary: { ...summary, count: 1, stars: { 5: 1, 4: 0, 3: 0, 2: 0, 1: 0 } } });
+    await expect.element(page.getByText("from 1 review", { exact: true })).toBeVisible();
+  });
+
   it('filters matching nothing show "No reviews match these filters." and Show all reviews', async () => {
     await show({ page: { reviews: [], next: null } }, { stars: 1, tag: "renewal" });
     await expect.element(page.getByText("No reviews match these filters.")).toBeVisible();

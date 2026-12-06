@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
+import { reviewCount } from "#/features/reviews/public/copy";
+
 // Kerb is fictional, so nothing here may look like a real review score, customer count or regulator
 // number (plan/README.md, working rules). The first stat is the real average of published reviews
 // from Kerb demo customers (6.9), and stays "Reviews coming soon" until there is one.
@@ -22,7 +24,7 @@ export function TrustStrip({ rating = null }: { rating?: TrustRating | null }) {
           <li className="trust__stat trust__stat--rating">
             <p className="trust__value">
               <Link to="/reviews" className="trust__rating">
-                {rating.average.toFixed(1)} ★ from {rating.count} reviews
+                {rating.average.toFixed(1)} ★ from {reviewCount(rating.count)}
               </Link>
             </p>
             <p className="trust__caption">From verified Kerb demo customers</p>

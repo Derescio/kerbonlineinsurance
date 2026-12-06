@@ -39,6 +39,10 @@ export function ReviewsPage({ filters, summary, page, loadMore, onFilter }: Revi
   const [failed, setFailed] = useState(false);
   const [photo, setPhoto] = useState<{ review: PublicReview; index: number } | null>(null);
 
+  // The summary follows the product filter, so a product with no reviews isn't "nothing published":
+  // that keeps the filters, with "No reviews match these filters."
+  const nothingPublished = summary.count === 0 && !filters.product;
+
   const more = async () => {
     if (!next) return;
     setLoading(true);
@@ -58,7 +62,7 @@ export function ReviewsPage({ filters, summary, page, loadMore, onFilter }: Revi
     <div className="public-reviews">
       <h1 className="public-reviews__title">Customer reviews</h1>
 
-      {summary.count === 0 ? (
+      {nothingPublished ? (
         <section className="public-empty" aria-label="No reviews yet">
           <p>No reviews yet. Once customers share how Kerb went, they’ll show here.</p>
           <Link
@@ -69,7 +73,7 @@ export function ReviewsPage({ filters, summary, page, loadMore, onFilter }: Revi
             <span>Get a quote</span>
           </Link>
         </section>
-      ) : (
+      ) : summary.count === 0 ? null : (
         <>
           <div className="public-reviews__top">
             <ReviewSummary summary={summary} filters={filters} onFilter={onFilter} />
@@ -79,7 +83,7 @@ export function ReviewsPage({ filters, summary, page, loadMore, onFilter }: Revi
         </>
       )}
 
-      {summary.count > 0 && (
+      {!nothingPublished && (
         <section className="public-reviews__list" aria-labelledby="review-list-heading">
           <ReviewFilters filters={filters} onFilter={onFilter} />
           <h2 className="public-reviews__heading" id="review-list-heading">
@@ -123,7 +127,7 @@ export function ReviewsPage({ filters, summary, page, loadMore, onFilter }: Revi
         </section>
       )}
 
-      {summary.count > 0 && <NextStepRow product={filters.product} />}
+      {!nothingPublished && <NextStepRow product={filters.product} />}
 
       <PhotoDialog
         shownAs={photo?.review.shownAs ?? ""}

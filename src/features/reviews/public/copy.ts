@@ -23,5 +23,8 @@ export const spreadScope = (product?: PublicProduct) => `· ${product ?? "all"} 
 export const quoteLabel = (product?: PublicProduct) =>
   product ? `Get a ${product} quote` : "Get a quote";
 
+/** "1 review", "128 reviews" */
+export const reviewCount = (n: number) => `${n} ${n === 1 ? "review" : "reviews"}`;
+
 export const VERIFIED_LINE =
   "Every review here is from a verified Kerb demo customer. We publish low ratings too.";
