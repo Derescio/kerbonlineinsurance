@@ -1,6 +1,6 @@
 # 6.10 Staff claims console
 
-**Status:** draft (spec written 6 Dec 2026, waiting for Damion's approval; Figma not drawn yet).
+**Status:** approved by Damion, 6 Dec 2026 (pick-up queue with admin reassign; the handler records the payout; workload by filtering the queue). Figma brief written 6 Dec 2026; not drawn yet.
 **Phase:** 06-account-claims
 
 ## Goal
@@ -141,7 +141,7 @@ The customer sees every visible change in the 6.6 tracker, the bell, and an emai
 
 ## Figma
 
-Not drawn yet. The brief, [10-figma-brief.md](10-figma-brief.md), follows the approval of this spec. Frames to ask for, in 6.8's console with "Claims" first in the nav, at Web 1440 (and Mobile 390 where marked):
+Not drawn yet. The brief is [10-figma-brief.md](10-figma-brief.md). Frames to ask for, in 6.8's console with "Claims" first in the nav, at Web 1440 (and Mobile 390 where marked):
 - Claims · Unassigned (web, mobile); Claims · Mine; Claims · Everyone filtered to a handler (admin); Claims · Empty.
 - Claim · Received, unassigned ("Assign to me"); Claim · Assessing (Approve, Decline, reply and note composer) (web, mobile); Claim · Approved, no settlement; Claim · Approved, with settlement; Claim · Paid; Claim · Declined (Reopen).
 - Dialogs: Decline; Reopen; Approve; Record settlement (mobile too); Mark as paid; Reassign (admin); Confirm it's you.
