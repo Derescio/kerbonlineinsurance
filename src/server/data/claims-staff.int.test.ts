@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { resolveActor, type Actor } from "#/server/auth/actor";
@@ -890,5 +890,72 @@ describe("replies and notes", () => {
       await reply(actor, claim.id, "Once", key),
     );
     expect(await messagesOf(claim.id)).toHaveLength(1);
+  });
+});
+
+describe("checkpoint 1 fixes", () => {
+  it("an admin must assign an unassigned claim before acting on it (decision 10)", async () => {
+    const { actor: admin } = await staff(["admin"], { displayName: "Rosa" });
+    const { claim } = await sent({ status: "assessing" });
+    expect(await move(admin, claim.id, 1, { move: "approve" })).toMatchObject({
+      ok: false,
+      error: { message: ASSIGN_FIRST },
+    });
+    expect((await claimRow(claim.id)).status).toBe("assessing");
+  });
+
+  it("reassigning to the current holder, or an unassigned claim to the queue, writes nothing", async () => {
+    const { actor: admin } = await staff(["admin"], { displayName: "Rosa" });
+    const sam = await staff(["claims_handler"]);
+    const { claim: held } = await sent({
+      status: "assessing",
+      assignedHandlerId: sam.member.userId,
+    });
+    expect(await reassign(admin, held.id, 1, sam.member.userId)).toMatchObject({
+      ok: false,
+      error: { message: CLAIM_CHANGED },
+    });
+    const { claim: free } = await sent({ status: "assessing" });
+    expect(await reassign(admin, free.id, 1, null)).toMatchObject({ ok: false });
+    expect(await eventsOf(held.id)).toHaveLength(0);
+    expect(await eventsOf(free.id)).toHaveLength(0);
+  });
+
+  it("a claim can't be given to its own policyholder (decision 26)", async () => {
+    const { actor: admin } = await staff(["admin"], { displayName: "Rosa" });
+    const customer = await makeCustomer();
+    await makeStaff({ roles: ["claims_handler"], userId: customer.userId });
+    const policy = await makePolicy({ customerId: customer.id });
+    const claim = await makeClaim({ policyId: policy.id, customerId: customer.id });
+    expect(await reassign(admin, claim.id, 1, customer.userId)).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION", fields: { toUserId: expect.any(String) } },
+    });
+    expect((await claimRow(claim.id)).assignedHandlerId).toBeNull();
+  });
+
+  it("opening a claim marks read only the customer messages it shows", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim, customer } = await sent();
+    await db().insert(claimMessages).values({
+      claimId: claim.id,
+      senderKind: "customer",
+      senderUserId: customer.userId,
+      body: "First",
+    });
+    const view = await staffGetClaim(actor, { reference: claim.reference });
+    expect(view.timeline.filter((t) => t.kind === "message")).toHaveLength(1);
+    // A later message stays unread until the next open
+    await db().insert(claimMessages).values({
+      claimId: claim.id,
+      senderKind: "customer",
+      senderUserId: customer.userId,
+      body: "Second",
+    });
+    const unread = await db()
+      .select()
+      .from(claimMessages)
+      .where(and(eq(claimMessages.claimId, claim.id), isNull(claimMessages.readAt)));
+    expect(unread.map((m) => m.body)).toEqual(["Second"]);
   });
 });

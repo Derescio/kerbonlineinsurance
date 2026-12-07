@@ -208,17 +208,17 @@ export const staffGetClaim = defineRead(
       if (!claim) throw new AuthzError("NOT_FOUND");
       assertNoConflict(actor, claim.customerId);
       const view = await claimView(tx, actor, claim);
-      // Opening the claim is reading the customer's messages (decision 9)
-      await tx
-        .update(claimMessages)
-        .set({ readAt: new Date() })
-        .where(
-          and(
-            eq(claimMessages.claimId, claim.id),
-            eq(claimMessages.senderKind, "customer"),
-            isNull(claimMessages.readAt),
-          ),
-        );
+      // Opening the claim is reading the customer's messages it shows (decision 9): only those, so
+      // one that arrives while the page is being read stays new
+      const shownIds = view.timeline.flatMap((t) =>
+        t.kind === "message" && t.from === "customer" ? [t.id.slice(1)] : [],
+      );
+      if (shownIds.length > 0) {
+        await tx
+          .update(claimMessages)
+          .set({ readAt: new Date() })
+          .where(and(inArray(claimMessages.id, shownIds), isNull(claimMessages.readAt)));
+      }
       await audit(tx, { actor, action: "claim.viewed", entityId: claim.id });
       return view;
     }),
@@ -498,7 +498,12 @@ export const staffReassignClaim = defineWrite(
   async (actor, input, tx): Promise<ClaimWriteResult | ReturnType<typeof rejected>> => {
     requirePermission(actor, "claims.assign");
     const claim = await lockClaim(tx, actor, input.claimId);
-    if (claim.version !== input.version || !isOpenStatus(claim.status)) {
+    // Giving it to whoever already holds it (or the queue an unheld claim) changes nothing
+    if (
+      claim.version !== input.version ||
+      !isOpenStatus(claim.status) ||
+      input.toUserId === claim.assignedHandlerId
+    ) {
       return rejected(CLAIM_CHANGED);
     }
     let target: StaffPerson | null = null;
@@ -514,7 +519,10 @@ export const staffReassignClaim = defineWrite(
             inArray(staffRoles.role, ["claims_handler", "admin"]),
           ),
         );
-      if (!row) return rejected(NOT_A_HANDLER, { toUserId: NOT_A_HANDLER });
+      // Never on the policyholder's own queue (decision 26)
+      if (!row || input.toUserId === claim.customerUserId) {
+        return rejected(NOT_A_HANDLER, { toUserId: NOT_A_HANDLER });
+      }
       target = row;
     }
     const from = claim.assignedHandlerId
@@ -553,8 +561,8 @@ export const staffReassignClaim = defineWrite(
  * actionable only while it wasn't held by another.
  */
 function mayAct(actor: Actor, claim: { assignedHandlerId: string | null }): string | null {
-  if (actor.staff?.permissions.has("claims.assign")) return null;
   if (claim.assignedHandlerId === null) return ASSIGN_FIRST;
+  if (actor.staff?.permissions.has("claims.assign")) return null;
   return claim.assignedHandlerId === actor.userId ? null : CLAIM_CHANGED;
 }
 
