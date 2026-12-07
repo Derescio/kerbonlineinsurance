@@ -538,6 +538,8 @@ const modules = import.meta.glob(
     "!./notification-rows.ts",
     "!./claim-staff-rows.ts",
     "!./review-rows.ts",
+    // A referral's rebuilt request and re-totals, behind 6.11's protected reads and decide write
+    "!./referral-rows.ts",
   ],
   {
     eager: true,

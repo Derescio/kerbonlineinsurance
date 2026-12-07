@@ -27,6 +27,8 @@ import type { Tx } from "#/server/db/tx";
 import type { HomeRatingRows, PolicyRatingRows } from "#/server/policy-changes/inputs";
 import type { ResolvedChange } from "#/server/policy-changes/resolve";
 
+import { itemDetailRows } from "./referral-rows";
+
 // The rows behind a policy change (6.3b): the policy locked with everything it's rated from, the
 // customer's other policies that change what's allowed, the policy_changes row, and the in-place
 // updates a change makes (decision 2). The protected writes in src/server/policy-changes/ call
@@ -211,68 +213,13 @@ export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<Sto
     voluntaryExcessPence: policy.voluntaryExcessPence,
   };
 
-  if (policy.product === "home") {
-    const [home] = await tx
-      .select()
-      .from(properties)
-      .where(eq(properties.quoteItemId, policy.quoteItemId));
-    if (!home) return null;
-    return {
-      ...base,
-      ...common,
-      product: "home",
-      property: {
-        postcode: home.postcode,
-        propertyType: home.propertyType,
-        yearBuilt: home.yearBuilt,
-        bedrooms: home.bedrooms,
-        rebuildCostPence: home.rebuildCostPence,
-        contentsValuePence: home.contentsValuePence,
-        valuablesPence: home.valuablesPence,
-        hasAlarm: home.hasAlarm,
-        alarmType: home.alarmType,
-        windowLocks: home.windowLocks,
-        hasSmokeAlarm: home.hasSmokeAlarm,
-        lockType: home.lockType,
-        pastClaims: home.pastClaims,
-        occupation: home.occupation,
-      },
-    };
-  }
-
-  const [vehicle] = await tx
-    .select()
-    .from(vehicles)
-    .where(eq(vehicles.quoteItemId, policy.quoteItemId));
-  if (!vehicle) return null;
-  return {
-    ...base,
+  // A car is kept at the customer's address (6.3b); a home is rated at its own (6.11 shares this)
+  const rows = await itemDetailRows(tx, policy.quoteItemId, policy.product, {
     ...common,
-    product: "car",
     postcode: customer!.postcode,
-    vehicle: {
-      catalogueVariantId: vehicle.catalogueVariantId,
-      make: vehicle.make,
-      model: vehicle.model,
-      registration: vehicle.registration,
-      year: vehicle.year,
-      insuranceGroup: vehicle.insuranceGroup,
-      fuelType: vehicle.fuelType,
-      valuePence: vehicle.valuePence,
-      annualMileage: vehicle.annualMileage,
-      usage: vehicle.usage,
-      overnightLocation: vehicle.overnightLocation,
-    },
-    drivers: driverRows.map((d) => ({
-      id: d.id,
-      isMain: d.isMain,
-      dateOfBirth: d.dateOfBirth,
-      occupation: d.occupation,
-      licenceYears: d.licenceYears,
-      noClaimsYears: d.noClaimsYears,
-      pastClaims: d.pastClaims,
-    })),
-  };
+  });
+  if (!rows || rows.product === "business") return null;
+  return { ...base, ...rows };
 }
 
 /** A catalogue car as Change car prices and stores it (6.3c, decision 3) */

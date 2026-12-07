@@ -1,6 +1,6 @@
 import type { HomeChange } from "#/features/policy-changes/request";
 import { ageOn, wholeYearsBetween } from "#/features/quote/schemas/dates";
-import type { CarInputs, HomeInputs } from "#/features/rating/types";
+import type { BusinessInputs, CarInputs, HomeInputs } from "#/features/rating/types";
 import type { CoverLevel } from "#/server/db/schema/values";
 
 import type { ResolvedChange } from "./resolve";
@@ -136,6 +136,21 @@ export function carInputsFromPolicy(
     },
     coverLevel,
     addons,
+  };
+}
+
+/** A business item's row, as it's rated (6.11): rated where the quote's postcode is */
+export interface BusinessRatingRows extends CommonRatingRows {
+  postcode: string;
+  business: { tradeClass: string; turnoverPence: number; employees: number };
+}
+
+export function businessInputsFromRows(rows: BusinessRatingRows): BusinessInputs {
+  return {
+    tradeClass: rows.business.tradeClass,
+    postcodeArea: postcodeArea(rows.postcode),
+    turnoverPence: rows.business.turnoverPence,
+    employees: rows.business.employees,
   };
 }
 
