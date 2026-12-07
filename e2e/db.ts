@@ -10,7 +10,7 @@ export const databaseUrl = process.env.E2E_DATABASE_URL ?? "";
 // Only ever touches an address a spec just made, so a mis-set E2E_DATABASE_URL can't confirm
 // anyone else
 const OWN_EMAIL =
-  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate|staffadmin|staffnew|auditadmin)-\d+@resend\.dev$/;
+  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate|staffadmin|staffnew|auditadmin|staffclaims|handler)-\d+@resend\.dev$/;
 
 export async function confirmEmailInDatabase(email: string): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
@@ -294,6 +294,31 @@ export async function sessionCount(email: string): Promise<number> {
       [email],
     );
     return Number(result.rows[0]!.n);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Backdates a spec's own sent claim to 2020 (6.10), so it's first in the staff's Unassigned queue
+ * (oldest sent first) however many claims `dev` holds.
+ */
+export async function backdateClaim(email: string, claimReference: string): Promise<void> {
+  if (!OWN_EMAIL.test(email)) {
+    throw new Error(`Refusing to backdate ${claimReference}: not a claim a spec created`);
+  }
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query(
+      // Earlier for each newer run, so a leftover from a failed run never sits above this one
+      `update claims set submitted_at = '2020-01-01T09:00:00Z'::timestamptz - $3 * interval '1 second'
+       where reference = $1 and status <> 'draft'
+         and customer_id = (select c.id from customers c join users u on u.id = c.user_id
+                            where u.email = $2)`,
+      [claimReference, email, Math.floor(Date.now() / 1000) - 1_700_000_000],
+    );
+    expect(result.rowCount, "the claim must be the new account's").toBe(1);
   } finally {
     await client.end();
   }

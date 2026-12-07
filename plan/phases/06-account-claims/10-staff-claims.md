@@ -1,6 +1,6 @@
 # 6.10 Staff claims console
 
-**Status:** approved by Damion, 6 Dec 2026 (pick-up queue with admin reassign; the handler records the payout; workload by filtering the queue). Figma drawn 6 Dec 2026 (frames below).
+**Status:** done (E2E passed locally on `dev`, 6 Dec 2026; preview to check). Approved by Damion, 6 Dec 2026 (pick-up queue with admin reassign; the handler records the payout; workload by filtering the queue). Figma drawn 6 Dec 2026 (frames below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -207,3 +207,28 @@ Drawn 6 Dec 2026 from [10-figma-brief.md](10-figma-brief.md), on High Fidelity W
 - The customer sees each change in their tracker, bell and email.
 - Staff sign-in lands on `/staff/claims`.
 - Preview checked by Damion, including a phone.
+
+## Notes from the build
+
+- **Where the code is:**
+  - Rulebook: `src/features/claims/status.ts` (`MOVES`, `canMove`, `movesFrom`, `DECLINE_REASON_LABELS`); money helpers `src/features/claims/money.ts` (`parsePounds`, `workingDaysFrom`).
+  - Data: `src/server/data/claims-staff.ts` (reads `staffListClaims`, `staffClaimCounts`, `staffGetClaim`, `staffAssignableHandlers`; writes `staffAssignClaim`, `staffReassignClaim`, `staffMoveClaim`, `staffSaveSettlement`, `staffMarkPaid`, `staffReplyToClaim`, `staffAddClaimNote`) and `claim-staff-rows.ts` (`lockClaim`, `bump`, `statusChanged`, `countsFor`). The old staff reads left `claims.ts`.
+  - UI: `src/features/staff/claims/` (`ClaimQueue`, `StaffClaimPage`, `ClaimDialogs`, `SettlementDialog`, `NoClaimAccess`, `use-claim-write.ts`, `actions.ts`, `search.ts`, `dates.ts`, `types.ts`). Routes: `src/routes/_staff/staff/claims.index.tsx`, `claims.$reference.tsx`, `src/routes/_staff/staff/index.tsx` (/staff → the queue), `src/routes/signed-in.tsx` (the landing).
+  - The console now lives in `src/routes/_staff.tsx`; `/admin` is a plain outlet.
+  - Migration `0035_staff_claims` (`claim_events.reason`, `claims (status, submitted_at, id)`); email template `claim_updated`.
+  - E2E: `e2e/staff-claims.spec.ts`, with `backdateClaim` in `e2e/db.ts`.
+- **Changed from the approved spec:**
+  - **Admins assign before acting too** (checkpoint review). Decision 10's "assign first" applies to everyone; an admin may act on a claim someone else holds. Reopening a deactivated handler's decline is the one exception.
+  - **Reassign refuses** giving a claim to whoever holds it, an unheld claim to the queue, and the claim's own policyholder (decision 26).
+  - **Opening a claim marks read only the customer messages it shows,** so one arriving mid-read stays new.
+  - **"Confirm it's you"** comes back as a refusal through `defineWrite`'s `before` hook, as 6.8b's writes do, and the page retries with the same key.
+  - **A dialog sends the version it opened on,** so a 30-second refresh underneath it can't turn a stale edit into an overwrite (final review).
+  - `StaffConsoleData.nav.claims` carries `canAssign`, so the queue knows whether to load the Handler filter.
+- **Calls made in the build:**
+  - Incident types use the customer side's labels ("Car · Collision or vehicle damage"), not the frames' shorter ones; a staff reply shows "{name} ({code}) · Reply".
+  - The staff page has its own open "What happened" and "Third party" cards; 6.6's `ClaimDetailsCard` is the customer's, collapsed.
+  - Photo thumbnails come with the claim (audited as `claim.viewed`); a full-size file opens in a new tab through `staffGetFileUrl` (`file.viewed`). Files store no names, so documents read "Document 1 (PDF)".
+  - The queue's Show more pages drop on the 30-second refresh.
+  - Dev's 11 seeded `business` claims show as "Business · …" (the E2E found the queue crashing on them).
+- **Deferred (minor):** the queue sorts by `date_trunc(submitted_at)`, which the new index can't serve (speed only, deep pages); a corrected settlement keeps the original `approved_by`; `/signed-in`'s redirect may not carry `no-store`; the console makes two server calls per staff navigation; a dialog closes before the re-read lands; editing a settlement whose date has passed needs a new date with no hint why; no client cap on the approved amount (the server refuses over £1,000,000); the Handler filter shows blank for a code not in the list.
+
