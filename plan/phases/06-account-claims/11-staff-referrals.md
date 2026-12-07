@@ -1,6 +1,6 @@
 # 6.11 Staff referral queue
 
-**Status:** approved by Damion, 7 Dec 2026. Policy changes split out to 6.11b; approval re-prices and replaces the item's price rows; declined quotes stay on the customer's list; every waiting item decided, bundles and business included (Damion, 7 Dec 2026).
+**Status:** done (E2E passed locally on `dev`, 7 Dec 2026; preview to check). Approved by Damion, 7 Dec 2026. Policy changes split out to 6.11b; approval re-prices and replaces the item's price rows; declined quotes stay on the customer's list; every waiting item decided, bundles and business included (Damion, 7 Dec 2026).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -143,5 +143,22 @@ The customer finds the result on "Continue a saved quote" (`/quote/retrieve`): a
 - The query that finds a handler-decided item's latest decision for the list and the saved card (a lateral join or `distinct on`).
 - Whether the preview is a separate read (`staffPreviewReferral`, `referrals.decide`) or the dialog prices in the browser from the stored factors; the server re-prices regardless.
 - The staff line's figure per rule: from the stored inputs and the rating version's threshold parameter.
+
+## Notes from the build
+
+- **Where the code is:**
+  - Pricing: `priceQuote()` takes `loadingPercent` and `underwriterApproved` (`src/features/rating/price-quote.ts`); reason wording and short names in `src/features/rating/reason-copy.ts` (`REASON_COPY`, `REASON_LABELS`, `staffReasonLine`).
+  - Data: reads and the decide write in `src/server/data/referrals.ts`; the rebuilt request (`itemRequest`), re-totalling (`retotal`) and the nav count (`waitingCount`) in `src/server/data/referral-rows.ts`, whose `itemDetailRows` 6.3b's `loadPolicyForChange` now shares. Business inputs: `businessInputsFromRows` in `src/server/policy-changes/inputs.ts`. Migration `0036_staff_referrals.sql` (one index).
+  - UI: `src/features/staff/referrals/` (queue, page, dialogs, write hook); routes `/staff/referrals` and `/staff/referrals/$reference/$product`; the customer's cards in `src/features/quote/SavedQuotes.tsx`.
+  - Tests: `src/test/referred-quote.ts` saves car, home and business referrals the real way; `referrals.int.test.ts`, `referral-rows.int.test.ts` (rebuilt rows price to the stored premium), `e2e/staff-referrals.spec.ts` (a group-47 Mercedes-AMG A 45 S).
+- **Changed from the spec, or settled while building:**
+  - Staff reason lines say "at" or "above" the line ("in" or "before" for a build year), because eligibility refers at the line itself.
+  - A declined row in the queue has no cover level or price (decision 11 clears the selected tier); it shows "—".
+  - The approve dialog previews 0% too, so its button shows the total the decision will write, savings included; a failed preview stays in the dialog ("We couldn’t price that loading. Try again.") and only the write reports "already decided".
+  - The pay page leaves a handler-declined item out of a bundle, matching what purchase buys (found in checkpoint review 2).
+  - The saved-quote card keeps the shipped card family and adds the badge, reason and history line from the frames.
+  - A tampered or mismatched queue cursor is refused as not found (checkpoint review 1).
+  - The index migration isn't on `dev` yet; the journey doesn't need it. It goes on with the next `db:migrate`.
+- **Deferred minors:** an idempotency key kept after a network failure is reused if the handler then edits the loading (shown as a generic error); the queue's 30-second refresh drops pages loaded with "Show more"; a rater-declined item inside a half-decided bundle shows without a Declined label; an own quote answers "conflict of interest" rather than "not found" (as 6.10's claims do).
 
 **Commit message:** `feat: a staff referral queue at /staff/referrals to approve a referred quote with a loading or decline it, and the customer's saved quote shows the result`
