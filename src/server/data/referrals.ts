@@ -4,7 +4,8 @@ import { z } from "zod";
 import { ageOn, todayIso } from "#/features/quote/schemas/dates";
 import { ipt } from "#/features/rating/money";
 import { priceQuote } from "#/features/rating/price-quote";
-import { staffReasonLine } from "#/features/rating/reason-copy";
+import { formatPounds } from "#/features/rating/money";
+import { REASON_COPY, staffReasonLine } from "#/features/rating/reason-copy";
 import type { RatingInputs } from "#/features/rating/types";
 import {
   OVER_DAYS,
@@ -19,9 +20,17 @@ import {
   type ReferralRow,
   type ReferralView,
   type StaffPerson,
+  REFERRAL_DECIDED,
+  type ReferralDecided,
 } from "#/features/staff/referrals/types";
+import { NOT_FRESH } from "#/features/staff/types";
+import { ukDateFormat } from "#/lib/uk-date";
+import type { ValidationFailure } from "#/lib/validation";
+import { authUrls } from "#/server/auth/origins";
+import { getAuthEnv } from "#/server/env";
+import { queueEmail } from "#/server/jobs/email";
 import { audit } from "#/server/audit/audit";
-import { assertNoConflict, type Actor } from "#/server/auth/actor";
+import { assertNoConflict, requireFresh, requirePermission, type Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import type { Db } from "#/server/db/client";
 import {
@@ -31,6 +40,7 @@ import {
   drivers,
   properties,
   quoteItemAddons,
+  quoteItemFactors,
   quoteItemOptions,
   quoteItems,
   quotes,
@@ -40,10 +50,17 @@ import {
   users,
   vehicles,
 } from "#/server/db/schema";
-import type { CoverLevel, Product, ReasonCode } from "#/server/db/schema/values";
+import {
+  reasonCodes,
+  type CoverLevel,
+  type Product,
+  type ReasonCode,
+} from "#/server/db/schema/values";
 import { withTx, type Tx } from "#/server/db/tx";
 
-import { defineRead } from "./define";
+import { defineRead, defineWrite, rejected } from "./define";
+import { notify } from "./notification-rows";
+import { VALID_DAYS } from "./save-quote";
 import { getRatingTables } from "./reference";
 import { itemRequest, paramOr, retotal, waitingCount } from "./referral-rows";
 
@@ -614,4 +631,240 @@ export const staffPreviewReferral = defineRead(
       const line = totals.lines.get(item.product as Product)!;
       return { premiumPence: priced.selected!.premiumPence, totalPence: line.totalPence };
     }),
+);
+
+// Deciding a referral (6.11, decisions 10–12 and 15)
+
+const LOADING = "Enter a whole number from 0 to 100.";
+const note = z.string().trim().max(500, "Keep the note to 500 characters.").optional();
+const decisionSchema = z.discriminatedUnion("decision", [
+  z.object({
+    decision: z.literal("approve"),
+    quoteItemId: z.uuid(),
+    loadingPercent: z.number(LOADING).int(LOADING).min(0, LOADING).max(100, LOADING),
+    note,
+  }),
+  z.object({
+    decision: z.literal("decline"),
+    quoteItemId: z.uuid(),
+    reasonCode: z.enum(reasonCodes, "Choose a reason."),
+    note,
+  }),
+]);
+
+/** Deciding needs a fresh sign-in (decision 11): the page asks "Confirm it's you" and retries */
+async function freshOrConfirm(actor: Actor): Promise<ValidationFailure | null> {
+  requirePermission(actor, "referrals.decide");
+  try {
+    requireFresh(actor);
+  } catch {
+    return { code: "VALIDATION", message: NOT_FRESH, fields: {} };
+  }
+  return null;
+}
+
+const LONG_DAY = ukDateFormat({
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/London",
+});
+
+const productWord = (product: string) =>
+  product === "car" ? "Car" : product === "home" ? "Home" : "Business";
+
+/** Once the quote's last referred item is decided: one bell and one email for the quote */
+async function tellCustomer(tx: Tx, quoteId: string, totalPence: number, validUntil: Date) {
+  const [owner] = await tx
+    .select({
+      userId: customers.userId,
+      firstName: customers.firstName,
+      email: users.email,
+      reference: quotes.reference,
+    })
+    .from(quotes)
+    .innerJoin(customers, eq(customers.id, quotes.customerId))
+    .innerJoin(users, eq(users.id, customers.userId))
+    .where(eq(quotes.id, quoteId));
+  const items = await tx
+    .select({
+      id: quoteItems.id,
+      product: quoteItems.product,
+      outcome: quoteItems.outcome,
+      reasonCode: quoteItems.reasonCode,
+    })
+    .from(quoteItems)
+    .where(eq(quoteItems.quoteId, quoteId))
+    .orderBy(asc(quoteItems.product));
+  const details = await detailsOf(
+    tx,
+    items.map((i) => i.id),
+  );
+  const lines = items.map((i) => {
+    const what = `${productWord(i.product)} · ${riskLineOf(details, i.id, i.product)}`;
+    if (i.outcome === "quoted") return `${what}: approved`;
+    const reason = i.reasonCode ? REASON_COPY[i.reasonCode as ReasonCode].customer : null;
+    return reason ? `${what}: we can’t offer cover. ${reason}` : `${what}: we can’t offer cover`;
+  });
+  const anyQuoted = items.some((i) => i.outcome === "quoted");
+
+  await notify(tx, {
+    userId: owner!.userId,
+    type: "referral.decided",
+    title: "Your quote has been reviewed",
+    body: anyQuoted
+      ? "Good news: we can offer you cover."
+      : "Sorry, we can't offer cover this time.",
+    linkPath: SAVED_QUOTES_PATH,
+  });
+  const url = `${authUrls(getAuthEnv()).baseURL}${SAVED_QUOTES_PATH}`;
+  await queueEmail(tx, {
+    to: owner!.email,
+    template: anyQuoted ? "referral_approved" : "referral_declined",
+    params: anyQuoted
+      ? {
+          name: owner!.firstName,
+          quoteReference: owner!.reference,
+          items: lines.join("\n"),
+          total: formatPounds(totalPence),
+          validUntil: LONG_DAY.format(validUntil),
+          url,
+        }
+      : { name: owner!.firstName, quoteReference: owner!.reference, items: lines.join("\n"), url },
+    idempotencyKey: `referral-decided:${quoteId}`,
+  });
+}
+
+export const SAVED_QUOTES_PATH = "/quote/retrieve";
+
+export const staffDecideReferral = defineWrite(
+  decisionSchema,
+  { idempotent: { action: "referral.decide" }, before: freshOrConfirm },
+  async (actor, input, tx): Promise<ReferralDecided | ReturnType<typeof rejected>> => {
+    requirePermission(actor, "referrals.decide");
+    const now = new Date();
+    const today = todayIso(now);
+
+    // The quote first, then the item: a bundle's two decisions take turns, so the second sees the
+    // first's totals and only the last one tells the customer
+    const [found] = await tx
+      .select({ quoteId: quoteItems.quoteId })
+      .from(quoteItems)
+      .where(and(eq(quoteItems.id, input.quoteItemId), newBusiness));
+    if (!found) throw new AuthzError("NOT_FOUND");
+    const [quote] = await tx
+      .select({ id: quotes.id, customerId: quotes.customerId })
+      .from(quotes)
+      .where(eq(quotes.id, found.quoteId))
+      .for("update");
+    assertNoConflict(actor, quote!.customerId);
+    const [item] = await tx
+      .select()
+      .from(quoteItems)
+      .where(eq(quoteItems.id, input.quoteItemId))
+      .for("update");
+    if (!item) throw new AuthzError("NOT_FOUND");
+    // quote_items has no version: the outcome is the state (decision 11)
+    if (item.outcome !== "referred") return rejected(REFERRAL_DECIDED);
+
+    if (input.decision === "approve") {
+      const built = await itemRequest(tx, item.id);
+      if (!built) throw new AuthzError("NOT_FOUND");
+      const priced = priceQuote([
+        { ...built.request, loadingPercent: input.loadingPercent, underwriterApproved: true },
+      ]).items[0]!;
+      if (priced.outcome !== "quoted") {
+        throw new Error(`staffDecideReferral: ${item.id} priced ${priced.outcome} on approval`);
+      }
+      // The old price rows go (each copied to deleted_rows by 0002) and the re-run's come in
+      await tx.update(quoteItems).set({ selectedOptionId: null }).where(eq(quoteItems.id, item.id));
+      await tx.delete(quoteItemOptions).where(eq(quoteItemOptions.quoteItemId, item.id));
+      await tx.delete(quoteItemFactors).where(eq(quoteItemFactors.quoteItemId, item.id));
+      const options = await tx
+        .insert(quoteItemOptions)
+        .values(
+          priced.options.map((o) => ({
+            quoteItemId: item.id,
+            coverLevel: o.coverLevel,
+            coverMultiplier: o.coverMultiplier.toFixed(4),
+            compulsoryExcessPence: o.compulsoryExcessPence,
+            annualPremiumPence: o.annualPremiumPence,
+            monthlyPremiumPence: o.monthlyPremiumPence,
+          })),
+        )
+        .returning({ id: quoteItemOptions.id, coverLevel: quoteItemOptions.coverLevel });
+      await tx.insert(quoteItemFactors).values(
+        priced.factors.map((f) => ({
+          quoteItemId: item.id,
+          factor: f.factor,
+          inputValue: f.inputValue,
+          multiplier: f.multiplier.toFixed(4),
+        })),
+      );
+      const selected = options.find((o) => o.coverLevel === priced.coverLevel)!;
+      await tx
+        .update(quoteItems)
+        .set({
+          outcome: "quoted",
+          reasonCode: null,
+          selectedOptionId: selected.id,
+          // Cover can't start in the past; the age date stays the save day (decision 11)
+          startDate: item.startDate < today ? today : item.startDate,
+        })
+        .where(eq(quoteItems.id, item.id));
+    } else {
+      await tx
+        .update(quoteItems)
+        .set({ outcome: "declined", reasonCode: input.reasonCode, selectedOptionId: null })
+        .where(eq(quoteItems.id, item.id));
+      await tx
+        .update(quoteItemAddons)
+        .set({ selected: false })
+        .where(eq(quoteItemAddons.quoteItemId, item.id));
+    }
+
+    const totals = await retotal(tx, quote!.id, today);
+    const validUntil = new Date(now.getTime() + VALID_DAYS * 86_400_000);
+    const [saved] = await tx
+      .update(quotes)
+      .set({
+        subtotalPence: totals.subtotalPence,
+        bundleDiscountPence: totals.bundleDiscountPence,
+        feesPence: totals.feesPence,
+        iptPence: totals.iptPence,
+        totalPence: totals.totalPence,
+        status: totals.status,
+        bundlePolicyId: totals.bundlePolicyId,
+        ...(input.decision === "approve" ? { validUntil } : {}),
+      })
+      .where(eq(quotes.id, quote!.id))
+      .returning({ validUntil: quotes.validUntil });
+
+    await tx.insert(underwritingDecisions).values({
+      quoteItemId: item.id,
+      outcome: input.decision === "approve" ? "quoted" : "declined",
+      reasonCode: input.decision === "decline" ? input.reasonCode : null,
+      loadingPercent: input.decision === "approve" ? input.loadingPercent : null,
+      decidedBy: actor.userId,
+      note: input.note ? input.note : null,
+    });
+    await audit(tx, {
+      actor,
+      action: input.decision === "approve" ? "referral.approved" : "referral.declined",
+      entityId: item.id,
+      changes:
+        input.decision === "approve"
+          ? { loadingPercent: input.loadingPercent, totalPence: totals.totalPence }
+          : { reasonCode: input.reasonCode },
+    });
+
+    if (totals.status !== "referred") {
+      await tellCustomer(tx, quote!.id, totals.totalPence, saved!.validUntil);
+    }
+    return {
+      quoteItemId: item.id,
+      outcome: input.decision === "approve" ? "quoted" : "declined",
+      totalPence: input.decision === "approve" ? totals.totalPence : null,
+    };
+  },
 );

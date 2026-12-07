@@ -1,15 +1,31 @@
+import { randomUUID } from "node:crypto";
+
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { resolveActor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
-import { auditLog, quoteItems, underwritingDecisions } from "#/server/db/schema";
+import { todayIso } from "#/features/quote/schemas/dates";
+import { REFERRAL_DECIDED } from "#/features/staff/referrals/types";
+import { NOT_FRESH } from "#/features/staff/types";
+import {
+  auditLog,
+  deletedRows,
+  jobs,
+  notifications,
+  quoteItemAddons,
+  quoteItemFactors,
+  quoteItemOptions,
+  quoteItems,
+  underwritingDecisions,
+} from "#/server/db/schema";
 import { resetPolicyWorld, setUpPolicyWorld } from "#/test/bought-policy";
-import { makeCustomer, makeStaff } from "#/test/factories";
-import { savedQuote, savedReferral, SAVED_AT } from "#/test/referred-quote";
+import { makeCustomer, makePolicy, makeStaff } from "#/test/factories";
+import { quoteRow, savedQuote, savedReferral, SAVED_AT } from "#/test/referred-quote";
 
 import {
+  staffDecideReferral,
   staffGetReferral,
   staffListReferrals,
   staffPreviewReferral,
@@ -273,5 +289,280 @@ describe("staffPreviewReferral (6.11)", () => {
     expect(
       await codeOf(staffPreviewReferral(actor, { quoteItemId: r.itemId, loadingPercent: 101 })),
     ).toBe("NOT_FOUND");
+  });
+});
+
+// Deciding a referral (6.11, decisions 10–12 and 15)
+
+const ctx = { headers: new Headers() };
+
+const decideCall = (
+  actor: Awaited<ReturnType<typeof handler>>,
+  input: Parameters<typeof staffDecideReferral>[1]["input"],
+  key: string = randomUUID(),
+) => staffDecideReferral(actor, { input, idempotencyKey: key }, ctx);
+
+const approve = (
+  actor: Awaited<ReturnType<typeof handler>>,
+  quoteItemId: string,
+  loadingPercent = 0,
+  key?: string,
+) => decideCall(actor, { decision: "approve", quoteItemId, loadingPercent }, key);
+
+const decline = (actor: Awaited<ReturnType<typeof handler>>, quoteItemId: string) =>
+  decideCall(actor, { decision: "decline", quoteItemId, reasonCode: "high_insurance_group" });
+
+async function itemOf(id: string) {
+  const [row] = await db().select().from(quoteItems).where(eq(quoteItems.id, id));
+  return row!;
+}
+async function optionsOf(id: string) {
+  return db().select().from(quoteItemOptions).where(eq(quoteItemOptions.quoteItemId, id));
+}
+async function selectedPremium(id: string) {
+  const item = await itemOf(id);
+  const [option] = await db()
+    .select()
+    .from(quoteItemOptions)
+    .where(eq(quoteItemOptions.id, item.selectedOptionId!));
+  return option!.annualPremiumPence;
+}
+async function referredPremium(id: string) {
+  const item = await itemOf(id);
+  const [option] = await db()
+    .select()
+    .from(quoteItemOptions)
+    .where(eq(quoteItemOptions.id, item.selectedOptionId!));
+  return option!.annualPremiumPence;
+}
+const decisionsOf = (id: string) =>
+  db().select().from(underwritingDecisions).where(eq(underwritingDecisions.quoteItemId, id));
+const bellsFor = (userId: string) =>
+  db().select().from(notifications).where(eq(notifications.userId, userId));
+const emailJobs = () => db().select().from(jobs).where(eq(jobs.type, "email.send"));
+
+describe("staffDecideReferral (6.11)", () => {
+  it("approve re-prices with the loading, replaces the price rows and re-totals", async () => {
+    const actor = await handler();
+    const r = await savedReferral({ product: "car" });
+    const before = await referredPremium(r.itemId);
+    const oldIds = (await optionsOf(r.itemId)).map((o) => o.id);
+
+    const result = await approve(actor, r.itemId, 20);
+    expect(result).toMatchObject({ ok: true, data: { quoteItemId: r.itemId, outcome: "quoted" } });
+
+    const item = await itemOf(r.itemId);
+    expect(item).toMatchObject({ outcome: "quoted", reasonCode: null });
+    expect(
+      Math.abs((await selectedPremium(r.itemId)) - Math.round(before * 1.2)),
+    ).toBeLessThanOrEqual(1);
+    const options = await optionsOf(r.itemId);
+    expect(options.some((o) => oldIds.includes(o.id))).toBe(false);
+    const deleted = await db()
+      .select()
+      .from(deletedRows)
+      .where(eq(deletedRows.tableName, "quote_item_options"));
+    expect(deleted.map((d) => d.rowId)).toEqual(expect.arrayContaining(oldIds));
+    const factors = await db()
+      .select()
+      .from(quoteItemFactors)
+      .where(eq(quoteItemFactors.quoteItemId, r.itemId));
+    expect(factors.map((f) => f.factor)).toContain("underwriter_loading");
+
+    const quote = await quoteRow(r.quoteId);
+    expect(quote.status).toBe("priced");
+    expect(quote.totalPence).toBe(
+      quote.subtotalPence! - quote.bundleDiscountPence! + quote.feesPence! + quote.iptPence!,
+    );
+    if (result.ok) expect(result.data.totalPence).toBe(quote.totalPence);
+    const days = (quote.validUntil.getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(29.9);
+    expect(days).toBeLessThan(30.1);
+
+    expect(await decisionsOf(r.itemId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ outcome: "quoted", loadingPercent: 20, decidedBy: actor.userId }),
+      ]),
+    );
+    const audits = await db()
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, "referral.approved"));
+    expect(audits).toHaveLength(1);
+    const customer = await db().query.customers.findFirst({
+      where: (c, { eq: e }) => e(c.id, r.customerId),
+    });
+    expect(await bellsFor(customer!.userId)).toEqual([
+      expect.objectContaining({
+        type: "referral.decided",
+        title: "Your quote has been reviewed",
+        body: "Good news: we can offer you cover.",
+        linkPath: "/quote/retrieve",
+      }),
+    ]);
+    expect((await emailJobs()).map((j) => (j.payload as { template: string }).template)).toEqual([
+      "referral_approved",
+    ]);
+  });
+
+  it("a birthday while waiting doesn't move the price", async () => {
+    const actor = await handler();
+    // 49 on the day it was saved (1 Dec), 50 by now: a different age band
+    const r = await savedReferral({ product: "car", dateOfBirth: "1976-12-03" });
+    const before = await referredPremium(r.itemId);
+    await approve(actor, r.itemId, 0);
+    expect(await selectedPremium(r.itemId)).toBe(before);
+  });
+
+  it("approval after 30 days renews validity and start date", async () => {
+    const actor = await handler();
+    const r = await savedReferral(
+      { product: "car" },
+      { now: new Date(Date.now() - 40 * 86_400_000) },
+    );
+    await db()
+      .update(quoteItems)
+      .set({ startDate: "2026-10-01" })
+      .where(eq(quoteItems.id, r.itemId));
+    await approve(actor, r.itemId, 0);
+    expect((await itemOf(r.itemId)).startDate).toBe(todayIso(new Date()));
+    expect((await quoteRow(r.quoteId)).validUntil.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("decline sets the code, unselects the tier and add-ons, and the quote is declined", async () => {
+    const actor = await handler();
+    const r = await savedReferral({ product: "car" });
+    const result = await decline(actor, r.itemId);
+    expect(result).toMatchObject({ ok: true, data: { outcome: "declined", totalPence: null } });
+    expect(await itemOf(r.itemId)).toMatchObject({
+      outcome: "declined",
+      reasonCode: "high_insurance_group",
+      selectedOptionId: null,
+    });
+    const addons = await db()
+      .select()
+      .from(quoteItemAddons)
+      .where(eq(quoteItemAddons.quoteItemId, r.itemId));
+    expect(addons.every((a) => !a.selected)).toBe(true);
+    expect((await quoteRow(r.quoteId)).status).toBe("declined");
+    expect((await emailJobs()).map((j) => (j.payload as { template: string }).template)).toEqual([
+      "referral_declined",
+    ]);
+  });
+
+  it("bundle: the first decision tells nobody", async () => {
+    const actor = await handler();
+    const b = await savedQuote([{ product: "car" }, { product: "home" }]);
+    await approve(actor, b.items.get("car")!, 0);
+    expect((await quoteRow(b.quoteId)).status).toBe("referred");
+    expect(await db().select().from(notifications)).toEqual([]);
+    expect(await emailJobs()).toEqual([]);
+  });
+
+  it("bundle: approve and approve gets the discount, with one bell and one email", async () => {
+    const actor = await handler();
+    const b = await savedQuote([{ product: "car" }, { product: "home" }]);
+    await approve(actor, b.items.get("car")!, 0);
+    await approve(actor, b.items.get("home")!, 0);
+    const quote = await quoteRow(b.quoteId);
+    expect(quote.status).toBe("priced");
+    expect(quote.bundleDiscountPence).toBeGreaterThan(0);
+    expect(await db().select().from(notifications)).toHaveLength(1);
+    expect(await emailJobs()).toHaveLength(1);
+  });
+
+  it("bundle: approve and decline drops it, and the total is the approved item alone", async () => {
+    const actor = await handler();
+    const b = await savedQuote([{ product: "car" }, { product: "home" }]);
+    await approve(actor, b.items.get("car")!, 0);
+    await decline(actor, b.items.get("home")!);
+    const quote = await quoteRow(b.quoteId);
+    expect(quote.status).toBe("priced");
+    expect(quote.bundleDiscountPence).toBe(0);
+    const view = await staffGetReferral(actor, { reference: b.reference, product: "car" });
+    expect(quote.totalPence).toBe(view.price!.totalPence);
+    const [job] = await emailJobs();
+    expect((job!.payload as { template: string }).template).toBe("referral_approved");
+  });
+
+  it("a business item approves from its rebuilt inputs", async () => {
+    const actor = await handler();
+    const r = await savedReferral({ product: "business" });
+    const before = await referredPremium(r.itemId);
+    await approve(actor, r.itemId, 10);
+    expect((await itemOf(r.itemId)).outcome).toBe("quoted");
+    expect(
+      Math.abs((await selectedPremium(r.itemId)) - Math.round(before * 1.1)),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("multi-policy saving applies when the customer holds the other product at approval", async () => {
+    const actor = await handler();
+    const customer = await makeCustomer();
+    await makePolicy({ customerId: customer.id, product: "home" });
+    const r = await savedReferral({ product: "car" }, { customerId: customer.id });
+    await approve(actor, r.itemId, 0);
+    const quote = await quoteRow(r.quoteId);
+    expect(quote.bundleDiscountPence).toBeGreaterThan(0);
+    expect(quote.bundlePolicyId).not.toBeNull();
+  });
+
+  it("two handlers deciding at once", async () => {
+    const a = await handler();
+    const other = await makeStaff({ roles: ["claims_handler"], staffCode: "H-007" });
+    const b = (await resolveActor(db(), other.userId, { twoFactorVerifiedAt: new Date() }))!;
+    const r = await savedReferral({ product: "car" });
+    const results = await Promise.all([approve(a, r.itemId, 0), decline(b, r.itemId)]);
+    expect(results.filter((x) => x.ok)).toHaveLength(1);
+    expect(results.find((x) => !x.ok)).toMatchObject({ error: { message: REFERRAL_DECIDED } });
+    const handled = (await decisionsOf(r.itemId)).filter((d) => d.decidedBy !== null);
+    expect(handled).toHaveLength(1);
+  });
+
+  it("replays answer once", async () => {
+    const actor = await handler();
+    const r = await savedReferral({ product: "car" });
+    const key = randomUUID();
+    const first = await approve(actor, r.itemId, 5, key);
+    const second = await approve(actor, r.itemId, 5, key);
+    expect(second).toEqual(first);
+    expect((await decisionsOf(r.itemId)).filter((d) => d.decidedBy !== null)).toHaveLength(1);
+  });
+
+  it("deciding your own referral is refused", async () => {
+    const owner = await makeCustomer();
+    const actor = await handler(["admin"], owner.userId);
+    const r = await savedReferral({ product: "car" }, { customerId: owner.id });
+    expect(await codeOf(approve(actor, r.itemId, 0))).toBe("CONFLICT_OF_INTEREST");
+    expect((await itemOf(r.itemId)).outcome).toBe("referred");
+  });
+
+  it("a not-fresh session is refused", async () => {
+    const member = await makeStaff({ roles: ["claims_handler"] });
+    const stale = (await resolveActor(db(), member.userId, {
+      twoFactorVerifiedAt: new Date(Date.now() - 3 * 3_600_000),
+    }))!;
+    const r = await savedReferral({ product: "car" });
+    expect(await approve(stale, r.itemId, 0)).toMatchObject({
+      ok: false,
+      error: { message: NOT_FRESH },
+    });
+    expect((await itemOf(r.itemId)).outcome).toBe("referred");
+  });
+
+  it("a customer is refused", async () => {
+    const customer = await makeCustomer();
+    const actor = (await resolveActor(db(), customer.userId))!;
+    const r = await savedReferral({ product: "car" });
+    expect(await codeOf(approve(actor, r.itemId, 0))).toBe("FORBIDDEN");
+  });
+
+  it("loading 101 is refused", async () => {
+    const actor = await handler();
+    const r = await savedReferral({ product: "car" });
+    expect(await approve(actor, r.itemId, 101)).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION", fields: { loadingPercent: expect.any(String) } },
+    });
   });
 });

@@ -159,11 +159,12 @@ export type ReferralDecision =
   | { decision: "approve"; quoteItemId: string; loadingPercent: number; note?: string }
   | { decision: "decline"; quoteItemId: string; reasonCode: ReasonCode; note?: string };
 
-export interface ReferralDecided {
+/** A type, not an interface, so it's JSON for the idempotency record */
+export type ReferralDecided = {
   quoteItemId: string;
   outcome: "quoted" | "declined";
   totalPence: number | null;
-}
+};
 
 /** The queue and page's server calls, passed in as props (the 6.8 pattern) */
 export interface ReferralActions {
