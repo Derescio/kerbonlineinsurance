@@ -253,6 +253,13 @@
       "when": 1796603219890,
       "tag": "0035_staff_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796668783995,
+      "tag": "0036_staff_referrals",
+      "breakpoints": true
     }
   ]
 }

@@ -101,9 +101,15 @@ const cases: Case[] = [
   },
   { read: data.staffAssignableHandlers, input: () => ({}), owner: null },
   { read: data.staffListReferrals, input: () => ({}), owner: null },
+  { read: data.staffReferralCount, input: () => ({}), owner: null },
   {
     read: data.staffGetReferral,
-    input: (w) => ({ quoteItemId: w.records.referralA.item.id }),
+    input: (w) => ({ reference: w.records.referralA.quote.reference, product: "car" }),
+    owner: "A",
+  },
+  {
+    read: data.staffPreviewReferral,
+    input: (w) => ({ quoteItemId: w.records.referralA.item.id, loadingPercent: 0 }),
     owner: "A",
   },
   { read: data.listMyClaimFiles, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
@@ -310,7 +316,10 @@ describe("staff reads", () => {
     ).toBe("CONFLICT_OF_INTEREST");
     expect(
       await codeOf(() =>
-        data.staffGetReferral(adminCustomer, { quoteItemId: records.adminReferral.item.id }),
+        data.staffGetReferral(adminCustomer, {
+          reference: records.adminReferral.quote.reference,
+          product: "car",
+        }),
       ),
     ).toBe("CONFLICT_OF_INTEREST");
   });
@@ -322,7 +331,9 @@ describe("staff reads", () => {
     );
     expect(claimIds).toContain(records.claimA.id);
     expect(claimIds).not.toContain(records.adminClaim.id);
-    const itemIds = (await data.staffListReferrals(adminCustomer, {})).map((r) => r.quoteItemId);
+    const itemIds = (await data.staffListReferrals(adminCustomer, {})).rows.map(
+      (r) => r.quoteItemId,
+    );
     expect(itemIds).toContain(records.referralA.item.id);
     expect(itemIds).not.toContain(records.adminReferral.item.id);
   });
@@ -344,7 +355,7 @@ describe("staff reads", () => {
     );
     expect(claimIds).toContain(records.claimA.id);
     expect(claimIds).toContain(records.adminClaim.id);
-    const itemIds = (await data.staffListReferrals(handlerNoCustomer, {})).map(
+    const itemIds = (await data.staffListReferrals(handlerNoCustomer, {})).rows.map(
       (r) => r.quoteItemId,
     );
     expect(itemIds).toContain(records.referralA.item.id);
@@ -359,31 +370,39 @@ describe("staff reads", () => {
     await db
       .insert(underwritingDecisions)
       .values({ quoteItemId: itemId, outcome: "quoted", decidedBy: handler!.userId });
-    const queue = (await data.staffListReferrals(handler, {})).map((r) => r.quoteItemId);
+    const queue = (await data.staffListReferrals(handler, {})).rows.map((r) => r.quoteItemId);
     expect(queue).not.toContain(itemId);
-    const referral = await data.staffGetReferral(handler, { quoteItemId: itemId });
-    expect(referral.decisions.map((d) => d.outcome).sort((a, b) => a.localeCompare(b))).toEqual([
+    const referral = await data.staffGetReferral(handler, {
+      reference: records.referralA.quote.reference,
+      product: "car",
+    });
+    expect(referral.history.map((d) => d.outcome).sort((a, b) => a.localeCompare(b))).toEqual([
       "quoted",
       "referred",
     ]);
   });
 
   it("returns an item still marked referred even with no decision row", async () => {
-    const { items } = await makeQuote();
+    const { quote, items } = await makeQuote();
     const itemId = items[0]!.item.id;
     await getDb()
       .update(quoteItems)
       .set({ outcome: "referred", reasonCode: "high_vehicle_value" })
       .where(eq(quoteItems.id, itemId));
-    const referral = await data.staffGetReferral(world.handler, { quoteItemId: itemId });
+    const referral = await data.staffGetReferral(world.handler, {
+      reference: quote.reference,
+      product: "car",
+    });
     expect(referral.quoteItemId).toBe(itemId);
-    expect(referral.decisions).toEqual([]);
+    expect(referral.history).toEqual([]);
   });
 
   it("treats an item that was never referred as not found", async () => {
-    const { items } = await makeQuote();
+    const { quote } = await makeQuote();
     expect(
-      await codeOf(() => data.staffGetReferral(world.handler, { quoteItemId: items[0]!.item.id })),
+      await codeOf(() =>
+        data.staffGetReferral(world.handler, { reference: quote.reference, product: "car" }),
+      ),
     ).toBe("NOT_FOUND");
   });
 
@@ -392,9 +411,9 @@ describe("staff reads", () => {
     async (id) => {
       const { handler } = world;
       expect(await codeOf(() => data.staffGetClaim(handler, { reference: id }))).toBe("NOT_FOUND");
-      expect(await codeOf(() => data.staffGetReferral(handler, { quoteItemId: id }))).toBe(
-        "NOT_FOUND",
-      );
+      expect(
+        await codeOf(() => data.staffGetReferral(handler, { reference: id, product: "car" })),
+      ).toBe("NOT_FOUND");
     },
   );
 
@@ -405,7 +424,11 @@ describe("staff reads", () => {
         data.staffListClaims(handler, { owner: "H-1", after: { at: "x", id: "y" } }),
       ),
     ).toBe("NOT_FOUND");
-    expect(await codeOf(() => data.staffListReferrals(handler, { limit }))).toBe("NOT_FOUND");
+    expect(
+      await codeOf(() =>
+        data.staffListReferrals(handler, { after: { at: String(limit), id: "" } }),
+      ),
+    ).toBe("NOT_FOUND");
   });
 });
 
@@ -430,7 +453,10 @@ describe("audit of staff views (4.5b)", () => {
 
   it("writes one referral.viewed row when a handler opens a referral", async () => {
     const { handler, records } = world;
-    await data.staffGetReferral(handler, { quoteItemId: records.referralA.item.id });
+    await data.staffGetReferral(handler, {
+      reference: records.referralA.quote.reference,
+      product: "car",
+    });
     expect(await auditRows()).toMatchObject([
       {
         action: "referral.viewed",
@@ -452,15 +478,20 @@ describe("audit of staff views (4.5b)", () => {
     ).toBe("CONFLICT_OF_INTEREST");
     expect(
       await codeOf(() =>
-        data.staffGetReferral(adminCustomer, { quoteItemId: records.adminReferral.item.id }),
+        data.staffGetReferral(adminCustomer, {
+          reference: records.adminReferral.quote.reference,
+          product: "car",
+        }),
       ),
     ).toBe("CONFLICT_OF_INTEREST");
     expect(await codeOf(() => data.staffGetClaim(handler, { reference: "KRB-C-00000" }))).toBe(
       "NOT_FOUND",
     );
-    expect(await codeOf(() => data.staffGetReferral(handler, { quoteItemId: randomUUID() }))).toBe(
-      "NOT_FOUND",
-    );
+    expect(
+      await codeOf(() =>
+        data.staffGetReferral(handler, { reference: "KRB-Q-00000", product: "car" }),
+      ),
+    ).toBe("NOT_FOUND");
     expect(
       await codeOf(() => data.staffGetClaim(customerA, { reference: records.claimA.reference })),
     ).toBe("FORBIDDEN");
@@ -470,7 +501,10 @@ describe("audit of staff views (4.5b)", () => {
   it("leaves a chain that verifies after a mix of views", async () => {
     const { handler, admin, records } = world;
     await data.staffGetClaim(handler, { reference: records.claimA.reference });
-    await data.staffGetReferral(admin, { quoteItemId: records.referralA.item.id });
+    await data.staffGetReferral(admin, {
+      reference: records.referralA.quote.reference,
+      product: "car",
+    });
     await data.staffGetClaim(admin, { reference: records.claimA.reference });
     expect(await verifyAuditChain(getOwnerDb().$client, keys)).toMatchObject({
       ok: true,

@@ -1,155 +1,617 @@
-import { and, asc, desc, eq, exists, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { ageOn, todayIso } from "#/features/quote/schemas/dates";
+import { ipt } from "#/features/rating/money";
+import { priceQuote } from "#/features/rating/price-quote";
+import { staffReasonLine } from "#/features/rating/reason-copy";
+import type { RatingInputs } from "#/features/rating/types";
+import {
+  OVER_DAYS,
+  REFERRAL_PAGE_SIZE,
+  REFERRAL_PRODUCT_FILTERS,
+  REFERRAL_STATUS_FILTERS,
+  type ReferralHistoryEntry,
+  type ReferralPage,
+  type ReferralPreview,
+  type ReferralPrice,
+  type ReferralRisk,
+  type ReferralRow,
+  type ReferralView,
+  type StaffPerson,
+} from "#/features/staff/referrals/types";
 import { audit } from "#/server/audit/audit";
-import { assertNoConflict } from "#/server/auth/actor";
+import { assertNoConflict, type Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
-import { quoteItems, quotes, underwritingDecisions } from "#/server/db/schema";
-import { withTx } from "#/server/db/tx";
+import type { Db } from "#/server/db/client";
+import {
+  auditLog,
+  businesses,
+  customers,
+  drivers,
+  properties,
+  quoteItemAddons,
+  quoteItemOptions,
+  quoteItems,
+  quotes,
+  ratingVersions,
+  staffMembers,
+  underwritingDecisions,
+  users,
+  vehicles,
+} from "#/server/db/schema";
+import type { CoverLevel, Product, ReasonCode } from "#/server/db/schema/values";
+import { withTx, type Tx } from "#/server/db/tx";
 
 import { defineRead } from "./define";
+import { getRatingTables } from "./reference";
+import { itemRequest, paramOr, retotal, waitingCount } from "./referral-rows";
 
-// The referrals queue (4.5): quote items the rater sent to a person. The queue lists items still
-// `referred`; an item that was ever referred stays readable, with its decisions, after it is decided.
+// The staff referral queue's reads (6.11): quote items the rater referred, decided item by item.
+// Never a renewal item, and never the staff member's own quotes. The decide write is further down.
 
-export interface ReferralSummary {
-  quoteItemId: string;
-  quoteId: string;
-  quoteReference: string;
-  product: string;
-  reasonCode: string | null;
-  createdAt: Date;
+/** Times compared at millisecond precision: a JS Date, and so the browser, has no microseconds */
+const toMs = (column: unknown) => sql`date_trunc('milliseconds', ${column})`;
+const msText = (column: unknown) =>
+  sql<string>`to_char(date_trunc('milliseconds', ${column}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+
+const notMine = (actor: Actor) =>
+  actor.customerId === null ? undefined : ne(quotes.customerId, actor.customerId);
+const newBusiness = isNull(quoteItems.renewalOfPolicyId);
+
+/** Referred by the rater: an item still referred, or one with the rater's `referred` decision */
+const wasReferred = (tx: Db | Tx) =>
+  or(
+    eq(quoteItems.outcome, "referred"),
+    exists(
+      tx
+        .select({ one: sql`1` })
+        .from(underwritingDecisions)
+        .where(
+          and(
+            eq(underwritingDecisions.quoteItemId, quoteItems.id),
+            eq(underwritingDecisions.outcome, "referred"),
+          ),
+        ),
+    ),
+  );
+
+/** The rule that referred the item: the rater's first `referred` decision, else the item's own */
+const referredReason = sql<string>`coalesce(
+  (select d.reason_code from underwriting_decisions d
+    where d.quote_item_id = ${quoteItems.id} and d.outcome = 'referred'
+    order by d.created_at, d.id limit 1),
+  ${quoteItems.reasonCode})`;
+
+const cursorSchema = z.object({ at: z.iso.datetime(), id: z.string().min(1).max(64) });
+
+const person = (name: string | null, code: string | null): StaffPerson | null =>
+  name && code ? { name, code } : null;
+
+const titleCase = (s: string) => s.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+const wholePounds = new Intl.NumberFormat("en-GB", {
+  style: "currency",
+  currency: "GBP",
+  maximumFractionDigits: 0,
+});
+const district = (postcode: string) => postcode.trim().toUpperCase().split(/\s+/)[0] ?? postcode;
+
+interface Details {
+  car: Map<string, typeof vehicles.$inferSelect>;
+  drivers: Map<string, (typeof drivers.$inferSelect)[]>;
+  home: Map<string, typeof properties.$inferSelect>;
+  business: Map<string, typeof businesses.$inferSelect>;
 }
 
-export type ReferralDetail = ReferralSummary & {
-  outcome: string;
-  startDate: string;
-  quote: { postcodeDistrict: string | null; totalPence: number | null; validUntil: Date };
-  decisions: {
-    id: number;
-    outcome: string;
-    reasonCode: string | null;
-    loadingPercent: number | null;
-    decidedBy: string | null;
-    note: string | null;
-    createdAt: Date;
-  }[];
-};
+/** The detail rows of these items, in four queries */
+async function detailsOf(db: Db | Tx, ids: string[]): Promise<Details> {
+  if (ids.length === 0)
+    return { car: new Map(), drivers: new Map(), home: new Map(), business: new Map() };
+  const [cars, driverRows, homes, firms] = await Promise.all([
+    db.select().from(vehicles).where(inArray(vehicles.quoteItemId, ids)),
+    db
+      .select()
+      .from(drivers)
+      .where(inArray(drivers.quoteItemId, ids))
+      .orderBy(sql`${drivers.isMain} desc`, asc(drivers.createdAt), asc(drivers.id)),
+    db.select().from(properties).where(inArray(properties.quoteItemId, ids)),
+    db.select().from(businesses).where(inArray(businesses.quoteItemId, ids)),
+  ]);
+  const byItem = new Map<string, (typeof drivers.$inferSelect)[]>();
+  for (const d of driverRows) byItem.set(d.quoteItemId, [...(byItem.get(d.quoteItemId) ?? []), d]);
+  return {
+    car: new Map(cars.map((c) => [c.quoteItemId, c])),
+    drivers: byItem,
+    home: new Map(homes.map((h) => [h.quoteItemId, h])),
+    business: new Map(firms.map((b) => [b.quoteItemId, b])),
+  };
+}
 
-const summaryFields = {
-  quoteItemId: quoteItems.id,
-  quoteId: quoteItems.quoteId,
-  quoteReference: quotes.reference,
-  product: quoteItems.product,
-  reasonCode: quoteItems.reasonCode,
-  createdAt: quoteItems.createdAt,
-};
+/** "Porsche 911 · KR23 PZX", "5-bed detached · GU4", "Florist · £6,200,000 turnover" */
+function riskLineOf(d: Details, id: string, product: string): string {
+  const car = d.car.get(id);
+  if (product === "car" && car) {
+    const name = `${car.make} ${car.model}`;
+    return car.registration ? `${name} · ${car.registration}` : name;
+  }
+  const home = d.home.get(id);
+  if (product === "home" && home) {
+    return `${home.bedrooms}-bed ${home.propertyType} · ${district(home.postcode)}`;
+  }
+  const firm = d.business.get(id);
+  if (product === "business" && firm) {
+    return `${titleCase(firm.tradeClass)} · ${wholePounds.format(firm.turnoverPence / 100)} turnover`;
+  }
+  return titleCase(product);
+}
 
-const page = {
-  limit: z.number().int().min(1).max(100).default(50),
-  offset: z.number().int().min(0).default(0),
-};
+/** The inputs a rule reads, from the detail rows (enough for staffReasonLine's figures) */
+function factsInputs(d: Details, id: string, product: string): RatingInputs | null {
+  const car = d.car.get(id);
+  if (product === "car" && car) {
+    const pastClaims = (d.drivers.get(id) ?? []).reduce((sum, x) => sum + x.pastClaims, 0);
+    return {
+      product: "car",
+      inputs: {
+        vehicle: { insuranceGroup: car.insuranceGroup, valuePence: car.valuePence },
+        pastClaims,
+      },
+    } as unknown as RatingInputs;
+  }
+  const home = d.home.get(id);
+  if (product === "home" && home) {
+    return { product: "home", inputs: home } as unknown as RatingInputs;
+  }
+  const firm = d.business.get(id);
+  if (product === "business" && firm) {
+    return { product: "business", inputs: firm } as unknown as RatingInputs;
+  }
+  return null;
+}
+
+/** The item's rating version, or null when it can't be loaded (a test's bare version) */
+async function tablesOf(db: Db | Tx, ratingVersionId: string) {
+  try {
+    return await getRatingTables(db, ratingVersionId);
+  } catch {
+    return null;
+  }
+}
+
+async function staffReason(
+  db: Db | Tx,
+  code: ReasonCode,
+  inputs: RatingInputs | null,
+  ratingVersionId: string,
+): Promise<string> {
+  const tables = await tablesOf(db, ratingVersionId);
+  return staffReasonLine(code, {
+    inputs: inputs ?? ({ product: "car", inputs: {} } as unknown as RatingInputs),
+    params: (name) => {
+      const value = tables?.parameters[name];
+      if (typeof value !== "number") throw new Error(`no ${name}`);
+      return value;
+    },
+  });
+}
+
+/** The item's own line at its cover level, before any bundle or multi-policy saving */
+async function itemLine(
+  db: Db | Tx,
+  ratingVersionId: string,
+  premiumPence: number,
+  addonsPence: number,
+): Promise<{ iptPence: number; feePence: number; totalPence: number }> {
+  const tables = await tablesOf(db, ratingVersionId);
+  const iptPence = tables ? ipt(premiumPence + addonsPence, paramOr(tables, "ipt_rate", 0)) : 0;
+  const feePence = tables ? paramOr(tables, "fee_pence", 0) : 0;
+  return { iptPence, feePence, totalPence: premiumPence + addonsPence + iptPence + feePence };
+}
+
+async function selectedAddonsPence(db: Db | Tx, ids: string[]): Promise<Map<string, number>> {
+  const sums = new Map<string, number>();
+  if (ids.length === 0) return sums;
+  const rows = await db
+    .select({ id: quoteItemAddons.quoteItemId, pence: quoteItemAddons.annualPricePence })
+    .from(quoteItemAddons)
+    .where(and(inArray(quoteItemAddons.quoteItemId, ids), eq(quoteItemAddons.selected, true)));
+  for (const r of rows) sums.set(r.id, (sums.get(r.id) ?? 0) + r.pence);
+  return sums;
+}
+
+/** Each item's latest decision, as a subquery */
+const latestDecision = (db: Db | Tx) =>
+  db
+    .selectDistinctOn([underwritingDecisions.quoteItemId], {
+      quoteItemId: underwritingDecisions.quoteItemId,
+      id: underwritingDecisions.id,
+      outcome: underwritingDecisions.outcome,
+      reasonCode: underwritingDecisions.reasonCode,
+      loadingPercent: underwritingDecisions.loadingPercent,
+      decidedBy: underwritingDecisions.decidedBy,
+      createdAt: underwritingDecisions.createdAt,
+    })
+    .from(underwritingDecisions)
+    .orderBy(
+      underwritingDecisions.quoteItemId,
+      desc(underwritingDecisions.createdAt),
+      desc(underwritingDecisions.id),
+    )
+    .as("latest");
 
 export const staffListReferrals = defineRead(
   "referrals.read",
-  z.object(page),
-  async (actor, { limit, offset }, db): Promise<ReferralSummary[]> => {
-    return db
-      .select(summaryFields)
+  z.object({
+    status: z.enum(REFERRAL_STATUS_FILTERS).default("waiting"),
+    product: z.enum(REFERRAL_PRODUCT_FILTERS).default("all"),
+    after: cursorSchema.optional(),
+  }),
+  async (actor, { status, product, after }, db): Promise<ReferralPage> => {
+    const latest = latestDecision(db);
+    const waiting = status === "waiting";
+    // Waiting: oldest first by when it was referred. Decided: newest decision first (decision 3)
+    const sortAt = waiting ? quoteItems.createdAt : latest.createdAt;
+    const sortId = waiting ? quoteItems.id : sql`${latest.id}::text`;
+    const page = after
+      ? waiting
+        ? sql`(${toMs(quoteItems.createdAt)}, ${quoteItems.id}) > (${after.at}::timestamptz, ${after.id}::uuid)`
+        : sql`(${toMs(latest.createdAt)}, ${latest.id}) < (${after.at}::timestamptz, ${after.id}::bigint)`
+      : undefined;
+
+    const rows = await db
+      .select({
+        quoteItemId: quoteItems.id,
+        quoteId: quotes.id,
+        quoteReference: quotes.reference,
+        product: quoteItems.product,
+        ratingVersionId: quoteItems.ratingVersionId,
+        referredAt: quoteItems.createdAt,
+        reasonCode: referredReason,
+        coverLevel: quoteItemOptions.coverLevel,
+        premiumPence: quoteItemOptions.annualPremiumPence,
+        firstName: customers.firstName,
+        lastName: customers.lastName,
+        bundle: sql<boolean>`(select count(*) from quote_items o where o.quote_id = ${quotes.id}) > 1`,
+        decisionOutcome: latest.outcome,
+        decisionReason: latest.reasonCode,
+        decisionLoading: latest.loadingPercent,
+        decisionAt: latest.createdAt,
+        deciderName: staffMembers.displayName,
+        deciderCode: staffMembers.staffCode,
+        sortAtMs: msText(sortAt),
+        sortId: sql<string>`${sortId}::text`,
+      })
       .from(quoteItems)
       .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
-      .where(
+      .innerJoin(customers, eq(customers.id, quotes.customerId))
+      .innerJoin(latest, eq(latest.quoteItemId, quoteItems.id))
+      .leftJoin(staffMembers, eq(staffMembers.userId, latest.decidedBy))
+      .leftJoin(
+        quoteItemOptions,
         and(
-          eq(quoteItems.outcome, "referred"),
-          // Own referrals are left out; with no customer row there is nothing to exclude
-          actor.customerId === null ? undefined : ne(quotes.customerId, actor.customerId),
+          eq(quoteItemOptions.id, quoteItems.selectedOptionId),
+          eq(quoteItemOptions.quoteItemId, quoteItems.id),
         ),
       )
-      .orderBy(desc(quoteItems.createdAt), desc(quoteItems.id))
-      .limit(limit)
-      .offset(offset);
+      .where(
+        and(
+          newBusiness,
+          notMine(actor),
+          product === "all" ? undefined : eq(quoteItems.product, product),
+          waiting
+            ? eq(quoteItems.outcome, "referred")
+            : and(
+                isNotNull(latest.decidedBy),
+                eq(latest.outcome, status === "approved" ? "quoted" : "declined"),
+                wasReferred(db),
+              ),
+          page,
+        ),
+      )
+      .orderBy(
+        ...(waiting
+          ? [asc(toMs(quoteItems.createdAt)), asc(quoteItems.id)]
+          : [desc(toMs(latest.createdAt)), desc(latest.id)]),
+      )
+      .limit(REFERRAL_PAGE_SIZE + 1);
+
+    const shown = rows.slice(0, REFERRAL_PAGE_SIZE);
+    const ids = shown.map((r) => r.quoteItemId);
+    const [details, addons] = await Promise.all([detailsOf(db, ids), selectedAddonsPence(db, ids)]);
+    const now = Date.now();
+    const out: ReferralRow[] = [];
+    for (const r of shown) {
+      const code = r.reasonCode as ReasonCode;
+      const decided = person(r.deciderName, r.deciderCode);
+      const line =
+        r.premiumPence === null
+          ? null
+          : await itemLine(db, r.ratingVersionId, r.premiumPence, addons.get(r.quoteItemId) ?? 0);
+      out.push({
+        quoteItemId: r.quoteItemId,
+        quoteReference: r.quoteReference,
+        product: r.product as Product,
+        riskLine: riskLineOf(details, r.quoteItemId, r.product),
+        customerName: `${r.firstName} ${r.lastName}`,
+        reasonCode: code,
+        staffReason: await staffReason(
+          db,
+          code,
+          factsInputs(details, r.quoteItemId, r.product),
+          r.ratingVersionId,
+        ),
+        coverLevel: (r.coverLevel as CoverLevel | null) ?? null,
+        pricePence: line?.totalPence ?? null,
+        referredAt: r.referredAt,
+        overThirtyDays: now - r.referredAt.getTime() > OVER_DAYS * 86_400_000,
+        bundle: r.bundle,
+        decision:
+          !waiting && decided
+            ? {
+                outcome: r.decisionOutcome as "quoted" | "declined",
+                loadingPercent: r.decisionLoading,
+                reasonCode: r.decisionReason as ReasonCode | null,
+                by: decided,
+                at: r.decisionAt,
+              }
+            : null,
+      });
+    }
+    const last = shown.at(-1);
+    return {
+      rows: out,
+      next:
+        rows.length > REFERRAL_PAGE_SIZE && last ? { at: last.sortAtMs, id: last.sortId } : null,
+    };
   },
 );
 
+export const staffReferralCount = defineRead(
+  "referrals.read",
+  z.object({}),
+  async (actor, _input, db): Promise<{ waiting: number }> => ({
+    waiting: await waitingCount(db, actor),
+  }),
+);
+
+const referenceSchema = z.string().regex(/^KRB-Q-[0-9]{5}$/);
+
+/** The referral's item row, or NOT_FOUND; the caller checks the conflict */
+async function findReferral(tx: Tx, where: ReturnType<typeof and>) {
+  const [row] = await tx
+    .select({
+      id: quoteItems.id,
+      quoteId: quoteItems.quoteId,
+      product: quoteItems.product,
+      outcome: quoteItems.outcome,
+      reasonCode: referredReason,
+      ratingVersionId: quoteItems.ratingVersionId,
+      selectedOptionId: quoteItems.selectedOptionId,
+      startDate: quoteItems.startDate,
+      createdAt: quoteItems.createdAt,
+      quoteReference: quotes.reference,
+      customerId: quotes.customerId,
+    })
+    .from(quoteItems)
+    .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
+    .where(and(where, newBusiness, wasReferred(tx)));
+  if (!row) throw new AuthzError("NOT_FOUND");
+  return row;
+}
+
+function riskOf(d: Details, id: string, product: string, savedOn: string): ReferralRisk | null {
+  const car = d.car.get(id);
+  if (product === "car" && car) {
+    return {
+      kind: "car",
+      make: car.make,
+      model: car.model,
+      registration: car.registration,
+      year: car.year,
+      fuelType: car.fuelType,
+      valuePence: car.valuePence,
+      insuranceGroup: car.insuranceGroup,
+      annualMileage: car.annualMileage,
+      usage: car.usage,
+      overnightLocation: car.overnightLocation,
+      drivers: (d.drivers.get(id) ?? []).map((x) => ({
+        name: `${x.firstName} ${x.lastName}`,
+        isMain: x.isMain,
+        age: ageOn(x.dateOfBirth, savedOn),
+        licenceYears: x.licenceYears,
+        pastClaims: x.pastClaims,
+        relationship: x.relationship,
+      })),
+    };
+  }
+  const home = d.home.get(id);
+  if (product === "home" && home) {
+    return {
+      kind: "home",
+      propertyType: home.propertyType,
+      bedrooms: home.bedrooms,
+      yearBuilt: home.yearBuilt,
+      rebuildCostPence: home.rebuildCostPence,
+      contentsValuePence: home.contentsValuePence,
+      hasAlarm: home.hasAlarm,
+      lockType: home.lockType,
+      pastClaims: home.pastClaims,
+      postcodeDistrict: district(home.postcode),
+    };
+  }
+  const firm = d.business.get(id);
+  if (product === "business" && firm) {
+    return {
+      kind: "business",
+      tradeClass: firm.tradeClass,
+      turnoverPence: firm.turnoverPence,
+      employees: firm.employees,
+      coverSections: firm.coverSections,
+    };
+  }
+  return null;
+}
+
 export const staffGetReferral = defineRead(
   "referrals.read",
-  z.object({ quoteItemId: z.uuid() }),
-  async (actor, { quoteItemId }, db): Promise<ReferralDetail> => {
-    // One transaction, so the view is recorded only if the read succeeds and a refused read writes
-    // nothing (4.5b)
-    return withTx(db, async (tx) => {
-      const [row] = await tx
+  z.object({ reference: referenceSchema, product: z.enum(["car", "home", "business"]) }),
+  async (actor, { reference, product }, db): Promise<ReferralView> =>
+    // One transaction, so the view is recorded only if the read succeeds (4.5b)
+    withTx(db, async (tx) => {
+      const item = await findReferral(
+        tx,
+        and(eq(quotes.reference, reference), eq(quoteItems.product, product)),
+      );
+      assertNoConflict(actor, item.customerId);
+
+      const [owner] = await tx
         .select({
-          ...summaryFields,
-          customerId: quotes.customerId,
-          outcome: quoteItems.outcome,
-          startDate: quoteItems.startDate,
-          postcodeDistrict: quotes.postcodeDistrict,
-          totalPence: quotes.totalPence,
-          validUntil: quotes.validUntil,
+          firstName: customers.firstName,
+          lastName: customers.lastName,
+          phone: customers.phone,
+          email: users.email,
         })
+        .from(customers)
+        .innerJoin(users, eq(users.id, customers.userId))
+        .where(eq(customers.id, item.customerId));
+      const siblings = await tx
+        .select({ id: quoteItems.id, product: quoteItems.product, outcome: quoteItems.outcome })
         .from(quoteItems)
-        .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
-        .where(
-          and(
-            eq(quoteItems.id, quoteItemId),
-            // A referral is an item that is referred now or ever was
-            or(
-              eq(quoteItems.outcome, "referred"),
-              exists(
-                tx
-                  .select({ one: underwritingDecisions.id })
-                  .from(underwritingDecisions)
-                  .where(
-                    and(
-                      eq(underwritingDecisions.quoteItemId, quoteItems.id),
-                      eq(underwritingDecisions.outcome, "referred"),
-                    ),
-                  ),
-              ),
-            ),
-          ),
-        );
-      if (!row) throw new AuthzError("NOT_FOUND");
-      assertNoConflict(actor, row.customerId);
+        .where(and(eq(quoteItems.quoteId, item.quoteId), ne(quoteItems.id, item.id)));
+      const details = await detailsOf(tx, [item.id, ...siblings.map((s) => s.id)]);
+      const savedOn = todayIso(item.createdAt);
 
       const decisions = await tx
         .select({
-          id: underwritingDecisions.id,
           outcome: underwritingDecisions.outcome,
           reasonCode: underwritingDecisions.reasonCode,
           loadingPercent: underwritingDecisions.loadingPercent,
-          decidedBy: underwritingDecisions.decidedBy,
           note: underwritingDecisions.note,
           createdAt: underwritingDecisions.createdAt,
+          name: staffMembers.displayName,
+          code: staffMembers.staffCode,
         })
         .from(underwritingDecisions)
-        .where(eq(underwritingDecisions.quoteItemId, quoteItemId))
+        .leftJoin(staffMembers, eq(staffMembers.userId, underwritingDecisions.decidedBy))
+        .where(eq(underwritingDecisions.quoteItemId, item.id))
         .orderBy(asc(underwritingDecisions.createdAt), asc(underwritingDecisions.id));
+      const history: ReferralHistoryEntry[] = decisions.map((d) => ({
+        outcome: d.outcome as ReferralHistoryEntry["outcome"],
+        reasonCode: d.reasonCode as ReasonCode | null,
+        loadingPercent: d.loadingPercent,
+        by: person(d.name, d.code) ?? "rater",
+        note: d.note,
+        at: d.createdAt,
+      }));
 
-      // Last, so the global audit lock is held for as little of the transaction as possible
-      await audit(tx, {
-        actor,
-        action: "referral.viewed",
-        entityId: quoteItemId,
-      });
+      let price: ReferralPrice | null = null;
+      if (item.selectedOptionId) {
+        const [option] = await tx
+          .select()
+          .from(quoteItemOptions)
+          .where(eq(quoteItemOptions.id, item.selectedOptionId));
+        const addonRows = await tx
+          .select({ addon: quoteItemAddons.addon, pence: quoteItemAddons.annualPricePence })
+          .from(quoteItemAddons)
+          .where(and(eq(quoteItemAddons.quoteItemId, item.id), eq(quoteItemAddons.selected, true)))
+          .orderBy(asc(quoteItemAddons.addon));
+        const [version] = await tx
+          .select({ product: ratingVersions.product, version: ratingVersions.version })
+          .from(ratingVersions)
+          .where(eq(ratingVersions.id, item.ratingVersionId));
+        const addonsPence = addonRows.reduce((sum, a) => sum + a.pence, 0);
+        const line = await itemLine(
+          tx,
+          item.ratingVersionId,
+          option!.annualPremiumPence,
+          addonsPence,
+        );
+        const approved = [...history]
+          .reverse()
+          .find((h) => h.outcome === "quoted" && h.by !== "rater");
+        price = {
+          coverLevel: option!.coverLevel as CoverLevel,
+          premiumPence: option!.annualPremiumPence,
+          addons: addonRows.map((a) => ({ addon: a.addon, pricePence: a.pence })),
+          ...line,
+          ratingVersion: `${version!.product} v${version!.version}`,
+          loadingPercent: approved?.loadingPercent ?? null,
+        };
+      }
 
-      return {
-        quoteItemId: row.quoteItemId,
-        quoteId: row.quoteId,
-        quoteReference: row.quoteReference,
-        product: row.product,
-        reasonCode: row.reasonCode,
-        createdAt: row.createdAt,
-        outcome: row.outcome,
-        startDate: row.startDate,
-        quote: {
-          postcodeDistrict: row.postcodeDistrict,
-          totalPence: row.totalPence,
-          validUntil: row.validUntil,
+      const sibling = siblings[0];
+      const code = item.reasonCode as ReasonCode;
+      const view: ReferralView = {
+        quoteItemId: item.id,
+        quoteReference: item.quoteReference,
+        product: item.product as Product,
+        outcome: item.outcome as ReferralView["outcome"],
+        reasonCode: code,
+        staffReason: await staffReason(
+          tx,
+          code,
+          factsInputs(details, item.id, item.product),
+          item.ratingVersionId,
+        ),
+        referredAt: item.createdAt,
+        startDate: item.startDate,
+        customer: {
+          name: `${owner!.firstName} ${owner!.lastName}`,
+          firstName: owner!.firstName,
+          email: owner!.email,
+          mobile: owner!.phone,
         },
-        decisions,
+        risk: riskOf(details, item.id, item.product, savedOn),
+        riskLine: riskLineOf(details, item.id, item.product),
+        price,
+        sibling: sibling
+          ? {
+              product: sibling.product as Product,
+              riskLine: riskLineOf(details, sibling.id, sibling.product),
+              outcome: sibling.outcome as ReferralView["outcome"],
+            }
+          : null,
+        history,
       };
-    });
-  },
+
+      // One referral.viewed per person per referral per 15 minutes (6.10's claim.viewed rule), so
+      // the page's refresh doesn't flood the log (decision 8)
+      const [recent] = await tx
+        .select({ id: auditLog.id })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.entityType, "quote_item"),
+            eq(auditLog.entityId, item.id),
+            eq(auditLog.action, "referral.viewed"),
+            eq(auditLog.actorUserId, actor.userId),
+            sql`${auditLog.createdAt} > now() - interval '15 minutes'`,
+          ),
+        )
+        .limit(1);
+      if (!recent) await audit(tx, { actor, action: "referral.viewed", entityId: item.id });
+      return view;
+    }),
+);
+
+export const staffPreviewReferral = defineRead(
+  "referrals.decide",
+  z.object({ quoteItemId: z.uuid(), loadingPercent: z.number().int().min(0).max(100) }),
+  async (actor, { quoteItemId, loadingPercent }, db): Promise<ReferralPreview> =>
+    withTx(db, async (tx) => {
+      const item = await findReferral(tx, eq(quoteItems.id, quoteItemId));
+      assertNoConflict(actor, item.customerId);
+      if (item.outcome !== "referred") throw new AuthzError("NOT_FOUND");
+      const built = await itemRequest(tx, quoteItemId);
+      if (!built) throw new AuthzError("NOT_FOUND");
+      const priced = priceQuote([{ ...built.request, loadingPercent, underwriterApproved: true }])
+        .items[0]!;
+      if (priced.outcome !== "quoted") throw new AuthzError("NOT_FOUND");
+      const totals = await retotal(tx, item.quoteId, todayIso(new Date()), {
+        quoteItemId,
+        item: priced,
+      });
+      const line = totals.lines.get(item.product as Product)!;
+      return { premiumPence: priced.selected!.premiumPence, totalPence: line.totalPence };
+    }),
 );

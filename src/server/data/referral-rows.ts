@@ -1,7 +1,16 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm";
+
+import type { Actor } from "#/server/auth/actor";
+import type { Db } from "#/server/db/client";
 
 import { todayIso } from "#/features/quote/schemas/dates";
-import type { QuoteItemRequest } from "#/features/rating/price-quote";
+import {
+  quoteTotals,
+  type PricedItem,
+  type QuoteItemRequest,
+  type QuoteTotals,
+  type TotalsLine,
+} from "#/features/rating/price-quote";
 import {
   businesses,
   drivers,
@@ -24,7 +33,9 @@ import {
   type PolicyRatingRows,
 } from "#/server/policy-changes/inputs";
 
-import { getRatingTables } from "./reference";
+import { earningPolicy } from "./multi-policy-rows";
+import { quoteStatus } from "./quote-rows";
+import { getRatingTables, type RatingTables } from "./reference";
 
 // The rows behind a referral decision (6.11): an item's rating request rebuilt from its detail rows,
 // shared with 6.3b's policy loader. Nothing here checks who is asking.
@@ -124,6 +135,108 @@ export async function itemDetailRows(
       pastClaims: d.pastClaims,
     })),
   };
+}
+
+/** Waiting referrals the actor may decide, own quotes and renewals left out: the nav badge (6.11) */
+export async function waitingCount(db: Db | Tx, actor: Actor): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(quoteItems)
+    .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
+    .where(
+      and(
+        eq(quoteItems.outcome, "referred"),
+        isNull(quoteItems.renewalOfPolicyId),
+        actor.customerId === null ? undefined : ne(quotes.customerId, actor.customerId),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+/** A version's parameter, or a default when a test's bare version has none */
+export function paramOr(tables: RatingTables, name: string, fallback: number): number {
+  const value = tables.parameters?.[name];
+  return typeof value === "number" ? value : fallback;
+}
+
+export interface Retotalled extends QuoteTotals {
+  status: ReturnType<typeof quoteStatus>;
+  bundlePolicyId: string | null;
+}
+
+/**
+ * The quote's money and status from its items as stored (6.11, decision 11), or with one item
+ * replaced by a preview or a new price: `quoteTotals()` over the quoted items' selected tiers and
+ * add-ons, with the 6.1b multi-policy saving when exactly one item is quoted and the customer holds
+ * an active policy of the other product today.
+ */
+export async function retotal(
+  tx: Tx,
+  quoteId: string,
+  today: string,
+  replace?: { quoteItemId: string; item: PricedItem },
+): Promise<Retotalled> {
+  const [quote] = await tx
+    .select({ customerId: quotes.customerId })
+    .from(quotes)
+    .where(eq(quotes.id, quoteId));
+  const items = await tx
+    .select({
+      id: quoteItems.id,
+      product: quoteItems.product,
+      outcome: quoteItems.outcome,
+      ratingVersionId: quoteItems.ratingVersionId,
+      premiumPence: quoteItemOptions.annualPremiumPence,
+    })
+    .from(quoteItems)
+    .leftJoin(
+      quoteItemOptions,
+      and(
+        eq(quoteItemOptions.id, quoteItems.selectedOptionId),
+        eq(quoteItemOptions.quoteItemId, quoteItems.id),
+      ),
+    )
+    .where(eq(quoteItems.quoteId, quoteId))
+    .orderBy(asc(quoteItems.product));
+  const addons = await tx
+    .select({ quoteItemId: quoteItemAddons.quoteItemId, pence: quoteItemAddons.annualPricePence })
+    .from(quoteItemAddons)
+    .innerJoin(quoteItems, eq(quoteItems.id, quoteItemAddons.quoteItemId))
+    .where(and(eq(quoteItems.quoteId, quoteId), eq(quoteItemAddons.selected, true)));
+  const addonsOf = (id: string) =>
+    addons.filter((a) => a.quoteItemId === id).reduce((sum, a) => sum + a.pence, 0);
+
+  const lines: TotalsLine[] = [];
+  const outcomes: PricedItem["outcome"][] = [];
+  let singleRate = 0;
+  for (const i of items) {
+    const replaced = replace?.quoteItemId === i.id ? replace.item : null;
+    const outcome = (replaced?.outcome ?? i.outcome) as PricedItem["outcome"];
+    outcomes.push(outcome);
+    if (outcome !== "quoted") continue;
+    const tables = await getRatingTables(tx, i.ratingVersionId);
+    const premiumPence = replaced ? replaced.selected!.premiumPence : (i.premiumPence ?? 0);
+    const addonsPence = replaced ? replaced.selected!.addonsPence : addonsOf(i.id);
+    const bundleRate = paramOr(tables, "bundle_discount_rate", 0);
+    singleRate = bundleRate;
+    lines.push({
+      product: i.product as Product,
+      premiumPence,
+      addonsPence,
+      iptRate: paramOr(tables, "ipt_rate", 0),
+      feePence: paramOr(tables, "fee_pence", 0),
+      bundleRate,
+    });
+  }
+
+  let bundlePolicyId: string | null = null;
+  const only = lines.length === 1 ? lines[0]! : null;
+  if (only && (only.product === "car" || only.product === "home")) {
+    const earning = await earningPolicy(tx, quote!.customerId, only.product, today);
+    bundlePolicyId = earning?.id ?? null;
+  }
+  const totals = quoteTotals(lines, bundlePolicyId ? singleRate : undefined);
+  return { ...totals, status: quoteStatus(outcomes), bundlePolicyId };
 }
 
 /**

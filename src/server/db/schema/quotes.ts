@@ -131,6 +131,8 @@ export const quoteItems = pgTable(
     index().on(t.ratingVersionId),
     index().on(t.selectedOptionId),
     index().on(t.outcome),
+    // The referral queue (6.11, decision 4): waiting items oldest first, keyset-paged
+    index("quote_items_outcome_created_at_id_idx").on(t.outcome, t.createdAt, t.id),
     index().on(t.updatedAt),
   ],
 );

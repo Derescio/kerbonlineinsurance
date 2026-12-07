@@ -92,8 +92,8 @@ interface FigureRule {
   value: (i: RatingInputs) => number | undefined;
   param: string;
   format: (n: number) => string;
-  /** "above" for a minimum line, "before" for a year line */
-  word?: string;
+  /** A "built in or before" line (old_property); the rest are "at or above" lines */
+  max?: boolean;
 }
 
 const car = (i: RatingInputs) => (i.product === "car" ? i.inputs : undefined);
@@ -118,7 +118,6 @@ const FIGURES: Partial<Record<ReasonCode, FigureRule>> = {
     value: (i) => car(i)?.pastClaims ?? home(i)?.pastClaims,
     param: "refer_past_claims_min",
     format: plain,
-    word: "at or above",
   },
   high_rebuild_cost: {
     label: "Rebuild cost",
@@ -137,7 +136,7 @@ const FIGURES: Partial<Record<ReasonCode, FigureRule>> = {
     value: (i) => home(i)?.yearBuilt,
     param: "refer_year_built_max",
     format: plain,
-    word: "in or before",
+    max: true,
   },
   high_turnover: {
     label: "Turnover",
@@ -150,7 +149,6 @@ const FIGURES: Partial<Record<ReasonCode, FigureRule>> = {
     value: (i) => business(i)?.employees,
     param: "refer_employees_min",
     format: plain,
-    word: "at or above",
   },
 };
 
@@ -165,5 +163,7 @@ export function staffReasonLine(code: ReasonCode, facts: ReasonFacts): string {
   } catch {
     return REASON_COPY[code].staff;
   }
-  return `${rule.label} ${rule.format(value)}, ${rule.word ?? "above"} the referral line of ${rule.format(line)}`;
+  // Eligibility refers at the line itself, so a figure on it is "at" (or "in"), not "above"
+  const word = rule.max ? (value === line ? "in" : "before") : value === line ? "at" : "above";
+  return `${rule.label} ${rule.format(value)}, ${word} the referral line of ${rule.format(line)}`;
 }
