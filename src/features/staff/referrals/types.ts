@@ -168,9 +168,14 @@ export type ReferralDecided = {
 
 /** The queue and page's server calls, passed in as props (the 6.8 pattern) */
 export interface ReferralActions {
-  loadMore: (after: ReferralCursor) => Promise<ReferralPage>;
+  loadMore: (
+    status: ReferralStatusFilter,
+    product: ReferralProductFilter,
+    after: ReferralCursor,
+  ) => Promise<ReferralPage>;
   preview: (input: { quoteItemId: string; loadingPercent: number }) => Promise<ReferralPreview>;
   decide: (
-    input: ReferralDecision & { idempotencyKey: string },
+    input: ReferralDecision,
+    idempotencyKey: string,
   ) => Promise<WriteResult<ReferralDecided>>;
 }

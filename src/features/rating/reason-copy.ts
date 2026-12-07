@@ -73,6 +73,26 @@ export const REASON_COPY: Record<ReasonCode, { staff: string; customer: string }
   },
 };
 
+/** Each rule's short name, for the staff queue and the decline reason select (6.11) */
+export const REASON_LABELS: Record<ReasonCode, string> = {
+  outside_cover_area: "Outside the cover area",
+  vehicle_value_too_high: "Car value too high",
+  young_driver_high_group: "Young driver with a high group",
+  high_insurance_group: "High insurance group",
+  high_vehicle_value: "High vehicle value",
+  past_claims: "Past claims",
+  new_licence_high_group: "New licence with a high group",
+  driver_age: "Driver age",
+  rebuild_cost_too_high: "Rebuild cost too high",
+  high_rebuild_cost: "High rebuild cost",
+  high_contents_value: "High contents value",
+  old_property: "Old property",
+  high_turnover: "High turnover",
+  many_employees: "Many employees",
+  high_risk_employees: "High-risk trade with many employees",
+  premium_above_max: "Premium above maximum",
+};
+
 export interface ReasonFacts {
   inputs: RatingInputs;
   params: (name: string) => number;

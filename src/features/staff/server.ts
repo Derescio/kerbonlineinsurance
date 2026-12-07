@@ -21,6 +21,16 @@ import type {
   StaffClaimView,
 } from "./claims/types";
 import type {
+  ReferralCursor,
+  ReferralDecided,
+  ReferralDecision,
+  ReferralPage,
+  ReferralPreview,
+  ReferralProductFilter,
+  ReferralStatusFilter,
+  ReferralView,
+} from "./referrals/types";
+import type {
   AuditLastCheck,
   AuditPage,
   AuditPerson,
@@ -354,4 +364,59 @@ export const staffAddClaimNoteFn = createServerFn({ method: "POST" })
     noStore();
     const { staffAddClaimNote } = await import("#/server/data/claims-staff");
     return staffAddClaimNote(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+// The staff referral queue (6.11): reads by permission, the decision as an idempotent write
+
+export const staffListReferralsFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator(
+    (input: {
+      status: ReferralStatusFilter;
+      product: ReferralProductFilter;
+      after?: ReferralCursor;
+    }) => input,
+  )
+  .handler(async ({ context, data }): Promise<ReferralPage> => {
+    noStore();
+    const { staffListReferrals } = await import("#/server/data/referrals");
+    return orNotFound(() => staffListReferrals(context.actor, data));
+  });
+
+export const staffReferralCountFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }): Promise<{ waiting: number }> => {
+    noStore();
+    const { staffReferralCount } = await import("#/server/data/referrals");
+    return orNotFound(() => staffReferralCount(context.actor, {}));
+  });
+
+export const staffGetReferralFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { reference: string; product: string }) => ({
+    reference: String(input?.reference ?? ""),
+    product: String(input?.product ?? "") as "car" | "home" | "business",
+  }))
+  .handler(async ({ context, data }): Promise<ReferralView> => {
+    noStore();
+    const { staffGetReferral } = await import("#/server/data/referrals");
+    return orNotFound(() => staffGetReferral(context.actor, data));
+  });
+
+export const staffPreviewReferralFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { quoteItemId: string; loadingPercent: number }) => input)
+  .handler(async ({ context, data }): Promise<ReferralPreview> => {
+    noStore();
+    const { staffPreviewReferral } = await import("#/server/data/referrals");
+    return orNotFound(() => staffPreviewReferral(context.actor, data));
+  });
+
+export const staffDecideReferralFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<ReferralDecision>)
+  .handler(async ({ context, data }): Promise<WriteResult<ReferralDecided>> => {
+    noStore();
+    const { staffDecideReferral } = await import("#/server/data/referrals");
+    return staffDecideReferral(context.actor, data, { headers: getRequestHeaders() });
   });
