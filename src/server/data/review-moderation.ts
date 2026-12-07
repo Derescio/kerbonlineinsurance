@@ -200,7 +200,10 @@ export const getStaffConsole = defineRead(
       roleLabel: (role && ROLE_LABELS[role as keyof typeof ROLE_LABELS]) ?? "Staff",
       nav: {
         claims: permissions.has("claims.read_all")
-          ? { unassigned: (await claimCounts(db, actor)).unassigned }
+          ? {
+              unassigned: (await claimCounts(db, actor)).unassigned,
+              canAssign: permissions.has("claims.assign"),
+            }
           : null,
         reviews: permissions.has("reviews.moderate")
           ? { pending: (await countsFor(db, actor)).pending }

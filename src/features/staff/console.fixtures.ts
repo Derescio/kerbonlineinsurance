@@ -6,14 +6,19 @@ export const adminConsole: StaffConsoleData = {
   displayName: "Rosa Alvarez",
   initials: "RA",
   roleLabel: "Admin",
-  nav: { claims: { unassigned: 7 }, reviews: { pending: 12 }, staff: {}, audit: {} },
+  nav: {
+    claims: { unassigned: 7, canAssign: true },
+    reviews: { pending: 12 },
+    staff: {},
+    audit: {},
+  },
 };
 
 export const handlerConsole: StaffConsoleData = {
   displayName: "Sam Patel",
   initials: "SP",
   roleLabel: "Claims handler",
-  nav: { claims: { unassigned: 7 }, reviews: null, staff: null, audit: null },
+  nav: { claims: { unassigned: 7, canAssign: false }, reviews: null, staff: null, audit: null },
 };
 
 /** Wednesday 2 December 2026, 09:00 in London */

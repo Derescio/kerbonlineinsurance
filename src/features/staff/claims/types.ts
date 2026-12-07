@@ -2,6 +2,7 @@ import type { ClaimProduct, IncidentType } from "#/features/claims/incident";
 import type { StaffMove } from "#/features/claims/status";
 import type { SubmittedStatus } from "#/features/claims/status-labels";
 import type { ClaimDetailsView, SettlementView } from "#/server/data/claims";
+import type { WriteResult } from "#/lib/validation";
 import type { ClaimDeclineReason } from "#/server/db/schema/values";
 
 // What the staff claims console receives (6.10). Types and copy only, so the UI imports no server
@@ -137,4 +138,65 @@ export interface StaffClaimView {
 export interface AssignableHandler extends StaffPerson {
   userId: string;
   openClaims: number;
+}
+
+/** What a state-changing write answers */
+export interface ClaimWriteData {
+  claimId: string;
+  status: SubmittedStatus;
+  version: number;
+}
+
+export type MoveInput =
+  | { claimId: string; version: number; move: "approve" }
+  | {
+      claimId: string;
+      version: number;
+      move: "decline";
+      reason: ClaimDeclineReason;
+      explanation: string;
+    }
+  | { claimId: string; version: number; move: "reopen"; note: string };
+
+export interface SettlementInput {
+  claimId: string;
+  version: number;
+  approvedPence: number;
+  excessPence: number;
+  payeeName: string;
+  accountLast4: string;
+  expectedOn: string;
+}
+
+/** The claims pages' server calls, passed in by the routes so the components import no server module */
+export interface ClaimActions {
+  loadMore: (
+    owner: ClaimOwner,
+    status: ClaimStatusFilter,
+    after: ClaimCursor,
+  ) => Promise<StaffClaimPage>;
+  assign: (
+    input: { claimId: string; version: number },
+    key: string,
+  ) => Promise<WriteResult<ClaimWriteData>>;
+  reassign: (
+    input: { claimId: string; version: number; toUserId: string | null },
+    key: string,
+  ) => Promise<WriteResult<ClaimWriteData>>;
+  move: (input: MoveInput, key: string) => Promise<WriteResult<ClaimWriteData>>;
+  saveSettlement: (input: SettlementInput, key: string) => Promise<WriteResult<ClaimWriteData>>;
+  markPaid: (
+    input: { claimId: string; version: number },
+    key: string,
+  ) => Promise<WriteResult<ClaimWriteData>>;
+  reply: (
+    input: { claimId: string; body: string },
+    key: string,
+  ) => Promise<WriteResult<{ messageId: string }>>;
+  note: (
+    input: { claimId: string; note: string },
+    key: string,
+  ) => Promise<WriteResult<{ eventId: number }>>;
+  fileUrl: (fileId: string) => Promise<{ url: string }>;
+  handlers: () => Promise<AssignableHandler[]>;
 }

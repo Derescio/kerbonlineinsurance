@@ -61,6 +61,7 @@ import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/str
 import { Route as MediaRFileIdRouteImport } from './routes/media/r.$fileId'
 import { Route as QuoteQuoteCoveredQuoteIdRouteImport } from './routes/_quote/quote.covered.$quoteId'
 import { Route as QuoteQuotePayQuoteIdRouteImport } from './routes/_quote/quote.pay.$quoteId'
+import { Route as StaffStaffClaimsIndexRouteImport } from './routes/_staff/staff/claims.index'
 import { Route as AccountClaimsReferenceIndexRouteImport } from './routes/account_.claims_.$reference.index'
 import { Route as AccountClaimsReferenceDocumentsRouteImport } from './routes/account_.claims_.$reference.documents'
 import { Route as AccountClaimsReferenceIncidentRouteImport } from './routes/account_.claims_.$reference.incident'
@@ -329,6 +330,11 @@ const QuoteQuotePayQuoteIdRoute = QuoteQuotePayQuoteIdRouteImport.update({
   path: '/quote/pay/$quoteId',
   getParentRoute: () => QuoteRoute,
 } as any)
+const StaffStaffClaimsIndexRoute = StaffStaffClaimsIndexRouteImport.update({
+  id: '/staff/claims/',
+  path: '/staff/claims/',
+  getParentRoute: () => StaffRoute,
+} as any)
 const AccountClaimsReferenceIndexRoute =
   AccountClaimsReferenceIndexRouteImport.update({
     id: '/account_/claims_/$reference/',
@@ -439,6 +445,7 @@ export interface FileRoutesByFullPath {
   '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account/policies/$reference/review': typeof AccountPoliciesReferenceReviewRoute
   '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
+  '/staff/claims/': typeof StaffStaffClaimsIndexRoute
   '/account/claims/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
@@ -497,6 +504,7 @@ export interface FileRoutesByTo {
   '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account/policies/$reference/review': typeof AccountPoliciesReferenceReviewRoute
   '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
+  '/staff/claims': typeof StaffStaffClaimsIndexRoute
   '/account/claims/$reference': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
@@ -561,6 +569,7 @@ export interface FileRoutesById {
   '/account_/claims_/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account_/policies_/$reference_/review': typeof AccountPoliciesReferenceReviewRoute
   '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
+  '/_staff/staff/claims/': typeof StaffStaffClaimsIndexRoute
   '/account_/claims_/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
@@ -622,6 +631,7 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/what-happened'
     | '/account/policies/$reference/review'
     | '/media/r/$fileId/thumb'
+    | '/staff/claims/'
     | '/account/claims/$reference/'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesByTo: FileRoutesByTo
@@ -680,6 +690,7 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/what-happened'
     | '/account/policies/$reference/review'
     | '/media/r/$fileId/thumb'
+    | '/staff/claims'
     | '/account/claims/$reference'
     | '/api/policies/$reference/documents/$kind'
   id:
@@ -743,6 +754,7 @@ export interface FileRouteTypes {
     | '/account_/claims_/$reference/what-happened'
     | '/account_/policies_/$reference_/review'
     | '/media/r/$fileId/thumb'
+    | '/_staff/staff/claims/'
     | '/account_/claims_/$reference/'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesById: FileRoutesById
@@ -1152,6 +1164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuoteQuotePayQuoteIdRouteImport
       parentRoute: typeof QuoteRoute
     }
+    '/_staff/staff/claims/': {
+      id: '/_staff/staff/claims/'
+      path: '/staff/claims'
+      fullPath: '/staff/claims/'
+      preLoaderRoute: typeof StaffStaffClaimsIndexRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/account_/claims_/$reference/': {
       id: '/account_/claims_/$reference/'
       path: '/account/claims/$reference'
@@ -1299,11 +1318,13 @@ const StaffAdminRouteWithChildren = StaffAdminRoute._addFileChildren(
 interface StaffRouteChildren {
   StaffAdminRoute: typeof StaffAdminRouteWithChildren
   StaffStaffIndexRoute: typeof StaffStaffIndexRoute
+  StaffStaffClaimsIndexRoute: typeof StaffStaffClaimsIndexRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
   StaffAdminRoute: StaffAdminRouteWithChildren,
   StaffStaffIndexRoute: StaffStaffIndexRoute,
+  StaffStaffClaimsIndexRoute: StaffStaffClaimsIndexRoute,
 }
 
 const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)

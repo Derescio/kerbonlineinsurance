@@ -106,7 +106,10 @@ describe("the sidebar", () => {
   });
 
   it("shows no badge with nothing unassigned (6.10)", async () => {
-    await show({ ...handlerConsole, nav: { ...handlerConsole.nav, claims: { unassigned: 0 } } });
+    await show({
+      ...handlerConsole,
+      nav: { ...handlerConsole.nav, claims: { unassigned: 0, canAssign: false } },
+    });
     const nav = page.getByRole("navigation", { name: "Staff tools" });
     await expect.element(nav.getByRole("link", { name: "Claims", exact: true })).toBeVisible();
   });
