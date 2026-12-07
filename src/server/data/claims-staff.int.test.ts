@@ -967,3 +967,28 @@ describe("checkpoint 1 fixes", () => {
     expect(unread.map((m) => m.body)).toEqual(["Second"]);
   });
 });
+
+describe("preview check fixes", () => {
+  it("the page's refresh doesn't write a view each time: one claim.viewed per person per 15 minutes", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const other = await staff(["claims_handler"], { displayName: "Lee Wong" });
+    const { claim } = await sent();
+    await staffGetClaim(actor, { reference: claim.reference });
+    await staffGetClaim(actor, { reference: claim.reference });
+    await staffGetClaim(other.actor, { reference: claim.reference });
+    const views = (await auditsFor(claim.id)).filter((a) => a.action === "claim.viewed");
+    expect(views.map((v) => v.actorUserId).sort()).toEqual(
+      [actor.userId, other.actor.userId].sort(),
+    );
+  });
+
+  it("an admin taking a claim over reads as a takeover", async () => {
+    const { actor: admin } = await staff(["admin"], { displayName: "DDW", staffCode: "H-011" });
+    const lee = await staff(["claims_handler"], { displayName: "E2E staff", staffCode: "H-003" });
+    const { claim } = await sent({ status: "approved", assignedHandlerId: lee.member.userId });
+    await reassign(admin, claim.id, 1, admin.userId);
+    expect((await eventsOf(claim.id)).map((e) => e.note)).toEqual([
+      "DDW (H-011) took this over from E2E staff (H-003)",
+    ]);
+  });
+});

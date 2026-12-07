@@ -32,6 +32,7 @@ import { assertNoConflict, requireFresh, requirePermission, type Actor } from "#
 import { AuthzError } from "#/server/auth/errors";
 import type { Db } from "#/server/db/client";
 import {
+  auditLog,
   claimEvents,
   claimMessages,
   claims,
@@ -221,7 +222,22 @@ export const staffGetClaim = defineRead(
           .set({ readAt: new Date() })
           .where(and(inArray(claimMessages.id, shownIds), isNull(claimMessages.readAt)));
       }
-      await audit(tx, { actor, action: "claim.viewed", entityId: claim.id });
+      // One view per person per claim per 15 minutes: the page re-reads every 30 seconds, and a
+      // re-read isn't a new look (preview check, 7 Dec 2026)
+      const [recent] = await tx
+        .select({ id: auditLog.id })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.entityType, "claim"),
+            eq(auditLog.entityId, claim.id),
+            eq(auditLog.action, "claim.viewed"),
+            eq(auditLog.actorUserId, actor.userId),
+            sql`${auditLog.createdAt} > now() - interval '15 minutes'`,
+          ),
+        )
+        .limit(1);
+      if (!recent) await audit(tx, { actor, action: "claim.viewed", entityId: claim.id });
       return view;
     }),
 );
@@ -527,9 +543,10 @@ export const staffReassignClaim = defineWrite(
       }
       target = row;
     }
-    const from = claim.assignedHandlerId
-      ? (await staffPersonOf(tx, claim.assignedHandlerId)).code
+    const previous = claim.assignedHandlerId
+      ? await staffPersonOf(tx, claim.assignedHandlerId)
       : null;
+    const from = previous?.code ?? null;
     const me = await staffPersonOf(tx, actor.userId);
     if (claim.status === "received" && target) {
       await statusChanged(tx, claim, "assessing", {
@@ -542,9 +559,11 @@ export const staffReassignClaim = defineWrite(
     await internalNote(
       tx,
       claim.id,
-      target
-        ? `Assigned to ${shown(target)} by ${shown(me)}`
-        : `Returned to the queue by ${shown(me)}`,
+      !target
+        ? `Returned to the queue by ${shown(me)}`
+        : input.toUserId === actor.userId && previous
+          ? `${shown(me)} took this over from ${shown(previous)}`
+          : `Assigned to ${shown(target)} by ${shown(me)}`,
       actor.userId,
     );
     await audit(tx, {

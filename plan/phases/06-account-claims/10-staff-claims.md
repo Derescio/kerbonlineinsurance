@@ -1,6 +1,6 @@
 # 6.10 Staff claims console
 
-**Status:** done (E2E passed locally on `dev`, 6 Dec 2026; preview to check). Approved by Damion, 6 Dec 2026 (pick-up queue with admin reassign; the handler records the payout; workload by filtering the queue). Figma drawn 6 Dec 2026 (frames below).
+**Status:** done (E2E passed locally on `dev`, 6 Dec 2026; preview checked by Damion on a laptop and a phone, 7 Dec 2026). Approved by Damion, 6 Dec 2026 (pick-up queue with admin reassign; the handler records the payout; workload by filtering the queue). Figma drawn 6 Dec 2026 (frames below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -223,6 +223,9 @@ Drawn 6 Dec 2026 from [10-figma-brief.md](10-figma-brief.md), on High Fidelity W
   - **Opening a claim marks read only the customer messages it shows,** so one arriving mid-read stays new.
   - **"Confirm it's you"** comes back as a refusal through `defineWrite`'s `before` hook, as 6.8b's writes do, and the page retries with the same key.
   - **A dialog sends the version it opened on,** so a 30-second refresh underneath it can't turn a stale edit into an overwrite (final review).
+  - **One `claim.viewed` per person per claim per 15 minutes** (Damion's preview check, 7 Dec 2026): the page's 30-second refresh re-reads the claim, and each re-read wrote a view, about 30 in a few minutes. `file.viewed` is unchanged.
+  - **Taking a claim over** reads "DDW (H-011) took this over from E2E staff (H-003)", not "Assigned to DDW by DDW" (same check).
+  - **From the same check:** "Anyone" in the Handler filter is a real choice (it was a disabled placeholder, so a handler filter couldn't be cleared there); the queue's status pill keeps its width; a claim sent in another year shows the year.
   - `StaffConsoleData.nav.claims` carries `canAssign`, so the queue knows whether to load the Handler filter.
 - **Calls made in the build:**
   - Incident types use the customer side's labels ("Car · Collision or vehicle damage"), not the frames' shorter ones; a staff reply shows "{name} ({code}) · Reply".
