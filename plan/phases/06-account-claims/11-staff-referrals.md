@@ -159,6 +159,7 @@ The customer finds the result on "Continue a saved quote" (`/quote/retrieve`): a
   - The saved-quote card keeps the shipped card family and adds the badge, reason and history line from the frames.
   - A tampered or mismatched queue cursor is refused as not found (checkpoint review 1).
   - The index migration isn't on `dev` yet; the journey doesn't need it. It goes on with the next `db:migrate`.
+- **Preview check (Damion, 7 Dec 2026, laptop):** the queue and a car referral page as an admin. Fixed: "1 years’ licence" now reads "1 year’s licence", and the queue keeps "KRB-Q-93909 · Car" on one line. Seen and left: a waiting referral whose customer's account is closed (`closed+…@closed.invalid`) is the seed's doing; in the app, closing an account deletes its unbought quotes, so none can be waiting.
 - **Deferred minors:** an idempotency key kept after a network failure is reused if the handler then edits the loading (shown as a generic error); the queue's 30-second refresh drops pages loaded with "Show more"; a rater-declined item inside a half-decided bundle shows without a Declined label; an own quote answers "conflict of interest" rather than "not found" (as 6.10's claims do).
 
 **Commit message:** `feat: a staff referral queue at /staff/referrals to approve a referred quote with a loading or decline it, and the customer's saved quote shows the result`
