@@ -259,4 +259,81 @@ describe("a car + home bundle on Your saved quotes (5.7b, decision 8)", () => {
       .element(page.getByRole("link", { name: "Start a new quote" }))
       .toHaveAttribute("href", expect.stringMatching(/^\/quote\?type=car&postcode=E8(\+|%20)3RL$/));
   });
+
+  describe("a decided referral (6.11, decision 14; Figma 370:28537, 370:28683, 370:28823)", () => {
+    const history = { referredOn: "2026-12-03", reviewedOn: "2026-12-05" };
+
+    it("declined card shows the badge, the reason and no action", async () => {
+      await renderWithRouter(
+        <SavedQuotes
+          owner={OWNER}
+          cards={[
+            card({
+              state: "declined",
+              annualTotalPence: null,
+              monthlyPaymentPence: null,
+              items: [
+                {
+                  ...carItem,
+                  coverLevel: null,
+                  declinedReason: "The car’s value is above what we can cover online",
+                },
+              ],
+              history: { ...history, outcome: "declined" },
+            }),
+          ]}
+        />,
+      );
+      const article = quoteCard();
+      await expect.element(article.getByText("Declined", { exact: true })).toBeVisible();
+      await expect
+        .element(article.getByText("The car’s value is above what we can cover online."))
+        .toBeVisible();
+      await expect
+        .element(article.getByText("Referred 3 Dec · Reviewed 5 Dec · Declined"))
+        .toBeVisible();
+      expect(article.getByRole("link").elements()).toHaveLength(0);
+      expect(article.getByText(/a year/).elements()).toHaveLength(0);
+    });
+
+    it("reviewed cards show the history line", async () => {
+      await renderWithRouter(
+        <SavedQuotes
+          owner={OWNER}
+          cards={[card({ history: { ...history, outcome: "approved" } })]}
+        />,
+      );
+      await expect
+        .element(quoteCard().getByText("Referred 3 Dec · Reviewed 5 Dec · Approved"))
+        .toBeVisible();
+      await expect.element(quoteCard().getByRole("link", { name: "Continue quote" })).toBeVisible();
+    });
+
+    it("a half-declined bundle lists the declined item with its reason under the ready card", async () => {
+      await renderWithRouter(
+        <SavedQuotes
+          owner={OWNER}
+          cards={[
+            card({
+              items: [
+                carItem,
+                {
+                  ...homeItem,
+                  coverLevel: null,
+                  declinedReason: "The rebuild cost is above what we can cover online",
+                },
+              ],
+              history: { ...history, outcome: "approved" },
+            }),
+          ]}
+        />,
+      );
+      const article = quoteCard();
+      await expect
+        .element(article.getByText("Declined: the rebuild cost is above what we can cover online."))
+        .toBeVisible();
+      await expect.element(article.getByText("£458.40")).toBeVisible();
+      await expect.element(article.getByRole("link", { name: "Continue quote" })).toBeVisible();
+    });
+  });
 });

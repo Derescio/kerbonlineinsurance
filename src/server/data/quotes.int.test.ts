@@ -9,7 +9,7 @@ import { monthlyPayment } from "#/features/rating/money";
 import { resolveActor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
-import { quotes } from "#/server/db/schema";
+import { customers, quotes } from "#/server/db/schema";
 import { withTx } from "#/server/db/tx";
 import { saveBundleQuoteFor, saveCarQuoteFor, saveHomeQuoteFor } from "#/server/quote/save";
 import { CATALOGUE_SOURCES } from "#/server/reference/catalogue/index";
@@ -17,6 +17,8 @@ import { RATING_SOURCES } from "#/server/reference/rating/index";
 import { getOwnerDb, REFERENCE_TABLES, truncateAll, truncateExcept } from "#/test/db";
 import { makeCustomer, makeStaff, makeUser } from "#/test/factories";
 import { makePurchase } from "#/test/purchase";
+import { env } from "#/test/auth";
+import { savedQuote, savedReferral } from "#/test/referred-quote";
 
 import {
   clearReferenceCaches,
@@ -25,6 +27,7 @@ import {
   upsertReferenceData,
 } from "./reference";
 import { getMyCustomerName, getPurchase, getQuoteForPayment, listMyQuotes } from "./quotes";
+import { staffDecideReferral } from "./referrals";
 
 // Without the 2027 rates (6.3e): a test here deploys its own car v2 in force today
 const RATING_SOURCES_2026 = RATING_SOURCES.filter((s) => s.effectiveFrom < "2027-01-01");
@@ -139,9 +142,10 @@ describe("listMyQuotes", () => {
     expect(await stateNow()).toBe("ready");
     await setQuote({ status: "referred" });
     expect(await stateNow()).toBe("review");
-    // A lapsed validity wins over priced and referred
+    // A referral still waiting stays under review past its validity (6.11, decision 14)
     await setQuote({ validUntil: new Date(Date.now() - DAY) });
-    expect(await stateNow()).toBe("expired");
+    expect(await stateNow()).toBe("review");
+    // A lapsed validity wins over priced
     await setQuote({ status: "priced" });
     expect(await stateNow()).toBe("expired");
     // Accepted is bought even after its validity has gone
@@ -436,5 +440,93 @@ describe("a home quote (5.7, decision 11)", () => {
     const summary = await getQuoteForPayment(actor, { quoteId: saved.quoteId });
     expect(summary).toMatchObject({ policyholder: { firstName: "Priya" } });
     expect(summary.items).toEqual([expect.objectContaining({ product: "home", car: null, home })]);
+  });
+});
+
+describe("a decided referral on the saved quotes (6.11, decision 14)", () => {
+  const ctx = { headers: new Headers() };
+  beforeEach(() => {
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  });
+
+  async function staffActor() {
+    const member = await makeStaff({ roles: ["claims_handler"] });
+    return (await resolveActor(getDb(), member.userId, { twoFactorVerifiedAt: new Date() }))!;
+  }
+  async function ownerOf(customerId: string) {
+    const [row] = await getDb().select().from(customers).where(eq(customers.id, customerId));
+    return (await resolveActor(getDb(), row!.userId))!;
+  }
+  const decide = (
+    actor: Awaited<ReturnType<typeof staffActor>>,
+    quoteItemId: string,
+    decision: "approve" | "decline",
+  ) =>
+    staffDecideReferral(
+      actor,
+      {
+        input:
+          decision === "approve"
+            ? { decision, quoteItemId, loadingPercent: 0 }
+            : { decision, quoteItemId, reasonCode: "high_rebuild_cost" },
+        idempotencyKey: randomUUID(),
+      },
+      ctx,
+    );
+
+  it("a waiting referral never shows expired", async () => {
+    const r = await savedReferral({ product: "car" }, { now: new Date(Date.now() - 40 * DAY) });
+    const [card] = await listMyQuotes(await ownerOf(r.customerId), {});
+    expect(card).toMatchObject({ quoteId: r.quoteId, state: "review", history: null });
+  });
+
+  it("a handler-declined quote is listed as declined with its reason and history", async () => {
+    const r = await savedReferral({ product: "home" });
+    await decide(await staffActor(), r.itemId, "decline");
+    const [card] = await listMyQuotes(await ownerOf(r.customerId), {});
+    expect(card).toMatchObject({
+      quoteId: r.quoteId,
+      state: "declined",
+      annualTotalPence: null,
+      history: { referredOn: "2026-12-01", outcome: "declined" },
+    });
+    expect(card!.history!.reviewedOn).toBe(new Date().toISOString().slice(0, 10));
+    expect(card!.items[0]!.declinedReason).toBe(
+      "The rebuild cost is above what we can cover online",
+    );
+  });
+
+  it("an approved referral is ready with its history", async () => {
+    const r = await savedReferral({ product: "car" });
+    await decide(await staffActor(), r.itemId, "approve");
+    const [card] = await listMyQuotes(await ownerOf(r.customerId), {});
+    expect(card).toMatchObject({
+      state: "ready",
+      history: { referredOn: "2026-12-01", outcome: "approved" },
+    });
+    expect(card!.annualTotalPence).toBeGreaterThan(0);
+    expect(card!.items[0]!.declinedReason).toBeNull();
+  });
+
+  it("a bundle with one declined item is ready with the declined item's reason", async () => {
+    const b = await savedQuote([{ product: "car" }, { product: "home" }]);
+    const actor = await staffActor();
+    await decide(actor, b.items.get("car")!, "approve");
+    await decide(actor, b.items.get("home")!, "decline");
+    const [card] = await listMyQuotes(await ownerOf(b.customerId), {});
+    expect(card!.state).toBe("ready");
+    const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, b.quoteId));
+    expect(card!.annualTotalPence).toBe(quote!.totalPence);
+    expect(card!.items.map((i) => [i.product, i.declinedReason])).toEqual([
+      ["car", null],
+      ["home", "The rebuild cost is above what we can cover online"],
+    ]);
+    expect(card!.history).toMatchObject({ outcome: "approved" });
+  });
+
+  it("business quotes aren't listed", async () => {
+    const r = await savedReferral({ product: "business" });
+    await decide(await staffActor(), r.itemId, "approve");
+    expect(await listMyQuotes(await ownerOf(r.customerId), {})).toEqual([]);
   });
 });
