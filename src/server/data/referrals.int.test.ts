@@ -193,6 +193,75 @@ describe("staffListReferrals (6.11)", () => {
     const actor = (await resolveActor(db(), customer.userId))!;
     expect(await codeOf(staffListReferrals(actor, { status: "waiting" }))).toBe("FORBIDDEN");
   });
+
+  it("a malformed cursor is not found, not a crash", async () => {
+    const actor = await handler();
+    const at = new Date().toISOString();
+    expect(
+      await codeOf(staffListReferrals(actor, { status: "waiting", after: { at, id: "nope" } })),
+    ).toBe("NOT_FOUND");
+    expect(
+      await codeOf(staffListReferrals(actor, { status: "approved", after: { at, id: "abc" } })),
+    ).toBe("NOT_FOUND");
+    expect(
+      await codeOf(
+        staffListReferrals(actor, {
+          status: "declined",
+          after: { at, id: "99999999999999999999999" },
+        }),
+      ),
+    ).toBe("NOT_FOUND");
+  });
+
+  it("decided keyset paging with equal times", async () => {
+    const actor = await handler();
+    const customer = await makeCustomer();
+    const when = new Date("2026-12-05T10:00:00Z");
+    const ids = new Set<string>();
+    for (let i = 0; i < 27; i++) {
+      const r = await savedReferral({ product: "car" }, { customerId: customer.id });
+      await decide(r.itemId, "quoted", actor.userId, when);
+      ids.add(r.itemId);
+    }
+    const seen: string[] = [];
+    let page = await staffListReferrals(actor, { status: "approved" });
+    seen.push(...page.rows.map((r) => r.quoteItemId));
+    while (page.next) {
+      page = await staffListReferrals(actor, { status: "approved", after: page.next });
+      seen.push(...page.rows.map((r) => r.quoteItemId));
+    }
+    expect(seen).toHaveLength(27);
+    expect(new Set(seen)).toEqual(ids);
+  });
+
+  it("renewal items never appear, and can't be opened or decided", async () => {
+    const actor = await handler();
+    const r = await savedReferral({ product: "car" });
+    const policy = await makePolicy({ product: "car" });
+    await db()
+      .update(quoteItems)
+      .set({ renewalOfPolicyId: policy.id })
+      .where(eq(quoteItems.id, r.itemId));
+    expect((await staffListReferrals(actor, { status: "waiting" })).rows).toEqual([]);
+    expect(await staffReferralCount(actor, {})).toEqual({ waiting: 0 });
+    expect(await codeOf(staffGetReferral(actor, { reference: r.reference, product: "car" }))).toBe(
+      "NOT_FOUND",
+    );
+    expect(await codeOf(approve(actor, r.itemId, 0))).toBe("NOT_FOUND");
+  });
+
+  it("an item marked referred with no decision row is still listed", async () => {
+    const actor = await handler();
+    const q = await savedQuote([{ product: "car", referred: false }]);
+    const itemId = q.items.get("car")!;
+    await db()
+      .update(quoteItems)
+      .set({ outcome: "referred", reasonCode: "high_vehicle_value" })
+      .where(eq(quoteItems.id, itemId));
+    const page = await staffListReferrals(actor, { status: "waiting" });
+    expect(page.rows.map((r) => r.quoteItemId)).toEqual([itemId]);
+    expect(await staffReferralCount(actor, {})).toEqual({ waiting: 1 });
+  });
 });
 
 describe("staffGetReferral (6.11)", () => {

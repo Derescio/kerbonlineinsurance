@@ -264,8 +264,16 @@ export const staffListReferrals = defineRead(
     after: cursorSchema.optional(),
   }),
   async (actor, { status, product, after }, db): Promise<ReferralPage> => {
-    const latest = latestDecision(db);
     const waiting = status === "waiting";
+    // The cursor's id is the item's uuid while waiting, the decision's bigint once decided: one
+    // from the other filter, or a tampered one, is refused before it reaches a cast
+    if (
+      after &&
+      !(waiting ? z.uuid().safeParse(after.id).success : /^[0-9]{1,18}$/.test(after.id))
+    ) {
+      throw new AuthzError("NOT_FOUND");
+    }
+    const latest = latestDecision(db);
     // Waiting: oldest first by when it was referred. Decided: newest decision first (decision 3)
     const sortAt = waiting ? quoteItems.createdAt : latest.createdAt;
     const sortId = waiting ? quoteItems.id : sql`${latest.id}::text`;
