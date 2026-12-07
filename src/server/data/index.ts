@@ -3,6 +3,8 @@
 // Every protected read. The permission suite iterates these exports, so a read left out of here is
 // a read left out of the suite.
 export * from "./claims";
+// The staff claims console (6.10): the queue, counts, a claim and the handlers list, staff only
+export * from "./claims-staff";
 // The claim page's messages (6.6): send and mark seen, both writes
 export * from "./claim-messages";
 // The bell (6.6): the user's own notifications, signed in

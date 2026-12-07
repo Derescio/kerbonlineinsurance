@@ -1,0 +1,489 @@
+import { randomUUID } from "node:crypto";
+
+import { and, eq } from "drizzle-orm";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { resolveActor, type Actor } from "#/server/auth/actor";
+import { AuthzError } from "#/server/auth/errors";
+import { closeDb, getDb } from "#/server/db/client";
+import { CLAIM_CHANGED } from "#/features/staff/claims/types";
+import {
+  auditLog,
+  claimEvents,
+  claimMessages,
+  claims,
+  jobs,
+  notifications,
+  staffMembers,
+} from "#/server/db/schema";
+import { setObjectStore } from "#/server/uploads/store";
+import { MemoryObjectStore } from "#/server/uploads/store-memory";
+import { env } from "#/test/auth";
+import { truncateAll } from "#/test/db";
+import { makeClaim, makeCustomer, makeFile, makePolicy, makeStaff } from "#/test/factories";
+
+import {
+  staffAssignableHandlers,
+  staffAssignClaim,
+  staffClaimCounts,
+  staffGetClaim,
+  staffListClaims,
+  staffReassignClaim,
+} from "./claims-staff";
+import { staffGetFileUrl, staffListClaimFiles } from "./files";
+
+// The staff claims console's reads (6.10, decisions 3–9)
+
+afterAll(closeDb);
+beforeEach(async () => {
+  for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  setObjectStore(new MemoryObjectStore());
+  await truncateAll();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  setObjectStore(null);
+});
+
+const db = () => getDb();
+
+async function staff(
+  roles: ("admin" | "claims_handler")[],
+  over: { displayName?: string; staffCode?: string; userId?: string } = {},
+) {
+  const member = await makeStaff({ roles, displayName: "Sam Patel", ...over });
+  const actor = (await resolveActor(db(), member.userId, { twoFactorVerifiedAt: new Date() }))!;
+  return { member, actor };
+}
+
+async function codeOf(p: Promise<unknown>) {
+  try {
+    await p;
+  } catch (e) {
+    if (e instanceof AuthzError) return e.code;
+    throw e;
+  }
+  return "OK";
+}
+
+let n = 0;
+/** A sent claim, `minutesAgo` before now, for a fresh customer */
+async function sent(over: Parameters<typeof makeClaim>[0] = {}, minutesAgo = 60) {
+  n += 1;
+  const customer = await makeCustomer({ firstName: "Jane", lastName: `Carter${n}` });
+  const policy = await makePolicy({ customerId: customer.id });
+  const at = new Date(Date.now() - minutesAgo * 60_000);
+  const claim = await makeClaim({
+    policyId: policy.id,
+    customerId: customer.id,
+    submittedAt: at,
+    ...over,
+  });
+  return { customer, policy, claim };
+}
+
+const ids = (page: { rows: { id: string }[] }) => page.rows.map((r) => r.id);
+
+describe("staffListClaims", () => {
+  it("drafts are never listed, counted or readable", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim: draft } = await sent({ status: "draft", submittedAt: null });
+    const file = await makeFile({ claimId: draft.id });
+    for (const status of ["open", "received"] as const) {
+      expect(ids(await staffListClaims(actor, { owner: "all", status }))).not.toContain(draft.id);
+    }
+    expect(await staffClaimCounts(actor, {})).toEqual({ unassigned: 0, mine: 0 });
+    expect(await codeOf(staffGetClaim(actor, { reference: draft.reference }))).toBe("NOT_FOUND");
+    expect(await codeOf(staffListClaimFiles(actor, { reference: draft.reference }))).toBe(
+      "NOT_FOUND",
+    );
+    expect(await codeOf(staffGetFileUrl(actor, { fileId: file.id }))).toBe("NOT_FOUND");
+  });
+
+  it("owner filters", async () => {
+    const { actor, member } = await staff(["claims_handler"], { staffCode: "H-004" });
+    const other = await staff(["claims_handler"], { displayName: "Lee Wong", staffCode: "H-007" });
+    const { actor: admin } = await staff(["admin"], { displayName: "Rosa", staffCode: "H-001" });
+    const { claim: free } = await sent();
+    const { claim: mine } = await sent({ status: "assessing", assignedHandlerId: member.userId });
+    const { claim: lees } = await sent({
+      status: "assessing",
+      assignedHandlerId: other.member.userId,
+    });
+    const page = (owner: string, a: Actor = actor) =>
+      staffListClaims(a, { owner, status: "open" }).then(ids);
+    expect(await page("unassigned")).toEqual([free.id]);
+    expect(await page("mine")).toEqual([mine.id]);
+    expect((await page("all")).sort()).toEqual([free.id, mine.id, lees.id].sort());
+    expect(await page("H-007", admin)).toEqual([lees.id]);
+    expect(await codeOf(staffListClaims(actor, { owner: "H-007", status: "open" }))).toBe(
+      "FORBIDDEN",
+    );
+    const rows = (await staffListClaims(actor, { owner: "all", status: "open" })).rows;
+    expect(rows.find((r) => r.id === lees.id)?.handler).toEqual({
+      name: "Lee Wong",
+      code: "H-007",
+    });
+    expect(rows.find((r) => r.id === free.id)?.handler).toBeNull();
+  });
+
+  it("status filters and order", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim: older } = await sent({ status: "received" }, 300);
+    const { claim: newer } = await sent({ status: "assessing" }, 100);
+    const { claim: d1 } = await sent({ status: "declined" }, 400);
+    const { claim: d2 } = await sent({ status: "declined" }, 50);
+    const { claim: paid } = await sent({ status: "settled" }, 10);
+    const list = (status: Parameters<typeof staffListClaims>[1]["status"]) =>
+      staffListClaims(actor, { owner: "all", status }).then(ids);
+    expect(await list("open")).toEqual([older.id, newer.id]);
+    expect(await list("declined")).toEqual([d2.id, d1.id]);
+    expect(await list("settled")).toEqual([paid.id]);
+    expect(await list("received")).toEqual([older.id]);
+  });
+
+  it("keyset paging with equal times", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const at = new Date(Date.now() - 3_600_000);
+    const made = new Set<string>();
+    for (let i = 0; i < 60; i++) made.add((await sent({ submittedAt: at })).claim.id);
+    const seen: string[] = [];
+    let after: { at: string; id: string } | undefined;
+    for (let guard = 0; guard < 5; guard++) {
+      const page = await staffListClaims(actor, { owner: "all", status: "open", after });
+      seen.push(...ids(page));
+      if (!page.next) break;
+      after = JSON.parse(JSON.stringify(page.next));
+    }
+    expect(seen).toHaveLength(60);
+    expect(new Set(seen)).toEqual(made);
+  });
+
+  it("own claims are left out of list and counts", async () => {
+    const customer = await makeCustomer();
+    const { actor } = await staff(["admin"], { userId: customer.userId });
+    const policy = await makePolicy({ customerId: customer.id });
+    const own = await makeClaim({ policyId: policy.id, customerId: customer.id });
+    const { claim: theirs } = await sent();
+    const listed = ids(await staffListClaims(actor, { owner: "all", status: "open" }));
+    expect(listed).toEqual([theirs.id]);
+    expect(await staffClaimCounts(actor, {})).toEqual({ unassigned: 1, mine: 0 });
+    expect(await codeOf(staffGetClaim(actor, { reference: own.reference }))).toBe(
+      "CONFLICT_OF_INTEREST",
+    );
+  });
+
+  it("flags", async () => {
+    const { actor, member } = await staff(["claims_handler"]);
+    const { claim: messaged, customer } = await sent();
+    await db().insert(claimMessages).values({
+      claimId: messaged.id,
+      senderKind: "customer",
+      senderUserId: customer.userId,
+      body: "Is the garage ok?",
+    });
+    const { claim: filed } = await sent({ status: "assessing", assignedHandlerId: member.userId });
+    await db()
+      .insert(claimEvents)
+      .values([
+        {
+          claimId: filed.id,
+          type: "note",
+          visibility: "internal",
+          note: "Checked",
+          actorUserId: member.userId,
+          createdAt: new Date(Date.now() - 120_000),
+        },
+        {
+          claimId: filed.id,
+          type: "file_added",
+          visibility: "customer",
+          note: "photo",
+          createdAt: new Date(Date.now() - 60_000),
+        },
+      ]);
+    const { claim: noted } = await sent({ status: "assessing", assignedHandlerId: member.userId });
+    await db()
+      .insert(claimEvents)
+      .values([
+        {
+          claimId: noted.id,
+          type: "file_added",
+          visibility: "customer",
+          note: "photo",
+          createdAt: new Date(Date.now() - 120_000),
+        },
+        {
+          claimId: noted.id,
+          type: "note",
+          visibility: "internal",
+          note: "Seen it",
+          actorUserId: member.userId,
+          createdAt: new Date(Date.now() - 60_000),
+        },
+      ]);
+    const rows = (await staffListClaims(actor, { owner: "all", status: "open" })).rows;
+    const row = (id: string) => rows.find((r) => r.id === id)!;
+    expect(row(messaged.id)).toMatchObject({ newMessage: true, newFiles: false });
+    expect(row(filed.id)).toMatchObject({ newMessage: false, newFiles: true });
+    expect(row(noted.id)).toMatchObject({ newMessage: false, newFiles: false });
+    expect(row(messaged.id).customerName).toMatch(/^Jane Carter/);
+  });
+});
+
+describe("staffGetClaim", () => {
+  it("opening a claim marks customer messages read and audits", async () => {
+    const { actor, member } = await staff(["claims_handler"]);
+    const { claim, customer } = await sent();
+    await db()
+      .insert(claimMessages)
+      .values([
+        { claimId: claim.id, senderKind: "customer", senderUserId: customer.userId, body: "Hi" },
+        { claimId: claim.id, senderKind: "staff", senderUserId: member.userId, body: "Hello" },
+      ]);
+    await staffGetClaim(actor, { reference: claim.reference });
+    const messages = await db()
+      .select()
+      .from(claimMessages)
+      .where(eq(claimMessages.claimId, claim.id));
+    expect(messages.find((m) => m.senderKind === "customer")?.readAt).not.toBeNull();
+    expect(messages.find((m) => m.senderKind === "staff")?.readAt).toBeNull();
+    const audits = await db()
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.entityId, claim.id), eq(auditLog.action, "claim.viewed")));
+    expect(audits).toHaveLength(1);
+    const rows = (await staffListClaims(actor, { owner: "all", status: "open" })).rows;
+    expect(rows[0]?.newMessage).toBe(false);
+  });
+
+  it("the view", async () => {
+    const { actor, member } = await staff(["claims_handler"], { staffCode: "H-004" });
+    const { claim, customer } = await sent({
+      status: "assessing",
+      assignedHandlerId: member.userId,
+    });
+    await db()
+      .insert(claimEvents)
+      .values([
+        {
+          claimId: claim.id,
+          type: "submitted",
+          visibility: "customer",
+          toStatus: "received",
+          actorUserId: customer.userId,
+          createdAt: new Date(Date.now() - 300_000),
+        },
+        {
+          claimId: claim.id,
+          type: "note",
+          visibility: "internal",
+          note: "Sam Patel (H-004) picked this up.",
+          actorUserId: member.userId,
+          createdAt: new Date(Date.now() - 200_000),
+        },
+      ]);
+    await db()
+      .insert(claimMessages)
+      .values({
+        claimId: claim.id,
+        senderKind: "staff",
+        senderUserId: member.userId,
+        body: "Thanks",
+        createdAt: new Date(Date.now() - 100_000),
+      });
+    const view = await staffGetClaim(actor, { reference: claim.reference });
+    expect(view).toMatchObject({
+      reference: claim.reference,
+      status: "assessing",
+      isMine: true,
+      handler: { name: "Sam Patel", code: "H-004", userId: member.userId },
+      customer: { firstName: "Jane" },
+      moves: ["approve", "decline"],
+    });
+    expect(view.customer.email).toContain("@");
+    expect(view.policy.compulsoryExcessPence).toBeGreaterThanOrEqual(0);
+    expect(view.timeline.map((t) => t.kind)).toEqual(["message", "event", "event"]);
+    expect(view.timeline[1]).toMatchObject({
+      visibility: "internal",
+      by: { name: "Sam Patel", code: "H-004" },
+    });
+    expect(view.timeline[2]).toMatchObject({ type: "submitted", by: "customer" });
+  });
+});
+
+describe("staffAssignableHandlers", () => {
+  it("lists active staff who can handle claims, with their open claims; handlers are refused", async () => {
+    const { actor: admin } = await staff(["admin"], { displayName: "Rosa", staffCode: "H-001" });
+    const sam = await staff(["claims_handler"], { staffCode: "H-004" });
+    const gone = await staff(["claims_handler"], { displayName: "Lee", staffCode: "H-007" });
+    await db()
+      .update(staffMembers)
+      .set({ deactivatedAt: new Date() })
+      .where(eq(staffMembers.userId, gone.member.userId));
+    await sent({ status: "assessing", assignedHandlerId: sam.member.userId });
+    await sent({ status: "settled", assignedHandlerId: sam.member.userId });
+    const list = await staffAssignableHandlers(admin, {});
+    expect(list.map((h) => h.code)).toEqual(["H-001", "H-004"]);
+    expect(list.find((h) => h.code === "H-004")?.openClaims).toBe(1);
+    expect(await codeOf(staffAssignableHandlers(sam.actor, {}))).toBe("FORBIDDEN");
+  });
+});
+
+// ---- Writes (Tasks 4–7) ----
+
+const ctx = { headers: new Headers() };
+const claimRow = async (id: string) =>
+  (await db().select().from(claims).where(eq(claims.id, id)))[0]!;
+const eventsOf = (id: string) =>
+  db().select().from(claimEvents).where(eq(claimEvents.claimId, id)).orderBy(claimEvents.id);
+const notesFor = (userId: string) =>
+  db().select().from(notifications).where(eq(notifications.userId, userId));
+const emailJobs = () => db().select().from(jobs).where(eq(jobs.type, "email.send"));
+const auditsFor = (id: string) =>
+  db().select().from(auditLog).where(eq(auditLog.entityId, id)).orderBy(auditLog.id);
+
+const assign = (actor: Actor, claimId: string, version: number, key = randomUUID()) =>
+  staffAssignClaim(actor, { input: { claimId, version }, idempotencyKey: key }, ctx);
+const reassign = (
+  actor: Actor,
+  claimId: string,
+  version: number,
+  toUserId: string | null,
+  key = randomUUID(),
+) => staffReassignClaim(actor, { input: { claimId, version, toUserId }, idempotencyKey: key }, ctx);
+
+describe("staffAssignClaim", () => {
+  it("assign to me picks up a received claim", async () => {
+    const { actor, member } = await staff(["claims_handler"], { staffCode: "H-004" });
+    const { claim, customer } = await sent();
+    const result = await assign(actor, claim.id, 1);
+    expect(result).toEqual({
+      ok: true,
+      data: { claimId: claim.id, status: "assessing", version: 2 },
+    });
+    expect(await claimRow(claim.id)).toMatchObject({
+      assignedHandlerId: member.userId,
+      status: "assessing",
+      version: 2,
+    });
+    const events = await eventsOf(claim.id);
+    expect(events.map((e) => [e.type, e.visibility, e.toStatus])).toEqual([
+      ["status_changed", "customer", "assessing"],
+      ["note", "internal", null],
+    ]);
+    expect(events[1]?.note).toBe("Sam Patel (H-004) picked this up.");
+    expect(await notesFor(customer.userId)).toMatchObject([
+      {
+        type: "claim.updated",
+        title: "Your claim has an update",
+        body: `${claim.reference} is now being assessed.`,
+        linkPath: `/account/claims/${claim.reference}`,
+      },
+    ]);
+    const mail = await emailJobs();
+    expect(mail).toHaveLength(1);
+    expect(mail[0]?.payload).toMatchObject({
+      template: "claim_updated",
+      params: { reference: claim.reference, status: "being assessed" },
+    });
+    expect((await auditsFor(claim.id)).map((a) => [a.action, a.changes])).toEqual([
+      ["claim.status_changed", { from: "received", to: "assessing" }],
+      ["claim.assigned", { from: null, to: "H-004" }],
+    ]);
+  });
+
+  it("assigning a returned assessing claim keeps its status", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim } = await sent({ status: "assessing" });
+    const result = await assign(actor, claim.id, 1);
+    expect(result).toMatchObject({ ok: true, data: { status: "assessing", version: 2 } });
+    expect((await eventsOf(claim.id)).map((e) => e.type)).toEqual(["note"]);
+    expect(await emailJobs()).toHaveLength(0);
+  });
+
+  it("a claim someone holds is refused for a handler", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const other = await staff(["claims_handler"], { displayName: "Lee Wong" });
+    const { claim } = await sent({ status: "assessing", assignedHandlerId: other.member.userId });
+    expect(await assign(actor, claim.id, 1)).toMatchObject({
+      ok: false,
+      error: { message: CLAIM_CHANGED },
+    });
+    expect(await claimRow(claim.id)).toMatchObject({
+      assignedHandlerId: other.member.userId,
+      version: 1,
+    });
+    expect(await eventsOf(claim.id)).toHaveLength(0);
+  });
+
+  it("two handlers assigning at once", async () => {
+    const a = await staff(["claims_handler"], { staffCode: "H-004" });
+    const b = await staff(["claims_handler"], { displayName: "Lee Wong", staffCode: "H-007" });
+    const { claim } = await sent();
+    const results = await Promise.all([assign(a.actor, claim.id, 1), assign(b.actor, claim.id, 1)]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toMatchObject([{ error: { message: CLAIM_CHANGED } }]);
+    expect((await eventsOf(claim.id)).filter((e) => e.type === "note")).toHaveLength(1);
+    expect((await claimRow(claim.id)).version).toBe(2);
+  });
+
+  it("admin reassigns", async () => {
+    const { actor: admin } = await staff(["admin"], {
+      displayName: "Rosa Alvarez",
+      staffCode: "H-001",
+    });
+    const sam = await staff(["claims_handler"], { staffCode: "H-004" });
+    const lee = await staff(["claims_handler"], { displayName: "Lee Wong", staffCode: "H-007" });
+    const { claim } = await sent({ status: "assessing", assignedHandlerId: sam.member.userId });
+    expect(await reassign(admin, claim.id, 1, lee.member.userId)).toMatchObject({
+      ok: true,
+      data: { status: "assessing", version: 2 },
+    });
+    expect((await claimRow(claim.id)).assignedHandlerId).toBe(lee.member.userId);
+    expect(await reassign(admin, claim.id, 2, null)).toMatchObject({ ok: true });
+    expect((await claimRow(claim.id)).assignedHandlerId).toBeNull();
+    const notes = (await eventsOf(claim.id)).map((e) => e.note);
+    expect(notes).toEqual([
+      "Assigned to Lee Wong (H-007) by Rosa Alvarez (H-001)",
+      "Returned to the queue by Rosa Alvarez (H-001)",
+    ]);
+    expect(
+      (await auditsFor(claim.id))
+        .filter((a) => a.action === "claim.assigned")
+        .map((a) => a.changes),
+    ).toEqual([
+      { from: "H-004", to: "H-007" },
+      { from: "H-007", to: null },
+    ]);
+    // A deactivated target is refused on the field
+    await db()
+      .update(staffMembers)
+      .set({ deactivatedAt: new Date() })
+      .where(eq(staffMembers.userId, lee.member.userId));
+    expect(await reassign(admin, claim.id, 3, lee.member.userId)).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION", fields: { toUserId: expect.any(String) } },
+    });
+    // A handler can't reassign
+    expect(await codeOf(reassign(sam.actor, claim.id, 3, sam.member.userId))).toBe("FORBIDDEN");
+  });
+
+  it("assigning a received claim through reassign moves it to assessing too", async () => {
+    const { actor: admin } = await staff(["admin"], { displayName: "Rosa", staffCode: "H-001" });
+    const sam = await staff(["claims_handler"], { staffCode: "H-004" });
+    const { claim } = await sent();
+    await reassign(admin, claim.id, 1, sam.member.userId);
+    expect(await claimRow(claim.id)).toMatchObject({ status: "assessing", version: 2 });
+  });
+
+  it("replays answer once", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim } = await sent();
+    const key = randomUUID();
+    const first = await assign(actor, claim.id, 1, key);
+    const second = await assign(actor, claim.id, 1, key);
+    expect(second).toEqual(first);
+    expect((await eventsOf(claim.id)).filter((e) => e.type === "note")).toHaveLength(1);
+  });
+});

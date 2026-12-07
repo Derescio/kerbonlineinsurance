@@ -403,7 +403,8 @@ export const staffListClaimFiles = defineRead(
     const [claim] = await db
       .select({ id: claims.id, customerId: claims.customerId })
       .from(claims)
-      .where(eq(claims.reference, reference));
+      // Drafts never reach staff (6.10, decision 3)
+      .where(and(eq(claims.reference, reference), ne(claims.status, "draft")));
     if (!claim) throw new AuthzError("NOT_FOUND");
     assertNoConflict(actor, claim.customerId);
     const rows = await claimFiles(db, claim.id);
@@ -434,6 +435,7 @@ export const staffGetFileUrl = defineRead(
             eq(files.id, fileId),
             eq(files.status, "ready"),
             inArray(files.kind, [...CLAIM_KINDS]),
+            ne(claims.status, "draft"),
           ),
         );
       if (!file) throw new AuthzError("NOT_FOUND");

@@ -92,8 +92,14 @@ const cases: Case[] = [
   { read: data.getMyReviewPrompt, input: () => ({}), owner: null },
   { read: data.listMyNotifications, input: () => ({}), owner: null },
   { read: data.countMyUnread, input: () => ({}), owner: null },
-  { read: data.staffListClaims, input: () => ({}), owner: null },
-  { read: data.staffGetClaim, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
+  { read: data.staffListClaims, input: () => ({ owner: "all", status: "open" }), owner: null },
+  { read: data.staffClaimCounts, input: () => ({}), owner: null },
+  {
+    read: data.staffGetClaim,
+    input: (w) => ({ reference: w.records.claimA.reference }),
+    owner: "A",
+  },
+  { read: data.staffAssignableHandlers, input: () => ({}), owner: null },
   { read: data.staffListReferrals, input: () => ({}), owner: null },
   {
     read: data.staffGetReferral,
@@ -288,18 +294,19 @@ describe("customer reads", () => {
 
 describe("staff reads", () => {
   it("shows a handler the internal events on a claim", async () => {
-    const claim = await data.staffGetClaim(world.handler, { claimId: world.records.claimA.id });
-    expect(claim.events.map((e) => e.visibility).sort((a, b) => a.localeCompare(b))).toEqual([
-      "customer",
-      "internal",
-    ]);
-    expect(claim.customerId).toBe(world.customerA!.customerId);
+    const claim = await data.staffGetClaim(world.handler, {
+      reference: world.records.claimA.reference,
+    });
+    const visibilities = claim.timeline.flatMap((t) => (t.kind === "event" ? [t.visibility] : []));
+    expect(visibilities.sort((a, b) => a.localeCompare(b))).toEqual(["customer", "internal"]);
   });
 
   it("refuses an admin who is also the customer their own claim and referral", async () => {
     const { adminCustomer, records } = world;
     expect(
-      await codeOf(() => data.staffGetClaim(adminCustomer, { claimId: records.adminClaim.id })),
+      await codeOf(() =>
+        data.staffGetClaim(adminCustomer, { reference: records.adminClaim.reference }),
+      ),
     ).toBe("CONFLICT_OF_INTEREST");
     expect(
       await codeOf(() =>
@@ -310,7 +317,9 @@ describe("staff reads", () => {
 
   it("leaves an admin's own records out of their lists", async () => {
     const { adminCustomer, records } = world;
-    const claimIds = (await data.staffListClaims(adminCustomer, {})).map((c) => c.id);
+    const claimIds = (await data.staffListClaims(adminCustomer, { owner: "all" })).rows.map(
+      (c) => c.id,
+    );
     expect(claimIds).toContain(records.claimA.id);
     expect(claimIds).not.toContain(records.adminClaim.id);
     const itemIds = (await data.staffListReferrals(adminCustomer, {})).map((r) => r.quoteItemId);
@@ -318,14 +327,21 @@ describe("staff reads", () => {
     expect(itemIds).not.toContain(records.adminReferral.item.id);
   });
 
-  it("filters the claims queue by status", async () => {
-    const claims = await data.staffListClaims(world.handler, { status: "draft" });
-    expect(claims.map((c) => c.id)).toEqual([world.records.draftClaimA.id]);
+  it("never lists a draft (6.10, decision 3)", async () => {
+    const page = await data.staffListClaims(world.handler, { owner: "all", status: "open" });
+    expect(page.rows.map((c) => c.id)).not.toContain(world.records.draftClaimA.id);
+    expect(
+      await codeOf(() =>
+        data.staffListClaims(world.handler, { owner: "all", status: "draft" as "open" }),
+      ),
+    ).toBe("NOT_FOUND");
   });
 
   it("shows staff with no customer row everyone's records", async () => {
     const { handlerNoCustomer, records } = world;
-    const claimIds = (await data.staffListClaims(handlerNoCustomer, {})).map((c) => c.id);
+    const claimIds = (await data.staffListClaims(handlerNoCustomer, { owner: "all" })).rows.map(
+      (c) => c.id,
+    );
     expect(claimIds).toContain(records.claimA.id);
     expect(claimIds).toContain(records.adminClaim.id);
     const itemIds = (await data.staffListReferrals(handlerNoCustomer, {})).map(
@@ -375,7 +391,7 @@ describe("staff reads", () => {
     "treats the id %j as not found",
     async (id) => {
       const { handler } = world;
-      expect(await codeOf(() => data.staffGetClaim(handler, { claimId: id }))).toBe("NOT_FOUND");
+      expect(await codeOf(() => data.staffGetClaim(handler, { reference: id }))).toBe("NOT_FOUND");
       expect(await codeOf(() => data.staffGetReferral(handler, { quoteItemId: id }))).toBe(
         "NOT_FOUND",
       );
@@ -384,7 +400,11 @@ describe("staff reads", () => {
 
   it.each([0, 101, -1, 1.5])("treats limit %j as not found", async (limit) => {
     const { handler } = world;
-    expect(await codeOf(() => data.staffListClaims(handler, { limit }))).toBe("NOT_FOUND");
+    expect(
+      await codeOf(() =>
+        data.staffListClaims(handler, { owner: "H-1", after: { at: "x", id: "y" } }),
+      ),
+    ).toBe("NOT_FOUND");
     expect(await codeOf(() => data.staffListReferrals(handler, { limit }))).toBe("NOT_FOUND");
   });
 });
@@ -395,7 +415,7 @@ describe("audit of staff views (4.5b)", () => {
 
   it("writes one claim.viewed row when a handler opens a claim", async () => {
     const { handler, records } = world;
-    await data.staffGetClaim(handler, { claimId: records.claimA.id });
+    await data.staffGetClaim(handler, { reference: records.claimA.reference });
     expect(await auditRows()).toMatchObject([
       {
         action: "claim.viewed",
@@ -426,30 +446,32 @@ describe("audit of staff views (4.5b)", () => {
   it("writes nothing for a conflict of interest, a missing record or a customer", async () => {
     const { adminCustomer, customerA, handler, records } = world;
     expect(
-      await codeOf(() => data.staffGetClaim(adminCustomer, { claimId: records.adminClaim.id })),
+      await codeOf(() =>
+        data.staffGetClaim(adminCustomer, { reference: records.adminClaim.reference }),
+      ),
     ).toBe("CONFLICT_OF_INTEREST");
     expect(
       await codeOf(() =>
         data.staffGetReferral(adminCustomer, { quoteItemId: records.adminReferral.item.id }),
       ),
     ).toBe("CONFLICT_OF_INTEREST");
-    expect(await codeOf(() => data.staffGetClaim(handler, { claimId: randomUUID() }))).toBe(
+    expect(await codeOf(() => data.staffGetClaim(handler, { reference: "KRB-C-00000" }))).toBe(
       "NOT_FOUND",
     );
     expect(await codeOf(() => data.staffGetReferral(handler, { quoteItemId: randomUUID() }))).toBe(
       "NOT_FOUND",
     );
-    expect(await codeOf(() => data.staffGetClaim(customerA, { claimId: records.claimA.id }))).toBe(
-      "FORBIDDEN",
-    );
+    expect(
+      await codeOf(() => data.staffGetClaim(customerA, { reference: records.claimA.reference })),
+    ).toBe("FORBIDDEN");
     expect(await auditRows()).toHaveLength(0);
   });
 
   it("leaves a chain that verifies after a mix of views", async () => {
     const { handler, admin, records } = world;
-    await data.staffGetClaim(handler, { claimId: records.claimA.id });
+    await data.staffGetClaim(handler, { reference: records.claimA.reference });
     await data.staffGetReferral(admin, { quoteItemId: records.referralA.item.id });
-    await data.staffGetClaim(admin, { claimId: records.claimA.id });
+    await data.staffGetClaim(admin, { reference: records.claimA.reference });
     expect(await verifyAuditChain(getOwnerDb().$client, keys)).toMatchObject({
       ok: true,
       rows: 3,
@@ -462,7 +484,9 @@ describe("audit of staff views (4.5b)", () => {
     let thrown: unknown;
     let result: unknown;
     try {
-      result = await data.staffGetClaim(world.handler, { claimId: world.records.claimA.id });
+      result = await data.staffGetClaim(world.handler, {
+        reference: world.records.claimA.reference,
+      });
     } catch (error) {
       thrown = error;
     }
@@ -512,6 +536,7 @@ const modules = import.meta.glob(
     "!./policy-change-rows.ts",
     "!./renewal-rows.ts",
     "!./notification-rows.ts",
+    "!./claim-staff-rows.ts",
     "!./review-rows.ts",
   ],
   {
