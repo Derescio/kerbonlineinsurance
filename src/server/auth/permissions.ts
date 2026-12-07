@@ -4,6 +4,7 @@ import type { StaffRole } from "#/server/db/schema/values";
 export const PERMISSIONS = [
   "claims.read_all",
   "claims.update",
+  "claims.assign",
   "referrals.read",
   "referrals.decide",
   "reviews.moderate",
@@ -20,6 +21,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>
   admin: [
     "claims.read_all",
     "claims.update",
+    "claims.assign",
     "referrals.read",
     "referrals.decide",
     "reviews.moderate",

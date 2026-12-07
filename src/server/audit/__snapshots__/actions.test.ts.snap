@@ -26,6 +26,34 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "An admin checked the audit log hadn't been tampered with",
     "entityType": "audit_log",
   },
+  "claim.assigned": {
+    "description": "A claim was assigned to a staff member, or returned to the queue",
+    "entityType": "claim",
+  },
+  "claim.note_added": {
+    "description": "A staff member added an internal note to a claim",
+    "entityType": "claim",
+  },
+  "claim.paid": {
+    "description": "A staff member marked a claim's payout as paid",
+    "entityType": "claim",
+  },
+  "claim.replied": {
+    "description": "A staff member replied to a customer on a claim",
+    "entityType": "claim",
+  },
+  "claim.settlement_recorded": {
+    "description": "A staff member recorded a claim's settlement",
+    "entityType": "claim",
+  },
+  "claim.settlement_updated": {
+    "description": "A staff member corrected a claim's settlement",
+    "entityType": "claim",
+  },
+  "claim.status_changed": {
+    "description": "A staff member moved a claim to a new status",
+    "entityType": "claim",
+  },
   "claim.submitted": {
     "description": "A customer submitted a claim",
     "entityType": "claim",

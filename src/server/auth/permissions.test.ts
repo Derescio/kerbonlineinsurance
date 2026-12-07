@@ -11,6 +11,7 @@ describe("ROLE_PERMISSIONS", () => {
         "admin": [
           "claims.read_all",
           "claims.update",
+          "claims.assign",
           "referrals.read",
           "referrals.decide",
           "reviews.moderate",
