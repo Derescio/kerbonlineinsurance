@@ -1,6 +1,6 @@
 # 6.1c Existing customers quoting again
 
-**Status:** draft, for Damion's approval.
+**Status:** approved by Damion, 7 Dec 2026 (after the second-car rule was explained: a plate typed on the second-car step counts as a different car).
 **Phase:** 06-account-claims
 
 ## Goal
