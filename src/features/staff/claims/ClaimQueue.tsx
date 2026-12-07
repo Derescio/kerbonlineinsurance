@@ -8,7 +8,7 @@ import { Select } from "#/components/forms/Select";
 import { incidentLabel } from "#/features/claims/incident";
 import { statusBadge } from "#/features/claims/status-labels";
 
-import { ageLabel, dayTime } from "./dates";
+import { ageLabel, sentAt } from "./dates";
 import { queueHref, STATUS_FILTER_LABELS } from "./search";
 import {
   productName,
@@ -132,9 +132,12 @@ export function ClaimQueue({
           <Select
             label="Handler"
             value={isCode ? owner : ""}
-            placeholder="Anyone"
-            options={handlers.map((h) => ({ value: h.code, label: `${h.name} (${h.code})` }))}
-            onChange={(e) => go(e.target.value || "all", status)}
+            // "Anyone" is a real choice, so a handler filter can be cleared here (preview check)
+            options={[
+              { value: "", label: "Anyone" },
+              ...handlers.map((h) => ({ value: h.code, label: `${h.name} (${h.code})` })),
+            ]}
+            onChange={(e) => go(e.target.value || (isCode ? "all" : owner), status)}
           />
         )}
         <p className="claims-queue__hint">
@@ -220,7 +223,7 @@ function ClaimRow({ row, now }: { row: StaffClaimRow; now: number }) {
       </td>
       <td data-label="Handler">{row.handler ? row.handler.name : "Unassigned"}</td>
       <td data-label="Sent">
-        <span>{`Sent ${dayTime(row.submittedAt)}`}</span>
+        <span className="claims-queue__line">{`Sent ${sentAt(row.submittedAt, now)}`}</span>
         <span className="claims-queue__muted">{ageLabel(row.submittedAt, now)}</span>
       </td>
     </tr>

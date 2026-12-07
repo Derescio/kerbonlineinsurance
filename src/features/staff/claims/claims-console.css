@@ -114,7 +114,9 @@
 .claims-queue__table tr:last-child td {
   border-bottom: 0;
 }
-.claims-queue__table td > span {
+/* Stacked lines in a cell; the status badge keeps its own width */
+.claims-queue__table .claims-queue__line,
+.claims-queue__table .claims-queue__muted {
   display: block;
 }
 .claims-queue__ref {
@@ -127,13 +129,13 @@
   text-decoration: underline;
 }
 .claims-queue__flags {
-  display: flex !important;
+  display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
   margin-top: var(--space-1);
 }
 .claims-queue__product {
-  display: inline-flex !important;
+  display: flex;
   align-items: center;
   gap: var(--space-2);
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import type { ClaimProduct } from "#/features/claims/incident";
@@ -110,6 +110,40 @@ describe("the queue", () => {
     };
     await show({ first: { rows: [business], next: null } });
     await expect.element(page.getByText(/^Business · /)).toBeVisible();
+  });
+
+  it("choosing a handler filters the queue to them", async () => {
+    const { router } = await show({ handlers });
+    await page.getByRole("combobox", { name: "Handler" }).selectOptions("H-007");
+    await vi.waitFor(() => expect(router.state.location.href).toBe("/staff/claims?owner=H-007"));
+  });
+
+  it("Anyone can be chosen again after picking a handler (preview check)", async () => {
+    const { router } = await show({ handlers, owner: "H-004", first: minePage });
+    const select = page.getByRole("combobox", { name: "Handler" });
+    await expect.element(select.getByRole("option", { name: "Anyone" })).not.toBeDisabled();
+    await select.selectOptions("Anyone");
+    await vi.waitFor(() => expect(router.state.location.href).toBe("/staff/claims?owner=all"));
+  });
+
+  it("the status pill keeps its own width (preview check)", async () => {
+    await show();
+    const pill = page.getByRole("row").nth(1).getByText("Received").element();
+    expect(getComputedStyle(pill).display).not.toBe("block");
+  });
+
+  it("a claim sent in another year shows the year (preview check)", async () => {
+    const old = { ...unassignedPage.rows[0]!, submittedAt: new Date("2016-12-09T05:32:00Z") };
+    await show({ first: { rows: [old], next: null } });
+    await expect.element(page.getByText("Sent 9 Dec 2016, 05:32")).toBeVisible();
+  });
+
+  it("choosing a status filters the queue", async () => {
+    const { router } = await show();
+    await page.getByRole("combobox", { name: "Status" }).selectOptions("declined");
+    await vi.waitFor(() =>
+      expect(router.state.location.href).toBe("/staff/claims?status=declined"),
+    );
   });
 
   it("no-access card", async () => {

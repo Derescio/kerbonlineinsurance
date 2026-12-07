@@ -28,6 +28,13 @@ const LONG_DAY = ukDateFormat({
 const LONDON_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });
 
 export const dayTime = (d: Date) => DAY_TIME.format(d);
+
+const YEAR = new Intl.DateTimeFormat("en-GB", { year: "numeric", timeZone: "Europe/London" });
+
+/** "1 Dec, 09:12" this year; "9 Dec 2016, 05:32" in another (preview check) */
+export function sentAt(d: Date, now: number): string {
+  return YEAR.format(d) === YEAR.format(new Date(now)) ? DAY_TIME.format(d) : LONG_TIME.format(d);
+}
 export const longTime = (d: Date) => LONG_TIME.format(d);
 /** An ISO day as "10 Dec 2026" */
 export const longDay = (iso: string) => LONG_DAY.format(new Date(`${iso}T12:00:00Z`));
