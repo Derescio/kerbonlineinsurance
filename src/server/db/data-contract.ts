@@ -776,6 +776,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "visibility",
         "from_status",
         "to_status",
+        "reason",
         "actor_user_id",
         "created_at",
       ),

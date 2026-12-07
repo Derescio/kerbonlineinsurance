@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { OPEN_CLAIM_STATUSES } from "#/server/account/constants";
-import { reviewTags } from "#/server/db/schema/values";
+import { CLAIM_DECLINE_REASONS, reviewTags } from "#/server/db/schema/values";
 import { expandCatalogue } from "#/server/reference/catalogue/expand";
 import { CATALOGUE_SOURCES } from "#/server/reference/catalogue/index";
 import { RATING_SOURCES } from "#/server/reference/rating/index";
@@ -268,6 +268,13 @@ describe("generateSeed", () => {
         );
         expect(declined.length).toBeGreaterThan(0);
         for (const e of declined) expect(e.note).toBeTruthy();
+      });
+
+      it("every seeded decline carries a listed reason code (6.10)", () => {
+        const declined = full.claimEvents.filter(
+          (e) => e.type === "status_changed" && e.toStatus === "declined",
+        );
+        for (const e of declined) expect(CLAIM_DECLINE_REASONS).toContain(e.reason);
       });
     });
 

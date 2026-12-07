@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, max, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -11,8 +11,6 @@ import {
 } from "#/features/claims/incident";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { OPEN_CLAIM_STATUSES } from "#/server/account/constants";
-import { audit } from "#/server/audit/audit";
-import { assertNoConflict } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import type { Db } from "#/server/db/client";
 import type { SubmittedStatus } from "#/features/claims/status-labels";
@@ -26,16 +24,13 @@ import {
   policies,
   staffMembers,
 } from "#/server/db/schema";
-import { withTx } from "#/server/db/tx";
-import { claimStatuses } from "#/server/db/schema/values";
 
 import { defineRead } from "./define";
 import { listMyClaimFiles, type MyClaimFile } from "./files";
 import { claimDetailColumns, claimSummaryColumns, labelsFor, policyTitle } from "./summaries";
 
 // Claim reads (4.5). The customer reads return only the signed-in customer's own claims and never
-// staff notes (`internal` events); the staff reads further down show everything except the staff
-// member's own claims.
+// staff notes (`internal` events). The staff reads are in claims-staff.ts (6.10).
 
 export interface ClaimSummary {
   id: string;
@@ -720,74 +715,5 @@ export const getMyOpenClaimsSummary = defineRead(
       newest: { reference: open[0]!.reference, status: open[0]!.status as SubmittedStatus },
       newMessages: unread?.n ?? 0,
     };
-  },
-);
-
-export type StaffClaimSummary = ClaimSummary & {
-  customerId: string;
-  assignedHandlerId: string | null;
-};
-
-export type StaffClaimDetail = Omit<CustomerClaimDetail, "events"> & {
-  customerId: string;
-  assignedHandlerId: string | null;
-  events: (ClaimEventView & { visibility: string; actorUserId: string | null })[];
-};
-
-const page = {
-  limit: z.number().int().min(1).max(100).default(50),
-  offset: z.number().int().min(0).default(0),
-};
-
-export const staffListClaims = defineRead(
-  "claims.read_all",
-  z.object({ status: z.enum(claimStatuses).optional(), ...page }),
-  async (actor, { status, limit, offset }, db): Promise<StaffClaimSummary[]> => {
-    return db.query.claims.findMany({
-      columns: { ...claimSummaryColumns, customerId: true, assignedHandlerId: true },
-      where: and(
-        status ? eq(claims.status, status) : undefined,
-        // A staff member who is also a customer never sees their own claims in the queue. With no
-        // customer row there is nothing to exclude (never `ne(col, null)`, which matches nothing).
-        actor.customerId === null ? undefined : ne(claims.customerId, actor.customerId),
-      ),
-      orderBy: [desc(claims.createdAt), desc(claims.id)],
-      limit,
-      offset,
-    });
-  },
-);
-
-export const staffGetClaim = defineRead(
-  "claims.read_all",
-  z.object({ claimId: z.uuid() }),
-  async (actor, { claimId }, db): Promise<StaffClaimDetail> => {
-    // One transaction, so the view is recorded only if the read succeeds and a refused read writes
-    // nothing (4.5b)
-    return withTx(db, async (tx) => {
-      const claim = await tx.query.claims.findFirst({
-        columns: { ...claimDetailColumns, customerId: true, assignedHandlerId: true },
-        where: eq(claims.id, claimId),
-        with: {
-          events: {
-            columns: {
-              id: true,
-              type: true,
-              fromStatus: true,
-              toStatus: true,
-              note: true,
-              createdAt: true,
-              visibility: true,
-              actorUserId: true,
-            },
-            orderBy: (event, { asc }) => [asc(event.createdAt), asc(event.id)],
-          },
-        },
-      });
-      if (!claim) throw new AuthzError("NOT_FOUND");
-      assertNoConflict(actor, claim.customerId);
-      await audit(tx, { actor, action: "claim.viewed", entityId: claimId });
-      return claim;
-    });
   },
 );

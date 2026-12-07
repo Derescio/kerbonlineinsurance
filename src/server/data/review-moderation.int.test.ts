@@ -470,7 +470,12 @@ describe("getStaffConsole", () => {
       displayName: "Rosa Alvarez",
       initials: "RA",
       roleLabel: "Admin",
-      nav: { reviews: { pending: 1 }, staff: {}, audit: {} },
+      nav: {
+        claims: { unassigned: 0, canAssign: true },
+        reviews: { pending: 1 },
+        staff: {},
+        audit: {},
+      },
     });
   });
 
@@ -480,7 +485,7 @@ describe("getStaffConsole", () => {
       displayName: "Sam",
       initials: "S",
       roleLabel: "Claims handler",
-      nav: { reviews: null, staff: null, audit: null },
+      nav: { claims: { unassigned: 0, canAssign: false }, reviews: null, staff: null, audit: null },
     });
   });
 

@@ -4,6 +4,34 @@
 export const AUDIT_ACTIONS = {
   "claim.viewed": { entityType: "claim", description: "A staff member opened a claim" },
   "claim.submitted": { entityType: "claim", description: "A customer submitted a claim" },
+  "claim.assigned": {
+    entityType: "claim",
+    description: "A claim was assigned to a staff member, or returned to the queue",
+  },
+  "claim.status_changed": {
+    entityType: "claim",
+    description: "A staff member moved a claim to a new status",
+  },
+  "claim.settlement_recorded": {
+    entityType: "claim",
+    description: "A staff member recorded a claim's settlement",
+  },
+  "claim.settlement_updated": {
+    entityType: "claim",
+    description: "A staff member corrected a claim's settlement",
+  },
+  "claim.paid": {
+    entityType: "claim",
+    description: "A staff member marked a claim's payout as paid",
+  },
+  "claim.replied": {
+    entityType: "claim",
+    description: "A staff member replied to a customer on a claim",
+  },
+  "claim.note_added": {
+    entityType: "claim",
+    description: "A staff member added an internal note to a claim",
+  },
   "referral.viewed": { entityType: "quote_item", description: "A staff member opened a referral" },
   "staff.added": { entityType: "user", description: "Someone was made staff" },
   "staff.roles_changed": {

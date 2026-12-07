@@ -499,6 +499,48 @@ export function renewalPaymentNeededEmail(p: {
   );
 }
 
+// A handler moved a claim on (6.10, decision 25): the reference and the new status, with a link.
+// No decline reason, amounts or message text: those stay behind sign-in.
+export function claimUpdatedEmail({
+  name,
+  reference,
+  status,
+  url,
+}: {
+  name: string;
+  reference: string;
+  status: string;
+  url: string;
+}): EmailContent {
+  const subject = `Your claim ${reference} has an update`;
+  const hello = `Hi ${firstName(name)},`;
+  const line =
+    status === "reopened"
+      ? `We’ve reopened your claim ${reference}, and it’s being assessed again.`
+      : status === "paid"
+        ? `Your claim ${reference} is paid.`
+        : `Your claim ${reference} is now ${status}.`;
+  const next = "Sign in to see the details and any messages from your claims handler.";
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}`,
+      link: { cta: "View your claim", url },
+      after: next,
+    }),
+    text: `${hello}
+
+${line} ${next}
+
+View your claim:
+${url}
+
+${DEMO_LINE}
+`,
+  };
+}
+
 // A customer submitted a claim (6.5, decision 8): the reference and what happens next, nothing
 // from the claim itself beyond the policy's line.
 export function claimReceivedEmail({

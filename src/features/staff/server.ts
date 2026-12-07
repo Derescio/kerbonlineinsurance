@@ -9,6 +9,18 @@ import type { FileLink } from "#/server/data/files";
 import type { ReviewStatus } from "#/server/db/schema/values";
 
 import type {
+  AssignableHandler,
+  ClaimActions,
+  ClaimCursor,
+  ClaimOwner,
+  ClaimStatusFilter,
+  MoveInput,
+  SettlementInput,
+  StaffClaimCounts,
+  StaffClaimPage,
+  StaffClaimView,
+} from "./claims/types";
+import type {
   AuditLastCheck,
   AuditPage,
   AuditPerson,
@@ -219,4 +231,127 @@ export const auditVerifyFn = createServerFn({ method: "POST" })
     noStore();
     const { auditVerify } = await import("#/server/data/audit-viewer");
     return orNotFound(() => auditVerify(context.actor));
+  });
+
+// ---- The claims console (6.10) ----
+
+export const staffListClaimsFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator(
+    (input: { owner: ClaimOwner; status: ClaimStatusFilter; after?: ClaimCursor }) => input,
+  )
+  .handler(async ({ context, data }): Promise<StaffClaimPage> => {
+    noStore();
+    const { staffListClaims } = await import("#/server/data/claims-staff");
+    return orNotFound(() => staffListClaims(context.actor, data));
+  });
+
+export const staffClaimCountsFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }): Promise<StaffClaimCounts> => {
+    noStore();
+    const { staffClaimCounts } = await import("#/server/data/claims-staff");
+    return orNotFound(() => staffClaimCounts(context.actor, {}));
+  });
+
+export const staffAssignableHandlersFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }): Promise<AssignableHandler[]> => {
+    noStore();
+    const { staffAssignableHandlers } = await import("#/server/data/claims-staff");
+    return orNotFound(() => staffAssignableHandlers(context.actor, {}));
+  });
+
+export const staffGetClaimFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { reference: string }) => ({ reference: String(input?.reference ?? "") }))
+  .handler(async ({ context, data }): Promise<StaffClaimView> => {
+    noStore();
+    const { staffGetClaim } = await import("#/server/data/claims-staff");
+    return orNotFound(() => staffGetClaim(context.actor, data));
+  });
+
+export const staffGetClaimFileUrlFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { fileId: string }) => ({ fileId: String(input?.fileId ?? "") }))
+  .handler(async ({ context, data }): Promise<FileLink> => {
+    noStore();
+    const { staffGetFileUrl } = await import("#/server/data/files");
+    return orNotFound(() => staffGetFileUrl(context.actor, data));
+  });
+
+type Claim<K extends keyof ClaimActions> = Awaited<ReturnType<ClaimActions[K]>>;
+const envelope = <I>(data: { input: I; idempotencyKey: string }) => data;
+
+export const staffAssignClaimFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<{ claimId: string; version: number }>)
+  .handler(async ({ context, data }): Promise<Claim<"assign">> => {
+    noStore();
+    const { staffAssignClaim } = await import("#/server/data/claims-staff");
+    return staffAssignClaim(context.actor, data, { headers: getRequestHeaders() }) as Promise<
+      Claim<"assign">
+    >;
+  });
+
+export const staffReassignClaimFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<{ claimId: string; version: number; toUserId: string | null }>)
+  .handler(async ({ context, data }): Promise<Claim<"reassign">> => {
+    noStore();
+    const { staffReassignClaim } = await import("#/server/data/claims-staff");
+    return staffReassignClaim(context.actor, data, { headers: getRequestHeaders() }) as Promise<
+      Claim<"reassign">
+    >;
+  });
+
+export const staffMoveClaimFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<MoveInput>)
+  .handler(async ({ context, data }): Promise<Claim<"move">> => {
+    noStore();
+    const { staffMoveClaim } = await import("#/server/data/claims-staff");
+    return staffMoveClaim(context.actor, data, { headers: getRequestHeaders() }) as Promise<
+      Claim<"move">
+    >;
+  });
+
+export const staffSaveSettlementFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<SettlementInput>)
+  .handler(async ({ context, data }): Promise<Claim<"saveSettlement">> => {
+    noStore();
+    const { staffSaveSettlement } = await import("#/server/data/claims-staff");
+    return staffSaveSettlement(context.actor, data, { headers: getRequestHeaders() }) as Promise<
+      Claim<"saveSettlement">
+    >;
+  });
+
+export const staffMarkPaidFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<{ claimId: string; version: number }>)
+  .handler(async ({ context, data }): Promise<Claim<"markPaid">> => {
+    noStore();
+    const { staffMarkPaid } = await import("#/server/data/claims-staff");
+    return staffMarkPaid(context.actor, data, { headers: getRequestHeaders() }) as Promise<
+      Claim<"markPaid">
+    >;
+  });
+
+export const staffReplyToClaimFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<{ claimId: string; body: string }>)
+  .handler(async ({ context, data }): Promise<Claim<"reply">> => {
+    noStore();
+    const { staffReplyToClaim } = await import("#/server/data/claims-staff");
+    return staffReplyToClaim(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+export const staffAddClaimNoteFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<{ claimId: string; note: string }>)
+  .handler(async ({ context, data }): Promise<Claim<"note">> => {
+    noStore();
+    const { staffAddClaimNote } = await import("#/server/data/claims-staff");
+    return staffAddClaimNote(context.actor, data, { headers: getRequestHeaders() });
   });

@@ -554,6 +554,57 @@ describe("Postgres integrity rules", () => {
       );
     });
 
+    it("a decline event may carry a listed reason (6.10)", async () => {
+      const claim = await makeClaim({ status: "declined" });
+      await db().insert(claimEvents).values({
+        claimId: claim.id,
+        type: "status_changed",
+        visibility: "customer",
+        fromStatus: "assessing",
+        toStatus: "declined",
+        reason: "below_excess",
+      });
+      const [event] = await db().select().from(claimEvents);
+      expect(event?.reason).toBe("below_excess");
+    });
+
+    it("refuses a reason on any other event (6.10)", async () => {
+      const claim = await makeClaim();
+      await expectRefused(
+        db()
+          .insert(claimEvents)
+          .values({ claimId: claim.id, type: "note", visibility: "internal", reason: "duplicate" }),
+        CHECK,
+        "claim_events_reason_check",
+      );
+      await expectRefused(
+        db().insert(claimEvents).values({
+          claimId: claim.id,
+          type: "status_changed",
+          visibility: "customer",
+          toStatus: "approved",
+          reason: "duplicate",
+        }),
+        CHECK,
+        "claim_events_reason_check",
+      );
+    });
+
+    it("refuses an unlisted reason (6.10)", async () => {
+      const claim = await makeClaim();
+      await expectRefused(
+        db().insert(claimEvents).values({
+          claimId: claim.id,
+          type: "status_changed",
+          visibility: "customer",
+          toStatus: "declined",
+          reason: "felt_like_it",
+        }),
+        CHECK,
+        "claim_events_reason_check",
+      );
+    });
+
     it("still lets deleting a user null out their claim events' actor", async () => {
       const claim = await makeClaim();
       const actor = await makeUser();

@@ -6,6 +6,7 @@ import {
   cancellationScheduledEmail,
   cancellationWithdrawnEmail,
   claimReceivedEmail,
+  claimUpdatedEmail,
   closureCancelledEmail,
   closureHeldEmail,
   closureRequestedEmail,
@@ -88,6 +89,10 @@ export const EMAIL_TEMPLATES = {
   claim_received: entry(
     z.object({ name: z.string(), reference: z.string(), policyLine: z.string(), url: z.string() }),
     claimReceivedEmail,
+  ),
+  claim_updated: entry(
+    z.object({ name: z.string(), reference: z.string(), status: z.string(), url: z.string() }),
+    claimUpdatedEmail,
   ),
   cover_lapsed: entry(nameAndUrl, coverLapsedEmail),
   cover_resumed: entry(nameAndUrl, coverResumedEmail),

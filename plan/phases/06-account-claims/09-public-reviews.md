@@ -1,6 +1,6 @@
 # 6.9 Public reviews
 
-**Status:** done (E2E passed locally on `dev`, 5 Dec 2026; preview to check). Approved by Damion, 5 Dec 2026 (no replies; filters on the server; photos checked on every request). Figma drawn 5 Dec 2026 (frames below).
+**Status:** done (E2E passed locally on `dev`, 5 Dec 2026; preview checked by Damion, including a phone, 6 Dec 2026; merged in #134). Approved by Damion, 5 Dec 2026 (no replies; filters on the server; photos checked on every request). Figma drawn 5 Dec 2026 (frames below).
 **Phase:** 06-account-claims
 
 ## Goal

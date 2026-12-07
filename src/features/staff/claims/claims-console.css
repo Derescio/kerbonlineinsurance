@@ -1,0 +1,481 @@
+/* The staff claims console (6.10; frames 367:16041 to 367:23827) */
+
+.claims-queue {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 1112px;
+}
+.claims-queue__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  line-height: 1.1;
+}
+
+.claims-queue__tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--border-1);
+  list-style: none;
+}
+.claims-queue__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--fg-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+.claims-queue__tab:hover {
+  color: var(--fg-1);
+}
+.claims-queue__tab[aria-current="page"] {
+  border-bottom-color: var(--green-950);
+  color: var(--fg-1);
+  font-weight: 600;
+}
+.claims-queue__tab:focus-visible,
+.claims-queue__ref:focus-visible,
+.claims-queue__clear:focus-visible,
+.claims-queue__filters-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.claims-queue__count {
+  min-width: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-caption);
+  text-align: center;
+}
+.claims-queue__tab[aria-current="page"] .claims-queue__count {
+  background: var(--green-950);
+  color: var(--fg-inverse);
+}
+
+.claims-queue__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+}
+.claims-queue__filters > * {
+  min-width: 220px;
+}
+.claims-queue__hint {
+  margin: 0 0 var(--space-3);
+  color: var(--fg-2);
+  font-size: var(--text-body-s);
+}
+.claims-queue__filters-toggle {
+  display: none;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-2, var(--border-1));
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  font: inherit;
+  font-weight: 600;
+}
+
+.claims-queue__table {
+  width: 100%;
+  border-collapse: collapse;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+  font-size: var(--text-body-s);
+}
+.claims-queue__table th {
+  padding: var(--space-4) var(--space-4);
+  border-bottom: 1px solid var(--border-1);
+  color: var(--fg-1);
+  font-weight: 600;
+  text-align: left;
+}
+.claims-queue__table td {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border-1);
+  vertical-align: middle;
+}
+.claims-queue__table tr:last-child td {
+  border-bottom: 0;
+}
+/* Stacked lines in a cell; the status badge keeps its own width */
+.claims-queue__table .claims-queue__line,
+.claims-queue__table .claims-queue__muted {
+  display: block;
+}
+.claims-queue__ref {
+  color: var(--green-800, var(--fg-1));
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-decoration: none;
+}
+.claims-queue__ref:hover {
+  text-decoration: underline;
+}
+.claims-queue__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.claims-queue__product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.claims-queue__muted {
+  color: var(--fg-2);
+}
+
+.claims-queue__empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--fg-2);
+  box-shadow: var(--shadow-1);
+}
+.claims-queue__empty p {
+  margin: 0;
+}
+.claims-queue__clear {
+  color: var(--fg-1);
+  font-weight: 600;
+}
+.claims-queue__more {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+/* Phones: the filters fold behind a button, and rows become cards */
+@media (max-width: 767px) {
+  .claims-queue__filters-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .claims-queue__filters:not([data-open]) {
+    display: none;
+  }
+  .claims-queue__filters > * {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+  .claims-queue__table,
+  .claims-queue__table tbody {
+    display: grid;
+    gap: var(--space-3);
+    background: none;
+    box-shadow: none;
+  }
+  .claims-queue__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .claims-queue__row {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-1);
+  }
+  .claims-queue__table td {
+    padding: 0;
+    border: 0;
+  }
+}
+
+/* The claim page (frames 367:17138 to 367:18235) */
+.claim-staff {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 1112px;
+}
+.claim-staff__back {
+  justify-self: start;
+  color: var(--fg-1);
+  font-weight: 600;
+  font-size: var(--text-body-s);
+  text-decoration: none;
+}
+.claim-staff__back:hover {
+  text-decoration: underline;
+}
+.claim-staff__summary {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+.claim-staff__summary p,
+.claim-staff__card p {
+  margin: 0;
+}
+.claim-staff__lead {
+  font-size: var(--text-body-l, var(--text-body));
+}
+.claim-staff__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.claim-staff__actions:empty {
+  display: none;
+}
+.claim-staff__alert-text {
+  margin: 0;
+}
+.claim-staff__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: var(--space-5);
+}
+.claim-staff__main,
+.claim-staff__side {
+  display: grid;
+  gap: var(--space-4);
+}
+.claim-staff__card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+}
+.claim-staff__card > .kb-button,
+.claim-staff__card > button {
+  justify-self: start;
+}
+.claim-staff__h2 {
+  margin: 0;
+  font-size: var(--text-h3);
+  line-height: 1.25;
+}
+.claim-staff__strong {
+  font-weight: 600;
+}
+.claim-staff__mono {
+  font-family: var(--font-mono);
+}
+.claim-staff__text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.claim-staff__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim-staff__chips li {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-body-s);
+}
+.claim-staff__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--fg-2);
+  font-size: var(--text-body-s);
+}
+.claim-staff__photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim-staff__photos li,
+.claim-staff__docs li {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-caption);
+}
+.claim-staff__photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  color: var(--fg-2);
+  cursor: zoom-in;
+}
+.claim-staff__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.claim-staff__docs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim-staff__doc {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.claim-staff__photo:focus-visible,
+.claim-staff__doc:focus-visible,
+.claim-staff__back:focus-visible,
+.claim-staff__tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.claim-staff__timeline {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim-staff__entry {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-body-s);
+}
+.claim-staff__entry--message {
+  padding: var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+}
+/* Staff-only items: sunken, with a lock and the word Internal, so they read apart in greyscale */
+.claim-staff__entry--internal {
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+.claim-staff__internal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.claim-staff__reason {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+}
+.claim-staff__tabs {
+  display: flex;
+  gap: var(--space-4);
+  border-bottom: 1px solid var(--border-1);
+}
+.claim-staff__tab {
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--fg-2);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.claim-staff__tab[aria-pressed="true"] {
+  border-bottom-color: var(--green-950);
+  color: var(--fg-1);
+  font-weight: 600;
+}
+.claim-staff__composer--internal {
+  background: var(--bg-sunken);
+}
+.claim-staff__sums {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.claim-staff__sums div {
+  display: flex;
+  justify-content: space-between;
+}
+.claim-staff__sums dd {
+  margin: 0;
+}
+.claim-staff__payout-row {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-1);
+  font-weight: 700;
+}
+.claim-staff__form {
+  display: grid;
+  gap: var(--space-4);
+}
+.claim-staff__payout {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+.claim-staff__payout strong {
+  font-size: var(--text-h3);
+}
+.claim-staff__payout span {
+  color: var(--fg-2);
+  font-size: var(--text-body-s);
+}
+
+@media (max-width: 1023px) {
+  .claim-staff__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The customer and handler cards come before the evidence on a phone */
+  .claim-staff__side {
+    order: -1;
+  }
+}
+@media (max-width: 767px) {
+  .claim-staff__card {
+    padding: var(--space-4);
+  }
+}

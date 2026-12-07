@@ -26,6 +26,7 @@ const params = {
   paymentLine: "We’ll take £39.10 on 17 November 2027.",
   reference: "KRB-C-04821",
   policyLine: "KR24 BXL · Volkswagen Golf",
+  status: "approved",
 };
 
 describe("renderEmail", () => {
@@ -36,6 +37,7 @@ describe("renderEmail", () => {
       "cancellation_scheduled",
       "cancellation_withdrawn",
       "claim_received",
+      "claim_updated",
       "closure_cancelled",
       "closure_held",
       "closure_requested",
@@ -80,6 +82,24 @@ describe("renderEmail", () => {
     }
     expect(email.html).toContain("View your claims");
     expect(email.html).not.toContain("Patel");
+  });
+
+  it("claim_updated renders each status without amounts (6.10, decision 25)", () => {
+    for (const status of ["being assessed", "approved", "declined", "reopened", "paid"]) {
+      const email = renderEmail("claim_updated", {
+        name: "Maya Patel",
+        reference: "KRB-C-04821",
+        status,
+        url: "https://x/account/claims/KRB-C-04821",
+      });
+      expect(email.subject).toBe("Your claim KRB-C-04821 has an update");
+      for (const part of [email.html, email.text]) {
+        expect(part).toContain("Maya");
+        expect(part).toContain(status);
+        expect(part).toContain("https://x/account/claims/KRB-C-04821");
+        expect(part).not.toMatch(/£/);
+      }
+    }
   });
 
   it("puts the link in the email", () => {

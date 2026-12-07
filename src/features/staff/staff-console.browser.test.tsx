@@ -3,7 +3,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { renderWithRouter } from "#/test/router";
 
-import { adminConsole, handlerConsole, NOW } from "./console.fixtures";
+import { adminConsole, handlerConsole, noToolsConsole, NOW } from "./console.fixtures";
 import { StaffConsole, type StaffTool } from "./StaffConsole";
 import type { StaffConsoleData } from "./types";
 
@@ -34,7 +34,7 @@ describe("the sidebar", () => {
     await show();
     await expect.element(page.getByRole("img", { name: "Kerb ops" }).first()).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Staff tools" });
-    expect(nav.getByRole("link").elements()).toHaveLength(3);
+    expect(nav.getByRole("link").elements()).toHaveLength(4);
     const reviews = nav.getByRole("link", { name: "Reviews 12 waiting" });
     await expect.element(reviews).toHaveAttribute("href", "/admin/reviews");
     // The name above carries the badge: "12" shown, " waiting" for screen readers
@@ -46,6 +46,7 @@ describe("the sidebar", () => {
     const nav = page.getByRole("navigation", { name: "Staff tools" });
     const links = nav.getByRole("link").elements();
     expect(links.map((l) => l.textContent?.trim())).toEqual([
+      "Claims 7 unassigned",
       "Reviews 12 waiting",
       "Staff",
       "Audit log",
@@ -56,7 +57,7 @@ describe("the sidebar", () => {
   });
 
   it("shows no Staff link without staff access", async () => {
-    await show({ ...adminConsole, nav: { reviews: { pending: 12 }, staff: null, audit: {} } });
+    await show({ ...adminConsole, nav: { ...adminConsole.nav, staff: null } });
     const nav = page.getByRole("navigation", { name: "Staff tools" });
     await expect
       .element(nav.getByRole("link", { name: "Staff", exact: true }))
@@ -72,7 +73,7 @@ describe("the sidebar", () => {
   });
 
   it("shows no Audit log link without audit access", async () => {
-    await show({ ...adminConsole, nav: { reviews: { pending: 12 }, staff: {}, audit: null } });
+    await show({ ...adminConsole, nav: { ...adminConsole.nav, audit: null } });
     const nav = page.getByRole("navigation", { name: "Staff tools" });
     await expect
       .element(nav.getByRole("link", { name: "Audit log", exact: true }))
@@ -95,8 +96,26 @@ describe("the sidebar", () => {
     await expect.element(page.getByText("Still signed in")).toBeVisible();
   });
 
+  it("nav shows Claims first with its badge for a handler (6.10)", async () => {
+    await show(handlerConsole, 1440, "claims");
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    expect(nav.getByRole("link").elements()).toHaveLength(1);
+    const claims = nav.getByRole("link", { name: "Claims 7 unassigned" });
+    await expect.element(claims).toHaveAttribute("href", "/staff/claims");
+    await expect.element(claims).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows no badge with nothing unassigned (6.10)", async () => {
+    await show({
+      ...handlerConsole,
+      nav: { ...handlerConsole.nav, claims: { unassigned: 0, canAssign: false } },
+    });
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    await expect.element(nav.getByRole("link", { name: "Claims", exact: true })).toBeVisible();
+  });
+
   it("lists no tools for someone who may use none of them", async () => {
-    await show(handlerConsole);
+    await show(noToolsConsole);
     const nav = page.getByRole("navigation", { name: "Staff tools" });
     await expect.element(nav).toBeInTheDocument();
     expect(nav.getByRole("link").elements()).toHaveLength(0);

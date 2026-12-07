@@ -183,6 +183,16 @@ export const claimEventTypes = [
   "settlement_scheduled",
   "settlement_paid",
 ] as const;
+/** Why a handler declined a claim (6.10, decision 12): a fixed list, so Phase 9 can count them */
+export const CLAIM_DECLINE_REASONS = [
+  "not_covered",
+  "below_excess",
+  "outside_cover_dates",
+  "not_enough_evidence",
+  "misrepresentation",
+  "duplicate",
+] as const;
+export type ClaimDeclineReason = (typeof CLAIM_DECLINE_REASONS)[number];
 export const claimEventVisibilities = ["customer", "internal"] as const;
 export const messageSenderKinds = ["customer", "staff"] as const;
 export const settlementStatuses = ["scheduled", "paid"] as const;

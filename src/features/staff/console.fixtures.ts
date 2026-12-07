@@ -6,15 +6,26 @@ export const adminConsole: StaffConsoleData = {
   displayName: "Rosa Alvarez",
   initials: "RA",
   roleLabel: "Admin",
-  nav: { reviews: { pending: 12 }, staff: {}, audit: {} },
+  nav: {
+    claims: { unassigned: 7, canAssign: true },
+    reviews: { pending: 12 },
+    staff: {},
+    audit: {},
+  },
 };
 
 export const handlerConsole: StaffConsoleData = {
   displayName: "Sam Patel",
   initials: "SP",
   roleLabel: "Claims handler",
-  nav: { reviews: null, staff: null, audit: null },
+  nav: { claims: { unassigned: 7, canAssign: false }, reviews: null, staff: null, audit: null },
 };
 
 /** Wednesday 2 December 2026, 09:00 in London */
 export const NOW = Date.parse("2026-12-02T09:00:00Z");
+
+/** Staff who may use none of the built tools */
+export const noToolsConsole: StaffConsoleData = {
+  ...handlerConsole,
+  nav: { claims: null, reviews: null, staff: null, audit: null },
+};
