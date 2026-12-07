@@ -171,7 +171,7 @@ test("a handler picks up a claim, approves and pays it, and the customer's track
     await actions.getByRole("button", { name: "Record settlement" }).click();
     const settle = staff.getByRole("dialog", { name: "Record settlement" });
     await settle.getByRole("textbox", { name: "Approved amount" }).fill("1,840.00");
-    await settle.getByRole("textbox", { name: "Account ending" }).fill("4821");
+    await settle.getByRole("textbox", { name: "Bank account ending" }).fill("4821");
     await axeAtEachWidth(staff);
     await settle.getByRole("button", { name: "Save settlement" }).click();
     const confirm = staff.getByRole("dialog", { name: "Confirm it's you" });

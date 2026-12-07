@@ -131,12 +131,12 @@ export function SettlementDialog({
           error={shown.payeeName}
         />
         <Input
-          label="Account ending"
+          label="Bank account ending"
           inputMode="numeric"
           maxLength={4}
           value={last4}
           onChange={(e) => setLast4(e.target.value.replace(/[^0-9]/g, ""))}
-          hint="4 digits"
+          hint="Last 4 digits of the bank account the payout goes to"
           error={shown.accountLast4}
         />
         <Input

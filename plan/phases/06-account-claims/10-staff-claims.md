@@ -109,7 +109,7 @@ The customer sees every visible change in the 6.6 tracker, the bell, and an emai
     - **Excess:** filled from the policy (compulsory + voluntary), editable, £0 or more.
     - **Payout:** worked out as approved − excess, never below £0, shown live; the database checks it again.
     - **Payee name:** the customer's name to start with, editable, 1–80 characters.
-    - **Account ending:** the last 4 digits (exactly 4).
+    - **Bank account ending:** the last 4 digits (exactly 4) of the bank account the payout goes to, which the handler gets from the customer. Never the card on file.
     - **Expected date:** today to 30 days ahead; defaults to 3 working days from today.
 
     Saving writes `claim_settlements` (`approved_by` the actor), a customer-visible `settlement_scheduled` event, `claimed_amount_pence` (set to the approved amount if empty; my call: the data video needs an amount, and the handler's approved figure is the best one the claim has), and a notification.

@@ -205,6 +205,13 @@ describe("dialogs", () => {
       .element(dialog.getByRole("textbox", { name: "Payee name" }))
       .toHaveValue("Daniel Hughes");
     await expect.element(dialog.getByLabelText("Expected payment date")).toHaveValue("2026-12-09");
+    // The payout goes to a bank account, never the card on file
+    await expect
+      .element(dialog.getByRole("textbox", { name: "Bank account ending", exact: true }))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByText("Last 4 digits of the bank account the payout goes to"))
+      .toBeVisible();
     await dialog.getByRole("textbox", { name: "Approved amount" }).fill("1,840.00");
     await dialog.getByRole("textbox", { name: "Excess" }).fill("250");
     await expect.element(dialog.getByText("Payout £1,590.00")).toBeVisible();
