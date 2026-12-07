@@ -112,6 +112,8 @@ The customer sees every visible change in the 6.6 tracker, the bell, and an emai
     - **Bank account ending:** the last 4 digits (exactly 4) of the bank account the payout goes to, which the handler gets from the customer. Never the card on file.
     - **Expected date:** today to 30 days ahead; defaults to 3 working days from today.
 
+    **Payouts are bank transfer only** (Damion, 7 Dec 2026). Another team sends the money from Kerb's bank account to the account the customer gives the handler; the app never moves money, and Stripe only takes premiums. No cheques: a cheque has no account to record, and the customer would be told about a transfer that never happens.
+
     Saving writes `claim_settlements` (`approved_by` the actor), a customer-visible `settlement_scheduled` event, `claimed_amount_pence` (set to the approved amount if empty; my call: the data video needs an amount, and the handler's approved figure is the best one the claim has), and a notification.
 15. **Correcting it:** until it's paid, "Edit settlement" opens the same dialog filled in. Saving updates the row and writes another `settlement_scheduled` event (the customer's Activity reads "Payout scheduled for 12 Oct" again, which is true; no new event type), a notification, and audit `claim.settlement_updated` with the old and new amounts.
 16. **Mark as paid** (a confirm: "Mark £1,490.00 to J. Carter as paid?") records a payment made elsewhere, so it's allowed before the expected date too (my call). After it, the settlement can't be edited. settlement `status = paid`, `paid_at = now()`; the claim moves to `settled`; a customer-visible `settlement_paid` event and `status_changed` → `settled`; notification "Your payout was paid".
@@ -188,7 +190,8 @@ Drawn 6 Dec 2026 from [10-figma-brief.md](10-figma-brief.md), on High Fidelity W
 ## Out of scope
 
 - A page per handler (decided above); bulk actions; staff editing the customer's account of the claim; staff adding photos or documents; SMS.
-- Real payments: "Mark as paid" records a payment made elsewhere.
+- Real payments: "Mark as paid" records a payment made elsewhere. Sending payouts from the app (a bank-transfer API such as Modulr or TrueLayer) would be its own slice.
+- Cheque payouts (decision 14: bank transfer only).
 - Claims on ended policies, and drafts in the staff tools (decision 3).
 - Staff seeing or changing a policy.
 
