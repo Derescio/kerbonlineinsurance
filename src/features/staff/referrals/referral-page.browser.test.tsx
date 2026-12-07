@@ -150,7 +150,7 @@ describe("the dialogs", () => {
     await actionsBar().getByRole("button", { name: "Approve" }).click();
     const dialog = page.getByRole("dialog", { name: "Approve KRB-Q-10412 · Car" });
     await dialog.getByRole("textbox", { name: "Loading" }).fill("101");
-    await dialog.getByRole("button", { name: /^Approve at/ }).click();
+    await dialog.getByRole("button", { name: "Approve", exact: true }).click();
     await expect.element(dialog.getByText("Enter a whole number from 0 to 100.")).toBeVisible();
     expect(actions.decide).not.toHaveBeenCalled();
   });
@@ -199,12 +199,36 @@ describe("the dialogs", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
-  it("a failed preview shows the reload alert", async () => {
-    const preview = vi.fn<ReferralActions["preview"]>(() => Promise.reject(new Error("not found")));
+  it("a failed preview keeps the dialog open and says so", async () => {
+    const preview = vi.fn<ReferralActions["preview"]>(() => Promise.reject(new Error("offline")));
     await show({ actions: fakeActions({ preview }) });
     await actionsBar().getByRole("button", { name: "Approve" }).click();
-    await page.getByRole("textbox", { name: "Loading" }).fill("5");
-    await expect.element(page.getByText(REFERRAL_DECIDED)).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "Approve KRB-Q-10412 · Car" });
+    await dialog.getByRole("textbox", { name: "Loading" }).fill("5");
+    await expect
+      .element(dialog.getByText("We couldn’t price that loading. Try again."))
+      .toBeVisible();
+    await expect
+      .element(dialog.getByRole("button", { name: "Approve", exact: true }))
+      .toBeDisabled();
+    await expect.element(page.getByText(REFERRAL_DECIDED)).not.toBeInTheDocument();
+  });
+
+  it("invalid loading shows a bare Approve, and 0% asks the preview too", async () => {
+    const actions = fakeActions();
+    await show({ actions });
+    await actionsBar().getByRole("button", { name: "Approve" }).click();
+    const dialog = page.getByRole("dialog", { name: "Approve KRB-Q-10412 · Car" });
+    await expect
+      .poll(() => actions.preview)
+      .toHaveBeenCalledWith({
+        quoteItemId: carView.quoteItemId,
+        loadingPercent: 0,
+      });
+    await dialog.getByRole("textbox", { name: "Loading" }).fill("abc");
+    await expect
+      .element(dialog.getByRole("button", { name: "Approve", exact: true }))
+      .toBeVisible();
   });
 
   it("not fresh opens Confirm it's you", async () => {

@@ -524,6 +524,17 @@ describe("a decided referral on the saved quotes (6.11, decision 14)", () => {
     expect(card!.history).toMatchObject({ outcome: "approved" });
   });
 
+  it("the pay page leaves a declined item out of a half-declined bundle", async () => {
+    const b = await savedQuote([{ product: "car" }, { product: "home" }]);
+    const actor = await staffActor();
+    await decide(actor, b.items.get("car")!, "approve");
+    await decide(actor, b.items.get("home")!, "decline");
+    const pay = await getQuoteForPayment(await ownerOf(b.customerId), { quoteId: b.quoteId });
+    expect(pay.items.map((i) => i.product)).toEqual(["car"]);
+    const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, b.quoteId));
+    expect(pay.annualTotalPence).toBe(quote!.totalPence);
+  });
+
   it("business quotes aren't listed", async () => {
     const r = await savedReferral({ product: "business" });
     await decide(await staffActor(), r.itemId, "approve");

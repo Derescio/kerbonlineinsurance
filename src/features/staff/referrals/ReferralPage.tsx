@@ -216,7 +216,6 @@ export function ReferralPage({ referral, actions, now, onChanged }: ReferralPage
           busy={write.busy}
           failure={failure}
           preview={actions.preview}
-          onPreviewFailed={showDecided}
           onCancel={close}
           onConfirm={(loadingPercent, note) =>
             void write.run(

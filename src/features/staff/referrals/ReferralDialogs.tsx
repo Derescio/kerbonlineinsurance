@@ -37,13 +37,14 @@ function parseLoading(text: string): number | null {
   return n <= 100 ? n : null;
 }
 
+export const PREVIEW_FAILED = "We couldn’t price that loading. Try again.";
+
 export function ApproveDialog({
   open,
   referral,
   busy,
   failure,
   preview,
-  onPreviewFailed,
   onCancel,
   onConfirm,
 }: {
@@ -52,21 +53,22 @@ export function ApproveDialog({
   busy: boolean;
   failure: Failure;
   preview: ReferralActions["preview"];
-  /** The item can't be priced any more: someone decided it (the page shows the reload alert) */
-  onPreviewFailed: () => void;
   onCancel: () => void;
   onConfirm: (loadingPercent: number, note: string) => void;
 }) {
-  const was = referral.price?.totalPence ?? 0;
+  const was = referral.price?.totalPence ?? null;
   const [loading, setLoading] = useState("0");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [priced, setPriced] = useState<{ loading: number; totalPence: number } | null>(null);
+  const [priced, setPriced] = useState<
+    { loading: number; totalPence: number } | { loading: number; failed: true } | null
+  >(null);
   const percent = parseLoading(loading);
 
-  // The preview prices without writing; typing settles before it asks (decision 10)
+  // The preview prices without writing, 0% included, so the button shows what the decision will
+  // total (bundle and multi-policy savings and all); typing settles before it asks (decision 10)
   useEffect(() => {
-    if (!open || percent === null || percent === 0) return;
+    if (!open || percent === null) return;
     let live = true;
     const timer = setTimeout(() => {
       preview({ quoteItemId: referral.quoteItemId, loadingPercent: percent })
@@ -74,21 +76,20 @@ export function ApproveDialog({
           if (live) setPriced({ loading: percent, totalPence: p.totalPence });
         })
         .catch(() => {
-          if (live) onPreviewFailed();
+          // A failed preview isn't a decision: the decide write still says if someone got there first
+          if (live) setPriced({ loading: percent, failed: true });
         });
     }, 250);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [open, percent, preview, referral.quoteItemId, onPreviewFailed]);
+  }, [open, percent, preview, referral.quoteItemId]);
 
+  const current = priced?.loading === percent ? priced : null;
+  const failed = current !== null && "failed" in current;
   const total =
-    percent === 0 || percent === null
-      ? was
-      : priced?.loading === percent
-        ? priced.totalPence
-        : null;
+    current && "totalPence" in current ? current.totalPence : percent === 0 && !failed ? was : null;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -114,9 +115,9 @@ export function ApproveDialog({
             type="submit"
             form="approve-form"
             loading={busy}
-            disabled={total === null && percent !== null}
+            disabled={percent !== null && total === null}
           >
-            {total === null ? "Approve" : `Approve at ${formatPounds(total)}`}
+            {total === null || percent === null ? "Approve" : `Approve at ${formatPounds(total)}`}
           </Button>
         </>
       }
@@ -132,11 +133,15 @@ export function ApproveDialog({
           error={error ?? failure?.fields.loadingPercent}
           onChange={(e) => setLoading(e.target.value)}
         />
-        {percent !== null && percent > 0 && total !== null && (
+        {failed ? (
+          <p className="referral__preview" role="alert">
+            {PREVIEW_FAILED}
+          </p>
+        ) : percent !== null && percent > 0 && total !== null && was !== null ? (
           <p className="referral__preview" aria-live="polite">
             {`New price ${formatPounds(total)} a year (was ${formatPounds(was)})`}
           </p>
-        )}
+        ) : null}
         <Textarea
           label="Note"
           optional

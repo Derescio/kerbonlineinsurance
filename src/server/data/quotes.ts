@@ -303,7 +303,10 @@ export const getQuoteForPayment = defineRead(
         },
       },
     });
-    const items = quote ? itemSummaries(quote.items) : [];
+    // Only what's bought: purchaseItems buys the items with a selected tier, so a handler-declined
+    // item in a bundle (6.11) isn't shown or charged for
+    const bought = quote ? quote.items.filter((i) => i.selectedOption !== null) : [];
+    const items = itemSummaries(bought);
     if (!quote || !items.length) throw new AuthzError("NOT_FOUND");
     const earning = quote.bundlePolicyId
       ? await db.query.policies.findFirst({
@@ -319,7 +322,7 @@ export const getQuoteForPayment = defineRead(
         ? earning.product
         : null;
     const savingRate = savingBecause
-      ? new Tables(await getRatingTables(db, quote.items[0]!.ratingVersionId)).param(
+      ? new Tables(await getRatingTables(db, bought[0]!.ratingVersionId)).param(
           "bundle_discount_rate",
         )
       : null;
@@ -336,11 +339,11 @@ export const getQuoteForPayment = defineRead(
       annualTotalPence: quote.totalPence,
       monthlyPaymentPence: await monthlyPaymentFor(
         db,
-        quote.items.map((i) => i.ratingVersionId),
+        bought.map((i) => i.ratingVersionId),
         quote.totalPence,
       ),
       // Every item starts on the one date Confirm and pay sets (5.6, decision 8)
-      startDate: quote.items[0]!.startDate,
+      startDate: bought[0]!.startDate,
     };
   },
 );
