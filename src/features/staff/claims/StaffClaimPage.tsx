@@ -23,7 +23,7 @@ import {
 } from "./ClaimDialogs";
 import { dayTime, longDay, longTime } from "./dates";
 import { SettlementDialog } from "./SettlementDialog";
-import type { ClaimActions, StaffClaimView, TimelineItem } from "./types";
+import { productName, type ClaimActions, type StaffClaimView, type TimelineItem } from "./types";
 import { useClaimWrite } from "./use-claim-write";
 import "./claims-console.css";
 
@@ -44,7 +44,6 @@ type Open = "approve" | "decline" | "reopen" | "settlement" | "paid" | "reassign
 type Failure = { message: string; fields: Record<string, string> } | null;
 
 const OPEN_STATUSES: readonly SubmittedStatus[] = ["received", "assessing", "approved"];
-const PRODUCT = { car: "Car", home: "Home" } as const;
 
 function coverName(product: "car" | "home", level: string): string {
   const tiers: Record<string, { name: string }> = product === "car" ? TIERS : HOME_TIERS;
@@ -171,7 +170,7 @@ export function StaffClaimPage({ claim, canAssign, actions, now, onChanged }: St
       )}
       <div className="claim-staff__summary">
         <Badge tone={badge.tone}>{badge.label}</Badge>
-        <p className="claim-staff__lead">{`${PRODUCT[claim.product]} · ${incidentLabel(claim.product, claim.details.incidentType)}`}</p>
+        <p className="claim-staff__lead">{`${productName(claim.product)} · ${incidentLabel(claim.product, claim.details.incidentType)}`}</p>
         <p>
           {claim.handler
             ? `Handled by ${claim.handler.name} (${claim.handler.code})`
@@ -385,7 +384,7 @@ export function StaffClaimPage({ claim, canAssign, actions, now, onChanged }: St
             </p>
             <p className="claim-staff__mono">{claim.policy.reference}</p>
             <p>
-              {`${PRODUCT[claim.product]} · ${coverName(claim.product, claim.policy.coverLevel)}`}
+              {`${productName(claim.product)} · ${coverName(claim.product, claim.policy.coverLevel)}`}
               <br />
               {claim.policy.policyLine}
             </p>

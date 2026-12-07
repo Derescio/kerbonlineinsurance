@@ -11,6 +11,7 @@ import { statusBadge } from "#/features/claims/status-labels";
 import { ageLabel, dayTime } from "./dates";
 import { queueHref, STATUS_FILTER_LABELS } from "./search";
 import {
+  productName,
   CLAIM_STATUS_FILTERS,
   type AssignableHandler,
   type ClaimActions,
@@ -35,8 +36,6 @@ export interface ClaimQueueProps {
   actions: ClaimActions;
   now: number;
 }
-
-const product = { car: "Car", home: "Home" } as const;
 
 export function ClaimQueue({
   owner,
@@ -207,8 +206,11 @@ function ClaimRow({ row, now }: { row: StaffClaimRow; now: number }) {
       </td>
       <td data-label="Product and policy">
         <span className="claims-queue__product">
-          <Icon name={row.product === "car" ? "car" : "house"} size={16} />
-          {`${product[row.product]} · ${incidentLabel(row.product, row.incidentType)}`}
+          <Icon
+            name={row.product === "car" ? "car" : row.product === "home" ? "house" : "file-text"}
+            size={16}
+          />
+          {`${productName(row.product)} · ${incidentLabel(row.product, row.incidentType)}`}
         </span>
         <span className="claims-queue__muted">{row.policyLine}</span>
       </td>

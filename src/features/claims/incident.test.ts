@@ -7,6 +7,7 @@ import {
   incidentDayBounds,
   incidentHint,
   incidentLabel,
+  type ClaimProduct,
   incidentTypesFor,
   policeLabel,
   thirdPartyChip,
@@ -80,5 +81,13 @@ describe("incident days", () => {
       day: "2026-03-30",
       time: "00:15",
     });
+  });
+});
+
+describe("incidentLabel on a product the app doesn't sell (6.10, found by the E2E on dev)", () => {
+  it("falls back to car's or home's label instead of throwing", () => {
+    const business = "business" as ClaimProduct;
+    expect(incidentLabel(business, "theft")).toBe(incidentLabel("car", "theft"));
+    expect(incidentLabel(business, "other")).toBe(incidentLabel("car", "other"));
   });
 });

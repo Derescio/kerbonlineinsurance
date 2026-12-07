@@ -59,7 +59,8 @@ export function incidentTypesFor(product: ClaimProduct): readonly IncidentType[]
 
 /** The type's label for that product; a type from the other product (seed data) falls back to car's or home's */
 export function incidentLabel(product: ClaimProduct, type: IncidentType): string {
-  return TYPE_LABELS[product][type] ?? TYPE_LABELS.car[type] ?? TYPE_LABELS.home[type] ?? type;
+  // A product the app doesn't sell (dev's seeded business policies) falls back too (6.10)
+  return TYPE_LABELS[product]?.[type] ?? TYPE_LABELS.car[type] ?? TYPE_LABELS.home[type] ?? type;
 }
 
 export const CAR_CHIPS = ["rearEnded", "otherVehicleInvolved", "injuries"] as const;

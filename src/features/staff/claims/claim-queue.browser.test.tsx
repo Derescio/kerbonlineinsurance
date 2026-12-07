@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
+import type { ClaimProduct } from "#/features/claims/incident";
 import { renderWithRouter } from "#/test/router";
 
 import { ClaimQueue, type ClaimQueueProps } from "./ClaimQueue";
@@ -97,6 +98,18 @@ describe("the queue", () => {
     await expect
       .element(page.getByRole("link", { name: "Clear filters" }))
       .toHaveAttribute("href", "/staff/claims");
+  });
+
+  it("a seeded business claim shows without breaking the queue", async () => {
+    const business = {
+      ...unassignedPage.rows[0]!,
+      id: "b1",
+      reference: "KRB-C-00099",
+      product: "business" as ClaimProduct,
+      incidentType: "theft" as const,
+    };
+    await show({ first: { rows: [business], next: null } });
+    await expect.element(page.getByText(/^Business · /)).toBeVisible();
   });
 
   it("no-access card", async () => {

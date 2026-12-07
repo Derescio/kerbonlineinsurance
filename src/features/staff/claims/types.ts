@@ -8,6 +8,15 @@ import type { ClaimDeclineReason } from "#/server/db/schema/values";
 // What the staff claims console receives (6.10). Types and copy only, so the UI imports no server
 // module.
 
+/** A product's name on the staff pages; dev's seeded business claims show as themselves */
+export function productName(product: string): string {
+  return product === "car"
+    ? "Car"
+    : product === "home"
+      ? "Home"
+      : product.charAt(0).toUpperCase() + product.slice(1);
+}
+
 /** A state-changing write made from a stale page (decision 22) */
 export const CLAIM_CHANGED = "This claim changed while you were looking. Reload to see it.";
 
