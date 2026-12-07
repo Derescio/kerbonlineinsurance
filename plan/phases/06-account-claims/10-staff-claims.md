@@ -1,6 +1,6 @@
 # 6.10 Staff claims console
 
-**Status:** approved by Damion, 6 Dec 2026 (pick-up queue with admin reassign; the handler records the payout; workload by filtering the queue). Figma brief written 6 Dec 2026; not drawn yet.
+**Status:** approved by Damion, 6 Dec 2026 (pick-up queue with admin reassign; the handler records the payout; workload by filtering the queue). Figma drawn 6 Dec 2026 (frames below).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -141,11 +141,39 @@ The customer sees every visible change in the 6.6 tracker, the bell, and an emai
 
 ## Figma
 
-Not drawn yet. The brief is [10-figma-brief.md](10-figma-brief.md). Frames to ask for, in 6.8's console with "Claims" first in the nav, at Web 1440 (and Mobile 390 where marked):
-- Claims · Unassigned (web, mobile); Claims · Mine; Claims · Everyone filtered to a handler (admin); Claims · Empty.
-- Claim · Received, unassigned ("Assign to me"); Claim · Assessing (Approve, Decline, reply and note composer) (web, mobile); Claim · Approved, no settlement; Claim · Approved, with settlement; Claim · Paid; Claim · Declined (Reopen).
-- Dialogs: Decline; Reopen; Approve; Record settlement (mobile too); Mark as paid; Reassign (admin); Confirm it's you.
-- States: Claim changed (inline alert); No access.
+Drawn 6 Dec 2026 from [10-figma-brief.md](10-figma-brief.md), on High Fidelity Wireframes `32:15957`, in 6.8's console with "Claims" first in the nav. Customer-visible items are on cards; internal ones on the sunken surface with a lock and "Internal".
+
+| Screen | Web 1440 | Mobile 390 |
+|---|---|---|
+| Claims · Unassigned | `367:16041` | `367:16189` |
+| Claims · Mine | `367:16250` | |
+| Claims · Everyone, Sam Patel (admin) | `367:16398` | |
+| Claims · Handler select open | `367:16546` | |
+| Claims · Status select open | `367:16694` | |
+| Claims · No unassigned claims | `367:16842` | |
+| Claims · No matching claims | `367:16990` | |
+| Claim · Received, unassigned | `367:17138` | |
+| Claim · Being assessed | `367:17286` | `367:17434` |
+| Claim · Internal note tab | `367:17495` | |
+| Claim · Approved, no settlement | `367:17643` | |
+| Claim · Approved, with settlement | `367:17791` | |
+| Claim · Paid | `367:17939` | |
+| Claim · Declined | `367:18087` | |
+| Claim · Admin view (Reassign) | `367:18235` | |
+| Approve · Confirm | `367:20626` | |
+| Decline · Default, Validation errors, Reason select open | `367:20801`, `367:20999`, `367:21208` | |
+| Reopen · Confirm | `367:21414` | |
+| Record settlement · Default | `367:21548` | `367:21720` |
+| Record settlement · Excess exceeds amount | `367:21932` | `367:22105` |
+| Mark as paid · Confirm | `367:22318` | |
+| Reassign · Admin | `367:22450` | |
+| Confirm it's you · Over record settlement | `367:22663` | |
+| Claim · Changed while viewing | `367:23249` | |
+| Toasts · Assigned to you, Reply sent, Settlement saved, Marked as paid | `367:23396`, `367:23501`, `367:23631`, `367:23718` | |
+| Claims · No access | `367:23802` | |
+| Console menu · Open, Rosa Alvarez | | `367:23827` |
+
+**Reading the frames** (my calls): status badges use 6.6's labels and tones (`status-labels.ts`), not the frames' greens; where the approved and paid frames say "not supplied in sample data", the build shows the same sections as Being assessed.
 
 ## In scope
 

@@ -52,6 +52,9 @@ File: [Kerb Online Insurance](https://www.figma.com/design/ajpEaPwbWtwbsSmRheyDA
 | 6.8c / Staff · View activity (Active, Deactivated) | `349:17272`/`349:17434`, `349:17571` | 6.8c |
 | 6.9 / Reviews (All at Web 1440, Tablet 768 and Mobile 390; Car; 2 stars, also Mobile; No matches; No reviews yet; Photo open, also Mobile) | All `356:14435`/`356:14469`/`356:14473`; Car `356:14439`; 2 stars `356:14443`/`356:14477`; No matches `356:14447`; No reviews yet `356:14451`; Photo open `356:14455`/`356:14481` | 6.9 |
 | 6.9 / Landing (Trust strip with rating; What customers say; Web 1440 and Mobile 390) | Trust strip `356:14459`/`356:14485`; What customers say `356:14464`/`356:14490` | 6.9 |
+| 6.10 / Claims (Unassigned at Web 1440 and Mobile 390; Mine; Everyone filtered to a handler; Handler and Status selects open; No unassigned claims; No matching claims; No access) | Unassigned `367:16041`/`367:16189`; Mine `367:16250`; Everyone `367:16398`; Handler select `367:16546`; Status select `367:16694`; empty `367:16842`, `367:16990`; No access `367:23802` | 6.10 |
+| 6.10 / Claim (Received unassigned; Being assessed at Web 1440 and Mobile 390; Internal note tab; Approved without and with settlement; Paid; Declined; Admin view; Changed while viewing) | `367:17138`; `367:17286`/`367:17434`; `367:17495`; `367:17643`, `367:17791`; `367:17939`; `367:18087`; `367:18235`; `367:23249` | 6.10 |
+| 6.10 / Dialogs (Approve; Decline default, errors, reason open; Reopen; Record settlement default and excess over amount, also Mobile; Mark as paid; Reassign; Confirm it's you), toasts and the console menu | Approve `367:20626`; Decline `367:20801`, `367:20999`, `367:21208`; Reopen `367:21414`; Record settlement `367:21548`/`367:21720`, `367:21932`/`367:22105`; Mark as paid `367:22318`; Reassign `367:22450`; Confirm `367:22663`; toasts `367:23396`, `367:23501`, `367:23631`, `367:23718`; menu `367:23827` | 6.10 |
 
 ## Quote · Phase 5 additions, Web (`222:6701`)
 
@@ -169,5 +172,4 @@ All 20 local components (`../components/**`) have a matching Figma component set
 
 ## Not in Figma yet (design before building)
 
-- Staff claims console (6.10)
 - Kerbie confirm cards (7.1); the panel and mark are designed
