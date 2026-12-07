@@ -4,7 +4,7 @@ import { priceQuote, quoteTotals, type PricedItem } from "#/features/rating/pric
 import type { PricedAddon, PricedOption, RatingInputs } from "#/features/rating/types";
 import { itemRows, quoteStatus, type ItemDetails } from "#/server/data/quote-rows";
 import type { CatalogueRecord } from "#/server/data/reference";
-import type { CoverLevel, Product, ReviewTag } from "#/server/db/schema/values";
+import type { ClaimDeclineReason, CoverLevel, Product, ReviewTag } from "#/server/db/schema/values";
 import { POSTCODE_AREAS_V1 } from "#/server/reference/postcode-areas";
 
 import { type Rng, SEED_TO, uuidv7At } from "./random.ts";
@@ -28,12 +28,20 @@ const STATUS_WORDS: Record<string, string> = {
   approved: "approved",
   declined: "declined",
 };
+// Each with its reason code (6.10, decision 12); the same four in the same order, so the draws
+// don't move
 const DECLINE_REASONS = [
-  "The damage happened before your cover started.",
-  "The policy doesn’t cover wear and tear.",
-  "The loss is below your excess, so there’s nothing for us to pay.",
-  "We couldn’t confirm the incident from the evidence provided.",
-] as const;
+  { note: "The damage happened before your cover started.", reason: "outside_cover_dates" },
+  { note: "The policy doesn’t cover wear and tear.", reason: "not_covered" },
+  {
+    note: "The loss is below your excess, so there’s nothing for us to pay.",
+    reason: "below_excess",
+  },
+  {
+    note: "We couldn’t confirm the incident from the evidence provided.",
+    reason: "not_enough_evidence",
+  },
+] as const satisfies readonly { note: string; reason: ClaimDeclineReason }[];
 
 // A home's answers that aren't rated, and its past claims (5.7). They're worked out from the
 // spec, not drawn, so adding them doesn't move any other seeded value.
@@ -890,6 +898,7 @@ export class SeedBuilder {
       to?: string;
       visibility: string;
       note?: string;
+      reason?: ClaimDeclineReason;
       actor: string;
       at: Date;
     }[] = [
@@ -958,13 +967,15 @@ export class SeedBuilder {
           link,
         );
       } else {
+        // A decline always says why (6.6, decision 4), with its code (6.10)
+        const decline = to === "declined" ? side.pick(DECLINE_REASONS) : undefined;
         timeline.push({
           type: "status_changed",
           from,
           to,
           visibility: "customer",
-          // A decline always says why (6.6, decision 4)
-          note: to === "declined" ? side.pick(DECLINE_REASONS) : undefined,
+          note: decline?.note,
+          reason: decline?.reason,
           actor: handler.id,
           at: t,
         });
@@ -1008,6 +1019,7 @@ export class SeedBuilder {
         fromStatus: e.from ?? null,
         toStatus: e.to ?? null,
         note: e.note ?? null,
+        reason: e.reason ?? null,
         actorUserId: e.actor,
         createdAt: e.at,
       });
