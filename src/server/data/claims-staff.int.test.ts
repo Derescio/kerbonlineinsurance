@@ -25,7 +25,9 @@ import { env } from "#/test/auth";
 import { truncateAll } from "#/test/db";
 import { makeClaim, makeCustomer, makeFile, makePolicy, makeStaff } from "#/test/factories";
 
+import { getMyClaimPage } from "./claims";
 import {
+  staffAddClaimNote,
   staffAssignableHandlers,
   staffAssignClaim,
   staffClaimCounts,
@@ -34,6 +36,7 @@ import {
   staffMarkPaid,
   staffMoveClaim,
   staffReassignClaim,
+  staffReplyToClaim,
   staffSaveSettlement,
 } from "./claims-staff";
 import { staffGetFileUrl, staffListClaimFiles } from "./files";
@@ -814,5 +817,78 @@ describe("settlement", () => {
       ok: false,
       error: { code: "VALIDATION", fields: { expectedOn: expect.any(String) } },
     });
+  });
+});
+
+const reply = (actor: Actor, claimId: string, body: string, key = randomUUID()) =>
+  staffReplyToClaim(actor, { input: { claimId, body }, idempotencyKey: key }, ctx);
+const addNote = (actor: Actor, claimId: string, note: string, key = randomUUID()) =>
+  staffAddClaimNote(actor, { input: { claimId, note }, idempotencyKey: key }, ctx);
+
+describe("replies and notes", () => {
+  it("reply on an unassigned claim is allowed and rings the bell", async () => {
+    const { actor, member } = await staff(["claims_handler"]);
+    const { claim, customer } = await sent();
+    const result = await reply(actor, claim.id, "We’ve got your claim.");
+    expect(result).toMatchObject({ ok: true, data: { messageId: expect.any(String) } });
+    expect(await messagesOf(claim.id)).toMatchObject([
+      { senderKind: "staff", senderUserId: member.userId, body: "We’ve got your claim." },
+    ]);
+    expect(await notesFor(customer.userId)).toMatchObject([
+      {
+        type: "claim.message",
+        title: "You have a new message",
+        body: `Sam Patel replied to ${claim.reference}.`,
+      },
+    ]);
+    expect((await auditsFor(claim.id)).map((a) => a.action)).toEqual(["claim.replied"]);
+  });
+
+  it("reply on your own claim is refused", async () => {
+    const customer = await makeCustomer();
+    const { actor } = await staff(["admin"], { userId: customer.userId });
+    const policy = await makePolicy({ customerId: customer.id });
+    const own = await makeClaim({ policyId: policy.id, customerId: customer.id });
+    expect(await codeOf(reply(actor, own.id, "Hello me"))).toBe("CONFLICT_OF_INTEREST");
+    expect(await codeOf(addNote(actor, own.id, "Note to self"))).toBe("CONFLICT_OF_INTEREST");
+    expect(await messagesOf(own.id)).toHaveLength(0);
+  });
+
+  it("reply on a draft is not found", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim } = await sent({ status: "draft", submittedAt: null });
+    expect(await codeOf(reply(actor, claim.id, "Hello"))).toBe("NOT_FOUND");
+  });
+
+  it("a note is internal and never reaches the customer's claim page", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim, customer } = await sent();
+    expect(await addNote(actor, claim.id, "Called the garage.")).toMatchObject({
+      ok: true,
+      data: { eventId: expect.any(Number) },
+    });
+    const customerActor = (await resolveActor(db(), customer.userId))!;
+    const page = await getMyClaimPage(customerActor, { reference: claim.reference });
+    expect(page.status === "submitted" && page.claim.events.map((e) => e.note)).toEqual([]);
+    expect(await notesFor(customer.userId)).toHaveLength(0);
+    expect((await auditsFor(claim.id)).map((a) => a.action)).toEqual(["claim.note_added"]);
+  });
+
+  it("neither bumps version", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim } = await sent({ status: "assessing" });
+    await reply(actor, claim.id, "Hello");
+    await addNote(actor, claim.id, "Noted.");
+    expect((await claimRow(claim.id)).version).toBe(1);
+  });
+
+  it("replays answer once", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim } = await sent();
+    const key = randomUUID();
+    expect(await reply(actor, claim.id, "Once", key)).toEqual(
+      await reply(actor, claim.id, "Once", key),
+    );
+    expect(await messagesOf(claim.id)).toHaveLength(1);
   });
 });

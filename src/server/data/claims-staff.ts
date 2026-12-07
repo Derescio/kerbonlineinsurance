@@ -770,3 +770,58 @@ export const staffMarkPaid = defineWrite(
     return { claimId: claim.id, status: claim.status, version: claim.version };
   },
 );
+
+// Replies and notes add to the record without changing the claim's state, so they don't need the
+// claim assigned and aren't refused as stale (decisions 18–20)
+
+/** A message to the customer in the claim's thread, with a bell */
+export const staffReplyToClaim = defineWrite(
+  z.object({ claimId: z.uuid(), body: z.string().trim().min(1, "Write a reply.").max(2000) }),
+  { idempotent: { action: "claim.reply" } },
+  async (actor, input, tx) => {
+    requirePermission(actor, "claims.update");
+    const claim = await lockClaim(tx, actor, input.claimId);
+    const [message] = await tx
+      .insert(claimMessages)
+      .values({
+        claimId: claim.id,
+        senderKind: "staff",
+        senderUserId: actor.userId,
+        body: input.body,
+      })
+      .returning({ id: claimMessages.id });
+    const me = await staffPersonOf(tx, actor.userId);
+    await notify(tx, {
+      userId: claim.customerUserId,
+      type: "claim.message",
+      title: "You have a new message",
+      body: `${me.name} replied to ${claim.reference}.`,
+      linkPath: claimPagePath(claim.reference),
+    });
+    await audit(tx, {
+      actor,
+      action: "claim.replied",
+      entityId: claim.id,
+      changes: { messageId: message!.id },
+    });
+    return { messageId: message!.id };
+  },
+);
+
+/** A note only staff see */
+export const staffAddClaimNote = defineWrite(
+  z.object({ claimId: z.uuid(), note: z.string().trim().min(1, "Write a note.").max(1000) }),
+  { idempotent: { action: "claim.note" } },
+  async (actor, input, tx) => {
+    requirePermission(actor, "claims.update");
+    const claim = await lockClaim(tx, actor, input.claimId);
+    const eventId = await internalNote(tx, claim.id, input.note, actor.userId);
+    await audit(tx, {
+      actor,
+      action: "claim.note_added",
+      entityId: claim.id,
+      changes: { eventId },
+    });
+    return { eventId };
+  },
+);
