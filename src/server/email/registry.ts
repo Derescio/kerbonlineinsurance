@@ -7,6 +7,8 @@ import {
   cancellationWithdrawnEmail,
   claimReceivedEmail,
   claimUpdatedEmail,
+  referralApprovedEmail,
+  referralDeclinedEmail,
   closureCancelledEmail,
   closureHeldEmail,
   closureRequestedEmail,
@@ -93,6 +95,26 @@ export const EMAIL_TEMPLATES = {
   claim_updated: entry(
     z.object({ name: z.string(), reference: z.string(), status: z.string(), url: z.string() }),
     claimUpdatedEmail,
+  ),
+  referral_approved: entry(
+    z.object({
+      name: z.string(),
+      quoteReference: z.string(),
+      items: z.string(),
+      total: z.string(),
+      validUntil: z.string(),
+      url: z.string(),
+    }),
+    referralApprovedEmail,
+  ),
+  referral_declined: entry(
+    z.object({
+      name: z.string(),
+      quoteReference: z.string(),
+      items: z.string(),
+      url: z.string(),
+    }),
+    referralDeclinedEmail,
   ),
   cover_lapsed: entry(nameAndUrl, coverLapsedEmail),
   cover_resumed: entry(nameAndUrl, coverResumedEmail),

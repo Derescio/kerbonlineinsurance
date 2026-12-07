@@ -33,6 +33,14 @@ export const AUDIT_ACTIONS = {
     description: "A staff member added an internal note to a claim",
   },
   "referral.viewed": { entityType: "quote_item", description: "A staff member opened a referral" },
+  "referral.approved": {
+    entityType: "quote_item",
+    description: "A staff member approved a referred quote item",
+  },
+  "referral.declined": {
+    entityType: "quote_item",
+    description: "A staff member declined a referred quote item",
+  },
   "staff.added": { entityType: "user", description: "Someone was made staff" },
   "staff.roles_changed": {
     entityType: "user",

@@ -146,6 +146,14 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A customer changed their home's locks or alarms",
     "entityType": "policy",
   },
+  "referral.approved": {
+    "description": "A staff member approved a referred quote item",
+    "entityType": "quote_item",
+  },
+  "referral.declined": {
+    "description": "A staff member declined a referred quote item",
+    "entityType": "quote_item",
+  },
   "referral.viewed": {
     "description": "A staff member opened a referral",
     "entityType": "quote_item",

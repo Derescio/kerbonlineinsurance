@@ -27,6 +27,10 @@ const params = {
   reference: "KRB-C-04821",
   policyLine: "KR24 BXL · Volkswagen Golf",
   status: "approved",
+  quoteReference: "KRB-Q-10412",
+  items: "Car · Porsche 911 · KR23 PZX: approved",
+  total: "£2,751.84",
+  validUntil: "6 Jan 2027",
 };
 
 describe("renderEmail", () => {
@@ -50,6 +54,8 @@ describe("renderEmail", () => {
       "policy_cancelled_unpaid",
       "policy_changed",
       "policy_confirmed",
+      "referral_approved",
+      "referral_declined",
       "renewal_confirmed",
       "renewal_offered",
       "renewal_payment_needed",
@@ -335,6 +341,38 @@ describe("renderEmail", () => {
       url: "https://x/account/policies/KRB-123456",
     });
     expect(none.text).not.toContain("working days");
+  });
+
+  it("tells the customer a reviewed quote is ready, with the total and when it's valid until (6.11)", () => {
+    const email = renderEmail("referral_approved", {
+      name: "Marcus Hale",
+      quoteReference: "KRB-Q-10412",
+      items: "Car · Porsche 911 · KR23 PZX: approved",
+      total: "£2,751.84",
+      validUntil: "6 Jan 2027",
+      url: "https://x/quote/retrieve",
+    });
+    expect(email.subject).toBe("Your quote KRB-Q-10412 is ready");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("£2,751.84");
+      expect(part).toContain("6 Jan 2027");
+      expect(part).toContain("https://x/quote/retrieve");
+    }
+  });
+
+  it("tells the customer a reviewed quote was declined, with each item's reason and no figure (6.11)", () => {
+    const email = renderEmail("referral_declined", {
+      name: "Helen Ashworth",
+      quoteReference: "KRB-Q-10433",
+      items:
+        "Home · 5-bed detached · GU4: we can’t offer cover. The rebuild cost is above what we can cover online",
+      url: "https://x/quote/retrieve",
+    });
+    expect(email.subject).toBe("An update on your quote KRB-Q-10433");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("The rebuild cost is above what we can cover online");
+      expect(part).not.toContain("£");
+    }
   });
 
   it("refuses missing parameters", () => {

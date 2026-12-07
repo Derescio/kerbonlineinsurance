@@ -501,6 +501,78 @@ export function renewalPaymentNeededEmail(p: {
 
 // A handler moved a claim on (6.10, decision 25): the reference and the new status, with a link.
 // No decline reason, amounts or message text: those stay behind sign-in.
+/** Every referred item on the quote is decided and at least one can be bought (6.11) */
+export function referralApprovedEmail({
+  name,
+  quoteReference,
+  items,
+  total,
+  validUntil,
+  url,
+}: {
+  name: string;
+  quoteReference: string;
+  items: string;
+  total: string;
+  validUntil: string;
+  url: string;
+}): EmailContent {
+  const subject = `Your quote ${quoteReference} is ready`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = `Good news: we’ve checked your quote and can offer you cover. It’s ${total} a year and valid until ${validUntil}.`;
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}<br><br>${escapeHtml(items).replaceAll("\n", "<br>")}`,
+      link: { cta: "Continue your quote", url },
+      after: "Sign in to check the details and buy it before it expires.",
+    }),
+    text: `${hello}
+
+${line}
+
+${items}
+
+Continue your quote: ${url}
+`,
+  };
+}
+
+/** Every referred item on the quote is decided and none can be bought (6.11) */
+export function referralDeclinedEmail({
+  name,
+  quoteReference,
+  items,
+  url,
+}: {
+  name: string;
+  quoteReference: string;
+  items: string;
+  url: string;
+}): EmailContent {
+  const subject = `An update on your quote ${quoteReference}`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = "We’ve checked your quote, and we’re sorry, we can’t offer you cover this time.";
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}<br><br>${escapeHtml(items).replaceAll("\n", "<br>")}`,
+      link: { cta: "See your saved quotes", url },
+      after: "Your saved quotes show what we decided.",
+    }),
+    text: `${hello}
+
+${line}
+
+${items}
+
+See your saved quotes: ${url}
+`,
+  };
+}
+
 export function claimUpdatedEmail({
   name,
   reference,
