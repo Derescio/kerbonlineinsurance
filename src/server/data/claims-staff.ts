@@ -13,6 +13,8 @@ import type { SubmittedStatus } from "#/features/claims/status-labels";
 import { formatPounds } from "#/features/rating/money";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { ukDateFormat } from "#/lib/uk-date";
+import { NOT_FRESH } from "#/features/staff/types";
+import type { ValidationFailure } from "#/lib/validation";
 import {
   ASSIGN_FIRST,
   CLAIM_CHANGED,
@@ -634,6 +636,21 @@ export const staffMoveClaim = defineWrite(
   },
 );
 
+/**
+ * The money steps need a code given in the last 2 hours (decision 17). Checked after the replay
+ * lookup and before the transaction, as 6.8b does, so the page opens "Confirm it's you" and retries
+ * with the same key.
+ */
+async function freshOrConfirm(actor: Actor): Promise<ValidationFailure | null> {
+  requirePermission(actor, "claims.update");
+  try {
+    requireFresh(actor);
+  } catch {
+    return { code: "VALIDATION", message: NOT_FRESH, fields: {} };
+  }
+  return null;
+}
+
 const DAY_MONTH = ukDateFormat({ day: "numeric", month: "short", timeZone: "UTC" });
 const isoDay = z.iso.date();
 const MAX_AHEAD_DAYS = 30;
@@ -662,10 +679,9 @@ export const staffSaveSettlement = defineWrite(
     accountLast4: z.string().regex(/^[0-9]{4}$/, "Enter the last 4 digits."),
     expectedOn: isoDay,
   }),
-  { idempotent: { action: "claim.settlement" } },
+  { idempotent: { action: "claim.settlement" }, before: freshOrConfirm },
   async (actor, input, tx): Promise<ClaimWriteResult | ReturnType<typeof rejected>> => {
     requirePermission(actor, "claims.update");
-    requireFresh(actor);
     if (!inPayWindow(input.expectedOn)) {
       return rejected(DATE_RANGE, { expectedOn: DATE_RANGE });
     }
@@ -736,10 +752,9 @@ export const staffSaveSettlement = defineWrite(
 /** The money has gone: the settlement is paid and the claim settled (decisions 16, 17) */
 export const staffMarkPaid = defineWrite(
   z.object(versioned),
-  { idempotent: { action: "claim.paid" } },
+  { idempotent: { action: "claim.paid" }, before: freshOrConfirm },
   async (actor, input, tx): Promise<ClaimWriteResult | ReturnType<typeof rejected>> => {
     requirePermission(actor, "claims.update");
-    requireFresh(actor);
     const claim = await lockClaim(tx, actor, input.claimId);
     if (claim.version !== input.version || claim.status !== "approved") {
       return rejected(CLAIM_CHANGED);

@@ -9,6 +9,7 @@ import { closeDb, getDb } from "#/server/db/client";
 import { workingDaysFrom } from "#/features/claims/money";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { ASSIGN_FIRST, CLAIM_CHANGED } from "#/features/staff/claims/types";
+import { NOT_FRESH } from "#/features/staff/types";
 import {
   auditLog,
   claimEvents,
@@ -806,7 +807,14 @@ describe("settlement", () => {
       twoFactorVerifiedAt: new Date(Date.now() - 3 * 3_600_000),
     }))!;
     const { claim } = await sent({ status: "approved", assignedHandlerId: handler.userId });
-    expect(await codeOf(settle(stale, claim.id, 1))).toBe("SESSION_NOT_FRESH");
+    expect(await settle(stale, claim.id, 1)).toMatchObject({
+      ok: false,
+      error: { message: NOT_FRESH },
+    });
+    expect(await pay(stale, claim.id, 1)).toMatchObject({
+      ok: false,
+      error: { message: NOT_FRESH },
+    });
     expect(await settlementOf(claim.id)).toBeUndefined();
   });
 
