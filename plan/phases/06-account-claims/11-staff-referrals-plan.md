@@ -11,7 +11,7 @@
 
 **Tech Stack:** TanStack Start (file routes, server functions), Drizzle + Postgres, zod, Vitest (`vp test`: unit, integration, browser), Playwright + axe.
 
-**Spec:** [11-staff-referrals.md](11-staff-referrals.md). **Brief:** [11-figma-brief.md](11-figma-brief.md). **Frames:** added to the spec once drawn.
+**Spec:** [11-staff-referrals.md](11-staff-referrals.md). **Brief:** [11-figma-brief.md](11-figma-brief.md). **Frames:** the spec's Figma table (`370:23620` to `370:28823`; nav icon shield-check).
 
 ## Global Constraints
 
@@ -184,7 +184,7 @@
 
 ### Task 7: Referrals in the console nav
 
-**Files:** Modify `src/features/staff/types.ts` (`nav.referrals: { waiting: number } | null`), `src/features/staff/StaffConsole.tsx` (Referrals after Claims, existing scales or clipboard-check icon, badge), `src/server/data/review-moderation.ts` (`getStaffConsole` fills it from `staffReferralCount` when `referrals.read`), `src/features/staff/console.fixtures.ts`, `src/features/staff/staff-console.browser.test.tsx`.
+**Files:** Modify `src/features/staff/types.ts` (`nav.referrals: { waiting: number } | null`), `src/features/staff/StaffConsole.tsx` (Referrals after Claims, `shield-check` icon, badge), `src/server/data/review-moderation.ts` (`getStaffConsole` fills it from `staffReferralCount` when `referrals.read`), `src/features/staff/console.fixtures.ts`, `src/features/staff/staff-console.browser.test.tsx`.
 
 - [ ] **Step 1: Write the failing tests:** `a handler's nav is Claims then Referrals`; `admin nav order is Claims, Referrals, Reviews, Staff, Audit log`; `the Referrals badge shows waiting referrals`.
 - [ ] **Step 2–4:** FAIL → implement → `vp test src/features/staff` PASS.

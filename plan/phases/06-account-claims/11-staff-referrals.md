@@ -107,7 +107,36 @@ The customer finds the result on "Continue a saved quote" (`/quote/retrieve`): a
 
 ### Figma
 
-20. **Designed in Figma first**, reusing 6.10's console frames: the queue (desktop and phone), the referral page, the approve dialog with the preview, the decline dialog, and the customer's declined and reviewed saved-quote cards. A brief, `11-figma-brief.md`, goes with the plan.
+20. **Designed in Figma first**, reusing 6.10's console frames: the queue (desktop and phone), the referral page, the approve dialog with the preview, the decline dialog, and the customer's declined and reviewed saved-quote cards. Brief: [11-figma-brief.md](11-figma-brief.md). Drawn 7 Dec 2026; handoff note `373:19079`.
+
+| Frame | Node |
+|---|---|
+| Referrals · Waiting (web / mobile) | `370:23620` / `370:23877` |
+| Referrals · Over 30 days | `370:24081` |
+| Referrals · Approved / Declined | `370:24270` / `370:24450` |
+| Referrals · Product select open | `370:24630` |
+| Referrals · No referrals waiting / No matching | `370:24890` / `370:25054` |
+| Referral · Waiting (web / mobile) | `370:25256` / `370:25512` |
+| Referral · Bundle item, home | `370:25731` |
+| Referral · Business item | `370:25967` |
+| Referral · Approved +15% / Declined | `370:26192` / `370:26380` |
+| Approve · Loading +20% (web / mobile) | `370:26650` / `370:26787` |
+| Approve · Loading error (web / mobile) | `370:26896` / `370:27046` |
+| Decline · Own rule / High vehicle value / Reason select open | `370:27171` / `370:27300` / `370:27424` |
+| Confirm it's you over Approve | `370:27558` |
+| Referral · Already decided | `370:27892` |
+| Toasts · Approved / Declined | `370:28035` / `370:28090` |
+| Referrals · No access | `370:28142` |
+| Console menu open, Rosa (mobile) | `370:28228` |
+| Saved quotes · Approved (web / mobile) | `370:28537` / `370:28605` |
+| Saved quotes · Declined (web / mobile) | `370:28683` / `370:28748` |
+| Saved quotes · Bundle, one declined | `370:28823` |
+
+**From the handoff:**
+- **Icon:** the file has no scales or clipboard-check icon, so Referrals uses the existing **shield-check**, and the business risk uses file-text. Build with those.
+- **Sample figures don't reconcile:** the brief's sample figures were mine and don't add up. The queue showed £2,184.00 against a detail total of £2,304.20, and the +20% total of £2,751.84 isn't a straight 20% on the premium with IPT on top. The frames keep them as given. The code works every figure out with `priceQuote()`/`quoteTotals()`, and the tests use their own fixtures, not the brief's numbers.
+- **The queue's price column** is the item's **annual total** at its cover level before any loading (my call, settling the brief's mismatch).
+- **Missing customer wording:** the decline frames show "High insurance group" preselected without its customer line. `REASON_COPY` (Task 1) supplies every code's line.
 
 ## Left to the builder
 
