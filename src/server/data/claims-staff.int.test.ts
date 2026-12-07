@@ -6,12 +6,15 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-
 import { resolveActor, type Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
+import { workingDaysFrom } from "#/features/claims/money";
+import { todayIso } from "#/features/quote/schemas/dates";
 import { ASSIGN_FIRST, CLAIM_CHANGED } from "#/features/staff/claims/types";
 import {
   auditLog,
   claimEvents,
   claimMessages,
   claims,
+  claimSettlements,
   jobs,
   notifications,
   staffMembers,
@@ -28,8 +31,10 @@ import {
   staffClaimCounts,
   staffGetClaim,
   staffListClaims,
+  staffMarkPaid,
   staffMoveClaim,
   staffReassignClaim,
+  staffSaveSettlement,
 } from "./claims-staff";
 import { staffGetFileUrl, staffListClaimFiles } from "./files";
 
@@ -636,6 +641,178 @@ describe("staffMoveClaim", () => {
     expect(await move(other.actor, second.claim.id, 1, { move: "approve" })).toMatchObject({
       ok: false,
       error: { message: CLAIM_CHANGED },
+    });
+  });
+});
+
+const settle = (
+  actor: Actor,
+  claimId: string,
+  version: number,
+  over: Partial<{
+    approvedPence: number;
+    excessPence: number;
+    payeeName: string;
+    accountLast4: string;
+    expectedOn: string;
+  }> = {},
+  key = randomUUID(),
+) =>
+  staffSaveSettlement(
+    actor,
+    {
+      input: {
+        claimId,
+        version,
+        approvedPence: 184_000,
+        excessPence: 25_000,
+        payeeName: "Grace Lee",
+        accountLast4: "4821",
+        expectedOn: workingDaysFrom(todayIso(), 3),
+        ...over,
+      },
+      idempotencyKey: key,
+    },
+    ctx,
+  );
+const pay = (actor: Actor, claimId: string, version: number, key = randomUUID()) =>
+  staffMarkPaid(actor, { input: { claimId, version }, idempotencyKey: key }, ctx);
+const settlementOf = async (id: string) =>
+  (await db().select().from(claimSettlements).where(eq(claimSettlements.claimId, id)))[0];
+
+describe("settlement", () => {
+  async function approved() {
+    const handler = await staff(["claims_handler"]);
+    const made = await sent({ status: "approved", assignedHandlerId: handler.member.userId });
+    return { ...handler, ...made };
+  }
+
+  it("recording works out the payout and fills claimed amount once", async () => {
+    const { actor, member, claim, customer } = await approved();
+    expect(await settle(actor, claim.id, 1)).toMatchObject({
+      ok: true,
+      data: { status: "approved", version: 2 },
+    });
+    expect(await settlementOf(claim.id)).toMatchObject({
+      approvedAmountPence: 184_000,
+      excessPence: 25_000,
+      payoutPence: 159_000,
+      payeeName: "Grace Lee",
+      accountLast4: "4821",
+      status: "scheduled",
+      approvedBy: member.userId,
+    });
+    expect((await claimRow(claim.id)).claimedAmountPence).toBe(184_000);
+    expect((await eventsOf(claim.id)).map((e) => [e.type, e.visibility])).toEqual([
+      ["settlement_scheduled", "customer"],
+    ]);
+    expect((await notesFor(customer.userId))[0]?.body).toMatch(
+      new RegExp(`^Your payout for ${claim.reference} is scheduled for \\d{1,2} [A-Z][a-z]{2}\\.$`),
+    );
+    expect((await auditsFor(claim.id)).map((a) => [a.action, a.changes])).toEqual([
+      [
+        "claim.settlement_recorded",
+        {
+          approved: 184_000,
+          excess: 25_000,
+          payout: 159_000,
+          expectedOn: workingDaysFrom(todayIso(), 3),
+        },
+      ],
+    ]);
+  });
+
+  it("payout never below zero", async () => {
+    const { actor, claim } = await approved();
+    await settle(actor, claim.id, 1, { approvedPence: 10_000, excessPence: 25_000 });
+    expect((await settlementOf(claim.id))?.payoutPence).toBe(0);
+  });
+
+  it("correcting writes a second event and settlement_updated", async () => {
+    const { actor, claim } = await approved();
+    await settle(actor, claim.id, 1);
+    expect(await settle(actor, claim.id, 2, { approvedPence: 200_000 })).toMatchObject({
+      ok: true,
+      data: { version: 3 },
+    });
+    expect((await settlementOf(claim.id))?.payoutPence).toBe(175_000);
+    expect((await claimRow(claim.id)).claimedAmountPence).toBe(184_000);
+    expect((await eventsOf(claim.id)).map((e) => e.type)).toEqual([
+      "settlement_scheduled",
+      "settlement_scheduled",
+    ]);
+    const updated = (await auditsFor(claim.id)).find(
+      (a) => a.action === "claim.settlement_updated",
+    );
+    expect(updated?.changes).toMatchObject({
+      before: { approved: 184_000, payout: 159_000 },
+      after: { approved: 200_000, payout: 175_000 },
+    });
+  });
+
+  it("mark as paid settles the claim with one paid bell and the email", async () => {
+    const { actor, claim, customer } = await approved();
+    await settle(actor, claim.id, 1);
+    expect(await pay(actor, claim.id, 2)).toMatchObject({
+      ok: true,
+      data: { status: "settled", version: 3 },
+    });
+    expect(await settlementOf(claim.id)).toMatchObject({ status: "paid" });
+    expect((await settlementOf(claim.id))?.paidAt).not.toBeNull();
+    expect((await eventsOf(claim.id)).map((e) => [e.type, e.toStatus])).toEqual([
+      ["settlement_scheduled", null],
+      ["settlement_paid", null],
+      ["status_changed", "settled"],
+    ]);
+    const bells = await notesFor(customer.userId);
+    expect(bells.map((b) => b.type)).toEqual(["claim.updated", "claim.paid"]);
+    expect(bells[1]).toMatchObject({
+      title: "Your payout was paid",
+      body: `£1,590.00 was paid for ${claim.reference}.`,
+    });
+    expect(
+      (await emailJobs()).map((j) => (j.payload as { params: { status: string } }).params.status),
+    ).toEqual(["paid"]);
+    expect(
+      (await auditsFor(claim.id)).filter((a) => a.action === "claim.paid").map((a) => a.changes),
+    ).toEqual([{ payout: 159_000 }]);
+  });
+
+  it("mark as paid without a settlement is refused", async () => {
+    const { actor, claim } = await approved();
+    expect(await pay(actor, claim.id, 1)).toMatchObject({
+      ok: false,
+      error: { message: CLAIM_CHANGED },
+    });
+    expect((await claimRow(claim.id)).status).toBe("approved");
+  });
+
+  it("a paid settlement can't be edited", async () => {
+    const { actor, claim } = await approved();
+    await settle(actor, claim.id, 1);
+    await pay(actor, claim.id, 2);
+    expect(await settle(actor, claim.id, 3)).toMatchObject({
+      ok: false,
+      error: { message: CLAIM_CHANGED },
+    });
+  });
+
+  it("a not-fresh session is refused", async () => {
+    const handler = await makeStaff({ roles: ["claims_handler"] });
+    const stale = (await resolveActor(db(), handler.userId, {
+      twoFactorVerifiedAt: new Date(Date.now() - 3 * 3_600_000),
+    }))!;
+    const { claim } = await sent({ status: "approved", assignedHandlerId: handler.userId });
+    expect(await codeOf(settle(stale, claim.id, 1))).toBe("SESSION_NOT_FRESH");
+    expect(await settlementOf(claim.id)).toBeUndefined();
+  });
+
+  it("expected date beyond 30 days refused", async () => {
+    const { actor, claim } = await approved();
+    const far = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+    expect(await settle(actor, claim.id, 1, { expectedOn: far })).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION", fields: { expectedOn: expect.any(String) } },
     });
   });
 });

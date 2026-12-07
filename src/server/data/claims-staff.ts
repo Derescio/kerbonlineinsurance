@@ -10,7 +10,9 @@ import {
 } from "#/features/claims/incident";
 import { canMove, MOVES, movesFrom, STAFF_OPEN_STATUSES } from "#/features/claims/status";
 import type { SubmittedStatus } from "#/features/claims/status-labels";
+import { formatPounds } from "#/features/rating/money";
 import { todayIso } from "#/features/quote/schemas/dates";
+import { ukDateFormat } from "#/lib/uk-date";
 import {
   ASSIGN_FIRST,
   CLAIM_CHANGED,
@@ -24,7 +26,7 @@ import {
   type TimelineItem,
 } from "#/features/staff/claims/types";
 import { audit } from "#/server/audit/audit";
-import { assertNoConflict, requirePermission, type Actor } from "#/server/auth/actor";
+import { assertNoConflict, requireFresh, requirePermission, type Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import type { Db } from "#/server/db/client";
 import {
@@ -47,6 +49,7 @@ import { getObjectStore } from "#/server/uploads/store";
 import {
   bump,
   countsFor,
+  customerEvent,
   internalNote,
   lockClaim,
   shown,
@@ -54,6 +57,7 @@ import {
   statusChanged,
 } from "./claim-staff-rows";
 import { defineRead, defineWrite, rejected } from "./define";
+import { claimPagePath, notify } from "./notification-rows";
 import { labelsFor, policyTitle } from "./summaries";
 
 // The staff claims console's reads (6.10). Never a draft (decision 3) and never the staff
@@ -618,6 +622,151 @@ export const staffMoveClaim = defineWrite(
       });
       await internalNote(tx, claim.id, input.note, actor.userId);
     }
+    return { claimId: claim.id, status: claim.status, version: claim.version };
+  },
+);
+
+const DAY_MONTH = ukDateFormat({ day: "numeric", month: "short", timeZone: "UTC" });
+const isoDay = z.iso.date();
+const MAX_AHEAD_DAYS = 30;
+const DATE_RANGE = "Choose a date up to 30 days from today.";
+
+function inPayWindow(expectedOn: string): boolean {
+  const today = todayIso();
+  const last = new Date(`${today}T12:00:00Z`);
+  last.setUTCDate(last.getUTCDate() + MAX_AHEAD_DAYS);
+  return expectedOn >= today && expectedOn <= last.toISOString().slice(0, 10);
+}
+
+const amounts = (s: { approvedAmountPence: number; excessPence: number; payoutPence: number }) => ({
+  approved: s.approvedAmountPence,
+  excess: s.excessPence,
+  payout: s.payoutPence,
+});
+
+/** Record, or correct before it's paid, an approved claim's settlement (decisions 14, 15, 17) */
+export const staffSaveSettlement = defineWrite(
+  z.object({
+    ...versioned,
+    approvedPence: z.number().int().min(1).max(100_000_000),
+    excessPence: z.number().int().min(0).max(100_000_000),
+    payeeName: z.string().trim().min(1, "Enter the payee’s name.").max(80),
+    accountLast4: z.string().regex(/^[0-9]{4}$/, "Enter the last 4 digits."),
+    expectedOn: isoDay,
+  }),
+  { idempotent: { action: "claim.settlement" } },
+  async (actor, input, tx): Promise<ClaimWriteResult | ReturnType<typeof rejected>> => {
+    requirePermission(actor, "claims.update");
+    requireFresh(actor);
+    if (!inPayWindow(input.expectedOn)) {
+      return rejected(DATE_RANGE, { expectedOn: DATE_RANGE });
+    }
+    const claim = await lockClaim(tx, actor, input.claimId);
+    if (claim.version !== input.version || claim.status !== "approved") {
+      return rejected(CLAIM_CHANGED);
+    }
+    const refusal = mayAct(actor, claim);
+    if (refusal) return rejected(refusal);
+
+    const [existing] = await tx
+      .select()
+      .from(claimSettlements)
+      .where(eq(claimSettlements.claimId, claim.id));
+    if (existing?.status === "paid") return rejected(CLAIM_CHANGED);
+
+    const row = {
+      approvedAmountPence: input.approvedPence,
+      excessPence: input.excessPence,
+      payoutPence: Math.max(input.approvedPence - input.excessPence, 0),
+      payeeName: input.payeeName,
+      accountLast4: input.accountLast4,
+      expectedOn: input.expectedOn,
+    };
+    if (existing) {
+      await tx.update(claimSettlements).set(row).where(eq(claimSettlements.id, existing.id));
+      await bump(tx, claim, {});
+      await audit(tx, {
+        actor,
+        action: "claim.settlement_updated",
+        entityId: claim.id,
+        changes: {
+          before: { ...amounts(existing), expectedOn: existing.expectedOn },
+          after: { ...amounts(row), expectedOn: row.expectedOn },
+        },
+      });
+    } else {
+      await tx
+        .insert(claimSettlements)
+        .values({ ...row, claimId: claim.id, approvedBy: actor.userId });
+      // The data video needs an amount; the handler's approved figure is the best the claim has
+      await bump(tx, claim, {
+        claimedAmountPence: sql`coalesce(${claims.claimedAmountPence}, ${input.approvedPence})`,
+      });
+      await audit(tx, {
+        actor,
+        action: "claim.settlement_recorded",
+        entityId: claim.id,
+        changes: { ...amounts(row), expectedOn: row.expectedOn },
+      });
+    }
+    await customerEvent(tx, {
+      claimId: claim.id,
+      type: "settlement_scheduled",
+      actorUserId: actor.userId,
+    });
+    await notify(tx, {
+      userId: claim.customerUserId,
+      type: "claim.updated",
+      title: "Your claim has an update",
+      body: `Your payout for ${claim.reference} is scheduled for ${DAY_MONTH.format(new Date(`${input.expectedOn}T12:00:00Z`))}.`,
+      linkPath: claimPagePath(claim.reference),
+    });
+    return { claimId: claim.id, status: claim.status, version: claim.version };
+  },
+);
+
+/** The money has gone: the settlement is paid and the claim settled (decisions 16, 17) */
+export const staffMarkPaid = defineWrite(
+  z.object(versioned),
+  { idempotent: { action: "claim.paid" } },
+  async (actor, input, tx): Promise<ClaimWriteResult | ReturnType<typeof rejected>> => {
+    requirePermission(actor, "claims.update");
+    requireFresh(actor);
+    const claim = await lockClaim(tx, actor, input.claimId);
+    if (claim.version !== input.version || claim.status !== "approved") {
+      return rejected(CLAIM_CHANGED);
+    }
+    const refusal = mayAct(actor, claim);
+    if (refusal) return rejected(refusal);
+    const [settlement] = await tx
+      .select()
+      .from(claimSettlements)
+      .where(eq(claimSettlements.claimId, claim.id));
+    if (settlement?.status !== "scheduled") return rejected(CLAIM_CHANGED);
+
+    await tx
+      .update(claimSettlements)
+      .set({ status: "paid", paidAt: new Date() })
+      .where(eq(claimSettlements.id, settlement.id));
+    await customerEvent(tx, {
+      claimId: claim.id,
+      type: "settlement_paid",
+      actorUserId: actor.userId,
+    });
+    await statusChanged(tx, claim, "settled", { actor, ownBell: true });
+    await notify(tx, {
+      userId: claim.customerUserId,
+      type: "claim.paid",
+      title: "Your payout was paid",
+      body: `${formatPounds(settlement.payoutPence)} was paid for ${claim.reference}.`,
+      linkPath: claimPagePath(claim.reference),
+    });
+    await audit(tx, {
+      actor,
+      action: "claim.paid",
+      entityId: claim.id,
+      changes: { payout: settlement.payoutPence },
+    });
     return { claimId: claim.id, status: claim.status, version: claim.version };
   },
 );

@@ -1,4 +1,5 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 
 import { STAFF_OPEN_STATUSES } from "#/features/claims/status";
 import type { SubmittedStatus } from "#/features/claims/status-labels";
@@ -75,7 +76,7 @@ export async function lockClaim(tx: Tx, actor: Actor, claimId: string): Promise<
 export async function bump(
   tx: Tx,
   claim: LockedClaim,
-  set: Partial<typeof claims.$inferInsert>,
+  set: PgUpdateSetSource<typeof claims>,
 ): Promise<number> {
   const version = claim.version + 1;
   await tx
@@ -83,8 +84,10 @@ export async function bump(
     .set({ ...set, version })
     .where(eq(claims.id, claim.id));
   claim.version = version;
-  if (set.status) claim.status = set.status as SubmittedStatus;
-  if (set.assignedHandlerId !== undefined) claim.assignedHandlerId = set.assignedHandlerId;
+  if (typeof set.status === "string") claim.status = set.status as SubmittedStatus;
+  if (set.assignedHandlerId === null || typeof set.assignedHandlerId === "string") {
+    claim.assignedHandlerId = set.assignedHandlerId;
+  }
   return version;
 }
 
@@ -147,7 +150,7 @@ export async function statusChanged(
     reason?: ClaimDeclineReason;
     /** Skip the claim.updated bell: Mark as paid writes claim.paid instead */
     ownBell?: boolean;
-    set?: Partial<typeof claims.$inferInsert>;
+    set?: PgUpdateSetSource<typeof claims>;
   },
 ): Promise<void> {
   const from = claim.status;
