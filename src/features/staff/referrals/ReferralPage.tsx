@@ -383,6 +383,12 @@ function PriceCard({ referral }: { referral: ReferralView }) {
             {price.addons.map((a) => (
               <Row key={a.addon} label={words(a.addon)} value={formatPounds(a.pricePence)} />
             ))}
+            {price.savingPence > 0 && (
+              <Row
+                label={price.savingLabel ?? "Saving"}
+                value={`−${formatPounds(price.savingPence)}`}
+              />
+            )}
             <Row label="Insurance Premium Tax" value={formatPounds(price.iptPence)} />
             {price.feePence > 0 && <Row label="Fee" value={formatPounds(price.feePence)} />}
             <p className="claim-staff__row claim-staff__payout-row">

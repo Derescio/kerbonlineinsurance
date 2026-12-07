@@ -12,15 +12,19 @@ import {
 export const referralQueueSearch = z.object({
   status: z.enum(REFERRAL_STATUS_FILTERS).catch("waiting").default("waiting"),
   product: z.enum(REFERRAL_PRODUCT_FILTERS).catch("all").default("all"),
+  /** A customer's name or a quote reference (preview check, 7 Dec 2026) */
+  q: z.string().trim().max(80).catch("").default(""),
 });
 
 export function referralsHref(
   status: ReferralStatusFilter,
   product: ReferralProductFilter,
+  q = "",
 ): string {
   const params = new URLSearchParams();
   if (status !== "waiting") params.set("status", status);
   if (product !== "all") params.set("product", product);
+  if (q) params.set("q", q);
   const query = params.toString();
   return query ? `/staff/referrals?${query}` : "/staff/referrals";
 }

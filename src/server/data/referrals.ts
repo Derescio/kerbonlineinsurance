@@ -3,9 +3,13 @@ import { z } from "zod";
 
 import { ageOn, todayIso } from "#/features/quote/schemas/dates";
 import { ipt } from "#/features/rating/money";
-import { priceQuote } from "#/features/rating/price-quote";
+import { priceQuote, type PricedItem } from "#/features/rating/price-quote";
 import { formatPounds } from "#/features/rating/money";
-import { REASON_COPY, staffReasonLine } from "#/features/rating/reason-copy";
+import {
+  REASON_CODES_BY_PRODUCT,
+  REASON_COPY,
+  staffReasonLine,
+} from "#/features/rating/reason-copy";
 import type { RatingInputs } from "#/features/rating/types";
 import {
   OVER_DAYS,
@@ -236,6 +240,16 @@ async function selectedAddonsPence(db: Db | Tx, ids: string[]): Promise<Map<stri
   return sums;
 }
 
+/** Name or reference, matched as plain text: % and _ are taken literally */
+function searchFor(q: string) {
+  if (!q) return undefined;
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return or(
+    sql`(${customers.firstName} || ' ' || ${customers.lastName}) ilike ${like}`,
+    sql`${quotes.reference} ilike ${like}`,
+  );
+}
+
 /** Each item's latest decision, as a subquery */
 const latestDecision = (db: Db | Tx) =>
   db
@@ -261,9 +275,11 @@ export const staffListReferrals = defineRead(
   z.object({
     status: z.enum(REFERRAL_STATUS_FILTERS).default("waiting"),
     product: z.enum(REFERRAL_PRODUCT_FILTERS).default("all"),
+    /** A customer's name or a quote reference (preview check) */
+    q: z.string().trim().max(80).default(""),
     after: cursorSchema.optional(),
   }),
-  async (actor, { status, product, after }, db): Promise<ReferralPage> => {
+  async (actor, { status, product, q, after }, db): Promise<ReferralPage> => {
     const waiting = status === "waiting";
     // The cursor's id is the item's uuid while waiting, the decision's bigint once decided: one
     // from the other filter, or a tampered one, is refused before it reaches a cast
@@ -323,6 +339,7 @@ export const staffListReferrals = defineRead(
           newBusiness,
           notMine(actor),
           product === "all" ? undefined : eq(quoteItems.product, product),
+          searchFor(q),
           waiting
             ? eq(quoteItems.outcome, "referred")
             : and(
@@ -554,11 +571,41 @@ export const staffGetReferral = defineRead(
         const approved = [...history]
           .reverse()
           .find((h) => h.outcome === "quoted" && h.by !== "rater");
+        // As the decision totals it: this item quoted beside the quote's other quoted items, with the
+        // bundle discount or the multi-policy saving (preview check: the card showed £3,083.32 while
+        // the toast and the customer showed £2,836.65)
+        let saved = { savingPence: 0, savingLabel: null as string | null, ...line };
+        try {
+          const totals = await retotal(tx, item.quoteId, todayIso(new Date()), {
+            quoteItemId: item.id,
+            item: {
+              outcome: "quoted",
+              selected: { premiumPence: option!.annualPremiumPence, addonsPence },
+            } as PricedItem,
+          });
+          const own = totals.lines.get(item.product as Product);
+          if (own) {
+            saved = {
+              savingPence: own.discountPence,
+              savingLabel:
+                own.discountPence === 0
+                  ? null
+                  : totals.lines.size > 1
+                    ? "Bundle discount"
+                    : "Multi-policy saving",
+              iptPence: own.iptPence,
+              feePence: own.feePence,
+              totalPence: own.totalPence,
+            };
+          }
+        } catch {
+          // A test's bare rating version can't be loaded: the line before any saving stands
+        }
         price = {
           coverLevel: option!.coverLevel as CoverLevel,
           premiumPence: option!.annualPremiumPence,
           addons: addonRows.map((a) => ({ addon: a.addon, pricePence: a.pence })),
-          ...line,
+          ...saved,
           ratingVersion: `${version!.product} v${version!.version}`,
           loadingPercent: approved?.loadingPercent ?? null,
         };
@@ -644,6 +691,7 @@ export const staffPreviewReferral = defineRead(
 // Deciding a referral (6.11, decisions 10–12 and 15)
 
 const LOADING = "Enter a whole number from 0 to 100.";
+const CHOOSE_REASON = "Choose a reason for this product.";
 const note = z.string().trim().max(500, "Keep the note to 500 characters.").optional();
 const decisionSchema = z.discriminatedUnion("decision", [
   z.object({
@@ -774,6 +822,15 @@ export const staffDecideReferral = defineWrite(
     if (!item) throw new AuthzError("NOT_FOUND");
     // quote_items has no version: the outcome is the state (decision 11)
     if (item.outcome !== "referred") return rejected(REFERRAL_DECIDED);
+
+    if (
+      input.decision === "decline" &&
+      !REASON_CODES_BY_PRODUCT[item.product as "car" | "home" | "business"]?.includes(
+        input.reasonCode,
+      )
+    ) {
+      return rejected(CHOOSE_REASON, { reasonCode: CHOOSE_REASON });
+    }
 
     if (input.decision === "approve") {
       const built = await itemRequest(tx, item.id);

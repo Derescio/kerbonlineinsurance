@@ -11,15 +11,16 @@ import { staffListReferralsFn } from "#/features/staff/server";
 // with the no-access card; the data layer refuses them anyway.
 export const Route = createFileRoute("/_staff/staff/referrals/")({
   validateSearch: referralQueueSearch,
-  loaderDeps: ({ search: { status, product } }) => ({ status, product }),
-  loader: async ({ context, deps: { status, product } }) => {
+  loaderDeps: ({ search: { status, product, q } }) => ({ status, product, q }),
+  loader: async ({ context, deps: { status, product, q } }) => {
     const referrals = context.staffConsole.nav.referrals;
     if (!referrals) return { noAccess: true as const };
-    const first = await staffListReferralsFn({ data: { status, product } });
+    const first = await staffListReferralsFn({ data: { status, product, q } });
     return {
       noAccess: false as const,
       status,
       product,
+      q,
       waiting: referrals.waiting,
       first,
       now: Date.now(),
@@ -37,6 +38,7 @@ function ReferralsRoute() {
     <ReferralQueue
       status={loaded.status}
       product={loaded.product}
+      q={loaded.q}
       waiting={loaded.waiting}
       first={loaded.first}
       actions={referralActions}

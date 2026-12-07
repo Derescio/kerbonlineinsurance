@@ -200,6 +200,40 @@ describe("the dialogs", () => {
     await expect.element(page.getByText("KRB-Q-10412 declined.")).toBeVisible();
   });
 
+  it("the reason list is only the product's own reasons, its rule first (preview check)", async () => {
+    await show({ referral: homeBundleView });
+    await actionsBar().getByRole("button", { name: "Decline" }).click();
+    const select = page.getByRole("dialog").getByRole("combobox", { name: "Reason" });
+    const labels = [...select.element().querySelectorAll("option")].map((o) => o.textContent);
+    expect(labels).toEqual([
+      "High rebuild cost",
+      "High contents value",
+      "Old property",
+      "Past claims",
+      "Rebuild cost too high",
+      "Premium above maximum",
+    ]);
+  });
+
+  it("the price card shows the saving, and its total is the one the decision writes (preview check)", async () => {
+    await show({
+      referral: {
+        ...carView,
+        price: {
+          ...carView.price!,
+          savingPence: 15_680,
+          savingLabel: "Multi-policy saving",
+          iptPence: 21_638,
+          totalPence: 212_858,
+        },
+      },
+    });
+    const price = page.getByRole("region", { name: "The price" });
+    await expect.element(price.getByText("Multi-policy saving")).toBeVisible();
+    await expect.element(price.getByText("−£156.80")).toBeVisible();
+    await expect.element(price.getByText("£2,128.58")).toBeVisible();
+  });
+
   it("REFERRAL_DECIDED shows the reload alert", async () => {
     const onChanged = vi.fn();
     const decide = vi.fn<ReferralActions["decide"]>(() =>

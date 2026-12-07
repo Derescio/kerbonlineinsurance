@@ -374,6 +374,7 @@ export const staffListReferralsFn = createServerFn({ method: "GET" })
     (input: {
       status: ReferralStatusFilter;
       product: ReferralProductFilter;
+      q?: string;
       after?: ReferralCursor;
     }) => input,
   )

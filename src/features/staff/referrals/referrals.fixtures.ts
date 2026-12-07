@@ -163,6 +163,8 @@ export const carView: ReferralView = {
     addons: [{ addon: "breakdown", pricePence: 8_400 }],
     iptPence: 23_520,
     feePence: 2_500,
+    savingPence: 0,
+    savingLabel: null,
     totalPence: 230_420,
     ratingVersion: "car v2",
     loadingPercent: null,

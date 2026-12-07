@@ -9,6 +9,7 @@ import { closeDb, getDb } from "#/server/db/client";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { REFERRAL_DECIDED } from "#/features/staff/referrals/types";
 import { NOT_FRESH } from "#/features/staff/types";
+import type { ReasonCode } from "#/server/db/schema/values";
 import {
   auditLog,
   deletedRows,
@@ -335,6 +336,60 @@ describe("staffGetReferral (6.11)", () => {
   });
 });
 
+describe("the price card's saving (6.11 preview check)", () => {
+  it("shows the multi-policy saving, and its total matches the preview and the approved quote", async () => {
+    const actor = await handler();
+    const customer = await makeCustomer();
+    await makePolicy({ customerId: customer.id, product: "home" });
+    const r = await savedReferral({ product: "car" }, { customerId: customer.id });
+    const waiting = await staffGetReferral(actor, { reference: r.reference, product: "car" });
+    expect(waiting.price!.savingPence).toBeGreaterThan(0);
+    expect(waiting.price!.savingLabel).toBe("Multi-policy saving");
+    const preview = await staffPreviewReferral(actor, { quoteItemId: r.itemId, loadingPercent: 0 });
+    expect(waiting.price!.totalPence).toBe(preview.totalPence);
+    await approve(actor, r.itemId, 20);
+    const approved = await staffGetReferral(actor, { reference: r.reference, product: "car" });
+    expect(approved.price!.totalPence).toBe((await quoteRow(r.quoteId)).totalPence);
+  });
+
+  it("no saving without another product", async () => {
+    const actor = await handler();
+    const r = await savedReferral({ product: "car" });
+    const view = await staffGetReferral(actor, { reference: r.reference, product: "car" });
+    expect(view.price!.savingPence).toBe(0);
+  });
+});
+
+describe("search and reasons by product (6.11 preview check)", () => {
+  it("searches by customer name or quote reference", async () => {
+    const actor = await handler();
+    const taurrean = await makeCustomer({ firstName: "Taurrean", lastName: "Allen" });
+    const mine = await savedReferral({ product: "car" }, { customerId: taurrean.id });
+    await savedReferral({ product: "car" });
+    const byName = await staffListReferrals(actor, { status: "waiting", q: "taurrean all" });
+    expect(byName.rows.map((r) => r.quoteItemId)).toEqual([mine.itemId]);
+    const byRef = await staffListReferrals(actor, { status: "waiting", q: mine.reference });
+    expect(byRef.rows.map((r) => r.quoteItemId)).toEqual([mine.itemId]);
+    const wild = await staffListReferrals(actor, { status: "waiting", q: "%" });
+    expect(wild.rows).toEqual([]);
+  });
+
+  it("refuses a decline reason from another product", async () => {
+    const actor = await handler();
+    const r = await savedReferral({ product: "home" });
+    const result = await decideCall(actor, {
+      decision: "decline",
+      quoteItemId: r.itemId,
+      reasonCode: "high_insurance_group",
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION", fields: { reasonCode: expect.any(String) } },
+    });
+    expect((await itemOf(r.itemId)).outcome).toBe("referred");
+  });
+});
+
 describe("staffPreviewReferral (6.11)", () => {
   it("prices with the loading and writes nothing", async () => {
     const actor = await handler();
@@ -379,8 +434,12 @@ const approve = (
   key?: string,
 ) => decideCall(actor, { decision: "approve", quoteItemId, loadingPercent }, key);
 
-const decline = (actor: Awaited<ReturnType<typeof handler>>, quoteItemId: string) =>
-  decideCall(actor, { decision: "decline", quoteItemId, reasonCode: "high_insurance_group" });
+const decline = (
+  actor: Awaited<ReturnType<typeof handler>>,
+  quoteItemId: string,
+  // A reason every product may be declined with (6.11 preview check: reasons are per product)
+  reasonCode: ReasonCode = "premium_above_max",
+) => decideCall(actor, { decision: "decline", quoteItemId, reasonCode });
 
 async function itemOf(id: string) {
   const [row] = await db().select().from(quoteItems).where(eq(quoteItems.id, id));
@@ -502,7 +561,7 @@ describe("staffDecideReferral (6.11)", () => {
   it("decline sets the code, unselects the tier and add-ons, and the quote is declined", async () => {
     const actor = await handler();
     const r = await savedReferral({ product: "car" });
-    const result = await decline(actor, r.itemId);
+    const result = await decline(actor, r.itemId, "high_insurance_group");
     expect(result).toMatchObject({ ok: true, data: { outcome: "declined", totalPence: null } });
     expect(await itemOf(r.itemId)).toMatchObject({
       outcome: "declined",

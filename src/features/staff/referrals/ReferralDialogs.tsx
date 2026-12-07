@@ -7,8 +7,8 @@ import { Input } from "#/components/forms/Input";
 import { Select } from "#/components/forms/Select";
 import { Textarea } from "#/components/forms/Textarea";
 import { formatPounds } from "#/features/rating/money";
-import { REASON_COPY, REASON_LABELS } from "#/features/rating/reason-copy";
-import { reasonCodes, type ReasonCode } from "#/server/db/schema/values";
+import { REASON_CODES_BY_PRODUCT, REASON_COPY, REASON_LABELS } from "#/features/rating/reason-copy";
+import type { ReasonCode } from "#/server/db/schema/values";
 
 import { productName } from "./search";
 import type { ReferralActions, ReferralView } from "./types";
@@ -173,8 +173,10 @@ export function DeclineDialog({
 }) {
   const [reason, setReason] = useState<ReasonCode>(referral.reasonCode);
   const [note, setNote] = useState("");
-  // The item's own rule first, then the rest, never twice (frame 370:27424)
-  const codes = [referral.reasonCode, ...reasonCodes.filter((c) => c !== referral.reasonCode)];
+  // The item's own rule first, then the product's other reasons, never twice (frame 370:27424;
+  // preview check: a home no longer lists car rules)
+  const own = REASON_CODES_BY_PRODUCT[referral.product as "car" | "home" | "business"] ?? [];
+  const codes = [referral.reasonCode, ...own.filter((c) => c !== referral.reasonCode)];
 
   function submit(e: FormEvent) {
     e.preventDefault();

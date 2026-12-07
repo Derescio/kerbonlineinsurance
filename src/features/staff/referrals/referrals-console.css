@@ -22,3 +22,13 @@
 .referrals-queue .claims-queue__ref {
   white-space: nowrap;
 }
+/* The search beside the product filter (preview check, 7 Dec 2026) */
+.referrals-queue__search {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.referrals-queue__search > :first-of-type {
+  flex: 1 1 auto;
+}

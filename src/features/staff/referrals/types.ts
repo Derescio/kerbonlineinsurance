@@ -112,6 +112,11 @@ export interface ReferralPrice {
   addons: { addon: string; pricePence: number }[];
   iptPence: number;
   feePence: number;
+  /** The multi-policy saving or this item's share of the bundle discount, as the decision would total it */
+  savingPence: number;
+  /** "Multi-policy saving", "Bundle discount", or null with no saving */
+  savingLabel: string | null;
+  /** After the saving: what the approve button, the toast and the customer's card show */
   totalPence: number;
   /** "car v2" */
   ratingVersion: string;
@@ -172,6 +177,7 @@ export interface ReferralActions {
     status: ReferralStatusFilter,
     product: ReferralProductFilter,
     after: ReferralCursor,
+    q: string,
   ) => Promise<ReferralPage>;
   preview: (input: { quoteItemId: string; loadingPercent: number }) => Promise<ReferralPreview>;
   decide: (

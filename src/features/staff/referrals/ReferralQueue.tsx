@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "#/components/actions/Button";
 import { Badge } from "#/components/display/Badge";
 import { Icon } from "#/components/display/Icon";
+import { Input } from "#/components/forms/Input";
 import { Select } from "#/components/forms/Select";
 import { tierName } from "#/features/quote/labels";
 import { formatPounds } from "#/features/rating/money";
@@ -30,6 +31,8 @@ import "./referrals-console.css";
 export interface ReferralQueueProps {
   status: ReferralStatusFilter;
   product: ReferralProductFilter;
+  /** The customer name or quote reference searched for; "" for none */
+  q?: string;
   waiting: number;
   first: ReferralPage;
   actions: ReferralActions;
@@ -57,6 +60,7 @@ export function decisionLine(decision: NonNullable<ReferralRow["decision"]>): st
 export function ReferralQueue({
   status,
   product,
+  q = "",
   waiting,
   first,
   actions,
@@ -79,14 +83,14 @@ export function ReferralQueue({
     ...first.rows,
     ...extra.filter((e) => !first.rows.some((r) => r.quoteItemId === e.quoteItemId)),
   ];
-  const setCount = product === "all" ? 0 : 1;
+  const setCount = (product === "all" ? 0 : 1) + (q ? 1 : 0);
 
   async function showMore() {
     if (!next) return;
     setLoading(true);
     setMoreFailed(false);
     try {
-      const page = await actions.loadMore(status, product, next);
+      const page = await actions.loadMore(status, product, next, q);
       setExtra((shown) => [...shown, ...page.rows]);
       setNext(page.next);
     } catch {
@@ -106,7 +110,7 @@ export function ReferralQueue({
           {REFERRAL_STATUS_FILTERS.map((s) => (
             <li key={s}>
               <a
-                href={referralsHref(s, product)}
+                href={referralsHref(s, product, q)}
                 className="claims-queue__tab"
                 aria-current={s === status ? "page" : undefined}
               >
@@ -138,10 +142,34 @@ export function ReferralQueue({
           options={REFERRAL_PRODUCT_FILTERS.map((p) => ({ value: p, label: PRODUCT_LABELS[p] }))}
           onChange={(e) =>
             void navigate({
-              href: referralsHref(status, e.target.value as ReferralProductFilter),
+              href: referralsHref(status, e.target.value as ReferralProductFilter, q),
             })
           }
         />
+        {/* A plain GET form: it searches before the page's scripts load, and keeps the filters */}
+        <form
+          role="search"
+          aria-label="Find a referral"
+          action="/staff/referrals"
+          method="get"
+          className="referrals-queue__search"
+        >
+          {status !== "waiting" && <input type="hidden" name="status" value={status} />}
+          {product !== "all" && <input type="hidden" name="product" value={product} />}
+          <Input
+            type="search"
+            name="q"
+            label="Customer name or quote"
+            defaultValue={q}
+            maxLength={80}
+            placeholder="e.g. Taurrean Allen or KRB-Q-20275"
+          />
+          {q && (
+            <a href={referralsHref(status, product)} className="claims-queue__clear">
+              Clear search
+            </a>
+          )}
+        </form>
         <p className="claims-queue__hint">
           {status === "waiting"
             ? "Waiting referrals · Oldest first"
@@ -151,7 +179,7 @@ export function ReferralQueue({
 
       {rows.length === 0 ? (
         <div className="claims-queue__empty">
-          {status === "waiting" && product === "all" ? (
+          {status === "waiting" && product === "all" && !q ? (
             <p>No referrals waiting. Quotes the rules refer appear here.</p>
           ) : (
             <>

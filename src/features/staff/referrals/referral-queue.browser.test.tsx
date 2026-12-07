@@ -77,6 +77,32 @@ describe("the referral queue", () => {
     expect(getComputedStyle(link).whiteSpace).toBe("nowrap");
   });
 
+  it("searches by customer or quote, keeping the other filters (preview check)", async () => {
+    await show({ status: "approved", product: "car", q: "Taurrean", first: approvedPage });
+    const search = page.getByRole("search", { name: "Find a referral" });
+    const box = search.getByRole("searchbox", { name: "Customer name or quote" });
+    await expect.element(box).toHaveValue("Taurrean");
+    const form = search.element() as HTMLFormElement;
+    expect(form.getAttribute("action")).toBe("/staff/referrals");
+    const hidden = Object.fromEntries(
+      [...form.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((i) => [
+        i.name,
+        i.value,
+      ]),
+    );
+    expect(hidden).toEqual({ status: "approved", product: "car" });
+    await expect
+      .element(search.getByRole("link", { name: "Clear search" }))
+      .toHaveAttribute("href", "/staff/referrals?status=approved&product=car");
+  });
+
+  it("Show more keeps the search", async () => {
+    const actions = fakeActions();
+    await show({ actions, q: "Hale" });
+    await page.getByRole("button", { name: "Show more referrals" }).click();
+    expect(actions.loadMore).toHaveBeenCalledWith("waiting", "all", waitingPage.next, "Hale");
+  });
+
   it("Over 30 days chip", async () => {
     await show({ first: morePage });
     await expect.element(page.getByText("Over 30 days")).toBeVisible();
@@ -96,7 +122,7 @@ describe("the referral queue", () => {
     await show({ actions });
     await page.getByRole("button", { name: "Show more referrals" }).click();
     await expect.element(page.getByRole("link", { name: "KRB-Q-10102 · Car" })).toBeVisible();
-    expect(actions.loadMore).toHaveBeenCalledWith("waiting", "all", waitingPage.next);
+    expect(actions.loadMore).toHaveBeenCalledWith("waiting", "all", waitingPage.next, "");
     await expect
       .element(page.getByRole("button", { name: "Show more referrals" }))
       .not.toBeInTheDocument();

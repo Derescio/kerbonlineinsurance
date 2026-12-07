@@ -93,6 +93,33 @@ export const REASON_LABELS: Record<ReasonCode, string> = {
   premium_above_max: "Premium above maximum",
 };
 
+/**
+ * The reasons a handler may decline each product with, most likely first (6.11 preview check): a
+ * home never offers car rules. Covers every rule eligibility.ts can refer or decline it on, plus the
+ * maximum premium. The cover-area decline happens before rating, so it is never a handler's choice.
+ */
+export const REASON_CODES_BY_PRODUCT: Record<"car" | "home" | "business", readonly ReasonCode[]> = {
+  car: [
+    "high_insurance_group",
+    "high_vehicle_value",
+    "past_claims",
+    "new_licence_high_group",
+    "driver_age",
+    "vehicle_value_too_high",
+    "young_driver_high_group",
+    "premium_above_max",
+  ],
+  home: [
+    "high_rebuild_cost",
+    "high_contents_value",
+    "old_property",
+    "past_claims",
+    "rebuild_cost_too_high",
+    "premium_above_max",
+  ],
+  business: ["high_turnover", "many_employees", "high_risk_employees", "premium_above_max"],
+};
+
 export interface ReasonFacts {
   inputs: RatingInputs;
   params: (name: string) => number;
