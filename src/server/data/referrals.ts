@@ -843,7 +843,9 @@ export const staffDecideReferral = defineWrite(
         totalPence: totals.totalPence,
         status: totals.status,
         bundlePolicyId: totals.bundlePolicyId,
-        ...(input.decision === "approve" ? { validUntil } : {}),
+        // Any decision that leaves the quote buyable gives it a fresh 30 days: a bundle's last
+        // decision can be a decline after the first approval's days ran out (final review)
+        ...(totals.status === "priced" ? { validUntil } : {}),
       })
       .where(eq(quotes.id, quote!.id))
       .returning({ validUntil: quotes.validUntil });

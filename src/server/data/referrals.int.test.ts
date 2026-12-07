@@ -18,6 +18,7 @@ import {
   quoteItemFactors,
   quoteItemOptions,
   quoteItems,
+  quotes,
   underwritingDecisions,
 } from "#/server/db/schema";
 import { resetPolicyWorld, setUpPolicyWorld } from "#/test/bought-policy";
@@ -552,6 +553,21 @@ describe("staffDecideReferral (6.11)", () => {
     expect(quote.totalPence).toBe(view.price!.totalPence);
     const [job] = await emailJobs();
     expect((job!.payload as { template: string }).template).toBe("referral_approved");
+  });
+
+  it("bundle: a decline that leaves the quote buyable renews its validity", async () => {
+    const actor = await handler();
+    const b = await savedQuote([{ product: "car" }, { product: "home" }]);
+    await approve(actor, b.items.get("car")!, 0);
+    // Weeks later: the approval's 30 days have run out before the home is decided
+    await db()
+      .update(quotes)
+      .set({ validUntil: new Date(Date.now() - 86_400_000) })
+      .where(eq(quotes.id, b.quoteId));
+    await decline(actor, b.items.get("home")!);
+    const quote = await quoteRow(b.quoteId);
+    expect(quote.status).toBe("priced");
+    expect(quote.validUntil.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
   });
 
   it("a business item approves from its rebuilt inputs", async () => {
