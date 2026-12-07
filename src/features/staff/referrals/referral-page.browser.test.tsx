@@ -69,6 +69,23 @@ describe("the referral page", () => {
     await expect.element(price.getByText("Rating version car v2")).toBeVisible();
   });
 
+  it("one year's licence reads singular (preview check)", async () => {
+    const risk = carView.risk as Extract<NonNullable<typeof carView.risk>, { kind: "car" }>;
+    await show({
+      referral: {
+        ...carView,
+        risk: {
+          ...risk,
+          drivers: [{ ...risk.drivers[1]!, relationship: null, licenceYears: 1 }],
+        },
+      },
+    });
+    const drivers = page.getByRole("region", { name: "Drivers" });
+    await expect
+      .element(drivers.getByText("Named driver · 44 · 1 year’s licence · No claims"))
+      .toBeVisible();
+  });
+
   it("home shows the property; business shows the business", async () => {
     await show({ referral: homeBundleView });
     const home = page.getByRole("region", { name: "The home" });

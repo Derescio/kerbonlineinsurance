@@ -314,7 +314,7 @@ function CarCards({ risk }: { risk: CarRisk }) {
                 {[
                   d.isMain ? "Main driver" : words(d.relationship ?? "named driver"),
                   String(d.age),
-                  `${d.licenceYears} years’ licence`,
+                  d.licenceYears === 1 ? "1 year’s licence" : `${d.licenceYears} years’ licence`,
                   d.pastClaims === 0
                     ? "No claims"
                     : `${d.pastClaims} past ${d.pastClaims === 1 ? "claim" : "claims"}`,

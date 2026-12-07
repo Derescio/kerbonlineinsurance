@@ -71,6 +71,12 @@ describe("the referral queue", () => {
       .toBeVisible();
   });
 
+  it("keeps the quote and its product on one line (preview check)", async () => {
+    await show();
+    const link = page.getByRole("link", { name: "KRB-Q-10412 · Car" }).element();
+    expect(getComputedStyle(link).whiteSpace).toBe("nowrap");
+  });
+
   it("Over 30 days chip", async () => {
     await show({ first: morePage });
     await expect.element(page.getByText("Over 30 days")).toBeVisible();

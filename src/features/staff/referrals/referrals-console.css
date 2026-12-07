@@ -18,3 +18,7 @@
   color: var(--fg-2);
   font: 400 14px/20px var(--font-body);
 }
+/* The quote and its product stay on one line: "KRB-Q-93909 · Car" (preview check, 7 Dec 2026) */
+.referrals-queue .claims-queue__ref {
+  white-space: nowrap;
+}
