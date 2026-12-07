@@ -34,7 +34,7 @@ describe("the sidebar", () => {
     await show();
     await expect.element(page.getByRole("img", { name: "Kerb ops" }).first()).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Staff tools" });
-    expect(nav.getByRole("link").elements()).toHaveLength(4);
+    expect(nav.getByRole("link").elements()).toHaveLength(5);
     const reviews = nav.getByRole("link", { name: "Reviews 12 waiting" });
     await expect.element(reviews).toHaveAttribute("href", "/admin/reviews");
     // The name above carries the badge: "12" shown, " waiting" for screen readers
@@ -47,6 +47,7 @@ describe("the sidebar", () => {
     const links = nav.getByRole("link").elements();
     expect(links.map((l) => l.textContent?.trim())).toEqual([
       "Claims 7 unassigned",
+      "Referrals 5 waiting",
       "Reviews 12 waiting",
       "Staff",
       "Audit log",
@@ -96,8 +97,32 @@ describe("the sidebar", () => {
     await expect.element(page.getByText("Still signed in")).toBeVisible();
   });
 
+  it("a handler's nav is Claims then Referrals (6.11)", async () => {
+    await show(handlerConsole, 1440, "referrals");
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    expect(
+      nav
+        .getByRole("link")
+        .elements()
+        .map((l) => l.textContent?.trim()),
+    ).toEqual(["Claims 7 unassigned", "Referrals 5 waiting"]);
+    const referrals = nav.getByRole("link", { name: "Referrals 5 waiting" });
+    await expect.element(referrals).toHaveAttribute("href", "/staff/referrals");
+    await expect.element(referrals).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows no Referrals badge with nothing waiting (6.11)", async () => {
+    await show({ ...handlerConsole, nav: { ...handlerConsole.nav, referrals: { waiting: 0 } } });
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    await expect.element(nav.getByRole("link", { name: "Referrals", exact: true })).toBeVisible();
+  });
+
   it("nav shows Claims first with its badge for a handler (6.10)", async () => {
-    await show(handlerConsole, 1440, "claims");
+    await show(
+      { ...handlerConsole, nav: { ...handlerConsole.nav, referrals: null } },
+      1440,
+      "claims",
+    );
     const nav = page.getByRole("navigation", { name: "Staff tools" });
     expect(nav.getByRole("link").elements()).toHaveLength(1);
     const claims = nav.getByRole("link", { name: "Claims 7 unassigned" });

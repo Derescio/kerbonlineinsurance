@@ -472,6 +472,7 @@ describe("getStaffConsole", () => {
       roleLabel: "Admin",
       nav: {
         claims: { unassigned: 0, canAssign: true },
+        referrals: { waiting: 0 },
         reviews: { pending: 1 },
         staff: {},
         audit: {},
@@ -485,7 +486,13 @@ describe("getStaffConsole", () => {
       displayName: "Sam",
       initials: "S",
       roleLabel: "Claims handler",
-      nav: { claims: { unassigned: 0, canAssign: false }, reviews: null, staff: null, audit: null },
+      nav: {
+        claims: { unassigned: 0, canAssign: false },
+        referrals: { waiting: 0 },
+        reviews: null,
+        staff: null,
+        audit: null,
+      },
     });
   });
 

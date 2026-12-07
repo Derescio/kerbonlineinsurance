@@ -28,6 +28,7 @@ import {
 import type { Tx } from "#/server/db/tx";
 import { getObjectStore } from "#/server/uploads/store";
 
+import { waitingCount } from "./referral-rows";
 import { countsFor as claimCounts } from "./claim-staff-rows";
 import { defineRead, defineWrite, rejected } from "./define";
 import { linkFor } from "./file-rows";
@@ -204,6 +205,9 @@ export const getStaffConsole = defineRead(
               unassigned: (await claimCounts(db, actor)).unassigned,
               canAssign: permissions.has("claims.assign"),
             }
+          : null,
+        referrals: permissions.has("referrals.read")
+          ? { waiting: await waitingCount(db, actor) }
           : null,
         reviews: permissions.has("reviews.moderate")
           ? { pending: (await countsFor(db, actor)).pending }
