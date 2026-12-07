@@ -8,10 +8,11 @@ import {
   type ClaimProduct,
   type IncidentType,
 } from "#/features/claims/incident";
-import { movesFrom, STAFF_OPEN_STATUSES } from "#/features/claims/status";
+import { canMove, MOVES, movesFrom, STAFF_OPEN_STATUSES } from "#/features/claims/status";
 import type { SubmittedStatus } from "#/features/claims/status-labels";
 import { todayIso } from "#/features/quote/schemas/dates";
 import {
+  ASSIGN_FIRST,
   CLAIM_CHANGED,
   CLAIM_STATUS_FILTERS,
   type AssignableHandler,
@@ -39,7 +40,7 @@ import {
   staffRoles,
   users,
 } from "#/server/db/schema";
-import type { ClaimDeclineReason } from "#/server/db/schema/values";
+import { CLAIM_DECLINE_REASONS, type ClaimDeclineReason } from "#/server/db/schema/values";
 import { withTx, type Tx } from "#/server/db/tx";
 import { getObjectStore } from "#/server/uploads/store";
 
@@ -538,6 +539,85 @@ export const staffReassignClaim = defineWrite(
       entityId: claim.id,
       changes: { from, to: target?.code ?? null },
     });
+    return { claimId: claim.id, status: claim.status, version: claim.version };
+  },
+);
+
+/**
+ * Whether the actor may act on the claim now (decision 10): its holder, or an admin. An unassigned
+ * claim must be assigned first; someone else's is refused as changed, since the page showed it as
+ * actionable only while it wasn't held by another.
+ */
+function mayAct(actor: Actor, claim: { assignedHandlerId: string | null }): string | null {
+  if (actor.staff?.permissions.has("claims.assign")) return null;
+  if (claim.assignedHandlerId === null) return ASSIGN_FIRST;
+  return claim.assignedHandlerId === actor.userId ? null : CLAIM_CHANGED;
+}
+
+const longText = z.string().trim().min(10, "Write at least 10 characters.").max(1000);
+
+const moveSchema = z.discriminatedUnion("move", [
+  z.object({ ...versioned, move: z.literal("approve") }),
+  z.object({
+    ...versioned,
+    move: z.literal("decline"),
+    reason: z.enum(CLAIM_DECLINE_REASONS, "Choose a reason."),
+    explanation: longText,
+  }),
+  z.object({ ...versioned, move: z.literal("reopen"), note: longText }),
+]);
+
+/** Approve, decline with a reason, or reopen (decisions 12–13) */
+export const staffMoveClaim = defineWrite(
+  moveSchema,
+  { idempotent: { action: "claim.move" } },
+  async (actor, input, tx): Promise<ClaimWriteResult | ReturnType<typeof rejected>> => {
+    requirePermission(actor, "claims.update");
+    const claim = await lockClaim(tx, actor, input.claimId);
+    const { from, to } = MOVES[input.move];
+    if (claim.version !== input.version || claim.status !== from || !canMove(from, to)) {
+      return rejected(CLAIM_CHANGED);
+    }
+    // A decline keeps its handler. If they've gone, only an admin reopens it, and it goes back to
+    // the queue (decision 12)
+    const holderGone =
+      input.move === "reopen" && claim.assignedHandlerId !== null
+        ? ((
+            await tx
+              .select({ gone: staffMembers.deactivatedAt })
+              .from(staffMembers)
+              .where(eq(staffMembers.userId, claim.assignedHandlerId))
+          )[0]?.gone ?? null) !== null
+        : false;
+    const refusal = holderGone
+      ? actor.staff?.permissions.has("claims.assign")
+        ? null
+        : CLAIM_CHANGED
+      : mayAct(actor, claim);
+    if (refusal) return rejected(refusal);
+
+    if (input.move === "approve") {
+      await statusChanged(tx, claim, "approved", { actor });
+    } else if (input.move === "decline") {
+      await statusChanged(tx, claim, "declined", {
+        actor,
+        note: input.explanation,
+        reason: input.reason,
+      });
+      // The reason also reaches the thread as a message from the handler, with no second bell
+      await tx.insert(claimMessages).values({
+        claimId: claim.id,
+        senderKind: "staff",
+        senderUserId: actor.userId,
+        body: input.explanation,
+      });
+    } else {
+      await statusChanged(tx, claim, "assessing", {
+        actor,
+        set: holderGone ? { assignedHandlerId: null } : undefined,
+      });
+      await internalNote(tx, claim.id, input.note, actor.userId);
+    }
     return { claimId: claim.id, status: claim.status, version: claim.version };
   },
 );

@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-
 import { resolveActor, type Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
-import { CLAIM_CHANGED } from "#/features/staff/claims/types";
+import { ASSIGN_FIRST, CLAIM_CHANGED } from "#/features/staff/claims/types";
 import {
   auditLog,
   claimEvents,
@@ -28,6 +28,7 @@ import {
   staffClaimCounts,
   staffGetClaim,
   staffListClaims,
+  staffMoveClaim,
   staffReassignClaim,
 } from "./claims-staff";
 import { staffGetFileUrl, staffListClaimFiles } from "./files";
@@ -485,5 +486,156 @@ describe("staffAssignClaim", () => {
     const second = await assign(actor, claim.id, 1, key);
     expect(second).toEqual(first);
     expect((await eventsOf(claim.id)).filter((e) => e.type === "note")).toHaveLength(1);
+  });
+});
+
+type MoveInput =
+  | { move: "approve" }
+  | { move: "decline"; reason: string; explanation: string }
+  | { move: "reopen"; note: string };
+const move = (actor: Actor, claimId: string, version: number, m: MoveInput, key = randomUUID()) =>
+  staffMoveClaim(actor, { input: { claimId, version, ...m }, idempotencyKey: key }, ctx);
+const messagesOf = (id: string) =>
+  db().select().from(claimMessages).where(eq(claimMessages.claimId, id));
+const EXPLAIN = "The repair is quoted at £120, less than your £250 excess.";
+
+describe("staffMoveClaim", () => {
+  async function held(status: "assessing" | "declined" | "received" | "settled" = "assessing") {
+    const handler = await staff(["claims_handler"]);
+    const made = await sent({ status, assignedHandlerId: handler.member.userId });
+    return { ...handler, ...made };
+  }
+
+  it("approve writes the move, event, bell, email and audit in one transaction", async () => {
+    const { actor, claim, customer } = await held();
+    expect(await move(actor, claim.id, 1, { move: "approve" })).toEqual({
+      ok: true,
+      data: { claimId: claim.id, status: "approved", version: 2 },
+    });
+    expect((await claimRow(claim.id)).status).toBe("approved");
+    expect((await eventsOf(claim.id)).map((e) => [e.type, e.fromStatus, e.toStatus])).toEqual([
+      ["status_changed", "assessing", "approved"],
+    ]);
+    expect((await notesFor(customer.userId)).map((n) => n.body)).toEqual([
+      `${claim.reference} is now approved.`,
+    ]);
+    expect(await emailJobs()).toHaveLength(1);
+    expect((await auditsFor(claim.id)).map((a) => a.changes)).toEqual([
+      { from: "assessing", to: "approved" },
+    ]);
+  });
+
+  it("decline needs a reason and an explanation", async () => {
+    const { actor, claim } = await held();
+    const result = await move(actor, claim.id, 1, {
+      move: "decline",
+      reason: "felt_like_it",
+      explanation: "short",
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "VALIDATION",
+        fields: { reason: expect.any(String), explanation: expect.any(String) },
+      },
+    });
+    expect(await eventsOf(claim.id)).toHaveLength(0);
+  });
+
+  it("decline writes the note, the reason code and a staff message with one bell", async () => {
+    const { actor, member, claim, customer } = await held();
+    await move(actor, claim.id, 1, {
+      move: "decline",
+      reason: "below_excess",
+      explanation: EXPLAIN,
+    });
+    expect(await eventsOf(claim.id)).toMatchObject([
+      { type: "status_changed", toStatus: "declined", note: EXPLAIN, reason: "below_excess" },
+    ]);
+    expect(await messagesOf(claim.id)).toMatchObject([
+      { senderKind: "staff", senderUserId: member.userId, body: EXPLAIN },
+    ]);
+    expect((await notesFor(customer.userId)).map((n) => n.type)).toEqual(["claim.updated"]);
+    expect((await auditsFor(claim.id)).map((a) => a.changes)).toEqual([
+      { from: "assessing", to: "declined", reason: "below_excess" },
+    ]);
+  });
+
+  it("reopen writes the internal note and moves to assessing", async () => {
+    const { actor, member, claim } = await held("declined");
+    expect(
+      await move(actor, claim.id, 1, { move: "reopen", note: "New quote came in at £600." }),
+    ).toMatchObject({ ok: true, data: { status: "assessing" } });
+    expect((await eventsOf(claim.id)).map((e) => [e.type, e.visibility, e.note])).toEqual([
+      ["status_changed", "customer", null],
+      ["note", "internal", "New quote came in at £600."],
+    ]);
+    expect((await claimRow(claim.id)).assignedHandlerId).toBe(member.userId);
+    expect((await emailJobs())[0]?.payload).toMatchObject({ params: { status: "reopened" } });
+  });
+
+  it("reopen of a deactivated handler's claim is admin only and unassigns it", async () => {
+    const { member, claim } = await held("declined");
+    await db()
+      .update(staffMembers)
+      .set({ deactivatedAt: new Date() })
+      .where(eq(staffMembers.userId, member.userId));
+    const other = await staff(["claims_handler"], { displayName: "Lee Wong" });
+    expect(
+      await move(other.actor, claim.id, 1, { move: "reopen", note: "Customer sent new evidence." }),
+    ).toMatchObject({ ok: false, error: { message: CLAIM_CHANGED } });
+    const { actor: admin } = await staff(["admin"], { displayName: "Rosa" });
+    expect(
+      await move(admin, claim.id, 1, { move: "reopen", note: "Customer sent new evidence." }),
+    ).toMatchObject({ ok: true });
+    expect(await claimRow(claim.id)).toMatchObject({
+      status: "assessing",
+      assignedHandlerId: null,
+    });
+  });
+
+  it("a refused move writes nothing", async () => {
+    const received = await held("received");
+    expect(await move(received.actor, received.claim.id, 1, { move: "approve" })).toMatchObject({
+      ok: false,
+      error: { message: CLAIM_CHANGED },
+    });
+    const settled = await held("settled");
+    expect(await move(settled.actor, settled.claim.id, 1, { move: "approve" })).toMatchObject({
+      ok: false,
+    });
+    expect(await eventsOf(received.claim.id)).toHaveLength(0);
+    expect(await eventsOf(settled.claim.id)).toHaveLength(0);
+    expect(await emailJobs()).toHaveLength(0);
+  });
+
+  it("a stale version writes nothing", async () => {
+    const { actor, claim } = await held();
+    expect(await move(actor, claim.id, 7, { move: "approve" })).toMatchObject({
+      ok: false,
+      error: { message: CLAIM_CHANGED },
+    });
+    expect(await claimRow(claim.id)).toMatchObject({ status: "assessing", version: 1 });
+  });
+
+  it("acting on an unassigned claim asks to assign first", async () => {
+    const { actor } = await staff(["claims_handler"]);
+    const { claim } = await sent({ status: "assessing" });
+    expect(await move(actor, claim.id, 1, { move: "approve" })).toMatchObject({
+      ok: false,
+      error: { message: ASSIGN_FIRST },
+    });
+  });
+
+  it("an admin may act on a claim someone else holds", async () => {
+    const { claim } = await held();
+    const { actor: admin } = await staff(["admin"], { displayName: "Rosa" });
+    expect(await move(admin, claim.id, 1, { move: "approve" })).toMatchObject({ ok: true });
+    const other = await staff(["claims_handler"], { displayName: "Lee" });
+    const second = await held();
+    expect(await move(other.actor, second.claim.id, 1, { move: "approve" })).toMatchObject({
+      ok: false,
+      error: { message: CLAIM_CHANGED },
+    });
   });
 });
