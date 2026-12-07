@@ -619,7 +619,8 @@ export class SeedBuilder {
       outcome === "quoted"
         ? "Good news: we can offer you cover."
         : "Sorry, we can't offer cover this time.",
-      "/account",
+      // Where the app's own decision links (6.11, decision 15)
+      "/quote/retrieve",
     );
   }
 

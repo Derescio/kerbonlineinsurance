@@ -66,6 +66,8 @@ export interface StaffConsoleData {
       unassigned: number;
       /** Admins: reassign and the Handler filter */ canAssign: boolean;
     } | null;
+    /** Referred quote items waiting for a decision (6.11, decision 2) */
+    referrals: { waiting: number } | null;
     reviews: { pending: number } | null;
     staff: Record<string, never> | null;
     audit: Record<string, never> | null;

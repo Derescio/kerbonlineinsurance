@@ -190,6 +190,74 @@ describe("priceQuote", () => {
     ).toBe(560_000);
   });
 
+  describe("an underwriter's loading and approval (6.11, decision 12)", () => {
+    const tiers = { essential: 0.8, comprehensive: 1, plus: 1.25 };
+
+    it("a loading multiplies every level's premium, rounded once", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 50_001 }, tiers });
+      const loaded = priceQuote([{ ...carItem(tables), loadingPercent: 20 }]).items[0]!;
+      // round(50001 × 1.2 × tier): 48001, 60001, 75002
+      expect(loaded.options.map((o) => o.annualPremiumPence)).toEqual([48_001, 60_001, 75_002]);
+      expect(loaded.selected!.premiumPence).toBe(60_001);
+    });
+
+    it("the loading is listed as a factor", () => {
+      const loaded = priceQuote([{ ...carItem(carAt(50_000)), loadingPercent: 20 }]).items[0]!;
+      expect(loaded.factors.at(-1)).toEqual({
+        factor: "underwriter_loading",
+        inputValue: "+20%",
+        multiplier: 1.2,
+      });
+      const none = priceQuote([{ ...carItem(carAt(50_000)), loadingPercent: 0 }]).items[0]!;
+      expect(none.factors.some((f) => f.factor === "underwriter_loading")).toBe(false);
+    });
+
+    it("add-ons don't carry the loading", () => {
+      const plain = priceQuote([{ ...carItem(), addons: ["breakdown"] }]).items[0]!;
+      const loaded = priceQuote([{ ...carItem(), addons: ["breakdown"], loadingPercent: 50 }])
+        .items[0]!;
+      expect(loaded.addons).toEqual(plain.addons);
+      expect(loaded.selected!.addonsPence).toBe(plain.selected!.addonsPence);
+    });
+
+    it("the minimum premium still applies after a loading", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 1_000, min_premium_pence: 20_000 } });
+      const loaded = priceQuote([{ ...carItem(tables), loadingPercent: 10 }]).items[0]!;
+      expect(loaded.selected!.premiumPence).toBe(20_000);
+    });
+
+    it("loading outside 0–100 throws", () => {
+      expect(() => priceQuote([{ ...carItem(), loadingPercent: 101 }])).toThrow();
+      expect(() => priceQuote([{ ...carItem(), loadingPercent: -1 }])).toThrow();
+      expect(() => priceQuote([{ ...carItem(), loadingPercent: 2.5 }])).toThrow();
+    });
+
+    it("underwriterApproved quotes a referred risk", () => {
+      const referred = carItem(carV1, carInputs({ pastClaims: 3 }));
+      expect(priceQuote([referred]).items[0]!.outcome).toBe("referred");
+      const approved = priceQuote([{ ...referred, underwriterApproved: true }]).items[0]!;
+      expect(approved).toMatchObject({ outcome: "quoted", reasonCode: null });
+      expect(approved.selected).not.toBeNull();
+    });
+
+    it("underwriterApproved lifts premium_above_max", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 700_000 }, tiers });
+      const approved = priceQuote([{ ...carItem(tables), underwriterApproved: true }]).items[0]!;
+      expect(approved.outcome).toBe("quoted");
+      expect(approved.selected!.premiumPence).toBe(700_000);
+    });
+
+    it("underwriterApproved never lifts the cover-area decline", () => {
+      const quote = priceQuote([
+        { ...carItem(carV1, carInputs({ postcodeArea: "JE" })), underwriterApproved: true },
+      ]);
+      expect(quote.items[0]).toMatchObject({
+        outcome: "declined",
+        reasonCode: "outside_cover_area",
+      });
+    });
+  });
+
   it("declines a Crown dependency without rating it", () => {
     const quote = priceQuote([carItem(carV1, carInputs({ postcodeArea: "JE" }))]);
     expect(quote.items[0]).toMatchObject({

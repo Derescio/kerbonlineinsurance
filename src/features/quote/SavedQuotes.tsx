@@ -10,20 +10,37 @@ import { tierName } from "./labels";
 import { StepHeading } from "./step-kit";
 
 // Your saved quotes (5.6, decision 10; Figma 270:3759): the customer's own quotes, newest first. A
-// ready quote goes on to Confirm and pay, a referred one waits for review (6.11), a bought one
-// shows its policy and an expired one offers a new quote. The prices are the saved rows'. One
+// ready quote goes on to Confirm and pay, a referred one waits for review, a bought one shows its
+// policy and an expired one offers a new quote. One a handler declined stays, with the reason and
+// its history (6.11, decision 14; Figma 370:28683). The prices are the saved rows'. One
 // product leads with its kind and puts the price beside it; a bundle shows a panel per product
 // and puts the price in its footer.
 
 const BADGES: Record<
   SavedQuoteState,
-  { tone: "success" | "warning" | "info" | "neutral"; text: string }
+  { tone: "success" | "warning" | "info" | "neutral" | "danger"; text: string }
 > = {
   ready: { tone: "success", text: "Ready to buy" },
   review: { tone: "warning", text: "Under review" },
   bought: { tone: "info", text: "Bought" },
   expired: { tone: "neutral", text: "Expired" },
+  declined: { tone: "danger", text: "Declined" },
 };
+
+const DAY_MONTH = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const dayMonth = (iso: string) => DAY_MONTH.format(new Date(`${iso}T12:00:00Z`));
+
+/** "Referred 3 Dec · Reviewed 5 Dec · Approved" (6.11, decision 14) */
+function historyLine(history: NonNullable<SavedQuoteCard["history"]>): string {
+  const outcome = history.outcome === "approved" ? "Approved" : "Declined";
+  return `Referred ${dayMonth(history.referredOn)} · Reviewed ${dayMonth(history.reviewedOn)} · ${outcome}`;
+}
+
+const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
 const PRODUCT = {
   car: { icon: "car", kind: "Car insurance", short: "Car" },
@@ -122,6 +139,7 @@ function QuoteCard({ card }: { card: SavedQuoteCard }) {
         </div>
       )}
       <Footer card={card} bundle={bundle} />
+      {card.history ? <p className="quote-saved__history">{historyLine(card.history)}</p> : null}
     </Card>
   );
 }
@@ -151,6 +169,13 @@ function ItemPanel({ item }: { item: QuoteItemSummary }) {
       <div className="quote-saved__panel-text">
         <h3 className="quote-saved__subtitle">{title}</h3>
         {sub ? <p className="quote-saved__meta">{sub}</p> : null}
+        {item.declinedReason ? (
+          <p className="quote-saved__declined">
+            {sentence(
+              `Declined: ${item.declinedReason.charAt(0).toLowerCase()}${item.declinedReason.slice(1)}`,
+            )}
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -211,6 +236,16 @@ function Footer({ card, bundle }: { card: SavedQuoteCard; bundle: boolean }) {
             <span>Go to my account</span>
             <Icon name="arrow-right" size={18} />
           </Link>
+        </div>
+      );
+    case "declined":
+      return (
+        <div className="quote-saved__foot">
+          <p className="quote-saved__note">
+            {sentence(
+              (!bundle && card.items[0]!.declinedReason) || "We can’t offer cover for this quote",
+            )}
+          </p>
         </div>
       );
     case "expired":

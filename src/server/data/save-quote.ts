@@ -28,7 +28,7 @@ import { quoteRows, type SaveItem } from "./quote-rows";
 // idempotency record commit together; each attempt is then a savepoint, so a reference clash
 // rolls back that attempt alone and the next one can run. Given a Db, it opens its own.
 
-const VALID_DAYS = 30;
+export const VALID_DAYS = 30;
 const REFERENCE_TRIES = 5;
 const UNIQUE_VIOLATION = "23505";
 

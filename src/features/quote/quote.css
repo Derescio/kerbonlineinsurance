@@ -1257,6 +1257,16 @@ button.quote-tabs__tab:focus-visible {
   color: var(--fg-3);
   font: 400 14px/20px var(--font-body);
 }
+/* 6.11: a handler's decision on a referral (Figma 370:28683, 370:28823) */
+.quote-saved__declined {
+  color: var(--fg-2);
+  font: 400 14px/20px var(--font-body);
+}
+.quote-saved__history {
+  margin-top: var(--space-3);
+  color: var(--fg-3);
+  font: 400 13px/18px var(--font-body);
+}
 .quote-saved__foot {
   align-items: center;
 }

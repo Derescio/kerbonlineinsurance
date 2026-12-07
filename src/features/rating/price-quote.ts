@@ -28,6 +28,10 @@ export type QuoteItemRequest = RatingInputs & {
   coverLevel: CoverLevel;
   /** The add-ons chosen; any not offered to this risk are ignored */
   addons: string[];
+  /** A handler's surcharge on the premium, whole percent 0–100 (6.11, decision 12) */
+  loadingPercent?: number;
+  /** A handler approved the referral: eligibility and the maximum premium are skipped (6.11) */
+  underwriterApproved?: boolean;
 };
 
 export interface SelectedPrice {
@@ -264,6 +268,27 @@ function checkInputs(product: string, value: unknown, path = ""): void {
   }
 }
 
+/**
+ * A handler's loading (6.11, decision 12): one more factor on the unrounded base, so each tier is
+ * still rounded once and the minimum premium applies after it. Add-ons don't carry it.
+ */
+function withLoading(rated: Rated, loadingPercent: number | undefined): Rated {
+  if (loadingPercent === undefined) return rated;
+  if (!Number.isInteger(loadingPercent) || loadingPercent < 0 || loadingPercent > 100) {
+    throw new Error(`priceQuote: loading ${loadingPercent} must be a whole number from 0 to 100`);
+  }
+  if (loadingPercent === 0) return rated;
+  const multiplier = 1 + loadingPercent / 100;
+  return {
+    ...rated,
+    base: rated.base * multiplier,
+    factors: [
+      ...rated.factors,
+      { factor: "underwriter_loading", inputValue: `+${loadingPercent}%`, multiplier },
+    ],
+  };
+}
+
 function draft(request: QuoteItemRequest): Draft {
   checkInputs(request.product, request.inputs);
   const t = new Tables(request.tables);
@@ -295,11 +320,16 @@ function draft(request: QuoteItemRequest): Draft {
     };
   }
 
-  const rated = rate(t, request);
+  const rated = withLoading(rate(t, request), request.loadingPercent);
   const options = priceOptions(t, rated);
   const option = options.find((o) => o.coverLevel === request.coverLevel)!;
-  let result = eligibility(t, request);
-  if (!result && option.annualPremiumPence > t.param("max_premium_pence")) {
+  // A person decided the referral, so only the cover-area decline above still stands
+  let result = request.underwriterApproved ? null : eligibility(t, request);
+  if (
+    !result &&
+    !request.underwriterApproved &&
+    option.annualPremiumPence > t.param("max_premium_pence")
+  ) {
     result = { outcome: "referred", reason: "premium_above_max", driver: null };
   }
   return {
