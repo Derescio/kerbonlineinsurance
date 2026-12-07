@@ -142,6 +142,43 @@ describe("trackerStages", () => {
     expect(stages[2]!.detail).toBe("Declined");
   });
 
+  it("a reopened claim shows Decision still to come (6.10)", () => {
+    const stages = trackerStages({
+      status: "assessing",
+      events: [
+        submitted,
+        toStatus("received", "assessing", "2026-09-25T08:12:00Z"),
+        toStatus("assessing", "declined", "2026-09-28T10:00:00Z", "Not covered."),
+        toStatus("declined", "assessing", "2026-09-30T09:00:00Z"),
+      ],
+    });
+    expect(states(stages)).toEqual([
+      "received:done",
+      "assessing:current",
+      "decision:todo",
+      "paid:todo",
+    ]);
+    expect(stages[2]!.at).toBeNull();
+  });
+
+  it("decline, reopen, approve shows Approved with the approval's time (6.10)", () => {
+    const stages = trackerStages({
+      status: "approved",
+      events: [
+        submitted,
+        toStatus("received", "assessing", "2026-09-25T08:12:00Z"),
+        toStatus("assessing", "declined", "2026-09-28T10:00:00Z", "Not covered."),
+        toStatus("declined", "assessing", "2026-09-30T09:00:00Z"),
+        toStatus("assessing", "approved", "2026-10-02T11:00:00Z"),
+      ],
+    });
+    expect(stages[2]).toMatchObject({
+      state: "done",
+      detail: "Approved",
+      at: at("2026-10-02T11:00:00Z"),
+    });
+  });
+
   it("assessing: Being assessed is current with 'Current stage'", () => {
     const stages = trackerStages({
       status: "assessing",
@@ -208,6 +245,17 @@ describe("trackerLine", () => {
       ]),
     ).toBe("Not covered.");
     expect(declineNoteOf([submitted])).toBeNull();
+  });
+
+  it("the latest decline note wins (6.10)", () => {
+    expect(
+      declineNoteOf([
+        submitted,
+        toStatus("assessing", "declined", "2026-09-28T10:00:00Z", "First."),
+        toStatus("declined", "assessing", "2026-09-30T09:00:00Z"),
+        toStatus("assessing", "declined", "2026-10-02T11:00:00Z", "Second."),
+      ]),
+    ).toBe("Second.");
   });
 });
 
@@ -287,6 +335,25 @@ describe("activityLines", () => {
       "Payout scheduled for 10 Oct",
       "Claim approved",
       "Claim declined",
+    ]);
+  });
+});
+
+describe("activityLines after a reopen (6.10)", () => {
+  it("activity says Claim reopened", () => {
+    const lines = activityLines({
+      events: [
+        submitted,
+        toStatus("assessing", "declined", "2026-09-28T10:00:00Z", "Not covered."),
+        toStatus("declined", "assessing", "2026-09-30T09:00:00Z"),
+      ],
+      messages: [],
+      settlement: null,
+    });
+    expect(lines.map((l) => l.text)).toEqual([
+      "Claim reopened",
+      "Claim declined",
+      "Claim submitted",
     ]);
   });
 });

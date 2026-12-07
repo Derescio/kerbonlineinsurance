@@ -101,6 +101,10 @@ const DONE_THROUGH: Record<SubmittedStatus, number> = {
 const firstAt = (events: ClaimEventView[], match: (e: ClaimEventView) => boolean) =>
   events.find(match)?.createdAt ?? null;
 
+/** The newest matching event (6.10: a reopened claim's earlier decision no longer counts) */
+const lastOf = (events: ClaimEventView[], match: (e: ClaimEventView) => boolean) =>
+  events.filter(match).at(-1) ?? null;
+
 export function trackerStages({ status, events }: TrackerInput): TrackerStage[] {
   const ordered = [...events].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const changedTo = (to: string) => (e: ClaimEventView) =>
@@ -108,7 +112,9 @@ export function trackerStages({ status, events }: TrackerInput): TrackerStage[] 
   const when: Record<StageKey, Date | null> = {
     received: firstAt(ordered, (e) => e.type === "submitted"),
     assessing: firstAt(ordered, changedTo("assessing")),
-    decision: firstAt(ordered, (e) => changedTo("approved")(e) || changedTo("declined")(e)),
+    decision:
+      lastOf(ordered, (e) => changedTo("approved")(e) || changedTo("declined")(e))?.createdAt ??
+      null,
     paid:
       firstAt(ordered, (e) => e.type === "settlement_paid") ??
       firstAt(ordered, changedTo("settled")),
@@ -134,7 +140,10 @@ export function trackerStages({ status, events }: TrackerInput): TrackerStage[] 
 
 /** The reason a handler gave on the change to `declined`, if any */
 export function declineNoteOf(events: ClaimEventView[]): string | null {
-  const change = events.find((e) => e.type === "status_changed" && e.toStatus === "declined");
+  const change = lastOf(
+    [...events].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+    (e) => e.type === "status_changed" && e.toStatus === "declined",
+  );
   return change?.note ?? null;
 }
 
@@ -207,7 +216,9 @@ export function activityLines(input: {
         lines.push({ key, text: "Claim submitted", at: e.createdAt, showTime: true });
         break;
       case "status_changed":
-        if (e.toStatus && STATUS_LINES[e.toStatus]) {
+        if (e.fromStatus === "declined" && e.toStatus === "assessing") {
+          lines.push({ key, text: "Claim reopened", at: e.createdAt, showTime: true });
+        } else if (e.toStatus && STATUS_LINES[e.toStatus]) {
           lines.push({ key, text: STATUS_LINES[e.toStatus]!, at: e.createdAt, showTime: true });
         }
         break;
