@@ -1,6 +1,6 @@
 # 6.11 Staff referral queue
 
-**Status:** draft, for Damion's approval. Policy changes split out to 6.11b; approval re-prices and replaces the item's price rows; declined quotes stay on the customer's list; every waiting item decided, bundles and business included (Damion, 7 Dec 2026).
+**Status:** approved by Damion, 7 Dec 2026. Policy changes split out to 6.11b; approval re-prices and replaces the item's price rows; declined quotes stay on the customer's list; every waiting item decided, bundles and business included (Damion, 7 Dec 2026).
 **Phase:** 06-account-claims
 
 ## Goal
