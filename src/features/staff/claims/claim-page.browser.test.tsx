@@ -1,3 +1,4 @@
+import { act, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -168,7 +169,7 @@ describe("the page", () => {
     await expect
       .element(page.getByText("Daniel sees this in their claim and gets a notification."))
       .toBeVisible();
-    await page.getByRole("tab", { name: "Internal note" }).click();
+    await page.getByRole("button", { name: "Internal note" }).click();
     await expect.element(button("Add note")).toBeVisible();
     await expect.element(page.getByText("Only staff see this.")).toBeVisible();
   });
@@ -271,5 +272,67 @@ describe("dialogs", () => {
     await expect
       .element(dialog.getByRole("radio", { name: "Unassigned (back to the queue)" }))
       .toBeVisible();
+  });
+});
+
+describe("final review fixes", () => {
+  it("a dialog keeps the version it opened on when the page refreshes underneath it", async () => {
+    const move = vi.fn<ClaimActions["move"]>(() =>
+      Promise.resolve({ ok: true, data: { claimId: "c42", status: "approved", version: 9 } }),
+    );
+    let refresh!: () => void;
+    function Harness() {
+      const [claim, setClaim] = useState(assessingClaim);
+      refresh = () => setClaim({ ...assessingClaim, version: 8 });
+      return (
+        <StaffClaimPage
+          claim={claim}
+          canAssign={false}
+          actions={fakeActions({ move })}
+          now={NOW}
+          onChanged={onChanged}
+        />
+      );
+    }
+    await renderWithRouter(<Harness />, "/staff/claims/KRB-C-00042");
+    await header().getByRole("button", { name: "Approve" }).click();
+    // The 30-second refresh brings a newer version while the dialog is open
+    await act(() => refresh());
+    await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+    await vi.waitFor(() => expect(move).toHaveBeenCalled());
+    expect(move.mock.calls[0]![0]).toMatchObject({ version: 3 });
+  });
+
+  it("the composer's choice is a pair of pressed buttons", async () => {
+    await show();
+    await expect
+      .element(page.getByRole("button", { name: "Reply to customer" }))
+      .toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Internal note" }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Internal note" }))
+      .toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("focus moves to the claim's heading after a decision", async () => {
+    await show();
+    await header().getByRole("button", { name: "Approve" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+    await expect
+      .element(page.getByRole("heading", { level: 1, name: "KRB-C-00042" }))
+      .toHaveFocus();
+  });
+
+  it("opens a file's tab inside the click, before the link arrives", async () => {
+    const tab = { location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+    let resolve!: (v: { url: string }) => void;
+    const fileUrl = () => new Promise<{ url: string }>((r) => (resolve = r));
+    await show({}, { actions: fakeActions({ fileUrl }) });
+    await page.getByRole("button", { name: "Open photo 1" }).click();
+    expect(open).toHaveBeenCalledOnce();
+    resolve({ url: "https://example.com/p.webp" });
+    await vi.waitFor(() => expect(tab.location.href).toBe("https://example.com/p.webp"));
+    open.mockRestore();
   });
 });

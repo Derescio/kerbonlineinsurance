@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { Button } from "#/components/actions/Button";
 import { Badge } from "#/components/display/Badge";
@@ -53,7 +53,14 @@ function coverName(product: "car" | "home", level: string): string {
 
 export function StaffClaimPage({ claim, canAssign, actions, now, onChanged }: StaffClaimPageProps) {
   const toast = useToast();
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpenState] = useState<Open>(null);
+  /** The version the open dialog was opened on: a refresh underneath it mustn't move it (final review) */
+  const [openVersion, setOpenVersion] = useState(claim.version);
+  const title = useRef<HTMLHeadingElement>(null);
+  const setOpen = (next: Open) => {
+    if (next !== null) setOpenVersion(claim.version);
+    setOpenState(next);
+  };
   const [failure, setFailure] = useState<Failure>(null);
   const [changed, setChanged] = useState(false);
   const [confirm, setConfirm] = useState<{ retry: () => void; description: string } | null>(null);
@@ -76,7 +83,7 @@ export function StaffClaimPage({ claim, canAssign, actions, now, onChanged }: St
   const canReopen =
     claim.moves.includes("reopen") &&
     (holderGone ? canAssign : canAct || (claim.handler === null && canAssign));
-  const v = { claimId: claim.id, version: claim.version };
+  const v = { claimId: claim.id, version: open === null ? claim.version : openVersion };
 
   function close() {
     setOpen(null);
@@ -87,6 +94,8 @@ export function StaffClaimPage({ claim, canAssign, actions, now, onChanged }: St
       close();
       onDone(data);
       onChanged();
+      // The button that opened the dialog may be gone now; the claim's heading takes focus
+      requestAnimationFrame(() => title.current?.focus());
     },
     changed: () => {
       close();
@@ -112,11 +121,18 @@ export function StaffClaimPage({ claim, canAssign, actions, now, onChanged }: St
   const showFiles = claim.files.length > 0;
   const photos = claim.files.filter((f) => f.kind === "claim_photo");
   const documents = claim.files.filter((f) => f.kind === "claim_document");
+  // The tab opens inside the click, so a popup blocker lets it through; the signed link arrives
+  // after (final review)
   const openFile = async (fileId: string) => {
+    const tab = window.open("", "_blank");
     try {
       const { url } = await actions.fileUrl(fileId);
-      window.open(url, "_blank", "noopener");
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      }
     } catch {
+      tab?.close();
       toast({ tone: "danger", title: "We couldn’t open that file. Try again." });
     }
   };
@@ -129,7 +145,7 @@ export function StaffClaimPage({ claim, canAssign, actions, now, onChanged }: St
       <a href="/staff/claims" className="claim-staff__back">
         ← Claims
       </a>
-      <h1 id="claim-staff-title" className="claims-queue__title">
+      <h1 id="claim-staff-title" className="claims-queue__title" ref={title} tabIndex={-1}>
         {claim.reference}
       </h1>
       {changed && (
@@ -670,22 +686,26 @@ function Composer({
       className={`claim-staff__card claim-staff__composer${reply ? "" : " claim-staff__composer--internal"}`}
       aria-label="Write to the claim"
     >
-      <div role="tablist" className="claim-staff__tabs" aria-label="Who sees it">
+      <div role="group" className="claim-staff__tabs" aria-label="Who sees it">
         <button
           type="button"
-          role="tab"
-          aria-selected={reply}
+          aria-pressed={reply}
           className="claim-staff__tab"
-          onClick={() => setTab("reply")}
+          onClick={() => {
+            setTab("reply");
+            setError(undefined);
+          }}
         >
           Reply to customer
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={!reply}
+          aria-pressed={!reply}
           className="claim-staff__tab"
-          onClick={() => setTab("note")}
+          onClick={() => {
+            setTab("note");
+            setError(undefined);
+          }}
         >
           Internal note
         </button>

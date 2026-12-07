@@ -419,7 +419,7 @@
   font-weight: 500;
   cursor: pointer;
 }
-.claim-staff__tab[aria-selected="true"] {
+.claim-staff__tab[aria-pressed="true"] {
   border-bottom-color: var(--green-950);
   color: var(--fg-1);
   font-weight: 600;
