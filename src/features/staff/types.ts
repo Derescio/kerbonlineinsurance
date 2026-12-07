@@ -61,6 +61,8 @@ export interface StaffConsoleData {
   roleLabel: string;
   /** One entry per built tool; null when the person may not use it */
   nav: {
+    /** Open claims nobody holds (6.10, decision 2) */
+    claims: { unassigned: number } | null;
     reviews: { pending: number } | null;
     staff: Record<string, never> | null;
     audit: Record<string, never> | null;

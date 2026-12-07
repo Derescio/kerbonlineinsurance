@@ -28,6 +28,7 @@ import {
 import type { Tx } from "#/server/db/tx";
 import { getObjectStore } from "#/server/uploads/store";
 
+import { countsFor as claimCounts } from "./claim-staff-rows";
 import { defineRead, defineWrite, rejected } from "./define";
 import { linkFor } from "./file-rows";
 import type { FileLink } from "./files";
@@ -198,6 +199,9 @@ export const getStaffConsole = defineRead(
       initials: initialsOf(displayName),
       roleLabel: (role && ROLE_LABELS[role as keyof typeof ROLE_LABELS]) ?? "Staff",
       nav: {
+        claims: permissions.has("claims.read_all")
+          ? { unassigned: (await claimCounts(db, actor)).unassigned }
+          : null,
         reviews: permissions.has("reviews.moderate")
           ? { pending: (await countsFor(db, actor)).pending }
           : null,

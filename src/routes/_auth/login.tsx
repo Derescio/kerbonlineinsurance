@@ -17,11 +17,14 @@ const search = z.object({
   signedOut: z.literal("everywhere").optional().catch(undefined),
 });
 
+// With nowhere asked for, /signed-in picks the landing: staff go to their claims (6.10, decision 1)
+const SIGNED_IN = "/signed-in";
+
 export const Route = createFileRoute("/_auth/login")({
   validateSearch: search,
   // Already signed in: straight on (decision 7)
   beforeLoad: async ({ search: { redirect: to } }) => {
-    if (await getSessionUser()) throw redirect({ href: safeRedirect(to) });
+    if (await getSessionUser()) throw redirect({ href: safeRedirect(to, SIGNED_IN) });
   },
   head: () => ({ meta: [{ title: "Log in · Kerb" }] }),
   component: LoginPage,
@@ -52,7 +55,7 @@ function LoginPage() {
       topBar={{ text: "New to Kerb?", to: "/signup", label: "Create account" }}
       title="Log in to Kerb"
     >
-      <LoginForm redirectTo={safeRedirect(to)} error={error} />
+      <LoginForm redirectTo={safeRedirect(to, SIGNED_IN)} error={error} />
     </AuthShell>
   );
 }

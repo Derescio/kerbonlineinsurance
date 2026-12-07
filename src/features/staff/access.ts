@@ -21,6 +21,18 @@ export function staffAccessFor(actor: Actor | null): StaffAccess {
   return "staff";
 }
 
+/** Where a sign-in with nowhere particular to go lands (6.10, decision 1) */
+export function landingFor(actor: Actor | null): "/staff/claims" | "/account" {
+  return actor?.staff?.permissions.has("claims.read_all") ? "/staff/claims" : "/account";
+}
+
+export const getLandingFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<"/staff/claims" | "/account"> => {
+    const { getActor } = await import("#/server/auth/actor");
+    return landingFor(await getActor(getRequestHeaders()));
+  },
+);
+
 export const getStaffAccess = createServerFn({ method: "GET" }).handler(
   async (): Promise<StaffAccess> => {
     const { getActor } = await import("#/server/auth/actor");

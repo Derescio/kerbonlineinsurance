@@ -14,6 +14,7 @@ import { Route as QuoteRouteImport } from './routes/_quote'
 import { Route as SiteRouteImport } from './routes/_site'
 import { Route as StaffRouteImport } from './routes/_staff'
 import { Route as AccountRouteImport } from './routes/account'
+import { Route as SignedInRouteImport } from './routes/signed-in'
 import { Route as SystemRouteImport } from './routes/system'
 import { Route as AuthAccountDeletedRouteImport } from './routes/_auth/account-deleted'
 import { Route as AuthEmailConfirmedRouteImport } from './routes/_auth/email-confirmed'
@@ -26,7 +27,6 @@ import { Route as SiteCookiesRouteImport } from './routes/_site/cookies'
 import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
 import { Route as SiteReviewsRouteImport } from './routes/_site/reviews'
 import { Route as StaffAdminRouteImport } from './routes/_staff/admin'
-import { Route as StaffStaffRouteImport } from './routes/_staff/staff'
 import { Route as AccountBillingRouteImport } from './routes/account_.billing'
 import { Route as AccountClaimsRouteImport } from './routes/account_.claims'
 import { Route as AccountCloseRouteImport } from './routes/account_.close'
@@ -49,6 +49,7 @@ import { Route as StaffAdminIndexRouteImport } from './routes/_staff/admin/index
 import { Route as StaffAdminAuditRouteImport } from './routes/_staff/admin/audit'
 import { Route as StaffAdminReviewsRouteImport } from './routes/_staff/admin/reviews'
 import { Route as StaffAdminUsersRouteImport } from './routes/_staff/admin/users'
+import { Route as StaffStaffIndexRouteImport } from './routes/_staff/staff/index'
 import { Route as AccountClaimsNewRouteImport } from './routes/account_.claims_.new'
 import { Route as AccountPoliciesReferenceRouteImport } from './routes/account_.policies_.$reference'
 import { Route as AccountSettingsSecurityRouteImport } from './routes/account_.settings_.security'
@@ -89,6 +90,11 @@ const StaffRoute = StaffRouteImport.update({
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignedInRoute = SignedInRouteImport.update({
+  id: '/signed-in',
+  path: '/signed-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SystemRoute = SystemRouteImport.update({
@@ -149,11 +155,6 @@ const SiteReviewsRoute = SiteReviewsRouteImport.update({
 const StaffAdminRoute = StaffAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
-  getParentRoute: () => StaffRoute,
-} as any)
-const StaffStaffRoute = StaffStaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
   getParentRoute: () => StaffRoute,
 } as any)
 const AccountBillingRoute = AccountBillingRouteImport.update({
@@ -265,6 +266,11 @@ const StaffAdminUsersRoute = StaffAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
   getParentRoute: () => StaffAdminRoute,
+} as any)
+const StaffStaffIndexRoute = StaffStaffIndexRouteImport.update({
+  id: '/staff/',
+  path: '/staff/',
+  getParentRoute: () => StaffRoute,
 } as any)
 const AccountClaimsNewRoute = AccountClaimsNewRouteImport.update({
   id: '/account_/claims_/new',
@@ -380,6 +386,7 @@ const ApiPoliciesReferenceDocumentsKindRoute =
 export interface FileRoutesByFullPath {
   '/': typeof SiteIndexRoute
   '/account': typeof AccountRoute
+  '/signed-in': typeof SignedInRoute
   '/system': typeof SystemRoute
   '/account-deleted': typeof AuthAccountDeletedRoute
   '/email-confirmed': typeof AuthEmailConfirmedRoute
@@ -391,7 +398,6 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof SitePrivacyRoute
   '/reviews': typeof SiteReviewsRoute
   '/admin': typeof StaffAdminRouteWithChildren
-  '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
   '/account/claims': typeof AccountClaimsRoute
   '/account/close': typeof AccountCloseRoute
@@ -423,6 +429,7 @@ export interface FileRoutesByFullPath {
   '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/quote/': typeof QuoteQuoteIndexRoute
   '/admin/': typeof StaffAdminIndexRoute
+  '/staff/': typeof StaffStaffIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
   '/account/claims/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
@@ -438,6 +445,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof SiteIndexRoute
   '/account': typeof AccountRoute
+  '/signed-in': typeof SignedInRoute
   '/system': typeof SystemRoute
   '/account-deleted': typeof AuthAccountDeletedRoute
   '/email-confirmed': typeof AuthEmailConfirmedRoute
@@ -448,7 +456,6 @@ export interface FileRoutesByTo {
   '/cookies': typeof SiteCookiesRoute
   '/privacy': typeof SitePrivacyRoute
   '/reviews': typeof SiteReviewsRoute
-  '/staff': typeof StaffStaffRoute
   '/account/billing': typeof AccountBillingRoute
   '/account/claims': typeof AccountClaimsRoute
   '/account/close': typeof AccountCloseRoute
@@ -480,6 +487,7 @@ export interface FileRoutesByTo {
   '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/quote': typeof QuoteQuoteIndexRoute
   '/admin': typeof StaffAdminIndexRoute
+  '/staff': typeof StaffStaffIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
   '/account/claims/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
@@ -499,6 +507,7 @@ export interface FileRoutesById {
   '/_site': typeof SiteRouteWithChildren
   '/_staff': typeof StaffRouteWithChildren
   '/account': typeof AccountRoute
+  '/signed-in': typeof SignedInRoute
   '/system': typeof SystemRoute
   '/_auth/account-deleted': typeof AuthAccountDeletedRoute
   '/_auth/email-confirmed': typeof AuthEmailConfirmedRoute
@@ -510,7 +519,6 @@ export interface FileRoutesById {
   '/_site/privacy': typeof SitePrivacyRoute
   '/_site/reviews': typeof SiteReviewsRoute
   '/_staff/admin': typeof StaffAdminRouteWithChildren
-  '/_staff/staff': typeof StaffStaffRoute
   '/account_/billing': typeof AccountBillingRoute
   '/account_/claims': typeof AccountClaimsRoute
   '/account_/close': typeof AccountCloseRoute
@@ -543,6 +551,7 @@ export interface FileRoutesById {
   '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/_quote/quote/': typeof QuoteQuoteIndexRoute
   '/_staff/admin/': typeof StaffAdminIndexRoute
+  '/_staff/staff/': typeof StaffStaffIndexRoute
   '/_quote/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/_quote/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
   '/account_/claims_/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
@@ -560,6 +569,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/account'
+    | '/signed-in'
     | '/system'
     | '/account-deleted'
     | '/email-confirmed'
@@ -571,7 +581,6 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/reviews'
     | '/admin'
-    | '/staff'
     | '/account/billing'
     | '/account/claims'
     | '/account/close'
@@ -603,6 +612,7 @@ export interface FileRouteTypes {
     | '/media/r/$fileId'
     | '/quote/'
     | '/admin/'
+    | '/staff/'
     | '/quote/covered/$quoteId'
     | '/quote/pay/$quoteId'
     | '/account/claims/$reference/documents'
@@ -618,6 +628,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/account'
+    | '/signed-in'
     | '/system'
     | '/account-deleted'
     | '/email-confirmed'
@@ -628,7 +639,6 @@ export interface FileRouteTypes {
     | '/cookies'
     | '/privacy'
     | '/reviews'
-    | '/staff'
     | '/account/billing'
     | '/account/claims'
     | '/account/close'
@@ -660,6 +670,7 @@ export interface FileRouteTypes {
     | '/media/r/$fileId'
     | '/quote'
     | '/admin'
+    | '/staff'
     | '/quote/covered/$quoteId'
     | '/quote/pay/$quoteId'
     | '/account/claims/$reference/documents'
@@ -678,6 +689,7 @@ export interface FileRouteTypes {
     | '/_site'
     | '/_staff'
     | '/account'
+    | '/signed-in'
     | '/system'
     | '/_auth/account-deleted'
     | '/_auth/email-confirmed'
@@ -689,7 +701,6 @@ export interface FileRouteTypes {
     | '/_site/privacy'
     | '/_site/reviews'
     | '/_staff/admin'
-    | '/_staff/staff'
     | '/account_/billing'
     | '/account_/claims'
     | '/account_/close'
@@ -722,6 +733,7 @@ export interface FileRouteTypes {
     | '/media/r/$fileId'
     | '/_quote/quote/'
     | '/_staff/admin/'
+    | '/_staff/staff/'
     | '/_quote/quote/covered/$quoteId'
     | '/_quote/quote/pay/$quoteId'
     | '/account_/claims_/$reference/documents'
@@ -741,6 +753,7 @@ export interface RootRouteChildren {
   SiteRoute: typeof SiteRouteWithChildren
   StaffRoute: typeof StaffRouteWithChildren
   AccountRoute: typeof AccountRoute
+  SignedInRoute: typeof SignedInRoute
   SystemRoute: typeof SystemRoute
   AccountBillingRoute: typeof AccountBillingRoute
   AccountClaimsRoute: typeof AccountClaimsRoute
@@ -808,6 +821,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signed-in': {
+      id: '/signed-in'
+      path: '/signed-in'
+      fullPath: '/signed-in'
+      preLoaderRoute: typeof SignedInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/system': {
@@ -892,13 +912,6 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof StaffAdminRouteImport
-      parentRoute: typeof StaffRoute
-    }
-    '/_staff/staff': {
-      id: '/_staff/staff'
-      path: '/staff'
-      fullPath: '/staff'
-      preLoaderRoute: typeof StaffStaffRouteImport
       parentRoute: typeof StaffRoute
     }
     '/account_/billing': {
@@ -1054,6 +1067,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users'
       preLoaderRoute: typeof StaffAdminUsersRouteImport
       parentRoute: typeof StaffAdminRoute
+    }
+    '/_staff/staff/': {
+      id: '/_staff/staff/'
+      path: '/staff'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof StaffStaffIndexRouteImport
+      parentRoute: typeof StaffRoute
     }
     '/account_/claims_/new': {
       id: '/account_/claims_/new'
@@ -1278,12 +1298,12 @@ const StaffAdminRouteWithChildren = StaffAdminRoute._addFileChildren(
 
 interface StaffRouteChildren {
   StaffAdminRoute: typeof StaffAdminRouteWithChildren
-  StaffStaffRoute: typeof StaffStaffRoute
+  StaffStaffIndexRoute: typeof StaffStaffIndexRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
   StaffAdminRoute: StaffAdminRouteWithChildren,
-  StaffStaffRoute: StaffStaffRoute,
+  StaffStaffIndexRoute: StaffStaffIndexRoute,
 }
 
 const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
@@ -1306,6 +1326,7 @@ const rootRouteChildren: RootRouteChildren = {
   SiteRoute: SiteRouteWithChildren,
   StaffRoute: StaffRouteWithChildren,
   AccountRoute: AccountRoute,
+  SignedInRoute: SignedInRoute,
   SystemRoute: SystemRoute,
   AccountBillingRoute: AccountBillingRoute,
   AccountClaimsRoute: AccountClaimsRoute,
