@@ -388,6 +388,18 @@ describe("Confirm and pay (decision 6)", () => {
       .toHaveAttribute("href", `/quote/covered/${QUOTE_ID}`);
   });
 
+  it("says a quote already covered took no payment (6.1c)", async () => {
+    pay.mockResolvedValue(refused("You already have cover for this car (KRB-755706)."));
+    await showPay();
+    await tickBoth();
+    await payButton().click();
+    await expect
+      .element(page.getByText("You already have cover for this car (KRB-755706)."))
+      .toBeVisible();
+    await expect.element(page.getByText("We haven’t taken a payment.")).toBeVisible();
+    expect(stripeForm().elements()).toHaveLength(0);
+  });
+
   it("can't buy a quote that isn't priced, or one that has expired", async () => {
     const { screen } = await showPay({ ...SUMMARY, status: "referred" });
     await expect.element(page.getByText("This quote can’t be bought online.")).toBeVisible();

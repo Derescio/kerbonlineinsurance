@@ -1,9 +1,11 @@
 import {
   ACCOUNT_CLOSING,
   ALREADY_BOUGHT,
+  alreadyCovered,
   NOT_BUYABLE,
   QUOTE_EXPIRED,
 } from "#/features/quote/pay-copy";
+import { todayIso } from "#/features/quote/schemas/dates";
 import { paymentSchedule, policyEndDate } from "#/features/quote/policy-terms";
 import { formatPounds } from "#/features/rating/money";
 import { audit } from "#/server/audit/audit";
@@ -11,6 +13,7 @@ import type { Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { authUrls } from "#/server/auth/origins";
 import { getAccountState, lockUser } from "#/server/data/account";
+import { heldCover, type ItemFacts } from "#/server/data/held-cover-rows";
 import {
   acceptQuote,
   hasExpired,
@@ -102,7 +105,23 @@ export async function checkQuote(
   }
   const items = await purchaseItems(tx, quote.id);
   if (items.length === 0) return { ok: false, message: NOT_BUYABLE };
+  // Cover already held (6.1c, decision 5): bought since the quote was saved, or saved before 6.1c
+  const held = await heldCover(
+    tx,
+    customer.id,
+    items.flatMap(itemFacts),
+    todayIso(input.now),
+    "purchase",
+  );
+  const match = held.find((m) => m !== null);
+  if (match) return { ok: false, message: alreadyCovered(match.product, match.policyReference) };
   return { ok: true, customer, quote, items };
+}
+
+function itemFacts(item: PurchaseItem): ItemFacts[] {
+  if (item.car) return [{ product: "car", ...item.car }];
+  if (item.home) return [{ product: "home", ...item.home }];
+  return [];
 }
 
 const DATE = new Intl.DateTimeFormat("en-GB", {

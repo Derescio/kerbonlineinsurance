@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   ACCOUNT_CLOSING,
   ALREADY_BOUGHT,
+  ALREADY_COVERED_PREFIX,
   NOT_BUYABLE,
   QUOTE_EXPIRED,
 } from "#/features/quote/pay-copy";
@@ -90,8 +91,17 @@ const AMOUNT_MISMATCH = {
   code: "amount_mismatch",
   words: "The amount taken didn’t match your quote.",
 };
+// Its message names the product and policy, so it's matched on its start (6.1c, decision 5)
+const ALREADY_COVERED_REASON = {
+  code: "already_covered",
+  words: "You already had cover for this, so we’ve refunded you.",
+};
 const reasonFor = (message: string) =>
-  REFUND_REASONS[message] ?? { code: "refused", words: "We couldn’t complete your purchase." };
+  REFUND_REASONS[message] ??
+  (message.startsWith(ALREADY_COVERED_PREFIX) ? ALREADY_COVERED_REASON : null) ?? {
+    code: "refused",
+    words: "We couldn’t complete your purchase.",
+  };
 
 // Stripe's card brand codes, as the brands write their own names
 const KNOWN_BRANDS: Record<string, string> = {
