@@ -106,7 +106,7 @@ export function SavedQuotes({
               <h2 id="quote-saved-bought" className="quote-saved__group-title">
                 Bought
               </h2>
-              <CardList cards={cards.filter((c) => c.state === "bought")} />
+              <CardList cards={cards.filter((c) => c.state === "bought")} level={3} />
             </section>
           ) : null}
         </>
@@ -115,20 +115,25 @@ export function SavedQuotes({
   );
 }
 
-function CardList({ cards }: { cards: SavedQuoteCard[] }) {
+/** Heading levels: a card's title, and a bundle's panels one below it */
+type Level = 2 | 3;
+
+function CardList({ cards, level = 2 }: { cards: SavedQuoteCard[]; level?: Level }) {
   if (cards.length === 0) return null;
   return (
     <ul className="quote-saved__list">
       {cards.map((card) => (
         <li key={card.quoteId}>
-          <QuoteCard card={card} />
+          <QuoteCard card={card} level={level} />
         </li>
       ))}
     </ul>
   );
 }
 
-function QuoteCard({ card }: { card: SavedQuoteCard }) {
+function QuoteCard({ card, level }: { card: SavedQuoteCard; level: Level }) {
+  // Under "Bought" a card sits a level below that heading (preview check)
+  const Title = level === 2 ? "h2" : "h3";
   // A bundle shows a panel per product (5.7b, decision 8)
   const bundle = card.items.length > 1;
   const item = card.items[0]!;
@@ -149,7 +154,7 @@ function QuoteCard({ card }: { card: SavedQuoteCard }) {
       <div className="quote-saved__head">
         {bundle ? (
           <div className="quote-saved__identity">
-            <h2 className="quote-saved__title">Car + home bundle</h2>
+            <Title className="quote-saved__title">Car + home bundle</Title>
             {reference}
           </div>
         ) : (
@@ -169,7 +174,7 @@ function QuoteCard({ card }: { card: SavedQuoteCard }) {
           <ul className="quote-saved__panels">
             {card.items.map((i) => (
               <li key={i.product}>
-                <ItemPanel item={i} />
+                <ItemPanel item={i} level={level} />
               </li>
             ))}
           </ul>
@@ -178,7 +183,7 @@ function QuoteCard({ card }: { card: SavedQuoteCard }) {
       ) : (
         <div className="quote-saved__main">
           <div className="quote-saved__identity">
-            <h2 className="quote-saved__title">{itemName(item)}</h2>
+            <Title className="quote-saved__title">{itemName(item)}</Title>
             {itemMeta(item) ? <p className="quote-saved__meta">{itemMeta(item)}</p> : null}
             {reference}
           </div>
@@ -203,7 +208,8 @@ function itemMeta(item: QuoteItemSummary): string {
 }
 
 /** One product of a bundle: the car by make and model over its variant, the home by address */
-function ItemPanel({ item }: { item: QuoteItemSummary }) {
+function ItemPanel({ item, level }: { item: QuoteItemSummary; level: Level }) {
+  const Sub = level === 2 ? "h3" : "h4";
   // The plate, when there is one, tells two identical cars apart (6.1c, decision 8)
   const [title, sub] = item.car
     ? [
@@ -218,7 +224,7 @@ function ItemPanel({ item }: { item: QuoteItemSummary }) {
         <p className="quote-saved__overline">{PRODUCT[item.product].short}</p>
       </div>
       <div className="quote-saved__panel-text">
-        <h3 className="quote-saved__subtitle">{title}</h3>
+        <Sub className="quote-saved__subtitle">{title}</Sub>
         {sub ? <p className="quote-saved__meta">{sub}</p> : null}
         {item.declinedReason ? (
           <p className="quote-saved__declined">
@@ -293,7 +299,7 @@ function Footer({ card, bundle }: { card: SavedQuoteCard; bundle: boolean }) {
       return (
         <div className="quote-saved__foot">
           <p className="quote-saved__note">
-            You already have cover for this ({card.covered?.policyReference}).
+            You already have cover for this ({card.covered?.policyReferences.join(" and ")}).
           </p>
           <Link to="/account" className={LINK}>
             <span>Go to my account</span>

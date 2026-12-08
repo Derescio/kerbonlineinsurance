@@ -242,7 +242,7 @@ describe("telling saved quotes apart (6.1c, decisions 6 to 9)", () => {
     await renderWithRouter(
       <SavedQuotes
         owner={OWNER}
-        cards={[card({ state: "covered", covered: { policyReference: "KRB-755706" } })]}
+        cards={[card({ state: "covered", covered: { policyReferences: ["KRB-755706"] } })]}
       />,
     );
     const quote = quoteCard();
@@ -257,6 +257,26 @@ describe("telling saved quotes apart (6.1c, decisions 6 to 9)", () => {
     await expect
       .element(quote.getByRole("link", { name: "Go to my account" }))
       .toHaveAttribute("href", "/account");
+  });
+
+  it("a covered bundle names both policies when both halves are held", async () => {
+    await renderWithRouter(
+      <SavedQuotes
+        owner={OWNER}
+        cards={[
+          card({
+            state: "covered",
+            items: [carItem, homeItem],
+            covered: { policyReferences: ["KRB-755706", "KRB-759616"] },
+          }),
+        ]}
+      />,
+    );
+    await expect
+      .element(
+        quoteCard().getByText("You already have cover for this (KRB-755706 and KRB-759616)."),
+      )
+      .toBeVisible();
   });
 
   it("each card shows Saved 7 Dec · valid until 6 Jan", async () => {
@@ -307,6 +327,21 @@ describe("telling saved quotes apart (6.1c, decisions 6 to 9)", () => {
     expect(
       heading.element().compareDocumentPosition(bought) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    // Cards under Bought sit a level below it (preview check)
+    await expect
+      .element(
+        page
+          .getByRole("article", { name: "Quote KRB-Q-22222" })
+          .getByRole("heading", { level: 3, name: "Volkswagen Golf 1.0 TSI Life 5dr" }),
+      )
+      .toBeVisible();
+    await expect
+      .element(
+        page
+          .getByRole("article", { name: "Quote KRB-Q-11111" })
+          .getByRole("heading", { level: 2, name: "Volkswagen Golf 1.0 TSI Life 5dr" }),
+      )
+      .toBeVisible();
   });
 });
 

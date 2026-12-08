@@ -74,8 +74,8 @@ export interface SavedQuoteCard {
   savedOn: string;
   /** The London day its price lasts to; null once bought, covered or declined */
   validUntilOn: string | null;
-  /** The policy that already covers one of its items (6.1c, decision 6) */
-  covered: { policyReference: string } | null;
+  /** The policies that already cover its items, car first (6.1c, decision 6) */
+  covered: { policyReferences: string[] } | null;
 }
 
 export interface PaymentSummary {
@@ -257,7 +257,9 @@ export const listMyQuotes = defineRead(
             ? [{ product: "home", ...i.property }]
             : [],
       );
-      const match = facts.map((f) => matchHeld(f, held, "purchase")).find((m) => m !== null);
+      // Every held item's policy, so a bundle held in full names both (preview check)
+      const matches = facts.flatMap((f) => matchHeld(f, held, "purchase") ?? []);
+      const match = matches[0];
       const state = stateOf(row, now, Boolean(match));
       // Every car or home item: a bundle shows both (5.7b)
       const items = itemSummaries(row.items);
@@ -288,7 +290,10 @@ export const listMyQuotes = defineRead(
           state === "bought" || state === "covered" || state === "declined"
             ? null
             : todayIso(row.validUntil),
-        covered: state === "covered" && match ? { policyReference: match.policyReference } : null,
+        covered:
+          state === "covered"
+            ? { policyReferences: [...new Set(matches.map((m) => m.policyReference))] }
+            : null,
       });
     }
     // Bought quotes go under their own heading, below the rest; newest first within each (decision 9)

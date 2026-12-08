@@ -263,13 +263,18 @@ describe("My quotes and cover already held (6.1c, decisions 6, 7 and 9)", () => 
       .select({ reference: policies.reference })
       .from(policies)
       .where(and(eq(policies.quoteId, bought.quoteId), eq(policies.product, "car")));
+    const [home] = await getDb()
+      .select({ reference: policies.reference })
+      .from(policies)
+      .where(and(eq(policies.quoteId, bought.quoteId), eq(policies.product, "home")));
 
     const cards = await listMyQuotes(actor, {});
     expect(cards.map((c) => [c.quoteId, c.state])).toEqual([
       [older.quoteId, "covered"],
       [bought.quoteId, "bought"],
     ]);
-    expect(cards[0]!.covered).toEqual({ policyReference: car!.reference });
+    // Both halves are held, so both policies are named, car first (preview check)
+    expect(cards[0]!.covered).toEqual({ policyReferences: [car!.reference, home!.reference] });
     expect(cards[1]!.covered).toBeNull();
   });
 
