@@ -145,6 +145,17 @@ describe("the gate in a bundle (5.7b)", () => {
     await expect
       .element(page.getByText("You already have cover for this home (KRB-100200)."))
       .toBeVisible();
+    // A held home is changed on the home's own steps, not the car's (final review)
+    await page.getByRole("button", { name: "Change my answers" }).click();
+    expect(invalids).toEqual(["about"]);
+    expect(carMoves).toEqual([]);
+  });
+
+  it("a bundle's held car goes back to the car step (6.1c)", async () => {
+    saveBundle.mockResolvedValue(
+      result({ status: "held", product: "car", policyReference: "KRB-755706" }),
+    );
+    await show(gate());
     await page.getByRole("button", { name: "Change my answers" }).click();
     expect(carMoves).toEqual([undefined]);
   });

@@ -139,7 +139,7 @@ test("an existing customer quotes the same car again, gives its registration, an
   await expect(ready).toHaveCount(1);
   await expect(ready.getByText("KR23PZX · Comprehensive")).toBeVisible();
   await expect(
-    ready.getByText(/^Saved \d{1,2} [A-Z][a-z]{2} · valid until \d{1,2} [A-Z][a-z]{2}$/),
+    ready.getByText(/^Saved \d{1,2} [A-Z][a-z]{2,3} · valid until \d{1,2} [A-Z][a-z]{2,3}$/),
   ).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Bought" })).toBeVisible();
   await page.waitForLoadState("networkidle");

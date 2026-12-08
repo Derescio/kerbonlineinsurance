@@ -12,6 +12,8 @@ import { VehicleStep } from "#/features/quote/VehicleStep";
 // it alone and never goes stale, so moving between the vehicle views doesn't check again (5.2,
 // call 15; plan P4). Only a definite "doesn't exist" goes back to /quote.
 export const Route = createFileRoute("/_quote/quote/car")({
+  // The loader carries the signed-in customer's details (6.1c), so the page is never stored
+  headers: () => ({ "Cache-Control": "private, no-store" }),
   validateSearch: carSearch,
   beforeLoad: ({ search }) => {
     if (!search.postcode) throw redirect({ to: "/quote", search: { type: "car" } });

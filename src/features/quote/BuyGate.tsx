@@ -362,7 +362,9 @@ export function BuyGate({
 
   /** "Change my answers": the journey's first step, the car's in a bundle */
   const changeAnswers = () => {
-    if (bundle) bundle.onCar(undefined);
+    // A held home is changed on its own steps, even in a bundle; anything else in a bundle on the car's
+    const heldHome = stop?.status === "held" && stop.product === "home";
+    if (bundle && !heldHome) bundle.onCar(undefined);
     else onInvalid(product === "home" ? "about" : "car");
   };
   /** "Carry on": the plate goes on the car journey, and the quote is saved again */

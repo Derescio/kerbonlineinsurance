@@ -11,6 +11,8 @@ import { checkPostcode, getQuoteCustomerFn } from "#/features/quote/server";
 // as /quote/car does (5.2, call 15); only a definite "doesn't exist" goes back to /quote. No answer
 // goes in the URL; the step does, with the gate's own params.
 export const Route = createFileRoute("/_quote/quote/home")({
+  // The loader carries the signed-in customer's details (6.1c), so the page is never stored
+  headers: () => ({ "Cache-Control": "private, no-store" }),
   validateSearch: homeSearch,
   beforeLoad: ({ search }) => {
     if (!search.postcode) throw redirect({ to: "/quote", search: { type: "home" } });
