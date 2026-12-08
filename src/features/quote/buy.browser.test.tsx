@@ -418,6 +418,8 @@ describe("the gate and cover already held (6.1c, decisions 3 and 4)", () => {
       .toHaveAttribute("href", "/account");
     await expect.element(page.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/quote/car");
+    // No price for cover they can't buy (checkpoint 2)
+    await expect.element(waiting()).not.toBeInTheDocument();
     await page.getByRole("button", { name: "Change my answers" }).click();
     expect(moves.at(-1)).toEqual({ step: undefined, replace: true });
   });
@@ -458,8 +460,16 @@ describe("the gate and cover already held (6.1c, decisions 3 and 4)", () => {
       data: { status: "confirm_car", policyReference: "KRB-755706", car: "2021 Volkswagen Golf" },
     });
     await show("buy");
+    const box = page.getByRole("textbox", { name: "Registration" });
+    // Focus goes to the box when the step appears, and back to it after every failed Carry on
+    await expect.element(box).toHaveFocus();
+    await expect.element(waiting()).not.toBeInTheDocument();
     await page.getByRole("button", { name: "Carry on" }).click();
     await expect.element(page.getByText("Enter your registration.")).toBeVisible();
+    await expect.element(box).toHaveFocus();
+    (page.getByRole("button", { name: "Change my answers" }).element() as HTMLElement).focus();
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect.element(box).toHaveFocus();
     expect(save).toHaveBeenCalledTimes(1);
   });
 

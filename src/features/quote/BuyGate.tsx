@@ -394,7 +394,10 @@ export function BuyGate({
           />
         }
         aside={
-          <CoverWaiting product={product} journey={journey} prices={prices} car={bundle?.car} />
+          // No price beside cover they already hold, or a car still to be told apart (6.1c)
+          stop ? null : (
+            <CoverWaiting product={product} journey={journey} prices={prices} car={bundle?.car} />
+          )
         }
       >
         {stop?.status === "held" ? (
@@ -533,9 +536,10 @@ function SecondCar({
   const [plate, setPlate] = useState("");
   const [error, setError] = useState<string | undefined>();
   const input = useRef<HTMLInputElement>(null);
+  // The box gets focus when the step appears, so the question is read with it
   useEffect(() => {
-    if (error) input.current?.focus();
-  }, [error]);
+    input.current?.focus();
+  }, []);
   return (
     <Card padding="lg" as="section" aria-label="A different car" className="quote-gate__second-car">
       <p role="status">
@@ -550,6 +554,8 @@ function SecondCar({
           const typed = typedPlate(plate);
           if (!typed) {
             setError(plateError);
+            // Every failed Carry on, not only the first
+            input.current?.focus();
             return;
           }
           onCarryOn(typed);

@@ -136,7 +136,9 @@ export function HomeQuote({
       {homeCard}
       <HelpCard title="Need a hand?">
         {outcome
-          ? "Need to correct something or ask a question? Change your answers, or contact us."
+          ? `Need to correct something or ask a question? ${
+              outcome === "referred" ? "Change" : "Check"
+            } your answers, or contact us.`
           : "Have your property’s details to hand, like when it was built and its rebuild cost."}
       </HelpCard>
     </>

@@ -143,7 +143,9 @@ export function QuoteHolding({
         {stopper
           ? "You can review your driver details or contact us to talk through the next steps."
           : outcome
-            ? "Need to correct something or ask a question? Change your answers, or contact us."
+            ? `Need to correct something or ask a question? ${
+                outcome === "referred" ? "Change" : "Check"
+              } your answers, or contact us.`
             : "Keep your vehicle documents and driving licence nearby as you complete your details."}
       </HelpCard>
     </>

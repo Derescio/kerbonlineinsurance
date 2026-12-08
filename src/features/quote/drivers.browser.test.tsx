@@ -756,6 +756,14 @@ describe("the price on the holding view (5.4)", () => {
     await expect.element(heading()).toHaveTextContent("We’re unable to offer car cover");
     await expect.element(page.getByText("Car · Not available")).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Get a home quote" })).toBeVisible();
+    // The declined screen keeps its own wording: it has no "Change my answers" (6.1c)
+    await expect
+      .element(
+        page.getByText(
+          "Need to correct something or ask a question? Check your answers, or contact us.",
+        ),
+      )
+      .toBeVisible();
     await page.getByRole("button", { name: "Check car answers" }).click();
     expect(moves.at(-1)).toEqual({ step: "about", replace: false });
   });
