@@ -1,6 +1,6 @@
 # 6.1c Existing customers quoting again
 
-**Status:** approved by Damion, 7 Dec 2026 (after the second-car rule was explained: a plate typed on the second-car step counts as a different car).
+**Status:** done (E2E passed locally on `dev`, 7 Dec 2026; preview to check). Approved by Damion, 7 Dec 2026 (after the second-car rule was explained: a plate typed on the second-car step counts as a different car).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -170,5 +170,23 @@ A signed-in customer who already holds cover can start another quote easily, wit
 - **Where `heldCover` reads held items:** a join from `policies` to `vehicles` or `properties` by `quote_item_id`, for the customer's live policies.
 - **The saved and valid line:** whether it uses 6.10's `dates.ts` formatters or a small local one.
 - **The overview on a phone:** exactly where "Get a quote" sits in the header row.
+
+## Notes from the build
+
+- **Where the code is:**
+  - The rule: `src/server/data/held-cover-rows.ts` (`matchHeld`, pure; `heldItems` and `heldCover`, the loader). It's exempt from the permissions suite, as the other `*-rows.ts` helpers are.
+  - Saving: `src/server/quote/save.ts` (`held` and `confirm_car`, `registrationConfirmed`, `reuseQuoteId`); `ownQuote` in `src/server/data/save-quote.ts`. Buying: `checkQuote` in `purchase.ts`, `alreadyCovered()` in `pay-copy.ts`, the `already_covered` refund reason in `fulfil.ts`.
+  - My quotes: `listMyQuotes` in `src/server/data/quotes.ts`, `SavedQuotes.tsx`. The gate: `BuyGate.tsx` (`HeldMessage`, `SecondCar`). Starting: `beginJourney`'s seed, `startFresh` and `seedFromAccount` in `journey-store.ts`; `getQuoteCustomerFn` in the car and home route loaders.
+  - Tests: `held-cover-rows.test.ts` and `.int.test.ts`, `held-save.int.test.ts`, the checkout and fulfil suites, `e2e/existing-customer-quotes.spec.ts` (the Golf bought, then quoted again: "different car?", KR23PZX saved and bought, then that plate refused).
+- **Changed from the spec, or settled while building:**
+  - **The gate's reuse now asks the server.** Before, a matching saved key went straight to pay without a call. Now the gate sends `reuseQuoteId`; the save runs the held check, then returns that quote with nothing written, if it's still the customer's live quote for the same products (checkpoint review 1). A reused journey is checked again, so an answer that has since turned invalid is reopened rather than sent to pay.
+  - **A typed plate must look like one:** 2 to 8 letters and digits once normalised (`typedPlate`). Anything else is neither stored nor taken as a different car, and the box shows "Enter your registration." (checkpoint review 1).
+  - In a bundle, a definite match (plate or address) is shown before a model match, then car before home.
+  - The pay page shows "We haven’t taken a payment." under an "already covered" refusal (decision 5 had no task).
+  - The gate keeps the heading "Your car insurance" for the held and second-car states, and shows no "Your cover is waiting" price beside them. The registration box takes focus when the step appears and after every failed Carry on (checkpoint review 2).
+  - "Change my answers" goes where "Check your answers" went: About you. The referred screens' help line now says "Change your answers…"; the declined screens keep "Check your answers…".
+  - The bundle car panel's heading is "Volkswagen Golf · KR21 ERB", the variant below it.
+  - A plate saved from the second-car step is stored normalised ("KR23PZX"), so cards show it without a space.
+- **Deferred minors:** bought cards keep `h2` titles under the `h2` "Bought" heading; a waiting referral's card can show a "valid until" date that has passed (decision 7 names only bought, covered and declined); `getMyAddProducts` loads both rating tables just to read the customer; the empty overview's own "Get a quote" link doesn't call `startFresh` (the route still seeds a new journey); matching the refund reason by message prefix follows the existing pattern; no tests for the guest loader or a bundle with only the home held at checkout.
 
 **Commit message:** `feat: existing customers can't buy cover they already hold, start a prefilled quote from My quotes or the overview, tell their saved quotes apart, and a referred quote says plainly what happens next`

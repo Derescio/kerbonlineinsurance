@@ -64,7 +64,7 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 
 - [x] 6.1 **Dashboard**: the account shell and Overview, and the public header shows "My account" when signed in
 - [x] 6.1b **Add another product later**: "Add home / Add car insurance" for products the customer doesn't hold, with 8% off the new policy while they hold another
-- [ ] 6.1c **Existing customers quoting again**: no cover sold twice (refused at save, checkout and purchase), clearer saved-quote cards, a way back into a quote with details prefilled, and a plainer referred screen
+- [x] 6.1c **Existing customers quoting again**: no cover sold twice (refused at save, checkout and purchase), clearer saved-quote cards, a way back into a quote with details prefilled, and a plainer referred screen
 - [x] 6.2 **Policy detail**, with downloadable documents (certificate of insurance, policy schedule)
 - [x] 6.3 **Account settings**: personal details and mobile, 2FA on/off, sign out everywhere, recent activity
 - [x] 6.3b **Policy changes**: car address, add or remove a driver, cover and excess; re-priced with the difference settled in Stripe; `policy_versions` history
