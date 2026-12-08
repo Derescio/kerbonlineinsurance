@@ -35,7 +35,7 @@ export const Route = createFileRoute("/account_/claims_/$reference/documents")({
 function Documents() {
   const { summary, draft, files } = Route.useLoaderData();
   return (
-    <AccountShell name={summary.user.name} current="claims">
+    <AccountShell name={summary.displayName} current="claims">
       <DocumentsStep draft={draft} files={files} onDone={goAfterDocuments} />
     </AccountShell>
   );

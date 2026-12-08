@@ -236,6 +236,7 @@ describe("Security (frame 06)", () => {
   const now = new Date("2026-11-22T15:00:00Z");
   const summary = (over: Partial<AccountSummary> = {}): AccountSummary => ({
     user: { id: "u1", name: "Maya Patel", email: "maya@example.com", emailVerified: true },
+    displayName: "Maya Patel",
     providers: ["credential"],
     twoFactorEnabled: true,
     ...over,
@@ -433,6 +434,7 @@ describe("Security (frame 06)", () => {
 describe("Settings edge cases", () => {
   const securitySummary: AccountSummary = {
     user: { id: "u1", name: "Maya Patel", email: "maya@example.com", emailVerified: true },
+    displayName: "Maya Patel",
     providers: ["credential"],
     twoFactorEnabled: true,
   };
@@ -547,6 +549,7 @@ describe("Settings edge cases", () => {
 it("follows the page's data when two-factor changes elsewhere", async () => {
   const base: AccountSummary = {
     user: { id: "u1", name: "Maya Patel", email: "maya@example.com", emailVerified: true },
+    displayName: "Maya Patel",
     providers: ["credential"],
     twoFactorEnabled: false,
   };
@@ -581,6 +584,7 @@ it("offers no Turn on while turning two-factor off is in flight", async () => {
     <SecuritySection
       summary={{
         user: { id: "u1", name: "Maya Patel", email: "maya@example.com", emailVerified: true },
+        displayName: "Maya Patel",
         providers: ["credential"],
         twoFactorEnabled: true,
       }}

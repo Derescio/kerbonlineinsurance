@@ -38,7 +38,7 @@ function PolicyDetail() {
   const { summary, policy, today } = Route.useLoaderData();
   const { change, renewal } = Route.useSearch();
   return (
-    <AccountShell name={summary.user.name} current="policies">
+    <AccountShell name={summary.displayName} current="policies">
       <PolicyDetailPage
         policy={policy}
         today={today}

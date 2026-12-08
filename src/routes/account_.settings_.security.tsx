@@ -56,7 +56,7 @@ function Security() {
     () => void navigate({ to: "/account/settings/security", search: {}, replace: true }),
   );
   return (
-    <AccountShell name={summary.user.name}>
+    <AccountShell name={summary.displayName}>
       <SettingsLayout section="security">
         <SecuritySection summary={summary} staff={staff} activity={activity} now={new Date(now)} />
       </SettingsLayout>

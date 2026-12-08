@@ -30,7 +30,7 @@ function Review() {
   const navigate = useNavigate();
   const path = `/account/policies/${page.policy.reference}/review`;
   return (
-    <AccountShell name={summary.user.name} current="policies">
+    <AccountShell name={summary.displayName} current="policies">
       <ReviewPage
         // A fresh read (after "already reviewed") remounts the form with the stored review
         key={page.review?.id ?? "new"}
