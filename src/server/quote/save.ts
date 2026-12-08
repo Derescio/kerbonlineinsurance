@@ -4,6 +4,7 @@ import { samePerson } from "#/features/quote/bundle";
 import { usableCover } from "#/features/quote/cover";
 import type { HomeStep } from "#/features/quote/home-steps";
 import { DEFAULT_COVER, parseJourney, type Journey } from "#/features/quote/journey-store";
+import { typedPlate } from "#/features/quote/plate";
 import { normalisePostcode } from "#/features/quote/postcode";
 import { startDateBounds } from "#/features/quote/policy-terms";
 import type { DriverStep } from "#/features/quote/steps";
@@ -75,7 +76,7 @@ function carFacts(details: CarDetails, journey: Journey, confirmed: boolean): It
     variant: v.variant,
     year: v.year,
     // Only a plate typed on the second-car step says it's a different car, not a demo plate
-    registrationConfirmed: confirmed && Boolean(journey.vehicle?.registration),
+    registrationConfirmed: confirmed && typedPlate(journey.vehicle?.registration) !== null,
   };
 }
 
@@ -173,7 +174,9 @@ export async function saveCarQuoteFor(
     today,
   );
   if (stop) return stop;
-  const reused = input.reuseQuoteId ? await ownQuote(tx, customerId, input.reuseQuoteId) : null;
+  const reused = input.reuseQuoteId
+    ? await ownQuote(tx, customerId, input.reuseQuoteId, ["car"], now)
+    : null;
   if (reused) return { status: "saved", ...reused, outcome: item.outcome };
   const pricedFor = await pricedForCustomer(tx, customerId, "car", priced, tables, today);
   const saved = await saveQuote(tx, {
@@ -259,7 +262,9 @@ export async function saveHomeQuoteFor(
   const stop = await heldStop(tx, customerId, [homeFacts(details)], today);
   // A home is never matched on its model, so the only stop is held
   if (stop?.status === "held") return stop;
-  const reused = input.reuseQuoteId ? await ownQuote(tx, customerId, input.reuseQuoteId) : null;
+  const reused = input.reuseQuoteId
+    ? await ownQuote(tx, customerId, input.reuseQuoteId, ["home"], now)
+    : null;
   if (reused) return { status: "saved", ...reused, outcome: item.outcome };
   const pricedFor = await pricedForCustomer(tx, customerId, "home", priced, tables, today);
   const saved = await saveQuote(tx, {
@@ -388,7 +393,9 @@ export async function saveBundleQuoteFor(
     car.today,
   );
   if (stop) return stop.status === "held" ? stop : { ...stop, product: "car" };
-  const reused = input.reuseQuoteId ? await ownQuote(tx, customerId, input.reuseQuoteId) : null;
+  const reused = input.reuseQuoteId
+    ? await ownQuote(tx, customerId, input.reuseQuoteId, ["car", "home"], now)
+    : null;
   if (reused) return { status: "saved", ...reused };
   const startDate = startDateBounds(car.today).fallback;
   const saved = await saveQuote(tx, {

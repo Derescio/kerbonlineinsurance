@@ -1,4 +1,5 @@
 import type { Journey } from "#/features/quote/journey-store";
+import { typedPlate } from "#/features/quote/plate";
 import { wholeYearsBetween } from "#/features/quote/schemas/dates";
 import type { CarDetails } from "#/server/data/quote-rows";
 
@@ -44,7 +45,7 @@ export function carDetailsFromJourney(
       insuranceGroup: car.insuranceGroup,
       valuePence: car.valuePence,
       catalogueVariantId: car.id,
-      registration: journey.vehicle?.registration ?? journey.vehicle?.demoPlate ?? null,
+      registration: typedPlate(journey.vehicle?.registration) ?? journey.vehicle?.demoPlate ?? null,
       currentMileage: usage.currentMileage,
       annualMileage: usage.annualMileage,
       usage: usage.usage,

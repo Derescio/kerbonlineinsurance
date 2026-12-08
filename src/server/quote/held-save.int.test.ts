@@ -159,4 +159,27 @@ describe("saving held cover", () => {
     expect(again).toEqual(first);
     expect(await quoteCount()).toBe(before);
   });
+
+  it("a reused id that isn't a live quote for these answers saves a new one", async () => {
+    const { actor } = await heldHome();
+    const home = await withTx(getDb(), (tx) =>
+      saveHomeQuoteFor(tx, actor.userId, { journey: homeJourney(), now: NOW }),
+    );
+    // Held, so nothing saved; use the bought home quote instead
+    expect(home.status).toBe("held");
+    const [bought] = await getDb().select({ id: quotes.id }).from(quotes);
+    const before = await quoteCount();
+    const car = await saveCar(actor.userId, await golfJourney(), { reuseQuoteId: bought!.id });
+    expect(car).toMatchObject({ status: "saved" });
+    if (car.status === "saved") expect(car.quoteId).not.toBe(bought!.id);
+    expect(await quoteCount()).toBe(before + 1);
+  });
+
+  it("a malformed typed plate is ignored: not stored, and the car still asks", async () => {
+    const { actor } = await boughtCarPolicy();
+    const result = await saveCar(actor.userId, withPlate(await golfJourney(), "x!"), {
+      registrationConfirmed: true,
+    });
+    expect(result).toMatchObject({ status: "confirm_car" });
+  });
 });
