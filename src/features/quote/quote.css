@@ -1030,6 +1030,18 @@ button.quote-tabs__tab:focus-visible {
   display: grid;
   gap: var(--space-5);
 }
+/* Cover already held at the gate (6.1c, decisions 3 and 4) */
+.quote-gate__held-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.quote-gate__second-car,
+.quote-gate__second-car-form {
+  display: grid;
+  gap: var(--space-4);
+}
 .quote-gate__switch {
   margin: 0;
   color: var(--fg-2);

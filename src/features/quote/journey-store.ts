@@ -426,6 +426,17 @@ export function setVehicle(
   writeJourney("car", vehicle ? { ...rest, vehicle } : rest, storage);
 }
 
+/** The plate typed on the gate's second-car step (6.1c, decision 4), already normalised */
+export function setRegistration(
+  registration: string,
+  storage: JourneyStorage | null = sessionStore(),
+): void {
+  const stored = readJourney("car", storage);
+  if (stored?.vehicle) {
+    writeJourney("car", { ...stored, vehicle: { ...stored.vehicle, registration } }, storage);
+  }
+}
+
 export function setLastPlate(plate: string, storage: JourneyStorage | null = sessionStore()): void {
   const stored = readJourney("car", storage);
   if (stored) writeJourney("car", { ...stored, lastPlate: plate }, storage);
