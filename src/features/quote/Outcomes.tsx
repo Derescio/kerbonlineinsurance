@@ -13,7 +13,7 @@ import { StepHeading } from "./step-kit";
 // The referred and declined screens (5.5, decisions 9, 10 and 12), adapted to 5.4b's frame:
 // screen 19 (car referred, 226:789), 20 (car declined, 226:804), 03 (home referred, 222:6732) and
 // 04 (home declined in a bundle, 222:6747). None says the quote is saved, because it isn't until
-// "Sign in to send this for review" runs the gate (5.6, decision 11), and none shows a reason code
+// "Sign in to send for review" runs the gate (5.6, decision 11), and none shows a reason code
 // or threshold. The home halves take a home quote's summary: 5.7 shows
 // them; until then they're tested with sample home answers.
 
@@ -93,8 +93,8 @@ export function CarReferred({
         <OutcomeHeading
           badge={underReview}
           overline="Car insurance / Your quote / Review needed"
-          title="We need to check a couple of things…"
-          intro="We need to review your answers before we can confirm whether we can offer car cover."
+          title="Your quote needs a quick review"
+          intro="Send it to us and we’ll check it, usually within a day. You’ll see the result in My quotes, and we’ll email you."
         />
       }
       aside={aside}
@@ -119,10 +119,10 @@ export function CarReferred({
       </Card>
       <div className="quote-outcome__actions">
         <Button variant="primary" onClick={onSendForReview}>
-          {signedIn ? "Send this for review" : "Sign in to send this for review"}
+          {signedIn ? "Send for review" : "Sign in to send for review"}
         </Button>
         <Button variant="secondary" onClick={onCheckAnswers}>
-          Check your answers
+          Change my answers
         </Button>
         {onContinueHome ? (
           <Button variant="secondary" onClick={onContinueHome}>
@@ -300,8 +300,8 @@ export function HomeReferred({
         <OutcomeHeading
           badge={underReview}
           overline="Home quote / Review needed"
-          title="We need to check a couple of things…"
-          intro="Your answers need a closer look before we can confirm whether we can offer cover."
+          title="Your quote needs a quick review"
+          intro="Send it to us and we’ll check it, usually within a day. You’ll see the result in My quotes, and we’ll email you."
         />
       }
       aside={aside}
@@ -333,10 +333,10 @@ export function HomeReferred({
       </Card>
       <div className="quote-outcome__actions">
         <Button variant="primary" onClick={onSendForReview}>
-          {signedIn ? "Send this for review" : "Sign in to send this for review"}
+          {signedIn ? "Send for review" : "Sign in to send for review"}
         </Button>
         <Button variant="secondary" onClick={onCheckAnswers}>
-          Check your answers
+          Change my answers
         </Button>
         {onContinueCar ? (
           <Button variant="secondary" onClick={onContinueCar}>

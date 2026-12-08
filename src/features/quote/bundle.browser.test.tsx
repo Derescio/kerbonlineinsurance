@@ -227,7 +227,7 @@ describe("home's outcomes in a bundle (5.7b, decision 5)", () => {
     store();
     homePrice.mockResolvedValue({ status: "referred", namedDriver: null });
     await withQuery(<Harness initial="quote" />);
-    await page.getByRole("button", { name: /send this for review/i }).click();
+    await page.getByRole("button", { name: /send for review/i }).click();
     expect(readJourney("home")?.bundle).toBeUndefined();
     expect(moves.at(-1)).toBe("buy");
   });

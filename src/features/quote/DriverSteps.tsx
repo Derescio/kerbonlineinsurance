@@ -176,7 +176,7 @@ export function DriverSteps({
     onStep(s === "car" ? undefined : s, { replace: true });
   }
 
-  /** Save and exit, and "Sign in to send this for review": the gate, then Your saved quotes */
+  /** Save and exit, and "Sign in to send for review": the gate, then Your saved quotes */
   const saveAndExit = () => onStep("buy", { after: "retrieve" });
 
   /** "Change car or postcode": the car is forgotten, the answers stay (5.4b, call 6) */

@@ -12,7 +12,13 @@ import { GOLF_PRICES } from "./cover-fixtures";
 import { DriverSteps } from "./DriverSteps";
 import { completeHomeJourney, completeJourney } from "./journey-fixtures";
 import { DEFAULT_COVER, journeyKey, readJourney, type Journey } from "./journey-store";
-import { CarDeclined, HomeDeclinedBundle, HomeReferred, type HomeSummary } from "./Outcomes";
+import {
+  CarDeclined,
+  CarReferred,
+  HomeDeclinedBundle,
+  HomeReferred,
+  type HomeSummary,
+} from "./Outcomes";
 import type { QuoteStep } from "./search";
 import { multiPolicyOffer, priceCar, priceHome } from "./server";
 
@@ -229,7 +235,7 @@ describe("Choose cover (5.5)", () => {
   it("sends a quote that isn't quoted back to Your quote", async () => {
     price.mockResolvedValue({ status: "referred", namedDriver: null });
     await show("cover");
-    await expect.element(heading()).toHaveTextContent("We need to check a couple of things…");
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
     expect(moves[0]).toEqual({ step: "quote", replace: true });
   });
 
@@ -375,6 +381,73 @@ describe("Add home insurance (screen 21)", () => {
   });
 });
 
+describe("the referred screens, plainly (6.1c, decision 15)", () => {
+  const LEAD =
+    "Send it to us and we’ll check it, usually within a day. You’ll see the result in My quotes, and we’ll email you.";
+  const home: HomeSummary = {
+    address: "18 Albion Road, London",
+    postcode: "E8 3RL",
+    cover: "Buildings and contents",
+  };
+
+  it("car referred shows the quick review headline, lead and buttons", async () => {
+    const onCheckAnswers = vi.fn();
+    const onSendForReview = vi.fn();
+    await render(
+      <CarReferred
+        journey={completeJourney()}
+        aside={null}
+        signedIn
+        onCheckAnswers={onCheckAnswers}
+        onSendForReview={onSendForReview}
+      />,
+    );
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
+    await expect.element(page.getByText(LEAD)).toBeVisible();
+    await expect.element(page.getByText("Under review")).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "What happens next?" })).toBeVisible();
+    await page.getByRole("button", { name: "Send for review", exact: true }).click();
+    expect(onSendForReview).toHaveBeenCalled();
+    await page.getByRole("button", { name: "Change my answers" }).click();
+    expect(onCheckAnswers).toHaveBeenCalled();
+    await expect
+      .element(page.getByRole("button", { name: "Check your answers" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("home referred likewise", async () => {
+    await render(
+      <HomeReferred
+        home={home}
+        aside={null}
+        signedIn
+        onCheckAnswers={() => {}}
+        onSendForReview={() => {}}
+      />,
+    );
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
+    await expect.element(page.getByText(LEAD)).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Send for review", exact: true }))
+      .toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Change my answers" })).toBeVisible();
+  });
+
+  it("a guest sees Sign in to send for review", async () => {
+    await render(
+      <CarReferred
+        journey={completeJourney()}
+        aside={null}
+        onCheckAnswers={() => {}}
+        onSendForReview={() => {}}
+      />,
+    );
+    await expect
+      .element(page.getByRole("button", { name: "Sign in to send for review" }))
+      .toBeVisible();
+  });
+});
+
 describe("the bundle screens, with sample home answers (screens 03, 04 and 20)", () => {
   const home: HomeSummary = {
     address: "18 Albion Road, London",
@@ -394,13 +467,13 @@ describe("the bundle screens, with sample home answers (screens 03, 04 and 20)",
         onSendForReview={onSendForReview}
       />,
     );
-    await expect.element(heading()).toHaveTextContent("We need to check a couple of things…");
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
     await expect.element(page.getByText("18 Albion Road, London")).toBeVisible();
     await expect.element(page.getByText("E8 3RL · Buildings and contents")).toBeVisible();
     await expect.element(page.getByText(/saved/)).not.toBeInTheDocument();
-    await page.getByRole("button", { name: "Sign in to send this for review" }).click();
+    await page.getByRole("button", { name: "Sign in to send for review" }).click();
     expect(onSendForReview).toHaveBeenCalled();
-    await page.getByRole("button", { name: "Check your answers" }).click();
+    await page.getByRole("button", { name: "Change my answers" }).click();
     expect(onCheckAnswers).toHaveBeenCalled();
   });
 

@@ -40,7 +40,7 @@ import type { DriverStep } from "./steps";
 // frame). A guest signs in or creates an account here, with 4.4's own forms, and the quote stays in
 // the tab meanwhile. A signed-in visitor never sees the gate: the step saves the quote (once per
 // answers, decision 5) and goes on to pay, or to Your saved quotes after Save and exit or a referred
-// quote's "Sign in to send this for review". In a live bundle (5.7b) the home gate saves the car
+// quote's "Sign in to send for review". In a live bundle (5.7b) the home gate saves the car
 // and the home as one quote.
 
 /** The car waiting in a live bundle, and where a car answer the save refuses goes (5.7b) */

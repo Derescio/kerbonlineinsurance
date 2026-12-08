@@ -359,7 +359,7 @@ describe("Your quote (decisions 7 and 8)", () => {
   it("shows screen 03 for a referred quote", async () => {
     price.mockResolvedValue({ status: "referred", namedDriver: null });
     await show("quote", completeHomeJourney());
-    await expect.element(heading()).toHaveTextContent("We need to check a couple of things…");
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
     await expect
       .element(
         page
@@ -372,7 +372,7 @@ describe("Your quote (decisions 7 and 8)", () => {
   it("asks a guest to sign in to send it for review, and not someone signed in", async () => {
     price.mockResolvedValue({ status: "referred", namedDriver: null });
     await show("quote", completeHomeJourney());
-    await expect.element(button("Sign in to send this for review")).toBeVisible();
+    await expect.element(button("Sign in to send for review")).toBeVisible();
   });
 
   it("offers someone signed in to send it for review", async () => {
@@ -384,8 +384,8 @@ describe("Your quote (decisions 7 and 8)", () => {
       emailVerified: true,
     });
     await show("quote", completeHomeJourney());
-    await expect.element(button("Send this for review")).toBeVisible();
-    await button("Send this for review").click();
+    await expect.element(button("Send for review")).toBeVisible();
+    await button("Send for review").click();
     expect(moves.at(-1)).toEqual({ step: "buy", replace: false });
   });
 

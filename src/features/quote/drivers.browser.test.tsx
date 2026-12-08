@@ -731,7 +731,7 @@ describe("the price on the holding view (5.4)", () => {
   it("shows screen 19 when the quote is referred and no driver is the reason (5.5)", async () => {
     price.mockResolvedValue({ status: "referred", namedDriver: null });
     await showQuote();
-    await expect.element(heading()).toHaveTextContent("We need to check a couple of things…");
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
     await expect.element(page.getByText("Under review")).toBeVisible();
     const next = page.getByRole("region", { name: "What happens next?" });
     await expect.element(next).toMatchTextContent("Volkswagen Golf 1.0 TSI Life 5dr");
@@ -739,13 +739,14 @@ describe("the price on the holding view (5.4)", () => {
     await expect
       .element(
         page.getByText(
-          "Need to correct something or ask a question? Check your answers, or contact us.",
+          "Need to correct something or ask a question? Change your answers, or contact us.",
         ),
       )
       .toBeVisible();
     // Nothing is saved until the gate (5.6), so the screen never says it is
     await expect.element(page.getByText(/saved/)).not.toBeInTheDocument();
-    await page.getByRole("button", { name: "Check your answers" }).click();
+    // Change my answers goes to the first step (6.1c, decision 15)
+    await page.getByRole("button", { name: "Change my answers" }).click();
     expect(moves.at(-1)).toEqual({ step: "about", replace: false });
   });
 

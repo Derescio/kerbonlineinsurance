@@ -507,8 +507,8 @@ describe("Save and exit, and the referred screen's button (decisions 11 and 13)"
   it("the referred screen's button goes to the gate, and the saved quote to Your saved quotes", async () => {
     price.mockResolvedValue({ status: "referred", namedDriver: null });
     await show("quote");
-    await expect.element(heading()).toHaveTextContent("We need to check a couple of things…");
-    await page.getByRole("button", { name: "Sign in to send this for review" }).click();
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
+    await page.getByRole("button", { name: "Sign in to send for review" }).click();
     expect(moves.at(-1)).toEqual({ step: "buy", replace: false, after: "retrieve" });
     // A referred quote has no price to wait: the card shows the car alone
     await expect.element(heading()).toHaveTextContent("Sign in before you pay");
