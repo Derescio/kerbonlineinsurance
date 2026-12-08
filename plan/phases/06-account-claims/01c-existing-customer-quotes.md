@@ -192,6 +192,8 @@ A signed-in customer who already holds cover can start another quote easily, wit
 - **Preview check (Damion, 7 Dec 2026, as Taurrean Allen):** KRB-Q-34527 showed "Already covered" as designed. Changed from it:
   - A covered bundle names every policy that holds it ("(KRB-755706 and KRB-759616)"), not only the car's.
   - "Bought" is a section heading at the card-title size, and the cards under it drop a heading level.
+- **Preview check, the gate (Damion, 8 Dec 2026, phone):** the Tesla found by its plate (TS24 EIV) went through to Your quote, and Buy then showed "You already have cover for this car (KRB-755706)." with no price. The overview's "Get a quote" wraps under "Your policies" on a phone; My quotes as designed.
+  - **Kept at the gate (Damion):** no earlier check on the car step. A customer quoting a car they already hold is rare, and the demo plates are prefilled, so it isn't worth the change.
 - **Deferred minors:** a waiting referral's card can show a "valid until" date that has passed (decision 7 names only bought, covered and declined); `getMyAddProducts` loads both rating tables just to read the customer; the empty overview's own "Get a quote" link doesn't call `startFresh` (the route still seeds a new journey); matching the refund reason by message prefix follows the existing pattern; a Back→Buy reuse now counts against the 20-an-hour save limit; no tests for the guest loader or a bundle with only the home held at checkout.
 
 **Commit message:** `feat: existing customers can't buy cover they already hold, start a prefilled quote from My quotes or the overview, tell their saved quotes apart, and a referred quote says plainly what happens next`
