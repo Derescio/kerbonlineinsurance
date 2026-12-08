@@ -267,7 +267,10 @@ export function BuyGate({
           }
           if (!mounted.current) return;
           if (data.status === "mismatch") setMismatch(true);
-          else if (data.status === "invalid" && data.product === "car") {
+          // Shown in Task 5 of 6.1c
+          else if (data.status === "held" || data.status === "confirm_car") {
+            setFailure(somethingWrong());
+          } else if (data.status === "invalid" && data.product === "car") {
             bundle.onCar(data.step === "car" ? undefined : data.step);
           } else if (data.status === "invalid") invalid(data.step);
           else if (data.product === "car") bundle.onCar("quote");

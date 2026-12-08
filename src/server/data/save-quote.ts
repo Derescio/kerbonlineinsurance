@@ -155,3 +155,21 @@ export async function customerForQuote(
     .where(eq(customers.userId, userId));
   return row!.id;
 }
+
+/**
+ * A quote the gate saved before, when it's this customer's (6.1c, decision 2): the gate's reuse
+ * path asks the save again, so the held check runs, and gets this quote back with nothing written.
+ */
+export async function ownQuote(
+  tx: Tx,
+  customerId: string,
+  quoteId: string,
+): Promise<{ quoteId: string; reference: string } | null> {
+  const [row] = await tx
+    .select({ quoteId: quotes.id, reference: quotes.reference, customerId: quotes.customerId })
+    .from(quotes)
+    .where(eq(quotes.id, quoteId));
+  return row && row.customerId === customerId
+    ? { quoteId: row.quoteId, reference: row.reference }
+    : null;
+}

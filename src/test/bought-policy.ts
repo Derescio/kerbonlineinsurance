@@ -66,7 +66,12 @@ export async function golfJourney(): Promise<Journey> {
 
 type Bought = { actor: Actor; policy: typeof policies.$inferSelect };
 
-async function buy(actor: Actor, quoteId: string, plan: "annual" | "monthly"): Promise<void> {
+/** Buys a saved quote the way checkout fulfilment does, on BOUGHT_AT */
+export async function buy(
+  actor: Actor,
+  quoteId: string,
+  plan: "annual" | "monthly" = "annual",
+): Promise<void> {
   const monthly = plan === "monthly";
   const result = await withTx(getDb(), (tx) =>
     purchase(tx, {

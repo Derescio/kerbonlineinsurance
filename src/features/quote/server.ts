@@ -66,7 +66,8 @@ export const priceHome = createServerFn({ method: "POST" })
   });
 
 export interface SaveQuoteEnvelope {
-  input: { journey: unknown };
+  /** reuseQuoteId: the gate saved these answers before; registrationConfirmed: car's second-car step (6.1c) */
+  input: { journey: unknown; registrationConfirmed?: boolean; reuseQuoteId?: string };
   idempotencyKey: string;
 }
 
@@ -92,7 +93,7 @@ export const saveHomeQuoteFn = createServerFn({ method: "POST" })
   });
 
 export interface SaveBundleEnvelope {
-  input: { car: unknown; home: unknown };
+  input: { car: unknown; home: unknown; registrationConfirmed?: boolean; reuseQuoteId?: string };
   idempotencyKey: string;
 }
 

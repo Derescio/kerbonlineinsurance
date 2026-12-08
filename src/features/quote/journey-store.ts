@@ -45,6 +45,8 @@ const vehicleSchema = z.object({
   doors: z.number().int(),
   /** The demo plate that found it, if one did */
   demoPlate: z.string().optional(),
+  /** Typed on the gate's second-car step (6.1c, decision 4), normalised: a different car */
+  registration: z.string().optional(),
 });
 
 export type VehicleChoice = z.infer<typeof vehicleSchema>;

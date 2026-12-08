@@ -3,7 +3,7 @@ import { z } from "zod";
 import { samePerson } from "#/features/quote/bundle";
 import { usableCover } from "#/features/quote/cover";
 import type { HomeStep } from "#/features/quote/home-steps";
-import { DEFAULT_COVER, parseJourney } from "#/features/quote/journey-store";
+import { DEFAULT_COVER, parseJourney, type Journey } from "#/features/quote/journey-store";
 import { normalisePostcode } from "#/features/quote/postcode";
 import { startDateBounds } from "#/features/quote/policy-terms";
 import type { DriverStep } from "#/features/quote/steps";
@@ -12,9 +12,11 @@ import { homeDetailsFromJourney } from "#/features/rating/home-details";
 import { priceQuote, withSingleItemSaving } from "#/features/rating/price-quote";
 import { Tables } from "#/features/rating/tables";
 import { defineWrite, type DataWrite } from "#/server/data/define";
+import { heldCover, type ItemFacts } from "#/server/data/held-cover-rows";
 import { earningPolicy, type Buyable } from "#/server/data/multi-policy-rows";
 import { QUOTE_SAVE_RULE } from "#/server/data/rate-limit-rules";
-import { customerForQuote, saveQuote } from "#/server/data/save-quote";
+import { customerForQuote, ownQuote, saveQuote } from "#/server/data/save-quote";
+import type { CarDetails, HomeDetails } from "#/server/data/quote-rows";
 import type { RatingTables } from "#/server/data/reference";
 import type { Tx } from "#/server/db/tx";
 
@@ -47,6 +49,65 @@ async function pricedForCustomer(
   };
 }
 
+// Cover already held (6.1c, decisions 1, 2 and 4): every save asks before it writes, the gate's
+// reuse of a saved quote too. A plate or address match is final; a car matched on its model alone
+// asks for its registration. A definite match wins over a model one, then car before home.
+
+export type HeldStop =
+  | { status: "held"; product: "car" | "home"; policyReference: string }
+  | { status: "confirm_car"; policyReference: string; car: string };
+
+/** The save's extras: the plate came from the second-car step, or the gate saved this before */
+export const saveExtras = {
+  registrationConfirmed: z.boolean().optional(),
+  reuseQuoteId: z.string().uuid().optional(),
+};
+type SaveExtras = { registrationConfirmed?: boolean; reuseQuoteId?: string };
+
+function carFacts(details: CarDetails, journey: Journey, confirmed: boolean): ItemFacts {
+  const v = details.vehicle;
+  return {
+    product: "car",
+    registration: v.registration ?? null,
+    catalogueVariantId: v.catalogueVariantId ?? null,
+    make: v.make,
+    model: v.model,
+    variant: v.variant,
+    year: v.year,
+    // Only a plate typed on the second-car step says it's a different car, not a demo plate
+    registrationConfirmed: confirmed && Boolean(journey.vehicle?.registration),
+  };
+}
+
+function homeFacts(details: HomeDetails): ItemFacts {
+  return {
+    product: "home",
+    addressLine1: details.property.addressLine1,
+    postcode: details.property.postcode,
+  };
+}
+
+async function heldStop(
+  tx: Tx,
+  customerId: string,
+  facts: readonly ItemFacts[],
+  today: string,
+): Promise<HeldStop | null> {
+  const matches = await heldCover(tx, customerId, facts, today, "save");
+  const definite = matches.find((m) => m !== null && m.kind !== "model");
+  if (definite) {
+    return {
+      status: "held",
+      product: definite.product,
+      policyReference: definite.policyReference,
+    };
+  }
+  const model = matches.find((m) => m !== null);
+  return model
+    ? { status: "confirm_car", policyReference: model.policyReference, car: model.label }
+    : null;
+}
+
 // Saving a car quote at the gate (5.6, decisions 4 and 5). The browser's prices are never trusted:
 // the journey is checked again as priceCar checks it, and priced again with the chosen cover from
 // the catalogue and the active rating version. The customer row is made at the first save. A
@@ -57,7 +118,8 @@ async function pricedForCustomer(
 export type SaveCarResult =
   | { status: "saved"; quoteId: string; reference: string; outcome: "quoted" | "referred" }
   | { status: "invalid"; step: "car" | DriverStep | "cover" }
-  | { status: "declined" };
+  | { status: "declined" }
+  | HeldStop;
 
 /**
  * Saves the user's car journey inside `tx`. Used by saveCarQuote and by the sign-up hook, which
@@ -66,7 +128,7 @@ export type SaveCarResult =
 export async function saveCarQuoteFor(
   tx: Tx,
   userId: string,
-  input: { journey: unknown; now?: Date },
+  input: { journey: unknown; now?: Date } & SaveExtras,
 ): Promise<SaveCarResult> {
   const now = input.now ?? new Date();
 
@@ -103,6 +165,16 @@ export async function saveCarQuoteFor(
     town: main.town,
     postcode,
   });
+  const details = carDetailsFromJourney(journey, car, today);
+  const stop = await heldStop(
+    tx,
+    customerId,
+    [carFacts(details, journey, input.registrationConfirmed === true)],
+    today,
+  );
+  if (stop) return stop;
+  const reused = input.reuseQuoteId ? await ownQuote(tx, customerId, input.reuseQuoteId) : null;
+  if (reused) return { status: "saved", ...reused, outcome: item.outcome };
   const pricedFor = await pricedForCustomer(tx, customerId, "car", priced, tables, today);
   const saved = await saveQuote(tx, {
     customerId,
@@ -114,7 +186,7 @@ export async function saveCarQuoteFor(
         // Tomorrow until Confirm and pay sets the chosen date (decision 8)
         startDate: startDateBounds(today).fallback,
         voluntaryExcessPence: cover.voluntaryExcessPence,
-        details: carDetailsFromJourney(journey, car, today),
+        details,
       },
     ],
     now,
@@ -123,13 +195,13 @@ export async function saveCarQuoteFor(
 }
 
 export const saveCarQuote: DataWrite<SaveCarResult> = defineWrite(
-  z.object({ journey: z.unknown() }),
+  z.object({ journey: z.unknown(), ...saveExtras }),
   {
     limit: { action: "quote.save", rule: QUOTE_SAVE_RULE },
     idempotent: { action: "quote.save" },
   },
-  async (actor, { journey }, tx) => {
-    return saveCarQuoteFor(tx, actor.userId, { journey });
+  async (actor, input, tx) => {
+    return saveCarQuoteFor(tx, actor.userId, input);
   },
 );
 
@@ -137,7 +209,8 @@ export const saveCarQuote: DataWrite<SaveCarResult> = defineWrite(
 export type SaveHomeResult =
   | { status: "saved"; quoteId: string; reference: string; outcome: "quoted" | "referred" }
   | { status: "invalid"; step: HomeStep | "cover" }
-  | { status: "declined" };
+  | { status: "declined" }
+  | Extract<HeldStop, { status: "held" }>;
 
 /**
  * Saves the user's home journey inside `tx` (5.7, decision 9), as saveCarQuoteFor does for car:
@@ -147,7 +220,7 @@ export type SaveHomeResult =
 export async function saveHomeQuoteFor(
   tx: Tx,
   userId: string,
-  input: { journey: unknown; now?: Date },
+  input: { journey: unknown; now?: Date; reuseQuoteId?: string },
 ): Promise<SaveHomeResult> {
   const now = input.now ?? new Date();
   const cover = parseJourney(input.journey)?.cover ?? DEFAULT_COVER;
@@ -182,6 +255,12 @@ export async function saveHomeQuoteFor(
     town: address.town,
     postcode,
   });
+  const details = homeDetailsFromJourney(journey);
+  const stop = await heldStop(tx, customerId, [homeFacts(details)], today);
+  // A home is never matched on its model, so the only stop is held
+  if (stop?.status === "held") return stop;
+  const reused = input.reuseQuoteId ? await ownQuote(tx, customerId, input.reuseQuoteId) : null;
+  if (reused) return { status: "saved", ...reused, outcome: item.outcome };
   const pricedFor = await pricedForCustomer(tx, customerId, "home", priced, tables, today);
   const saved = await saveQuote(tx, {
     customerId,
@@ -192,7 +271,7 @@ export async function saveHomeQuoteFor(
       {
         startDate: startDateBounds(today).fallback,
         voluntaryExcessPence: 0,
-        details: homeDetailsFromJourney(journey),
+        details,
       },
     ],
     now,
@@ -201,13 +280,13 @@ export async function saveHomeQuoteFor(
 }
 
 export const saveHomeQuote: DataWrite<SaveHomeResult> = defineWrite(
-  z.object({ journey: z.unknown() }),
+  z.object({ journey: z.unknown(), reuseQuoteId: saveExtras.reuseQuoteId }),
   {
     limit: { action: "quote.save", rule: QUOTE_SAVE_RULE },
     idempotent: { action: "quote.save" },
   },
-  async (actor, { journey }, tx) => {
-    return saveHomeQuoteFor(tx, actor.userId, { journey });
+  async (actor, input, tx) => {
+    return saveHomeQuoteFor(tx, actor.userId, input);
   },
 );
 
@@ -217,7 +296,9 @@ export type SaveBundleResult =
   | { status: "invalid"; product: "car"; step: "car" | DriverStep | "cover" }
   | { status: "invalid"; product: "home"; step: HomeStep | "cover" }
   | { status: "not_quoted"; product: "car" | "home"; outcome: "referred" | "declined" }
-  | { status: "mismatch" };
+  | { status: "mismatch" }
+  | Extract<HeldStop, { status: "held" }>
+  | (Extract<HeldStop, { status: "confirm_car" }> & { product: "car" });
 
 /**
  * Saves the user's car and home journeys as one quote with the bundle saving (5.7b, decision 6).
@@ -228,7 +309,7 @@ export type SaveBundleResult =
 export async function saveBundleQuoteFor(
   tx: Tx,
   userId: string,
-  input: { car: unknown; home: unknown; now?: Date },
+  input: { car: unknown; home: unknown; now?: Date } & SaveExtras,
 ): Promise<SaveBundleResult> {
   const now = input.now ?? new Date();
   const carCover = parseJourney(input.car)?.cover ?? DEFAULT_COVER;
@@ -295,6 +376,20 @@ export async function saveBundleQuoteFor(
     town: main.town,
     postcode,
   });
+  const carDetails = carDetailsFromJourney(car.journey, car.car, car.today);
+  const homeDetails = homeDetailsFromJourney(home.journey);
+  const stop = await heldStop(
+    tx,
+    customerId,
+    [
+      carFacts(carDetails, car.journey, input.registrationConfirmed === true),
+      homeFacts(homeDetails),
+    ],
+    car.today,
+  );
+  if (stop) return stop.status === "held" ? stop : { ...stop, product: "car" };
+  const reused = input.reuseQuoteId ? await ownQuote(tx, customerId, input.reuseQuoteId) : null;
+  if (reused) return { status: "saved", ...reused };
   const startDate = startDateBounds(car.today).fallback;
   const saved = await saveQuote(tx, {
     customerId,
@@ -304,9 +399,9 @@ export async function saveBundleQuoteFor(
       {
         startDate,
         voluntaryExcessPence: carChosen.voluntaryExcessPence,
-        details: carDetailsFromJourney(car.journey, car.car, car.today),
+        details: carDetails,
       },
-      { startDate, voluntaryExcessPence: 0, details: homeDetailsFromJourney(home.journey) },
+      { startDate, voluntaryExcessPence: 0, details: homeDetails },
     ],
     now,
   });
@@ -314,12 +409,12 @@ export async function saveBundleQuoteFor(
 }
 
 export const saveBundleQuote: DataWrite<SaveBundleResult> = defineWrite(
-  z.object({ car: z.unknown(), home: z.unknown() }),
+  z.object({ car: z.unknown(), home: z.unknown(), ...saveExtras }),
   {
     limit: { action: "quote.save", rule: QUOTE_SAVE_RULE },
     idempotent: { action: "quote.save" },
   },
-  async (actor, { car, home }, tx) => {
-    return saveBundleQuoteFor(tx, actor.userId, { car, home });
+  async (actor, input, tx) => {
+    return saveBundleQuoteFor(tx, actor.userId, input);
   },
 );

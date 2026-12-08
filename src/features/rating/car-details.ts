@@ -44,7 +44,7 @@ export function carDetailsFromJourney(
       insuranceGroup: car.insuranceGroup,
       valuePence: car.valuePence,
       catalogueVariantId: car.id,
-      registration: journey.vehicle?.demoPlate ?? null,
+      registration: journey.vehicle?.registration ?? journey.vehicle?.demoPlate ?? null,
       currentMileage: usage.currentMileage,
       annualMileage: usage.annualMileage,
       usage: usage.usage,
