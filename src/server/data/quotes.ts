@@ -9,6 +9,7 @@ import { customers, policies, quotes } from "#/server/db/schema";
 import type { ReasonCode } from "#/server/db/schema/values";
 
 import { defineRead } from "./define";
+import { heldItems, matchHeld, type ItemFacts } from "./held-cover-rows";
 import { hasExpired, monthlyPaymentFor } from "./pay-quote";
 import { getRatingTables } from "./reference";
 
@@ -17,7 +18,7 @@ import { getRatingTables } from "./reference";
 // from a missing one. The monthly payment comes from the item's own rating version, never the
 // active one, so a quote saved under v1 keeps v1's credit charge after v2 goes live.
 
-export type SavedQuoteState = "ready" | "review" | "bought" | "expired" | "declined";
+export type SavedQuoteState = "ready" | "review" | "bought" | "covered" | "expired" | "declined";
 
 /** When a handler decided the quote's referral (6.11, decision 14): London days, ISO */
 export interface ReferralHistory {
@@ -69,6 +70,12 @@ export interface SavedQuoteCard {
   postcode: string;
   /** Present once a handler decided a referral on it */
   history?: ReferralHistory | null;
+  /** The London day it was saved (6.1c, decision 7) */
+  savedOn: string;
+  /** The London day its price lasts to; null once bought, covered or declined */
+  validUntilOn: string | null;
+  /** The policies that already cover its items, car first (6.1c, decision 6) */
+  covered: { policyReferences: string[] } | null;
 }
 
 export interface PaymentSummary {
@@ -136,7 +143,14 @@ function itemSummaries(items: readonly ItemRow[]): QuoteItemSummary[] {
     .filter((i) => i.vehicle ?? i.property)
     .map((i) => ({
       product: i.vehicle ? ("car" as const) : ("home" as const),
-      car: i.vehicle ?? null,
+      car: i.vehicle
+        ? {
+            make: i.vehicle.make,
+            model: i.vehicle.model,
+            variant: i.vehicle.variant,
+            registration: i.vehicle.registration,
+          }
+        : null,
       home: i.property ?? null,
       coverLevel: i.selectedOption?.coverLevel ?? null,
       compulsoryExcessPence: i.selectedOption?.compulsoryExcessPence ?? 0,
@@ -166,11 +180,17 @@ function historyOf(
 }
 
 /**
- * Accepted is bought; declined by a handler is declined; a referral still waiting is under review
+ * Accepted is bought; a priced or referred quote for cover already held is covered (6.1c,
+ * decision 6); declined by a handler is declined; a referral still waiting is under review
  * however long it waits (6.11, decision 14); else a lapsed validity is expired; else ready
  */
-function stateOf(quote: { status: string; validUntil: Date }, now: Date): SavedQuoteState | null {
+function stateOf(
+  quote: { status: string; validUntil: Date },
+  now: Date,
+  covered: boolean,
+): SavedQuoteState | null {
   if (quote.status === "accepted") return "bought";
+  if (covered && (quote.status === "priced" || quote.status === "referred")) return "covered";
   if (quote.status === "declined") return "declined";
   if (quote.status === "referred") return "review";
   if (quote.status === "expired" || hasExpired(quote.validUntil, now)) return "expired";
@@ -217,7 +237,7 @@ export const listMyQuotes = defineRead(
             reasonCode: true,
           },
           with: {
-            vehicle: { columns: carColumns },
+            vehicle: { columns: { ...carColumns, year: true, catalogueVariantId: true } },
             property: { columns: homeColumns },
             selectedOption: { columns: { coverLevel: true, compulsoryExcessPence: true } },
             addons: { columns: { addon: true, selected: true } },
@@ -227,9 +247,20 @@ export const listMyQuotes = defineRead(
       },
     });
     const now = new Date();
+    const held = await heldItems(db, actor.customerId, todayIso(now));
     const cards: SavedQuoteCard[] = [];
     for (const row of rows) {
-      const state = stateOf(row, now);
+      const facts = row.items.flatMap((i): ItemFacts[] =>
+        i.vehicle
+          ? [{ product: "car", ...i.vehicle }]
+          : i.property
+            ? [{ product: "home", ...i.property }]
+            : [],
+      );
+      // Every held item's policy, so a bundle held in full names both (preview check)
+      const matches = facts.flatMap((f) => matchHeld(f, held, "purchase") ?? []);
+      const match = matches[0];
+      const state = stateOf(row, now, Boolean(match));
       // Every car or home item: a bundle shows both (5.7b)
       const items = itemSummaries(row.items);
       if (!state || !items.length) continue;
@@ -254,9 +285,22 @@ export const listMyQuotes = defineRead(
         policyReferences: row.policies.map((p) => p.reference),
         postcode: row.postcode,
         history: historyOf(row, row.items),
+        savedOn: todayIso(row.createdAt),
+        validUntilOn:
+          state === "bought" || state === "covered" || state === "declined"
+            ? null
+            : todayIso(row.validUntil),
+        covered:
+          state === "covered"
+            ? { policyReferences: [...new Set(matches.map((m) => m.policyReference))] }
+            : null,
       });
     }
-    return cards;
+    // Bought quotes go under their own heading, below the rest; newest first within each (decision 9)
+    return [
+      ...cards.filter((c) => c.state !== "bought"),
+      ...cards.filter((c) => c.state === "bought"),
+    ];
   },
 );
 

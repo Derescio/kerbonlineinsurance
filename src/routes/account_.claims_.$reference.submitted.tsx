@@ -33,7 +33,7 @@ export const Route = createFileRoute("/account_/claims_/$reference/submitted")({
 function Submitted() {
   const { summary, claim } = Route.useLoaderData();
   return (
-    <AccountShell name={summary.user.name} current="claims">
+    <AccountShell name={summary.displayName} current="claims">
       <SubmittedPage claim={claim} />
     </AccountShell>
   );

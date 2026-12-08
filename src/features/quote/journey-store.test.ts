@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   beginJourney,
+  startFresh,
   clearBundle,
   DEFAULT_COVER,
   journeyKey,
@@ -64,6 +65,44 @@ describe("journey store", () => {
     });
     expect(readJourney("car", storage)).toEqual(journey);
     expect(readJourney("home", storage)).toBeNull();
+  });
+
+  const maya = {
+    firstName: "Maya",
+    lastName: "Patel",
+    dateOfBirth: "1990-04-12",
+    addressLine1: "11 Rosebery Gardens",
+    town: "London",
+  };
+
+  it("beginJourney seeds fromCustomer on a new journey (6.1c)", () => {
+    const storage = memoryStorage();
+    const journey = beginJourney("car", "N8 9AB", now, storage, maya);
+    expect(journey.fromCustomer).toEqual(maya);
+    expect(readJourney("car", storage)?.fromCustomer).toEqual(maya);
+  });
+
+  it("a carried-on journey is left alone (6.1c)", () => {
+    const storage = memoryStorage();
+    const first = beginJourney("car", "E8 3RL", now, storage);
+    const later = beginJourney("car", "E8 3RL", now, storage, maya);
+    expect(later).toEqual(first);
+    expect(later.fromCustomer).toBeUndefined();
+  });
+
+  it("startFresh replaces both journeys, seeded (6.1c)", () => {
+    const storage = memoryStorage();
+    const oldCar = beginJourney("car", "E8 3RL", now, storage);
+    const oldHome = beginJourney("home", "E8 3RL", now, storage);
+    startFresh({ ...maya, postcode: "N8 9AB" }, now, storage);
+    const car = readJourney("car", storage)!;
+    const home = readJourney("home", storage)!;
+    expect(car.journeyId).not.toBe(oldCar.journeyId);
+    expect(home.journeyId).not.toBe(oldHome.journeyId);
+    for (const journey of [car, home]) {
+      expect(journey).toMatchObject({ postcode: "N8 9AB", fromCustomer: maya });
+      expect(journey.saved).toBeUndefined();
+    }
   });
 
   it("keeps the journey when the postcode changes", () => {

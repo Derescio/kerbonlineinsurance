@@ -1,6 +1,6 @@
 import { getRandomValues, randomInt } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import type { PricedQuote } from "#/features/rating/price-quote";
 import { getDb, type Db } from "#/server/db/client";
@@ -154,4 +154,31 @@ export async function customerForQuote(
     .from(customers)
     .where(eq(customers.userId, userId));
   return row!.id;
+}
+
+/**
+ * A quote the gate saved before, when it's still this customer's live quote for the same products
+ * (6.1c, decision 2): the gate's reuse path asks the save again, so the held check runs, and gets
+ * this quote back with nothing written. Anything else (bought, expired, another product) is null,
+ * and the save writes a new quote.
+ */
+export async function ownQuote(
+  tx: Tx,
+  customerId: string,
+  quoteId: string,
+  products: readonly ("car" | "home")[],
+  now: Date,
+): Promise<{ quoteId: string; reference: string } | null> {
+  const row = await tx.query.quotes.findFirst({
+    columns: { id: true, reference: true, status: true, validUntil: true },
+    where: and(eq(quotes.id, quoteId), eq(quotes.customerId, customerId)),
+    with: { items: { columns: { product: true } } },
+  });
+  if (!row || (row.status !== "priced" && row.status !== "referred") || row.validUntil <= now) {
+    return null;
+  }
+  const mine = row.items.map((i) => i.product).sort((a, b) => a.localeCompare(b));
+  const wanted = [...products].sort((a, b) => a.localeCompare(b));
+  if (mine.join() !== wanted.join()) return null;
+  return { quoteId: row.id, reference: row.reference };
 }

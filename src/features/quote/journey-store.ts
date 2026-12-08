@@ -45,6 +45,8 @@ const vehicleSchema = z.object({
   doors: z.number().int(),
   /** The demo plate that found it, if one did */
   demoPlate: z.string().optional(),
+  /** Typed on the gate's second-car step (6.1c, decision 4), normalised: a different car */
+  registration: z.string().optional(),
 });
 
 export type VehicleChoice = z.infer<typeof vehicleSchema>;
@@ -367,6 +369,8 @@ export function beginJourney(
   postcode: string,
   now: Date = new Date(),
   storage: JourneyStorage | null = sessionStore(),
+  /** A signed-in customer's details, for a new journey only (6.1c, decision 13) */
+  fromCustomer?: FromCustomer | null,
 ): Journey {
   const stored = readJourney(product, storage);
   const journey: Journey = stored
@@ -377,6 +381,7 @@ export function beginJourney(
         postcode,
         startedAt: now.toISOString(),
         startRecorded: false,
+        ...(fromCustomer && { fromCustomer }),
       };
   writeJourney(product, journey, storage);
   return journey;
@@ -405,6 +410,40 @@ export function startFromAccount(
   return journey;
 }
 
+/**
+ * "Get a new quote" and "Get a quote" (6.1c, decisions 10 to 12): both products' journeys replaced
+ * with new ones seeded from the account, so no old quote's answers or saved key carry on
+ */
+export function startFresh(
+  customer: FromCustomer & { postcode: string },
+  now: Date = new Date(),
+  storage: JourneyStorage | null = sessionStore(),
+): void {
+  startFromAccount("car", customer, now, storage);
+  startFromAccount("home", customer, now, storage);
+}
+
+/** The account's customer record as a journey's seed (6.1b's mapping) */
+export function seedFromAccount(customer: {
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  town: string;
+  postcode: string;
+}): FromCustomer & { postcode: string } {
+  return {
+    firstName: customer.firstName,
+    lastName: customer.lastName,
+    dateOfBirth: customer.dateOfBirth,
+    addressLine1: customer.addressLine1,
+    addressLine2: customer.addressLine2 ?? undefined,
+    town: customer.town,
+    postcode: customer.postcode,
+  };
+}
+
 export function markStartRecorded(
   product: BuyableProductId,
   storage: JourneyStorage | null = sessionStore(),
@@ -422,6 +461,17 @@ export function setVehicle(
   if (!stored) return;
   const { vehicle: _old, ...rest } = stored;
   writeJourney("car", vehicle ? { ...rest, vehicle } : rest, storage);
+}
+
+/** The plate typed on the gate's second-car step (6.1c, decision 4), already normalised */
+export function setRegistration(
+  registration: string,
+  storage: JourneyStorage | null = sessionStore(),
+): void {
+  const stored = readJourney("car", storage);
+  if (stored?.vehicle) {
+    writeJourney("car", { ...stored, vehicle: { ...stored.vehicle, registration } }, storage);
+  }
 }
 
 export function setLastPlate(plate: string, storage: JourneyStorage | null = sessionStore()): void {

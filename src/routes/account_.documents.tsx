@@ -30,7 +30,7 @@ export const Route = createFileRoute("/account_/documents")({
 function Documents() {
   const { summary, policies, today } = Route.useLoaderData();
   return (
-    <AccountShell name={summary.user.name} current="documents">
+    <AccountShell name={summary.displayName} current="documents">
       <DocumentsPage policies={policies} today={today} />
     </AccountShell>
   );

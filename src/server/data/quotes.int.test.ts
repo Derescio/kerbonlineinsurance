@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { completeHomeJourney, completeJourney } from "#/features/quote/journey-fixtures";
@@ -9,13 +9,14 @@ import { monthlyPayment } from "#/features/rating/money";
 import { resolveActor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
-import { customers, quotes } from "#/server/db/schema";
+import { customers, policies, quotes } from "#/server/db/schema";
 import { withTx } from "#/server/db/tx";
 import { saveBundleQuoteFor, saveCarQuoteFor, saveHomeQuoteFor } from "#/server/quote/save";
 import { CATALOGUE_SOURCES } from "#/server/reference/catalogue/index";
 import { RATING_SOURCES } from "#/server/reference/rating/index";
 import { getOwnerDb, REFERENCE_TABLES, truncateAll, truncateExcept } from "#/test/db";
 import { makeCustomer, makeStaff, makeUser } from "#/test/factories";
+import { buy } from "#/test/bought-policy";
 import { makePurchase } from "#/test/purchase";
 import { env } from "#/test/auth";
 import { savedQuote, savedReferral } from "#/test/referred-quote";
@@ -223,6 +224,88 @@ describe("a bundle's reads (5.7b)", () => {
       policyReferences: [],
     });
     expect(cards[0]!.items.map((i) => i.product)).toEqual(["car", "home"]);
+  });
+});
+
+describe("My quotes and cover already held (6.1c, decisions 6, 7 and 9)", () => {
+  // buy() queues the purchase email, which reads the auth env
+  beforeAll(() => {
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  });
+  afterAll(() => vi.unstubAllEnvs());
+
+  function sameHome() {
+    const home = completeHomeJourney();
+    home.homeAbout = {
+      firstName: "Alex",
+      lastName: "Morgan",
+      dateOfBirth: "1991-05-12",
+      status: "employed",
+      occupation: "plumber",
+    };
+    return home;
+  }
+  async function saveBundle(userId: string, now = SAVED_AT) {
+    const saved = await withTx(getDb(), async (tx) =>
+      saveBundleQuoteFor(tx, userId, { car: await golf(), home: sameHome(), now }),
+    );
+    if (saved.status !== "saved") throw new Error(`not saved: ${saved.status}`);
+    return saved;
+  }
+
+  it("an older copy of a bought bundle is covered", async () => {
+    const user = await makeUser();
+    const older = await saveBundle(user.id);
+    const bought = await saveBundle(user.id, new Date(SAVED_AT.getTime() + 60_000));
+    const actor = (await resolveActor(getDb(), user.id))!;
+    await buy(actor, bought.quoteId);
+    const [car] = await getDb()
+      .select({ reference: policies.reference })
+      .from(policies)
+      .where(and(eq(policies.quoteId, bought.quoteId), eq(policies.product, "car")));
+    const [home] = await getDb()
+      .select({ reference: policies.reference })
+      .from(policies)
+      .where(and(eq(policies.quoteId, bought.quoteId), eq(policies.product, "home")));
+
+    const cards = await listMyQuotes(actor, {});
+    expect(cards.map((c) => [c.quoteId, c.state])).toEqual([
+      [older.quoteId, "covered"],
+      [bought.quoteId, "bought"],
+    ]);
+    // Both halves are held, so both policies are named, car first (preview check)
+    expect(cards[0]!.covered).toEqual({ policyReferences: [car!.reference, home!.reference] });
+    expect(cards[1]!.covered).toBeNull();
+  });
+
+  it("cards carry saved and valid days", async () => {
+    const { actor, saved } = await customerWithQuote();
+    const [card] = await listMyQuotes(actor, {});
+    expect(card).toMatchObject({
+      quoteId: saved.quoteId,
+      savedOn: "2026-11-11",
+      validUntilOn: "2026-12-11",
+      covered: null,
+    });
+    await buy(actor, saved.quoteId);
+    const [bought] = await listMyQuotes(actor, {});
+    expect(bought).toMatchObject({ state: "bought", savedOn: "2026-11-11", validUntilOn: null });
+  });
+
+  it("bought quotes come last", async () => {
+    const user = await makeUser();
+    const home = await withTx(getDb(), (tx) =>
+      saveHomeQuoteFor(tx, user.id, { journey: sameHome(), now: SAVED_AT }),
+    );
+    if (home.status !== "saved") throw new Error("home not saved");
+    const car = await saveFor(user.id, undefined, new Date(SAVED_AT.getTime() + 60_000));
+    const actor = (await resolveActor(getDb(), user.id))!;
+    await buy(actor, car.quoteId);
+    const cards = await listMyQuotes(actor, {});
+    expect(cards.map((c) => [c.quoteId, c.state])).toEqual([
+      [home.quoteId, "ready"],
+      [car.quoteId, "bought"],
+    ]);
   });
 });
 

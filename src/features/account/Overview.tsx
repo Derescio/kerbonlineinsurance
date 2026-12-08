@@ -5,7 +5,7 @@ import { Badge } from "#/components/display/Badge";
 import { Card } from "#/components/display/Card";
 import { Icon } from "#/components/display/Icon";
 import { tierName } from "#/features/quote/labels";
-import { startFromAccount } from "#/features/quote/journey-store";
+import { seedFromAccount, startFresh, startFromAccount } from "#/features/quote/journey-store";
 import { savingSentence } from "#/features/quote/multi-policy";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { formatPounds } from "#/features/rating/money";
@@ -100,6 +100,7 @@ export function Overview({
       {reviewPrompt ? <LeaveReviewCard prompt={reviewPrompt} /> : null}
       <YourPolicies
         policies={policies}
+        customer={customer}
         today={today}
         celebrate={carAndHome(policies, stats, today)}
       />
@@ -252,12 +253,32 @@ function NextPaymentStat({ next, manage }: { next: NextPayment; manage: boolean 
   );
 }
 
+/** "Get a quote", whatever is held (6.1c, decisions 11 and 12): both journeys start fresh */
+function GetAQuote({ customer }: { customer: AccountCustomer | null }) {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      className="kb-btn kb-btn--secondary kb-btn--md"
+      onClick={() => {
+        if (customer) startFresh(seedFromAccount(customer));
+        void navigate({ to: "/quote", search: customer ? { postcode: customer.postcode } : {} });
+      }}
+    >
+      Get a quote
+    </button>
+  );
+}
+
 function YourPolicies({
   policies,
+  customer,
   today,
   celebrate,
 }: {
   policies: PolicyListItem[];
+  /** Seeds "Get a quote" (6.1c, decision 11) */
+  customer: AccountCustomer | null;
   today: string;
   /** The car + home banner, which stands in for the bundles' own headings */
   celebrate: CarAndHome | null;
@@ -268,9 +289,12 @@ function YourPolicies({
         <h2 id="policies-title" className="ovw__title">
           Your policies
         </h2>
-        <Link to="/quote/retrieve" className="kb-btn kb-btn--secondary kb-btn--md">
-          <span>My quotes</span>
-        </Link>
+        <div className="ovw__policies-actions">
+          <GetAQuote customer={customer} />
+          <Link to="/quote/retrieve" className="kb-btn kb-btn--secondary kb-btn--md">
+            <span>My quotes</span>
+          </Link>
+        </div>
       </div>
       {policies.length === 0 ? (
         <div className="ovw__empty">

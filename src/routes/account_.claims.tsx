@@ -35,7 +35,7 @@ function Claims() {
   const { saved } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
-    <AccountShell name={summary.user.name} current="claims">
+    <AccountShell name={summary.displayName} current="claims">
       <ClaimsCentre centre={centre} saved={saved ?? null} />
       <DropSaved
         active={Boolean(saved)}

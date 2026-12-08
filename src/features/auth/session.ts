@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 
+import { displayName } from "#/features/account/display-name";
 import { userMiddleware } from "#/server/auth/middleware";
 
 // The signed-in user, read on the server from the session cookie (4.4). Route guards use it for
@@ -25,6 +26,8 @@ export const getSessionUser = createServerFn({ method: "GET" }).handler(
 
 export interface AccountSummary {
   user: SessionUser;
+  /** The customer record's name when there is one, else the sign-up name (6.1c) */
+  displayName: string;
   /** Sign-in methods: "credential" (a password) and "google" */
   providers: string[];
   /** Read with the cookie cache off, so it's right straight after setup (4.6) */
@@ -33,17 +36,26 @@ export interface AccountSummary {
 
 export const getAccountSummary = createServerFn({ method: "GET" }).handler(
   async (): Promise<AccountSummary | null> => {
-    const { getAuth } = await import("#/server/auth/auth");
+    const [{ getAuth }, { getActor }, { getMyCustomerName }] = await Promise.all([
+      import("#/server/auth/auth"),
+      import("#/server/auth/actor"),
+      import("#/server/data/quotes"),
+    ]);
     const headers = getRequestHeaders();
     const auth = getAuth();
     // Straight from the database, not the 5-minute cookie cache: when Google links to an
     // unverified account, the cached copy still says the email is unconfirmed (4.4, Damion's run)
     const session = await auth.api.getSession({ headers, query: { disableCookieCache: true } });
     if (!session) return null;
-    const accounts = await auth.api.listUserAccounts({ headers });
+    const [accounts, actor] = await Promise.all([
+      auth.api.listUserAccounts({ headers }),
+      getActor(headers),
+    ]);
+    const customer = actor ? await getMyCustomerName(actor, {}) : null;
     const { id, name, email, emailVerified } = session.user;
     return {
       user: { id, name, email, emailVerified },
+      displayName: displayName(customer, name),
       providers: accounts.map((account) => account.providerId),
       twoFactorEnabled: session.user.twoFactorEnabled === true,
     };

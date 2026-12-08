@@ -1,10 +1,13 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 
 import { Badge } from "#/components/display/Badge";
 import { Card } from "#/components/display/Card";
 import { Icon } from "#/components/display/Icon";
 import { formatPounds } from "#/features/rating/money";
+import type { AccountCustomer } from "#/server/data/multi-policy";
 import type { QuoteItemSummary, SavedQuoteCard, SavedQuoteState } from "#/server/data/quotes";
+
+import { seedFromAccount, startFresh } from "./journey-store";
 
 import { tierName } from "./labels";
 import { StepHeading } from "./step-kit";
@@ -23,6 +26,7 @@ const BADGES: Record<
   ready: { tone: "success", text: "Ready to buy" },
   review: { tone: "warning", text: "Under review" },
   bought: { tone: "info", text: "Bought" },
+  covered: { tone: "neutral", text: "Already covered" },
   expired: { tone: "neutral", text: "Expired" },
   declined: { tone: "danger", text: "Declined" },
 };
@@ -33,6 +37,12 @@ const DAY_MONTH = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 const dayMonth = (iso: string) => DAY_MONTH.format(new Date(`${iso}T12:00:00Z`));
+
+/** "Saved 7 Dec · valid until 6 Jan", or "Saved 7 Dec" once it can't be bought (6.1c, decision 7) */
+function datesLine(card: SavedQuoteCard): string {
+  const saved = `Saved ${dayMonth(card.savedOn)}`;
+  return card.validUntilOn ? `${saved} · valid until ${dayMonth(card.validUntilOn)}` : saved;
+}
 
 /** "Referred 3 Dec · Reviewed 5 Dec · Approved" (6.11, decision 14) */
 function historyLine(history: NonNullable<SavedQuoteCard["history"]>): string {
@@ -52,18 +62,32 @@ const LINK = "kb-btn kb-btn--primary kb-btn--lg";
 export function SavedQuotes({
   owner,
   cards,
+  customer = null,
 }: {
   owner: { firstName: string; lastName: string };
   cards: SavedQuoteCard[];
+  /** The account's record, which seeds a new quote (6.1c, decision 12) */
+  customer?: AccountCustomer | null;
 }) {
   const name = `${owner.firstName} ${owner.lastName}`.trim();
+  const navigate = useNavigate();
+  // A fresh start for both products, so no old quote's answers carry on (6.1c, decisions 10 and 12)
+  const newQuote = () => {
+    if (customer) startFresh(seedFromAccount(customer));
+    void navigate({ to: "/quote", search: customer ? { postcode: customer.postcode } : {} });
+  };
   return (
     <div className="quote-page quote-saved">
-      <StepHeading
-        overline={name ? `Saved quotes · ${name}` : "Saved quotes"}
-        title="My quotes"
-        intro="Pick up a quote or find your purchased cover."
-      />
+      <div className="quote-saved__top">
+        <StepHeading
+          overline={name ? `Saved quotes · ${name}` : "Saved quotes"}
+          title="My quotes"
+          intro="Pick up a quote or find your purchased cover."
+        />
+        <button type="button" className="kb-btn kb-btn--secondary kb-btn--md" onClick={newQuote}>
+          Get a new quote
+        </button>
+      </div>
       {cards.length === 0 ? (
         <Card padding="lg" as="section" aria-label="No saved quotes" className="quote-saved__empty">
           <p className="quote-saved__subtitle">You don’t have any saved quotes yet.</p>
@@ -74,24 +98,52 @@ export function SavedQuotes({
           </div>
         </Card>
       ) : (
-        <ul className="quote-saved__list">
-          {cards.map((card) => (
-            <li key={card.quoteId}>
-              <QuoteCard card={card} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <CardList cards={cards.filter((c) => c.state !== "bought")} />
+          {/* Bought quotes under their own heading, below the rest (6.1c, decision 9) */}
+          {cards.some((c) => c.state === "bought") ? (
+            <section className="quote-saved__group" aria-labelledby="quote-saved-bought">
+              <h2 id="quote-saved-bought" className="quote-saved__group-title">
+                Bought
+              </h2>
+              <CardList cards={cards.filter((c) => c.state === "bought")} level={3} />
+            </section>
+          ) : null}
+        </>
       )}
     </div>
   );
 }
 
-function QuoteCard({ card }: { card: SavedQuoteCard }) {
+/** Heading levels: a card's title, and a bundle's panels one below it */
+type Level = 2 | 3;
+
+function CardList({ cards, level = 2 }: { cards: SavedQuoteCard[]; level?: Level }) {
+  if (cards.length === 0) return null;
+  return (
+    <ul className="quote-saved__list">
+      {cards.map((card) => (
+        <li key={card.quoteId}>
+          <QuoteCard card={card} level={level} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function QuoteCard({ card, level }: { card: SavedQuoteCard; level: Level }) {
+  // Under "Bought" a card sits a level below that heading (preview check)
+  const Title = level === 2 ? "h2" : "h3";
   // A bundle shows a panel per product (5.7b, decision 8)
   const bundle = card.items.length > 1;
   const item = card.items[0]!;
   const badge = BADGES[card.state];
-  const reference = <p className="quote-saved__ref">Quote {card.reference}</p>;
+  const reference = (
+    <>
+      <p className="quote-saved__ref">Quote {card.reference}</p>
+      <p className="quote-saved__dates">{datesLine(card)}</p>
+    </>
+  );
   return (
     <Card
       padding="lg"
@@ -102,7 +154,7 @@ function QuoteCard({ card }: { card: SavedQuoteCard }) {
       <div className="quote-saved__head">
         {bundle ? (
           <div className="quote-saved__identity">
-            <h2 className="quote-saved__title">Car + home bundle</h2>
+            <Title className="quote-saved__title">Car + home bundle</Title>
             {reference}
           </div>
         ) : (
@@ -122,7 +174,7 @@ function QuoteCard({ card }: { card: SavedQuoteCard }) {
           <ul className="quote-saved__panels">
             {card.items.map((i) => (
               <li key={i.product}>
-                <ItemPanel item={i} />
+                <ItemPanel item={i} level={level} />
               </li>
             ))}
           </ul>
@@ -131,7 +183,7 @@ function QuoteCard({ card }: { card: SavedQuoteCard }) {
       ) : (
         <div className="quote-saved__main">
           <div className="quote-saved__identity">
-            <h2 className="quote-saved__title">{itemName(item)}</h2>
+            <Title className="quote-saved__title">{itemName(item)}</Title>
             {itemMeta(item) ? <p className="quote-saved__meta">{itemMeta(item)}</p> : null}
             {reference}
           </div>
@@ -156,9 +208,14 @@ function itemMeta(item: QuoteItemSummary): string {
 }
 
 /** One product of a bundle: the car by make and model over its variant, the home by address */
-function ItemPanel({ item }: { item: QuoteItemSummary }) {
+function ItemPanel({ item, level }: { item: QuoteItemSummary; level: Level }) {
+  const Sub = level === 2 ? "h3" : "h4";
+  // The plate, when there is one, tells two identical cars apart (6.1c, decision 8)
   const [title, sub] = item.car
-    ? [`${item.car.make} ${item.car.model}`, item.car.variant]
+    ? [
+        [`${item.car.make} ${item.car.model}`, item.car.registration].filter(Boolean).join(" · "),
+        item.car.variant,
+      ]
     : [item.home?.addressLine1 ?? "", item.home?.town ?? ""];
   return (
     <div className="quote-saved__panel">
@@ -167,7 +224,7 @@ function ItemPanel({ item }: { item: QuoteItemSummary }) {
         <p className="quote-saved__overline">{PRODUCT[item.product].short}</p>
       </div>
       <div className="quote-saved__panel-text">
-        <h3 className="quote-saved__subtitle">{title}</h3>
+        <Sub className="quote-saved__subtitle">{title}</Sub>
         {sub ? <p className="quote-saved__meta">{sub}</p> : null}
         {item.declinedReason ? (
           <p className="quote-saved__declined">
@@ -232,6 +289,18 @@ function Footer({ card, bundle }: { card: SavedQuoteCard; bundle: boolean }) {
             </p>
             <p className="quote-saved__policies">{card.policyReferences.join(" and ")}</p>
           </div>
+          <Link to="/account" className={LINK}>
+            <span>Go to my account</span>
+            <Icon name="arrow-right" size={18} />
+          </Link>
+        </div>
+      );
+    case "covered":
+      return (
+        <div className="quote-saved__foot">
+          <p className="quote-saved__note">
+            You already have cover for this ({card.covered?.policyReferences.join(" and ")}).
+          </p>
           <Link to="/account" className={LINK}>
             <span>Go to my account</span>
             <Icon name="arrow-right" size={18} />

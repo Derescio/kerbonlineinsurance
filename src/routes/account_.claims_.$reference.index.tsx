@@ -69,7 +69,7 @@ function Claim() {
     [claim.reference],
   );
   return (
-    <AccountShell name={summary.user.name} current="claims">
+    <AccountShell name={summary.displayName} current="claims">
       <ClaimPage
         claim={claim}
         // The server's read time, so a fast client clock can't mark unseen messages (checkpoint 2)

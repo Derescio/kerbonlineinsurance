@@ -94,7 +94,7 @@ export function QuoteHolding({
   onCover: (cover: CoverChoice) => void;
   /**
    * The gate and the save, then Your saved quotes (5.6): "Save and exit" on a quoted price
-   * (decision 13) and screen 19's "Sign in to send this for review" (decision 11)
+   * (decision 13) and screen 19's "Sign in to send for review" (decision 11)
    */
   onSaveAndExit: () => void;
   /** The "Your car" card (5.4b, call 6); the help card's line changes with the view */
@@ -143,7 +143,9 @@ export function QuoteHolding({
         {stopper
           ? "You can review your driver details or contact us to talk through the next steps."
           : outcome
-            ? "Need to correct something or ask a question? Check your answers, or contact us."
+            ? `Need to correct something or ask a question? ${
+                outcome === "referred" ? "Change" : "Check"
+              } your answers, or contact us.`
             : "Keep your vehicle documents and driving licence nearby as you complete your details."}
       </HelpCard>
     </>

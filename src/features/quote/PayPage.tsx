@@ -18,6 +18,7 @@ import { tierName } from "./labels";
 import { JourneyPage, StepNav } from "./page-kit";
 import {
   ALREADY_BOUGHT,
+  ALREADY_COVERED_PREFIX,
   NOT_BUYABLE,
   QUOTE_EXPIRED,
   START_DATE_RANGE,
@@ -320,6 +321,9 @@ function PayForm({
           {failure ? (
             <Alert tone="warning" announce>
               <p>{failure}</p>
+              {failure.startsWith(ALREADY_COVERED_PREFIX) ? (
+                <p>We haven&rsquo;t taken a payment.</p>
+              ) : null}
               {failure === ALREADY_BOUGHT ? (
                 <Link
                   to="/quote/covered/$quoteId"

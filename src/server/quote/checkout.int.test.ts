@@ -212,6 +212,55 @@ describe("startCheckout: the 5.6 refusals create no session", () => {
   });
 });
 
+describe("startCheckout: cover already held (6.1c, decision 5)", () => {
+  const buyNow = (actor: Actor, quoteId: string) =>
+    withTx(getDb(), (tx) =>
+      purchase(tx, {
+        userId: actor.userId,
+        customerId: actor.customerId!,
+        quoteId,
+        plan: "annual",
+        startsOn: STARTS_ON,
+        detailsConfirmedAt: NOW,
+        coverAcknowledgedAt: NOW,
+        card: { brand: "Visa", last4: "4242" },
+        stripe: { paymentIntentId: `pi_${quoteId}` },
+        auditActor: actor,
+        now: NOW,
+      }),
+    );
+
+  it("checkout refuses a quote whose car is now held, with no Stripe call", async () => {
+    const first = await pricedCarQuote();
+    const second = await pricedCarQuote(undefined, first.actor.userId);
+    await buyNow(first.actor, first.quoteId);
+    const [policy] = await getDb()
+      .select()
+      .from(policies)
+      .where(eq(policies.quoteId, first.quoteId));
+    await expect(start(second.actor, second.quoteId)).resolves.toMatchObject({
+      ok: false,
+      error: { message: `You already have cover for this car (${policy!.reference}).` },
+    });
+    expect(created()).toHaveLength(0);
+    expect(await sessionRows()).toHaveLength(0);
+  });
+
+  it("a quote car with a confirmed plate passes purchase against a held car with none", async () => {
+    const first = await pricedCarQuote();
+    const journey = await golf();
+    journey.vehicle = { ...journey.vehicle!, registration: "KR23PZX" };
+    const user = first.actor.userId;
+    const saved = await withTx(getDb(), (tx) =>
+      saveCarQuoteFor(tx, user, { journey, now: NOW, registrationConfirmed: true }),
+    );
+    if (saved.status !== "saved") throw new Error(`not saved: ${saved.status}`);
+    await buyNow(first.actor, first.quoteId);
+    const result = await start(first.actor, saved.quoteId);
+    expect(result).toMatchObject({ ok: true, data: { status: "ready" } });
+  });
+});
+
 describe("startCheckout: a session", () => {
   it("records one open row with both confirmation times and the amount, and returns the secret", async () => {
     const { actor, quoteId, email } = await pricedCarQuote();

@@ -341,14 +341,17 @@ describe("the gate, signed in (decision 2)", () => {
     expect(moves.at(-1)).toEqual({ step: "cover", replace: false });
   });
 
-  it("reuses the saved quote when nothing has changed", async () => {
+  it("reuses the saved quote when nothing has changed, asking the server to check it (6.1c)", async () => {
+    save.mockResolvedValue(saved("q-old"));
     const { router } = await show("buy", {
       edit: (j) => {
         j.saved = { quoteId: "q-old", key: savedQuoteKey(j) };
       },
     });
     await expect.poll(() => router.state.location.pathname).toBe("/quote/pay/q-old");
-    expect(save).not.toHaveBeenCalled();
+    expect(save).toHaveBeenCalledTimes(1);
+    const sent = save.mock.calls[0]![0] as { data: { input: { reuseQuoteId?: string } } };
+    expect(sent.data.input.reuseQuoteId).toBe("q-old");
   });
 
   it("saves again when the cover changed since", async () => {
@@ -390,6 +393,99 @@ describe("the gate, signed in (decision 2)", () => {
   });
 });
 
+describe("the gate and cover already held (6.1c, decisions 3 and 4)", () => {
+  beforeEach(() => {
+    session.mockResolvedValue(USER);
+  });
+  const sentInput = (call: number) =>
+    (
+      save.mock.calls[call]![0] as {
+        data: { input: { journey: Journey; registrationConfirmed?: boolean } };
+      }
+    ).data.input;
+
+  it("held shows the message and no way past", async () => {
+    save.mockResolvedValue({
+      ok: true,
+      data: { status: "held", product: "car", policyReference: "KRB-755706" },
+    });
+    const { router } = await show("buy");
+    await expect
+      .element(page.getByText("You already have cover for this car (KRB-755706)."))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Go to my account" }))
+      .toHaveAttribute("href", "/account");
+    await expect.element(page.getByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/quote/car");
+    // No price for cover they can't buy (checkpoint 2)
+    await expect.element(waiting()).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Change my answers" }).click();
+    expect(moves.at(-1)).toEqual({ step: undefined, replace: true });
+  });
+
+  it("confirm_car asks for the registration and saves again with it confirmed", async () => {
+    save.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        status: "confirm_car",
+        policyReference: "KRB-755706",
+        car: "2021 Volkswagen Golf 1.0 TSI Life 5dr",
+      },
+    });
+    save.mockResolvedValueOnce(saved("q-2"));
+    const { router } = await show("buy");
+    await expect
+      .element(
+        page.getByText(
+          "You already insure a 2021 Volkswagen Golf 1.0 TSI Life 5dr (KRB-755706). Is this a different car? Enter its registration to carry on.",
+        ),
+      )
+      .toBeVisible();
+    expect(sentInput(0).registrationConfirmed).toBe(false);
+    await page.getByRole("textbox", { name: "Registration" }).fill("kr23 pzx");
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect.poll(() => router.state.location.pathname).toBe("/quote/pay/q-2");
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(sentInput(1).registrationConfirmed).toBe(true);
+    expect(sentInput(1).journey.vehicle?.registration).toBe("KR23PZX");
+    expect(readJourney("car")!.vehicle?.registration).toBe("KR23PZX");
+    // Reused later, the typed plate is still sent as confirmed
+    expect(readJourney("car")!.saved?.quoteId).toBe("q-2");
+  });
+
+  it("a blank registration says Enter your registration.", async () => {
+    save.mockResolvedValue({
+      ok: true,
+      data: { status: "confirm_car", policyReference: "KRB-755706", car: "2021 Volkswagen Golf" },
+    });
+    await show("buy");
+    const box = page.getByRole("textbox", { name: "Registration" });
+    // Focus goes to the box when the step appears, and back to it after every failed Carry on
+    await expect.element(box).toHaveFocus();
+    await expect.element(waiting()).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect.element(page.getByText("Enter your registration.")).toBeVisible();
+    await expect.element(box).toHaveFocus();
+    (page.getByRole("button", { name: "Change my answers" }).element() as HTMLElement).focus();
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect.element(box).toHaveFocus();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("a journey with a typed registration is sent as confirmed, on reuse too", async () => {
+    save.mockResolvedValue(saved("q-old"));
+    await show("buy", {
+      edit: (j) => {
+        j.vehicle = { ...j.vehicle!, registration: "KR23PZX" };
+        j.saved = { quoteId: "q-old", key: savedQuoteKey(j) };
+      },
+    });
+    await expect.poll(() => save.mock.calls.length).toBe(1);
+    expect(sentInput(0).registrationConfirmed).toBe(true);
+  });
+});
+
 describe("Save and exit, and the referred screen's button (decisions 11 and 13)", () => {
   it("Save and exit on Your quote saves the quote and ends on Your saved quotes", async () => {
     session.mockResolvedValue(USER);
@@ -421,8 +517,8 @@ describe("Save and exit, and the referred screen's button (decisions 11 and 13)"
   it("the referred screen's button goes to the gate, and the saved quote to Your saved quotes", async () => {
     price.mockResolvedValue({ status: "referred", namedDriver: null });
     await show("quote");
-    await expect.element(heading()).toHaveTextContent("We need to check a couple of things…");
-    await page.getByRole("button", { name: "Sign in to send this for review" }).click();
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
+    await page.getByRole("button", { name: "Sign in to send for review" }).click();
     expect(moves.at(-1)).toEqual({ step: "buy", replace: false, after: "retrieve" });
     // A referred quote has no price to wait: the card shows the car alone
     await expect.element(heading()).toHaveTextContent("Sign in before you pay");

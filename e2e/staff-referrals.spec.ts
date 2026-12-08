@@ -68,10 +68,10 @@ test("a referred car quote is approved with a loading and the customer buys it",
   // 1. The customer's quote is referred, and they send it for review
   await withCompleteJourney(page, { car: AMG });
   await page.goto("/quote/car?postcode=E8+3RL&step=quote");
-  await expect(page.getByRole("button", { name: "Sign in to send this for review" })).toBeVisible({
+  await expect(page.getByRole("button", { name: "Sign in to send for review" })).toBeVisible({
     timeout: 30_000,
   });
-  await page.getByRole("button", { name: "Sign in to send this for review" }).click();
+  await page.getByRole("button", { name: "Sign in to send for review" }).click();
   await page.getByRole("link", { name: "Create an account" }).click();
   await passTurnstile(page);
   await page.getByLabel("Full name").fill("Alex Morgan");

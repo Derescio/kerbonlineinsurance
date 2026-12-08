@@ -1030,6 +1030,18 @@ button.quote-tabs__tab:focus-visible {
   display: grid;
   gap: var(--space-5);
 }
+/* Cover already held at the gate (6.1c, decisions 3 and 4) */
+.quote-gate__held-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.quote-gate__second-car,
+.quote-gate__second-car-form {
+  display: grid;
+  gap: var(--space-4);
+}
 .quote-gate__switch {
   margin: 0;
   color: var(--fg-2);
@@ -1145,6 +1157,14 @@ button.quote-tabs__tab:focus-visible {
 /* Your saved quotes (5.6, decision 10; Figma 270:3759) */
 .quote-saved {
   gap: var(--space-8);
+}
+/* The heading with "Get a new quote" beside it (6.1c, decision 10); stacked on a phone */
+.quote-saved__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 .quote-saved__list,
 .quote-saved__panels {
@@ -1262,6 +1282,22 @@ button.quote-tabs__tab:focus-visible {
   color: var(--fg-2);
   font: 400 14px/20px var(--font-body);
 }
+.quote-saved__dates {
+  color: var(--fg-3);
+  font: 400 13px/18px var(--font-body);
+}
+/* Bought quotes, below the rest (6.1c, decision 9) */
+.quote-saved__group {
+  display: grid;
+  gap: var(--space-4);
+}
+.quote-saved__group-title {
+  /* A section heading, not a label: the size of the page's card titles (preview check) */
+  margin-top: var(--space-4);
+  font: 700 26px/32px var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--fg-1);
+}
 .quote-saved__history {
   margin-top: var(--space-3);
   color: var(--fg-3);
@@ -1325,7 +1361,8 @@ button.quote-tabs__tab:focus-visible {
   .quote-saved__price {
     width: auto;
   }
-  .quote-saved__title {
+  .quote-saved__title,
+  .quote-saved__group-title {
     font-size: 22px;
     line-height: 28px;
   }
