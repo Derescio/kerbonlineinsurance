@@ -11,7 +11,7 @@ import { GOLF_PRICES } from "./cover-fixtures";
 import { demoAddresses } from "./demo-addresses";
 import { HomeSteps } from "./HomeSteps";
 import { completeHomeJourney } from "./journey-fixtures";
-import { journeyKey, readJourney, type Journey } from "./journey-store";
+import { journeyKey, readJourney, type FromCustomer, type Journey } from "./journey-store";
 import type { HomeQuoteStep } from "./search";
 import { findAddresses, priceHome } from "./server";
 
@@ -42,12 +42,19 @@ const OCCUPATIONS = [
   { key: "teacher", label: "Teacher" },
 ];
 
-function Harness({ initial }: { initial: HomeQuoteStep }) {
+function Harness({
+  initial,
+  customer,
+}: {
+  initial: HomeQuoteStep;
+  customer?: FromCustomer | null;
+}) {
   const [step, setStep] = useState<HomeQuoteStep>(initial);
   return (
     <HomeSteps
       step={step}
       postcode="E8 3RL"
+      customer={customer}
       onStep={(next, opts) => {
         moves.push({ step: next, replace: opts?.replace ?? false });
         setStep(next ?? "about");
@@ -90,6 +97,32 @@ const group = (name: string) => page.getByRole("group", { name, exact: true });
 const box = (name: string) => page.getByRole("textbox", { name, exact: true });
 const select = (name: string) => page.getByRole("combobox", { name, exact: true });
 const button = (name: string) => page.getByRole("button", { name, exact: true });
+
+describe("a signed-in start (6.1c, decision 13)", () => {
+  it("About you is prefilled for a signed-in start", async () => {
+    sessionStorage.clear();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["occupations"], { occupations: OCCUPATIONS });
+    await renderWithRouter(
+      <QueryClientProvider client={queryClient}>
+        <Harness
+          initial="about"
+          customer={{
+            firstName: "Maya",
+            lastName: "Patel",
+            dateOfBirth: "1990-04-12",
+            addressLine1: "11 Rosebery Gardens",
+            town: "London",
+          }}
+        />
+      </QueryClientProvider>,
+      "/quote/home?postcode=E8+3RL&step=about",
+    );
+    await expect.element(box("First name")).toHaveValue("Maya");
+    await expect.element(box("Last name")).toHaveValue("Patel");
+    expect(readJourney("home")?.fromCustomer?.firstName).toBe("Maya");
+  });
+});
 
 async function fillDate(legend: string, day: string, month: string, year: string, nth = 0) {
   const g = group(legend).nth(nth);

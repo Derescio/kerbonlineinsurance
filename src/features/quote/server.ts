@@ -11,6 +11,7 @@ import type { StartCheckoutResult } from "#/server/quote/checkout";
 import type { FulfilStatus } from "#/server/quote/fulfil";
 import type { PostcodeCheck } from "#/server/quote/postcode";
 import type { CarPriceResult, HomePriceResult } from "#/server/quote/price";
+import type { AccountCustomer } from "#/server/data/multi-policy";
 import type { SaveBundleResult, SaveCarResult, SaveHomeResult } from "#/server/quote/save";
 import type { StartQuoteInput } from "#/server/quote/start";
 
@@ -200,6 +201,8 @@ export const getPurchaseFn = createServerFn({ method: "GET" })
 export interface SavedQuotes {
   owner: { firstName: string; lastName: string };
   cards: SavedQuoteCard[];
+  /** The account's record, which seeds "Get a new quote" (6.1c) */
+  customer: AccountCustomer | null;
 }
 
 /** Your saved quotes: the customer's own, newest first, and their name for the eyebrow (decision 10) */
@@ -208,10 +211,25 @@ export const listMyQuotesFn = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<SavedQuotes> => {
     setResponseHeader("Cache-Control", "private, no-store");
     const { getMyCustomerName, listMyQuotes } = await import("#/server/data/quotes");
-    const [name, cards] = await Promise.all([
+    const { getMyAddProducts } = await import("#/server/data/multi-policy");
+    const [name, cards, add] = await Promise.all([
       getMyCustomerName(context.actor, {}),
       listMyQuotes(context.actor, {}),
+      getMyAddProducts(context.actor, {}),
     ]);
     // No customer row yet means nothing saved; a blank name leaves the overline "Saved quotes"
-    return { owner: name ?? { firstName: "", lastName: "" }, cards };
+    return { owner: name ?? { firstName: "", lastName: "" }, cards, customer: add.customer };
+  });
+
+/**
+ * The signed-in customer's record, which seeds a new journey's About you (6.1c, decision 13);
+ * null for a guest or a user with no customer row yet
+ */
+export const getQuoteCustomerFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }): Promise<AccountCustomer | null> => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    if (!context.actor?.customerId) return null;
+    const { getMyAddProducts } = await import("#/server/data/multi-policy");
+    return (await getMyAddProducts(context.actor, {})).customer;
   });

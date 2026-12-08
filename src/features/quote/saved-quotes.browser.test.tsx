@@ -4,6 +4,8 @@ import { page } from "vite-plus/test/browser";
 import type { QuoteItemSummary, SavedQuoteCard } from "#/server/data/quotes";
 import { renderWithRouter } from "#/test/router";
 
+import { completeJourney } from "./journey-fixtures";
+import { journeyKey, readJourney } from "./journey-store";
 import { SavedQuotes } from "./SavedQuotes";
 
 // Your saved quotes (5.6, decision 10; Figma 270:3759): a card per quote, a badge and a button by
@@ -201,6 +203,37 @@ describe("Your saved quotes", () => {
     await expect.element(page.getByRole("article", { name: "Quote KRB-Q-12345" })).toBeVisible();
     expect(page.getByRole("article").all()).toHaveLength(2);
     await expect.element(page.getByRole("article", { name: "Quote KRB-Q-22222" })).toBeVisible();
+  });
+});
+
+describe("starting a quote from My quotes (6.1c, decisions 10 and 12)", () => {
+  const maya = {
+    firstName: "Maya",
+    lastName: "Patel",
+    dateOfBirth: "1990-04-12",
+    addressLine1: "11 Rosebery Gardens",
+    addressLine2: null,
+    town: "London",
+    postcode: "N8 9AB",
+  };
+
+  it("My quotes has Get a new quote beside the heading, starting fresh", async () => {
+    sessionStorage.clear();
+    sessionStorage.setItem(journeyKey("car"), JSON.stringify(completeJourney()));
+    const { router } = await renderWithRouter(
+      <SavedQuotes owner={OWNER} cards={[card({})]} customer={maya} />,
+    );
+    await page.getByRole("button", { name: "Get a new quote" }).click();
+    await expect.poll(() => router.state.location.pathname).toBe("/quote");
+    expect(router.state.location.search).toMatchObject({ postcode: "N8 9AB" });
+    for (const product of ["car", "home"] as const) {
+      const journey = readJourney(product)!;
+      expect(journey.fromCustomer).toMatchObject({
+        firstName: "Maya",
+        addressLine1: "11 Rosebery Gardens",
+      });
+      expect(journey.vehicle).toBeUndefined();
+    }
   });
 });
 

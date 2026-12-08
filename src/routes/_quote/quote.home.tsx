@@ -3,7 +3,8 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { HomeSteps } from "#/features/quote/HomeSteps";
 import { JourneyShell } from "#/features/quote/JourneyShell";
 import { homeSearch } from "#/features/quote/search";
-import { checkPostcode } from "#/features/quote/server";
+import { seedFromAccount } from "#/features/quote/journey-store";
+import { checkPostcode, getQuoteCustomerFn } from "#/features/quote/server";
 
 // /quote/home: the home journey (5.7, decision 2). No valid postcode in the link goes back to the
 // start with home picked (5.1, call 5). The postcode is checked with postcodes.io once per postcode,
@@ -17,13 +18,18 @@ export const Route = createFileRoute("/_quote/quote/home")({
   loaderDeps: ({ search }) => ({ postcode: search.postcode }),
   staleTime: Infinity,
   loader: async ({ deps: { postcode } }) => {
-    if (!postcode) return;
-    const { result } = await checkPostcode({ data: { postcode } }).catch(() => ({
-      result: "unavailable" as const,
-    }));
+    if (!postcode) return { customer: null };
+    // The signed-in customer's details seed a new journey (6.1c, decision 13); a guest has none
+    const [{ result }, account] = await Promise.all([
+      checkPostcode({ data: { postcode } }).catch(() => ({ result: "unavailable" as const })),
+      getQuoteCustomerFn().catch(() => null),
+    ]);
     if (result === "not_found") {
       throw redirect({ to: "/quote", search: { type: "home", postcode, error: "postcode" } });
     }
+    if (!account) return { customer: null };
+    const { postcode: _home, ...customer } = seedFromAccount(account);
+    return { customer };
   },
   head: () => ({ meta: [{ title: "Home quote · Kerb" }] }),
   component: HomeQuotePage,
@@ -31,15 +37,17 @@ export const Route = createFileRoute("/_quote/quote/home")({
 
 function HomeQuotePage() {
   const { postcode, step, after } = Route.useSearch();
+  const { customer } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   if (!postcode) return null;
 
   return (
-    <JourneyShell product="home" postcode={postcode}>
+    <JourneyShell product="home" postcode={postcode} customer={customer}>
       <noscript>
         <p className="quote-noscript">The quote steps need JavaScript turned on.</p>
       </noscript>
       <HomeSteps
+        customer={customer}
         step={step ?? "about"}
         postcode={postcode}
         after={after}

@@ -86,6 +86,12 @@
   justify-content: space-between;
   gap: var(--space-4);
 }
+.ovw__policies-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
 .ovw__policies-head .kb-btn {
   border-radius: var(--radius-md);
 }
@@ -256,6 +262,13 @@
 @media (max-width: 767px) {
   .ovw__stats {
     grid-template-columns: 1fr;
+  }
+  /* "Get a quote" and "My quotes" go under the heading on a phone (6.1c) */
+  .ovw__policies-head {
+    flex-wrap: wrap;
+  }
+  .ovw__policies-actions {
+    justify-content: flex-start;
   }
   .ovw__row {
     grid-template-columns: auto minmax(0, 1fr) auto;

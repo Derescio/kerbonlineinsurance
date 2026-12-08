@@ -1,10 +1,13 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 
 import { Badge } from "#/components/display/Badge";
 import { Card } from "#/components/display/Card";
 import { Icon } from "#/components/display/Icon";
 import { formatPounds } from "#/features/rating/money";
+import type { AccountCustomer } from "#/server/data/multi-policy";
 import type { QuoteItemSummary, SavedQuoteCard, SavedQuoteState } from "#/server/data/quotes";
+
+import { seedFromAccount, startFresh } from "./journey-store";
 
 import { tierName } from "./labels";
 import { StepHeading } from "./step-kit";
@@ -59,18 +62,32 @@ const LINK = "kb-btn kb-btn--primary kb-btn--lg";
 export function SavedQuotes({
   owner,
   cards,
+  customer = null,
 }: {
   owner: { firstName: string; lastName: string };
   cards: SavedQuoteCard[];
+  /** The account's record, which seeds a new quote (6.1c, decision 12) */
+  customer?: AccountCustomer | null;
 }) {
   const name = `${owner.firstName} ${owner.lastName}`.trim();
+  const navigate = useNavigate();
+  // A fresh start for both products, so no old quote's answers carry on (6.1c, decisions 10 and 12)
+  const newQuote = () => {
+    if (customer) startFresh(seedFromAccount(customer));
+    void navigate({ to: "/quote", search: customer ? { postcode: customer.postcode } : {} });
+  };
   return (
     <div className="quote-page quote-saved">
-      <StepHeading
-        overline={name ? `Saved quotes · ${name}` : "Saved quotes"}
-        title="My quotes"
-        intro="Pick up a quote or find your purchased cover."
-      />
+      <div className="quote-saved__top">
+        <StepHeading
+          overline={name ? `Saved quotes · ${name}` : "Saved quotes"}
+          title="My quotes"
+          intro="Pick up a quote or find your purchased cover."
+        />
+        <button type="button" className="kb-btn kb-btn--secondary kb-btn--md" onClick={newQuote}>
+          Get a new quote
+        </button>
+      </div>
       {cards.length === 0 ? (
         <Card padding="lg" as="section" aria-label="No saved quotes" className="quote-saved__empty">
           <p className="quote-saved__subtitle">You don’t have any saved quotes yet.</p>

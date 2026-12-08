@@ -1158,6 +1158,14 @@ button.quote-tabs__tab:focus-visible {
 .quote-saved {
   gap: var(--space-8);
 }
+/* The heading with "Get a new quote" beside it (6.1c, decision 10); stacked on a phone */
+.quote-saved__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
 .quote-saved__list,
 .quote-saved__panels {
   list-style: none;

@@ -17,6 +17,6 @@ export const Route = createFileRoute("/_quote/quote/retrieve")({
 });
 
 function Retrieve() {
-  const { owner, cards } = Route.useLoaderData();
-  return <SavedQuotes owner={owner} cards={cards} />;
+  const { owner, cards, customer } = Route.useLoaderData();
+  return <SavedQuotes owner={owner} cards={cards} customer={customer} />;
 }

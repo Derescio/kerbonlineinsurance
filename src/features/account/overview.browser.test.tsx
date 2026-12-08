@@ -233,6 +233,22 @@ const maya: AccountCustomer = {
   postcode: "N8 9AB",
 };
 
+describe("Overview: Get a quote (6.1c, decisions 11 and 12)", () => {
+  it("the overview has Get a quote beside My quotes, whatever is held", async () => {
+    for (const policies of [[policy(), policy({ id: "home", product: "home" })], []]) {
+      sessionStorage.clear();
+      const { router, screen } = await show({ policies, customer: maya });
+      const head = page.getByRole("region", { name: "Your policies" });
+      await expect.element(head.getByRole("link", { name: "My quotes" })).toBeVisible();
+      await head.getByRole("button", { name: "Get a quote" }).click();
+      await expect.poll(() => router.state.location.pathname).toBe("/quote");
+      expect(readJourney("car")?.fromCustomer).toMatchObject({ firstName: "Maya" });
+      expect(readJourney("home")?.fromCustomer).toMatchObject({ firstName: "Maya" });
+      await screen.unmount();
+    }
+  });
+});
+
 describe("Overview, add another product (6.1b)", () => {
   it("offers home with the saving, and starts a fresh journey from the customer", async () => {
     sessionStorage.clear();

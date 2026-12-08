@@ -369,6 +369,8 @@ export function beginJourney(
   postcode: string,
   now: Date = new Date(),
   storage: JourneyStorage | null = sessionStore(),
+  /** A signed-in customer's details, for a new journey only (6.1c, decision 13) */
+  fromCustomer?: FromCustomer | null,
 ): Journey {
   const stored = readJourney(product, storage);
   const journey: Journey = stored
@@ -379,6 +381,7 @@ export function beginJourney(
         postcode,
         startedAt: now.toISOString(),
         startRecorded: false,
+        ...(fromCustomer && { fromCustomer }),
       };
   writeJourney(product, journey, storage);
   return journey;
@@ -405,6 +408,40 @@ export function startFromAccount(
   };
   writeJourney(product, journey, storage);
   return journey;
+}
+
+/**
+ * "Get a new quote" and "Get a quote" (6.1c, decisions 10 to 12): both products' journeys replaced
+ * with new ones seeded from the account, so no old quote's answers or saved key carry on
+ */
+export function startFresh(
+  customer: FromCustomer & { postcode: string },
+  now: Date = new Date(),
+  storage: JourneyStorage | null = sessionStore(),
+): void {
+  startFromAccount("car", customer, now, storage);
+  startFromAccount("home", customer, now, storage);
+}
+
+/** The account's customer record as a journey's seed (6.1b's mapping) */
+export function seedFromAccount(customer: {
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  town: string;
+  postcode: string;
+}): FromCustomer & { postcode: string } {
+  return {
+    firstName: customer.firstName,
+    lastName: customer.lastName,
+    dateOfBirth: customer.dateOfBirth,
+    addressLine1: customer.addressLine1,
+    addressLine2: customer.addressLine2 ?? undefined,
+    town: customer.town,
+    postcode: customer.postcode,
+  };
 }
 
 export function markStartRecorded(

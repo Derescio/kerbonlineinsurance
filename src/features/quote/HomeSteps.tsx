@@ -24,6 +24,7 @@ import {
   setCover,
   type CoverChoice,
   type Journey,
+  type FromCustomer,
 } from "./journey-store";
 import { DetailsTabs, HelpCard, HomeCard } from "./page-kit";
 import { PropertyStep } from "./PropertyStep";
@@ -81,6 +82,7 @@ function reachable(journey: Journey | null, step: HomeQuoteStep, today: string) 
 
 export function HomeSteps({
   step,
+  customer = null,
   postcode,
   after,
   onStep,
@@ -89,6 +91,8 @@ export function HomeSteps({
   onOtherProduct,
 }: {
   step: HomeQuoteStep;
+  /** A signed-in customer's details, which seed a new journey (6.1c, decision 13) */
+  customer?: FromCustomer | null;
   /** The link's postcode, for a visit with no journey in the tab yet */
   postcode: string;
   /** The gate's `after` from the URL (5.6) */
@@ -129,7 +133,7 @@ export function HomeSteps({
     // Home's first step needs no earlier answers, so a first visit starts the journey here, and a
     // new postcode from the link applies before the step shows (the shell's own beginJourney runs
     // after this child's effect, and finds it done)
-    const journey = beginJourney("home", postcode);
+    const journey = beginJourney("home", postcode, undefined, undefined, customer);
     const check = reachable(journey, step, today);
     if (!check.ok) {
       reopened.current = storedHomeAnswers(journey, check.to) !== undefined ? check.to : null;
@@ -214,7 +218,7 @@ export function HomeSteps({
     onOtherProduct({ product: "car", postcode: car!.postcode, step: "buy" });
   };
   const addCar = () => {
-    const started = beginJourney("car", journey.postcode);
+    const started = beginJourney("car", journey.postcode, undefined, undefined, customer);
     markBundle(started.journeyId);
     onOtherProduct({ product: "car", postcode: journey.postcode });
   };
