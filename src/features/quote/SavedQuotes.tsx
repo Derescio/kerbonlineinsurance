@@ -23,6 +23,7 @@ const BADGES: Record<
   ready: { tone: "success", text: "Ready to buy" },
   review: { tone: "warning", text: "Under review" },
   bought: { tone: "info", text: "Bought" },
+  covered: { tone: "neutral", text: "Already covered" },
   expired: { tone: "neutral", text: "Expired" },
   declined: { tone: "danger", text: "Declined" },
 };
@@ -33,6 +34,12 @@ const DAY_MONTH = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 const dayMonth = (iso: string) => DAY_MONTH.format(new Date(`${iso}T12:00:00Z`));
+
+/** "Saved 7 Dec · valid until 6 Jan", or "Saved 7 Dec" once it can't be bought (6.1c, decision 7) */
+function datesLine(card: SavedQuoteCard): string {
+  const saved = `Saved ${dayMonth(card.savedOn)}`;
+  return card.validUntilOn ? `${saved} · valid until ${dayMonth(card.validUntilOn)}` : saved;
+}
 
 /** "Referred 3 Dec · Reviewed 5 Dec · Approved" (6.11, decision 14) */
 function historyLine(history: NonNullable<SavedQuoteCard["history"]>): string {
@@ -74,15 +81,33 @@ export function SavedQuotes({
           </div>
         </Card>
       ) : (
-        <ul className="quote-saved__list">
-          {cards.map((card) => (
-            <li key={card.quoteId}>
-              <QuoteCard card={card} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <CardList cards={cards.filter((c) => c.state !== "bought")} />
+          {/* Bought quotes under their own heading, below the rest (6.1c, decision 9) */}
+          {cards.some((c) => c.state === "bought") ? (
+            <section className="quote-saved__group" aria-labelledby="quote-saved-bought">
+              <h2 id="quote-saved-bought" className="quote-saved__group-title">
+                Bought
+              </h2>
+              <CardList cards={cards.filter((c) => c.state === "bought")} />
+            </section>
+          ) : null}
+        </>
       )}
     </div>
+  );
+}
+
+function CardList({ cards }: { cards: SavedQuoteCard[] }) {
+  if (cards.length === 0) return null;
+  return (
+    <ul className="quote-saved__list">
+      {cards.map((card) => (
+        <li key={card.quoteId}>
+          <QuoteCard card={card} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -91,7 +116,12 @@ function QuoteCard({ card }: { card: SavedQuoteCard }) {
   const bundle = card.items.length > 1;
   const item = card.items[0]!;
   const badge = BADGES[card.state];
-  const reference = <p className="quote-saved__ref">Quote {card.reference}</p>;
+  const reference = (
+    <>
+      <p className="quote-saved__ref">Quote {card.reference}</p>
+      <p className="quote-saved__dates">{datesLine(card)}</p>
+    </>
+  );
   return (
     <Card
       padding="lg"
@@ -157,8 +187,12 @@ function itemMeta(item: QuoteItemSummary): string {
 
 /** One product of a bundle: the car by make and model over its variant, the home by address */
 function ItemPanel({ item }: { item: QuoteItemSummary }) {
+  // The plate, when there is one, tells two identical cars apart (6.1c, decision 8)
   const [title, sub] = item.car
-    ? [`${item.car.make} ${item.car.model}`, item.car.variant]
+    ? [
+        [`${item.car.make} ${item.car.model}`, item.car.registration].filter(Boolean).join(" · "),
+        item.car.variant,
+      ]
     : [item.home?.addressLine1 ?? "", item.home?.town ?? ""];
   return (
     <div className="quote-saved__panel">
@@ -232,6 +266,18 @@ function Footer({ card, bundle }: { card: SavedQuoteCard; bundle: boolean }) {
             </p>
             <p className="quote-saved__policies">{card.policyReferences.join(" and ")}</p>
           </div>
+          <Link to="/account" className={LINK}>
+            <span>Go to my account</span>
+            <Icon name="arrow-right" size={18} />
+          </Link>
+        </div>
+      );
+    case "covered":
+      return (
+        <div className="quote-saved__foot">
+          <p className="quote-saved__note">
+            You already have cover for this ({card.covered?.policyReference}).
+          </p>
           <Link to="/account" className={LINK}>
             <span>Go to my account</span>
             <Icon name="arrow-right" size={18} />

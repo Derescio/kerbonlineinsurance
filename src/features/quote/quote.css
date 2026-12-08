@@ -1262,6 +1262,19 @@ button.quote-tabs__tab:focus-visible {
   color: var(--fg-2);
   font: 400 14px/20px var(--font-body);
 }
+.quote-saved__dates {
+  color: var(--fg-3);
+  font: 400 13px/18px var(--font-body);
+}
+/* Bought quotes, below the rest (6.1c, decision 9) */
+.quote-saved__group {
+  display: grid;
+  gap: var(--space-4);
+}
+.quote-saved__group-title {
+  font: 600 20px/28px var(--font-display);
+  color: var(--fg-1);
+}
 .quote-saved__history {
   margin-top: var(--space-3);
   color: var(--fg-3);

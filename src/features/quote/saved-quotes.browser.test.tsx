@@ -50,6 +50,9 @@ const card = (over: Partial<SavedQuoteCard>): SavedQuoteCard => ({
   monthlyPaymentPence: 4202,
   policyReferences: [],
   postcode: "E8 3RL",
+  savedOn: "2026-12-07",
+  validUntilOn: "2027-01-06",
+  covered: null,
   ...over,
 });
 
@@ -134,7 +137,7 @@ describe("Your saved quotes", () => {
         cards={[card({ state: "bought", policyReferences: ["KRB-482913"] })]}
       />,
     );
-    await expect.element(page.getByText("Bought", { exact: true })).toBeVisible();
+    await expect.element(quoteCard().getByText("Bought", { exact: true })).toBeVisible();
     await expect.element(page.getByText("Your policy", { exact: true })).toBeVisible();
     await expect.element(page.getByText("KRB-482913")).toBeVisible();
     await expect.element(page.getByText("£458.40")).not.toBeInTheDocument();
@@ -201,6 +204,79 @@ describe("Your saved quotes", () => {
   });
 });
 
+describe("telling saved quotes apart (6.1c, decisions 6 to 9)", () => {
+  it("covered card shows Already covered, the policy line, no price, and Go to my account", async () => {
+    await renderWithRouter(
+      <SavedQuotes
+        owner={OWNER}
+        cards={[card({ state: "covered", covered: { policyReference: "KRB-755706" } })]}
+      />,
+    );
+    const quote = quoteCard();
+    await expect.element(quote.getByText("Already covered")).toBeVisible();
+    await expect
+      .element(quote.getByText("You already have cover for this (KRB-755706)."))
+      .toBeVisible();
+    await expect.element(quote.getByText("£458.40")).not.toBeInTheDocument();
+    await expect
+      .element(quote.getByRole("link", { name: "Continue quote" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(quote.getByRole("link", { name: "Go to my account" }))
+      .toHaveAttribute("href", "/account");
+  });
+
+  it("each card shows Saved 7 Dec · valid until 6 Jan", async () => {
+    const { screen } = await renderWithRouter(<SavedQuotes owner={OWNER} cards={[card({})]} />);
+    await expect.element(quoteCard().getByText("Saved 7 Dec · valid until 6 Jan")).toBeVisible();
+    await screen.unmount();
+
+    for (const state of ["bought", "covered", "declined"] as const) {
+      const shown = await renderWithRouter(
+        <SavedQuotes owner={OWNER} cards={[card({ state, validUntilOn: null })]} />,
+      );
+      await expect.element(quoteCard().getByText("Saved 7 Dec", { exact: true })).toBeVisible();
+      await shown.screen.unmount();
+    }
+  });
+
+  it("a bundle car panel shows its registration", async () => {
+    await renderWithRouter(
+      <SavedQuotes owner={OWNER} cards={[card({ items: [carItem, homeItem] })]} />,
+    );
+    await expect
+      .element(quoteCard().getByRole("heading", { name: "Volkswagen Golf · KR21 ERB", level: 3 }))
+      .toBeVisible();
+  });
+
+  it("bought quotes sit under a Bought heading", async () => {
+    await renderWithRouter(
+      <SavedQuotes
+        owner={OWNER}
+        cards={[
+          card({ quoteId: "a", reference: "KRB-Q-11111" }),
+          card({
+            quoteId: "b",
+            reference: "KRB-Q-22222",
+            state: "bought",
+            policyReferences: ["KRB-482913"],
+          }),
+        ]}
+      />,
+    );
+    const heading = page.getByRole("heading", { name: "Bought", level: 2 });
+    await expect.element(heading).toBeVisible();
+    const ready = page.getByRole("article", { name: "Quote KRB-Q-11111" }).element();
+    const bought = page.getByRole("article", { name: "Quote KRB-Q-22222" }).element();
+    expect(
+      ready.compareDocumentPosition(heading.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      heading.element().compareDocumentPosition(bought) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
 describe("a car + home bundle on Your saved quotes (5.7b, decision 8)", () => {
   const bundle = (over: Partial<SavedQuoteCard>) =>
     card({ items: [carItem, homeItem], annualTotalPence: 69_840, ...over });
@@ -213,7 +289,7 @@ describe("a car + home bundle on Your saved quotes (5.7b, decision 8)", () => {
       .toBeVisible();
     await expect.element(quote.getByText("Quote KRB-Q-12345")).toBeVisible();
     await expect
-      .element(quote.getByRole("heading", { name: "Volkswagen Golf", level: 3 }))
+      .element(quote.getByRole("heading", { name: "Volkswagen Golf · KR21 ERB", level: 3 }))
       .toBeVisible();
     await expect.element(quote.getByText("1.0 TSI Life 5dr")).toBeVisible();
     await expect
