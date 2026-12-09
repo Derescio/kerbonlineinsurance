@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { CANT_CHANGE_ONLINE } from "#/features/policy-changes/copy";
+import { CANT_CHANGE_ONLINE, NEEDS_REVIEW } from "#/features/policy-changes/copy";
 import { closeDb } from "#/server/db/client";
 import type { Actor } from "#/server/auth/actor";
 import {
@@ -69,7 +69,11 @@ describe("pricing a home policy change", () => {
       contentsValuePence: 15_000_000,
       valuablesPence: 500_000,
     });
-    expect(result).toEqual({ status: "refused", message: CANT_CHANGE_ONLINE });
+    expect(result).toEqual({
+      status: "review",
+      message: NEEDS_REVIEW,
+      reasonLine: "The contents value is above what we can cover online",
+    });
   });
 
   it("a valuables-only change prices 'Your price stays the same'", async () => {

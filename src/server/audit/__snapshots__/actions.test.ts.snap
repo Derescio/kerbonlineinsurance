@@ -98,6 +98,14 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A customer changed the car their policy insures",
     "entityType": "policy",
   },
+  "policy.change_referred": {
+    "description": "A customer sent a change the rules referred for an underwriter's review",
+    "entityType": "policy",
+  },
+  "policy.change_withdrawn": {
+    "description": "A change waiting for review was withdrawn, by the customer or by a later change",
+    "entityType": "policy",
+  },
   "policy.contents_changed": {
     "description": "A customer changed their home's contents value or valuables",
     "entityType": "policy",

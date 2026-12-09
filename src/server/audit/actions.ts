@@ -126,6 +126,14 @@ export const AUDIT_ACTIONS = {
     entityType: "policy",
     description: "A customer changed their home's locks or alarms",
   },
+  "policy.change_referred": {
+    entityType: "policy",
+    description: "A customer sent a change the rules referred for an underwriter's review",
+  },
+  "policy.change_withdrawn": {
+    entityType: "policy",
+    description: "A change waiting for review was withdrawn, by the customer or by a later change",
+  },
   "policy.cancellation_scheduled": {
     entityType: "policy",
     description: "A customer chose a day for their policy to end",

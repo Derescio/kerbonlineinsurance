@@ -7,6 +7,7 @@ import {
   homePolicy,
   type StoredHomePolicy,
   updatePolicyChange,
+  withdrawWaiting,
   type StoredPolicy,
 } from "#/server/data/policy-change-rows";
 import { latestVersion, writeVersion, type SnapshotMoney } from "#/server/data/policy-version-rows";
@@ -272,6 +273,8 @@ export async function changePolicy(
     changeId: string;
     actor: Actor | null;
     now: Date;
+    /** The approved referral this change confirms (6.11b, decision 10) */
+    approvedChangeId?: string | null;
   },
 ): Promise<{ version: number; emailJobId: number }> {
   const { stored, change, priced, changeId, actor, now } = input;
@@ -310,6 +313,8 @@ export async function changePolicy(
     changes: changes as unknown as AuditEntry["changes"],
   });
   await updatePolicyChange(tx, changeId, { status: "applied", toVersion: version, appliedAt: now });
+  // A change waiting for review was priced on the policy as it was: it's stale now (6.11b, decision 5)
+  await withdrawStale(tx, stored.policy.id, actor, input.approvedChangeId ?? null);
   // Next year follows the change, if it's already been priced (6.3e, decision 14)
   await repriceRenewal(tx, stored.policy.id, now);
   const emailJobId = await queueEmail(
@@ -333,6 +338,23 @@ export async function changePolicy(
     now,
   );
   return { version, emailJobId };
+}
+
+/** Withdraws the policy's waiting change because the policy changed under it (6.11b, decision 5) */
+export async function withdrawStale(
+  tx: Tx,
+  policyId: string,
+  actor: Actor | null,
+  exceptId: string | null,
+): Promise<void> {
+  const withdrawn = await withdrawWaiting(tx, policyId, "stale", exceptId);
+  if (!withdrawn) return;
+  await audit(tx, {
+    actor,
+    action: "policy.change_withdrawn",
+    entityId: policyId,
+    changes: { change_id: withdrawn, reason: "stale" },
+  });
 }
 
 /** Sends a change's email once its transaction has committed; a failure is left for the cron */

@@ -18,11 +18,12 @@ import {
   quoteItemOptions,
   quoteItems,
   quotes,
+  underwritingDecisions,
   users,
   vehicleCatalogue,
   vehicles,
 } from "#/server/db/schema";
-import type { CoverLevel } from "#/server/db/schema/values";
+import type { CoverLevel, ReasonCode } from "#/server/db/schema/values";
 import type { Tx } from "#/server/db/tx";
 import type { HomeRatingRows, PolicyRatingRows } from "#/server/policy-changes/inputs";
 import type { ResolvedChange } from "#/server/policy-changes/resolve";
@@ -593,6 +594,58 @@ export async function stripeCustomerOf(
     name: `${row!.firstName} ${row!.lastName}`.trim(),
     email: row!.email,
   };
+}
+
+/** An underwriting decision on a referred change (6.11b): the rater's, or a handler's */
+export async function insertChangeDecision(
+  tx: Tx,
+  values: {
+    policyChangeId: string;
+    outcome: "referred" | "quoted" | "declined";
+    reasonCode?: ReasonCode | null;
+    loadingPercent?: number | null;
+    decidedBy?: string | null;
+    note?: string | null;
+  },
+): Promise<number> {
+  const [row] = await tx
+    .insert(underwritingDecisions)
+    .values(values)
+    .returning({ id: underwritingDecisions.id });
+  return row!.id;
+}
+
+/** The policy's change waiting for review or approved, if any (one at most, 6.11b decision 3) */
+export async function waitingChangeFor(
+  tx: Db | Tx,
+  policyId: string,
+): Promise<PolicyChangeRow | null> {
+  const [row] = await tx
+    .select()
+    .from(policyChanges)
+    .where(
+      and(
+        eq(policyChanges.policyId, policyId),
+        inArray(policyChanges.status, ["referred", "approved"]),
+      ),
+    );
+  return row ?? null;
+}
+
+/**
+ * Withdraws the policy's waiting change (6.11b, decision 5): the policy changed under it, or the
+ * customer withdrew it. `exceptId` is the approved change being applied now. Returns its id.
+ */
+export async function withdrawWaiting(
+  tx: Tx,
+  policyId: string,
+  reason: "stale" | "customer",
+  exceptId?: string | null,
+): Promise<string | null> {
+  const waiting = await waitingChangeFor(tx, policyId);
+  if (!waiting || waiting.id === exceptId) return null;
+  await updatePolicyChange(tx, waiting.id, { status: "withdrawn", failureReason: reason });
+  return waiting.id;
 }
 
 /** The policy's change waiting for its top-up, if any (one at most, decision 7) */

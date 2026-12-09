@@ -576,6 +576,8 @@ const modules = import.meta.glob(
     "!./referral-rows.ts",
     // Cover a customer already holds, read inside the save, checkout and My quotes reads (6.1c)
     "!./held-cover-rows.ts",
+    // A policy's underwriting approvals, inside 6.11b's change, decide and purchase writes
+    "!./policy-approval-rows.ts",
   ],
   {
     eager: true,

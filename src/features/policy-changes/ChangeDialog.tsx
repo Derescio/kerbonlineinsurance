@@ -72,7 +72,7 @@ export function ChangeDialog({
   const [options, setOptions] = useState<CoverOptions | null>(null);
   const answer = price.state === "done" ? price.result : null;
   useEffect(() => {
-    if (answer && answer.status !== "refused") {
+    if (answer && answer.status !== "refused" && answer.status !== "review") {
       setOptions({ levels: answer.levels, addons: answer.addons });
     }
   }, [answer]);
@@ -193,7 +193,7 @@ function PriceArea({
   if (price.state !== "done") return null;
   const { result } = price;
   if (result.status === "unchanged") return null;
-  if (result.status === "refused") {
+  if (result.status === "refused" || result.status === "review") {
     return (
       <Alert tone="warning" announce>
         <p>{result.message}</p>

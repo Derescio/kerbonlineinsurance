@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { NEEDS_REVIEW } from "#/features/policy-changes/copy";
 import type { PolicyChangeRequest } from "#/features/policy-changes/request";
 import { closeDb, getDb } from "#/server/db/client";
 import {
@@ -368,7 +369,12 @@ describe("what isn't changed online", () => {
       kind: "driver_added",
       driver: { ...ARJUN, dateOfBirth: "1940-01-01", licenceDate: "1960-01-01" },
     });
-    expect(result).toMatchObject(REFUSED);
+    // Only the change refers, so it can be sent for review (6.11b, decision 1)
+    expect(result).toEqual({
+      status: "review",
+      message: NEEDS_REVIEW,
+      reasonLine: "A driver’s age means we can’t cover this online",
+    });
     const [change] = await getDb().select().from(policyChanges);
     expect(change).toMatchObject({ outcome: "referred", status: "refused" });
     expect(await versionsOf(policy.id)).toHaveLength(1);

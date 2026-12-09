@@ -5,11 +5,14 @@ import {
   CHANGE_GONE,
   CHANGE_WAITING,
   homeWarning,
+  NEEDS_REVIEW,
+  ONE_WAITING,
   PRICE_CHANGED,
 } from "#/features/policy-changes/copy";
 import type { CancellationChange, PolicyChangeRequest } from "#/features/policy-changes/request";
 import { policyChangeSchema } from "#/features/policy-changes/schema";
 import { todayIso } from "#/features/quote/schemas/dates";
+import { REASON_COPY } from "#/features/rating/reason-copy";
 import type { WriteResult } from "#/lib/validation";
 import type { Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
@@ -23,12 +26,15 @@ import {
   myChange,
   myPolicyId,
   openChangeFor,
+  insertChangeDecision,
   updatePolicyChange,
+  waitingChangeFor,
   type StoredPolicy,
 } from "#/server/data/policy-change-rows";
 import { policyReference } from "#/server/data/policies";
 import { POLICY_CHANGE_PRICE_RULE } from "#/server/data/rate-limit-rules";
 import { getRatingTables } from "#/server/data/reference";
+import { audit } from "#/server/audit/audit";
 import type { CoverLevel } from "#/server/db/schema/values";
 import type { Tx } from "#/server/db/tx";
 import { expireAtStripe } from "#/server/payments/expire-session";
@@ -75,6 +81,11 @@ export type PriceChangeResult =
       cancellation: CancellationQuote | null;
     }
   | { status: "refused"; message: string }
+  /**
+   * Only the change itself refers (6.11b, decision 1): it can be sent for review. The reason line
+   * is the customer's (6.11's REASON_COPY), never a threshold.
+   */
+  | { status: "review"; message: string; reasonLine: string }
   /** Nothing would change (decision 13's dialog opens on the current cover): no row, no Confirm */
   | {
       status: "unchanged";
@@ -112,6 +123,18 @@ async function recordRefused(
     amountPence: 0,
     status: "refused",
   });
+}
+
+/** A referral only the change caused can be sent for review (6.11b, decision 1) */
+function reviewable(
+  priced: Extract<PricedChange, { outcome: "referred" | "declined" }>,
+): Extract<PriceChangeResult, { status: "review" }> | null {
+  if (priced.outcome !== "referred" || priced.side !== "after" || !priced.reasonCode) return null;
+  return {
+    status: "review",
+    message: NEEDS_REVIEW,
+    reasonLine: REASON_COPY[priced.reasonCode].customer,
+  };
 }
 
 async function price(
@@ -181,7 +204,7 @@ async function price(
       const priced = priceChange(stored, resolved, tables, today);
       if (priced.outcome !== "quoted") {
         await recordRefused(tx, stored, change, priced);
-        return { status: "refused", message: CANT_CHANGE_ONLINE };
+        return reviewable(priced) ?? { status: "refused", message: CANT_CHANGE_ONLINE };
       }
       const changeId = await insertPolicyChange(tx, {
         policyId: stored.policy.id,
@@ -393,6 +416,114 @@ async function keep(
   return result;
 }
 
+export type SendForReviewResult =
+  | { status: "sent"; changeId: string }
+  | { status: "refused"; message: string };
+
+/**
+ * Send for review (6.11b, decision 2): the change is priced again under the policy's lock and, if
+ * only the change itself still refers, waits in the referral queue with the rater's decision.
+ */
+async function sendForReview(
+  actor: Actor | null,
+  raw: WriteEnvelope,
+  ctx: { headers: Headers },
+  deps: PolicyChangeDeps = {},
+): Promise<WriteResult<SendForReviewResult>> {
+  const now = deps.now ?? new Date();
+  const today = todayIso(now);
+  const write = defineWrite<
+    { reference: string; change: PolicyChangeRequest },
+    SendForReviewResult
+  >(
+    z.object({ reference: policyReference, change: policyChangeSchema(today) }),
+    { idempotent: { action: "policy.change_review" } },
+    async (actor, { reference, change }, tx) => {
+      if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+      const policyId = await myPolicyId(tx, reference, actor.customerId);
+      if (!policyId) throw new AuthzError("NOT_FOUND");
+      const stored = await loadPolicyForChange(tx, policyId);
+      if (!stored || change.kind === "cancellation") {
+        return { status: "refused", message: CANT_CHANGE_ONLINE };
+      }
+      const tables = await getRatingTables(tx, stored.ratingVersionId);
+      const notNow = ineligible(stored, today);
+      if (notNow) return { status: "refused", message: notNow };
+      const resolved = await resolveChange(tx, change);
+      if ("refused" in resolved) return { status: "refused", message: resolved.refused };
+      const refusal = await refusedChange(tx, stored, resolved, tables, today);
+      if (refusal) return { status: "refused", message: refusal };
+      if (changesNothing(stored, resolved)) {
+        return { status: "refused", message: CANT_CHANGE_ONLINE };
+      }
+      const priced = priceChange(stored, resolved, tables, today);
+      if (priced.outcome === "quoted" || !reviewable(priced) || !priced.reasonCode) {
+        return { status: "refused", message: CANT_CHANGE_ONLINE };
+      }
+      if (await waitingChangeFor(tx, stored.policy.id)) {
+        return { status: "refused", message: ONE_WAITING };
+      }
+      const changeId = await insertPolicyChange(tx, {
+        policyId: stored.policy.id,
+        customerId: stored.policy.customerId,
+        kind: change.kind,
+        request: change,
+        fromVersion: stored.policy.version,
+        oldAnnualPence: stored.policy.annualPremiumPence,
+        newAnnualPence: stored.policy.annualPremiumPence,
+        priceBeforePence: 0,
+        priceAfterPence: 0,
+        outcome: "referred",
+        reasonCode: priced.reasonCode,
+        settlement: "none",
+        amountPence: 0,
+        status: "referred",
+      });
+      // The rater's decision, as a referred quote item has one (decided_by null)
+      await insertChangeDecision(tx, {
+        policyChangeId: changeId,
+        outcome: "referred",
+        reasonCode: priced.reasonCode,
+      });
+      await audit(tx, {
+        actor,
+        action: "policy.change_referred",
+        entityId: stored.policy.id,
+        changes: { change_id: changeId, kind: change.kind, reason_code: priced.reasonCode },
+      });
+      return { status: "sent", changeId };
+    },
+  );
+  return write(actor, raw, ctx);
+}
+
+/** Withdraw a change waiting for review or approved (6.11b, decision 4) */
+async function withdrawChange(
+  actor: Actor | null,
+  raw: WriteEnvelope,
+  ctx: { headers: Headers },
+): Promise<WriteResult<{ status: "withdrawn" }>> {
+  const write = defineWrite<{ changeId: string }, { status: "withdrawn" }>(
+    z.object({ changeId: z.uuid() }),
+    {},
+    async (actor, { changeId }, tx) => {
+      if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+      const row = await lockMyPolicyChange(tx, changeId, actor.customerId);
+      if (!row) throw new AuthzError("NOT_FOUND");
+      if (row.status !== "referred" && row.status !== "approved") return { status: "withdrawn" };
+      await updatePolicyChange(tx, changeId, { status: "withdrawn", failureReason: "customer" });
+      await audit(tx, {
+        actor,
+        action: "policy.change_withdrawn",
+        entityId: row.policyId,
+        changes: { change_id: changeId, reason: "customer" },
+      });
+      return { status: "withdrawn" };
+    },
+  );
+  return write(actor, raw, ctx);
+}
+
 const asWrite = <F>(fn: F) =>
   Object.assign(fn as F & object, { access: "signed_in" as const, kind: "write" as const });
 
@@ -402,6 +533,10 @@ export const confirmMyPolicyChange: DataWrite<ConfirmChangeResult> & typeof conf
 export const abandonMyPolicyChange: DataWrite<{ status: "abandoned" }> & typeof abandon =
   asWrite(abandon);
 export const keepMyPolicy: DataWrite<{ status: "withdrawn" }> & typeof keep = asWrite(keep);
+export const sendMyChangeForReview: DataWrite<SendForReviewResult> & typeof sendForReview =
+  asWrite(sendForReview);
+export const withdrawMyChange: DataWrite<{ status: "withdrawn" }> & typeof withdrawChange =
+  asWrite(withdrawChange);
 
 /**
  * Back on the policy page with a top-up waiting (decision 7): asks Stripe whether its session is

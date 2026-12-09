@@ -32,3 +32,9 @@ export const cancelledToast = (refundPence: number) =>
     : "Your policy is cancelled.";
 export const endsLine = (day: string) =>
   `Your policy ends on ${day}. Keep your policy to make changes.`;
+
+// Referred changes (6.11b, decisions 1 to 5)
+export const NEEDS_REVIEW = "We need to check this change before we can make it.";
+export const ONE_WAITING = "You already have a change waiting for review.";
+export const STALE_NOTICE =
+  "Your change for review was withdrawn because your policy changed. Please send it again.";
