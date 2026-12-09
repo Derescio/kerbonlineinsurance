@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-
 import { CANT_CHANGE_ONLINE, ONE_WAITING } from "#/features/policy-changes/copy";
 import type { PolicyChangeRequest } from "#/features/policy-changes/request";
 import type { Actor } from "#/server/auth/actor";
+import { getMyPolicy } from "#/server/data/policies";
 import { closeDb, getDb } from "#/server/db/client";
 import { auditLog, policyChanges, underwritingDecisions } from "#/server/db/schema";
 import {
@@ -165,6 +166,38 @@ describe("sending a change for review", () => {
         deps,
       ),
     ).rejects.toThrow("NOT_FOUND");
+  });
+});
+
+describe("the policy page", () => {
+  it("shows the change sent for review, then that it went stale", async () => {
+    const { actor, policy } = await monthlyPolicy();
+    const sent = await send(actor, policy.reference, OLD_DRIVER);
+    if (sent.status !== "sent") throw new Error("not sent");
+    const page = await getMyPolicy(actor, { reference: policy.reference });
+    expect(page.changes.review).toMatchObject({
+      id: sent.changeId,
+      status: "referred",
+      summary: "Add driver: partner",
+      confirmBy: null,
+      reasonLine: null,
+    });
+
+    const priced = await priceMyPolicyChange(
+      actor,
+      { input: { reference: policy.reference, change: MORE_EXCESS } },
+      ctx,
+      deps,
+    );
+    if (!priced.ok || priced.data.status !== "priced") throw new Error("not priced");
+    await confirmMyPolicyChange(
+      actor,
+      { input: { changeId: priced.data.changeId }, idempotencyKey: randomUUID() },
+      ctx,
+      deps,
+    );
+    const after = await getMyPolicy(actor, { reference: policy.reference });
+    expect(after.changes.review).toMatchObject({ id: sent.changeId, status: "stale" });
   });
 });
 

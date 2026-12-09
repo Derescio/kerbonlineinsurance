@@ -20,6 +20,9 @@ const fns = vi.hoisted(() => ({
   abandonMyPolicyChangeFn: vi.fn(),
   checkMyTopUpFn: vi.fn(),
   keepMyPolicyFn: vi.fn(),
+  sendMyChangeForReviewFn: vi.fn(),
+  priceMyApprovedChangeFn: vi.fn(),
+  withdrawMyChangeFn: vi.fn(),
 }));
 vi.mock("./server", () => fns);
 
@@ -789,5 +792,105 @@ describe("Cancel policy", () => {
       .toHaveAttribute("href", "/account/billing");
     expect(fns.priceMyPolicyChangeFn).not.toHaveBeenCalled();
     await expect.element(cancelButton()).toBeDisabled();
+  });
+});
+
+describe("a change sent for review (6.11b)", () => {
+  const review = (over: Record<string, unknown> = {}) => ({
+    id: "r1",
+    status: "referred" as const,
+    summary: "Replace car with Mercedes-AMG A 45 S",
+    sentOn: "2026-12-08",
+    confirmBy: null,
+    reasonLine: null,
+    ...over,
+  });
+  const withReview = (over: Record<string, unknown> = {}) =>
+    policyDetail({ changes: changesFixture({ eligible: true, review: review(over) }) });
+
+  it("a referred change shows Send for review with the customer's reason, and sends it", async () => {
+    fns.priceMyPolicyChangeFn.mockResolvedValue({
+      ok: true,
+      data: {
+        status: "review",
+        message: "We need to check this change before we can make it.",
+        reasonLine: "A driver’s age means we can’t cover this online",
+      },
+    });
+    fns.sendMyChangeForReviewFn.mockResolvedValue({
+      ok: true,
+      data: { status: "sent", changeId: "r1" },
+    });
+    await show();
+    await fillDriver();
+    await expect
+      .element(dialog().getByText("We need to check this change before we can make it."))
+      .toBeVisible();
+    await expect
+      .element(dialog().getByText("A driver’s age means we can’t cover this online."))
+      .toBeVisible();
+    await expect.element(confirmButton()).not.toBeInTheDocument();
+    await userEvent.click(dialog().getByRole("button", { name: "Send for review" }));
+    await expect.element(page.getByText("Your change has been sent for review")).toBeVisible();
+    expect(fns.sendMyChangeForReviewFn.mock.calls[0]![0].data.input).toMatchObject({
+      reference: "KRB-818784",
+      change: { kind: "driver_added" },
+    });
+  });
+
+  it("shows a waiting change with Withdraw", async () => {
+    fns.withdrawMyChangeFn.mockResolvedValue({ ok: true, data: { status: "withdrawn" } });
+    await show(withReview());
+    await expect.element(page.getByText("Change waiting for review")).toBeVisible();
+    await expect
+      .element(page.getByText(/Replace car with Mercedes-AMG A 45 S · sent 8 Dec 2026/))
+      .toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Withdraw" }));
+    expect(fns.withdrawMyChangeFn.mock.calls[0]![0].data.input).toEqual({ changeId: "r1" });
+  });
+
+  it("an approved change opens the read-only dialog priced with the loading", async () => {
+    fns.priceMyApprovedChangeFn.mockResolvedValue(
+      priced({ priceLine: "You'll pay £969.64 now for the rest of the year" }),
+    );
+    fns.confirmMyPolicyChangeFn.mockResolvedValue({ ok: true, data: { status: "applied" } });
+    await show(withReview({ status: "approved", confirmBy: "2027-01-07" }));
+    await expect.element(page.getByText("Your change is approved")).toBeVisible();
+    await expect.element(page.getByText(/confirm by 7 Jan 2027/)).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Confirm change" }));
+    await expect
+      .element(dialog().getByText("You'll pay £969.64 now for the rest of the year"))
+      .toBeVisible();
+    expect(fns.priceMyApprovedChangeFn.mock.calls[0]![0].data.input).toEqual({ changeId: "r1" });
+    expect(fns.priceMyPolicyChangeFn).not.toHaveBeenCalled();
+    await userEvent.click(confirmButton());
+    await expect.element(page.getByText("Your policy's been updated")).toBeVisible();
+  });
+
+  it("a declined change shows the reason and goes when dismissed", async () => {
+    await show(
+      withReview({
+        id: `declined-${Math.random()}`,
+        status: "declined",
+        reasonLine: "The car’s insurance group is above what we can cover online",
+      }),
+    );
+    await expect.element(page.getByText("We can’t make this change")).toBeVisible();
+    await expect
+      .element(page.getByText(/insurance group is above what we can cover online\./))
+      .toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Dismiss" }));
+    await expect.element(page.getByText("We can’t make this change")).not.toBeInTheDocument();
+  });
+
+  it("says once that a change for review was withdrawn because the policy changed", async () => {
+    await show(withReview({ id: `stale-${Math.random()}`, status: "stale" }));
+    await expect
+      .element(
+        page.getByText(
+          "Your change for review was withdrawn because your policy changed. Please send it again.",
+        ),
+      )
+      .toBeVisible();
   });
 });
