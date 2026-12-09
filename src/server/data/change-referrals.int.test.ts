@@ -5,7 +5,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-
 
 import { resolveActor, type Actor } from "#/server/auth/actor";
 import { closeDb, getDb } from "#/server/db/client";
-import { auditLog, policyChanges, vehicles } from "#/server/db/schema";
+import {
+  auditLog,
+  jobs,
+  notifications,
+  policies,
+  policyApprovals,
+  policyChanges,
+  underwritingDecisions,
+  vehicles,
+} from "#/server/db/schema";
+import { REFERRAL_DECIDED } from "#/features/staff/referrals/types";
 import { sendMyChangeForReview } from "#/server/policy-changes/writes";
 import { boughtCarPolicy, resetPolicyWorld, setUpPolicyWorld } from "#/test/bought-policy";
 import {
@@ -17,7 +27,11 @@ import {
 } from "#/test/factories";
 import { fakeStripe } from "#/test/stripe-fake";
 
-import { staffGetChangeReferral, staffPreviewChangeReferral } from "./change-referrals";
+import {
+  staffDecideChangeReferral,
+  staffGetChangeReferral,
+  staffPreviewChangeReferral,
+} from "./change-referrals";
 import { staffListQueue, staffReferralCount } from "./referrals";
 
 // Referred policy changes in the staff queue (6.11b, decisions 6 to 9 and 18)
@@ -207,5 +221,145 @@ describe("the change page", () => {
     const own = (await resolveActor(db(), actor.userId, { twoFactorVerifiedAt: new Date() }))!;
     await expect(staffGetChangeReferral(own, { id: changeId })).rejects.toThrow();
     expect((await staffListQueue(own, {})).rows).toEqual([]);
+  });
+});
+
+describe("deciding a referred change (6.11b, decision 8)", () => {
+  const decide = (
+    actor: Actor,
+    input: Parameters<typeof staffDecideChangeReferral>[1]["input"],
+    key: string = randomUUID(),
+  ) => staffDecideChangeReferral(actor, { input, idempotencyKey: key }, ctx);
+
+  async function changeRow(id: string) {
+    const [row] = await db().select().from(policyChanges).where(eq(policyChanges.id, id));
+    return row!;
+  }
+
+  it("approve writes the decision and pending approvals, and no money", async () => {
+    const staff = await handler();
+    const { changeId, policy } = await sentChange();
+    const result = await decide(staff, {
+      decision: "approve",
+      changeId,
+      loadingPercent: 20,
+      note: "Checked the licence.",
+    });
+    expect(result).toMatchObject({ ok: true, data: { changeId, outcome: "approved" } });
+    expect(await changeRow(changeId)).toMatchObject({
+      status: "approved",
+      outcome: "quoted",
+      amountPence: 0,
+      toVersion: null,
+    });
+    const decisions = await db()
+      .select()
+      .from(underwritingDecisions)
+      .where(eq(underwritingDecisions.policyChangeId, changeId));
+    expect(decisions.at(-1)).toMatchObject({
+      outcome: "quoted",
+      loadingPercent: 20,
+      decidedBy: staff.userId,
+      note: "Checked the licence.",
+    });
+    const approvals = await db()
+      .select()
+      .from(policyApprovals)
+      .where(eq(policyApprovals.policyId, policy.id));
+    // Joy is being added: her approval waits under "new" until the change applies
+    expect(approvals).toEqual([
+      expect.objectContaining({
+        reasonCode: "driver_age",
+        subject: "driver",
+        subjectKey: "new",
+        driverId: null,
+        loadingPercent: 20,
+        liveFrom: null,
+      }),
+    ]);
+    const [stillPolicy] = await db().select().from(policies).where(eq(policies.id, policy.id));
+    expect(stillPolicy!.loadingPercent).toBeNull();
+    expect(stillPolicy!.version).toBe(1);
+  });
+
+  it("decline writes the reason; the bell and the email carry no figure", async () => {
+    const staff = await handler();
+    const { changeId, actor } = await sentChange();
+    const result = await decide(staff, {
+      decision: "decline",
+      changeId,
+      reasonCode: "driver_age",
+    });
+    expect(result).toMatchObject({ ok: true, data: { outcome: "declined" } });
+    expect(await changeRow(changeId)).toMatchObject({
+      status: "declined",
+      reasonCode: "driver_age",
+    });
+    const [bell] = await db()
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, actor.userId));
+    expect(bell).toMatchObject({
+      title: "Your change has been reviewed",
+      body: "Sorry, we can’t make this change.",
+    });
+    const [email] = await db()
+      .select()
+      .from(jobs)
+      .where(eq(jobs.idempotencyKey, `change-decided:${changeId}`));
+    expect(JSON.stringify(email!.payload)).toContain(
+      "A driver’s age means we can’t cover this online",
+    );
+    expect(JSON.stringify(email!.payload)).not.toMatch(/80/);
+  });
+
+  it("a home reason is refused for a car, and a decided change can't be decided again", async () => {
+    const staff = await handler();
+    const { changeId } = await sentChange();
+    const wrong = await decide(staff, {
+      decision: "decline",
+      changeId,
+      reasonCode: "high_contents_value",
+    });
+    expect(wrong.ok).toBe(false);
+    await decide(staff, { decision: "approve", changeId, loadingPercent: 0 });
+    const again = await decide(staff, { decision: "decline", changeId, reasonCode: "driver_age" });
+    expect(again).toMatchObject({ ok: false, error: { message: REFERRAL_DECIDED } });
+  });
+
+  it("a double submit with one key decides once", async () => {
+    const staff = await handler();
+    const { changeId } = await sentChange();
+    const key = randomUUID();
+    const input = { decision: "approve" as const, changeId, loadingPercent: 10 };
+    const [a, b] = [await decide(staff, input, key), await decide(staff, input, key)];
+    expect(a).toEqual(b);
+    const decisions = await db()
+      .select()
+      .from(underwritingDecisions)
+      .where(eq(underwritingDecisions.policyChangeId, changeId));
+    expect(decisions.filter((d) => d.decidedBy !== null)).toHaveLength(1);
+  });
+
+  it("deciding a stale change withdraws it instead", async () => {
+    const staff = await handler();
+    const { changeId, policy } = await sentChange();
+    // Another change applied meanwhile moved the version on
+    await db().update(policies).set({ version: 2 }).where(eq(policies.id, policy.id));
+    const result = await decide(staff, { decision: "approve", changeId, loadingPercent: 0 });
+    expect(result).toMatchObject({ ok: true, data: { outcome: "withdrawn" } });
+    expect(await changeRow(changeId)).toMatchObject({
+      status: "withdrawn",
+      failureReason: "stale",
+    });
+  });
+
+  it("the staff member's own policy is refused", async () => {
+    const { actor, changeId } = await sentChange();
+    await makeStaff({ roles: ["claims_handler"], userId: actor.userId });
+    const own = (await resolveActor(db(), actor.userId, { twoFactorVerifiedAt: new Date() }))!;
+    await expect(
+      decide(own, { decision: "approve", changeId, loadingPercent: 0 }),
+    ).rejects.toThrow();
   });
 });

@@ -276,5 +276,6 @@ export type ChangeDecision =
 /** A type, not an interface, so it's JSON for the idempotency record */
 export type ChangeDecided = {
   changeId: string;
-  outcome: "approved" | "declined";
+  /** "withdrawn": the policy changed while it waited, so it no longer waits (decision 8) */
+  outcome: "approved" | "declined" | "withdrawn";
 };

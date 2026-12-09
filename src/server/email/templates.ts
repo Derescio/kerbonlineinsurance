@@ -539,6 +539,74 @@ Continue your quote: ${url}
   };
 }
 
+/** A handler approved a referred policy change: the customer confirms it (6.11b, decision 13) */
+export function policyChangeApprovedEmail({
+  name,
+  policyReference,
+  change,
+  confirmBy,
+  url,
+}: {
+  name: string;
+  policyReference: string;
+  change: string;
+  confirmBy: string;
+  url: string;
+}): EmailContent {
+  const subject = `Your change to ${policyReference} is approved`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = `Good news: we’ve checked your change and can make it: ${change}. Confirm it by ${confirmBy} to see the price and pay any difference.`;
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}`,
+      link: { cta: "Confirm your change", url },
+      after: "Nothing changes on your policy until you confirm.",
+    }),
+    text: `${hello}
+
+${line}
+
+Confirm your change: ${url}
+`,
+  };
+}
+
+/** A handler declined a referred policy change (6.11b, decision 13); no figure, only the reason */
+export function policyChangeDeclinedEmail({
+  name,
+  policyReference,
+  change,
+  reason,
+  url,
+}: {
+  name: string;
+  policyReference: string;
+  change: string;
+  reason: string;
+  url: string;
+}): EmailContent {
+  const subject = `An update on your change to ${policyReference}`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = `Sorry, we can’t make this change: ${change}. ${reason}.`;
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}`,
+      link: { cta: "View your policy", url },
+      after: "Your policy carries on as it is.",
+    }),
+    text: `${hello}
+
+${line}
+
+View your policy: ${url}
+`,
+  };
+}
+
 /** Every referred item on the quote is decided and none can be bought (6.11) */
 export function referralDeclinedEmail({
   name,

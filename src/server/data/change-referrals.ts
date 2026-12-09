@@ -3,10 +3,23 @@ import { z } from "zod";
 
 import type { PolicyChangeRequest } from "#/features/policy-changes/request";
 import { changeSummary } from "#/features/policy-changes/summary";
-import { REASON_LABELS } from "#/features/rating/reason-copy";
-import type { ChangePrice, ChangeReferralView } from "#/features/staff/referrals/types";
+import { REASON_CODES_BY_PRODUCT, REASON_COPY, REASON_LABELS } from "#/features/rating/reason-copy";
+import {
+  CHANGE_GONE_STAFF,
+  REFERRAL_DECIDED,
+  type ChangeDecided,
+  type ChangePrice,
+  type ChangeReferralView,
+} from "#/features/staff/referrals/types";
+import { NOT_FRESH } from "#/features/staff/types";
+import { ukDateFormat } from "#/lib/uk-date";
+import type { ValidationFailure } from "#/lib/validation";
 import { audit } from "#/server/audit/audit";
-import { assertNoConflict } from "#/server/auth/actor";
+import { assertNoConflict, requireFresh, requirePermission, type Actor } from "#/server/auth/actor";
+import { authUrls } from "#/server/auth/origins";
+import { getAuthEnv } from "#/server/env";
+import { queueEmail } from "#/server/jobs/email";
+import { ineligible } from "#/server/policy-changes/eligibility";
 import {
   auditLog,
   customers,
@@ -16,11 +29,18 @@ import {
   ratingVersions,
   users,
 } from "#/server/db/schema";
-import type { CoverLevel, Product, ReasonCode } from "#/server/db/schema/values";
-import { withTx } from "#/server/db/tx";
+import {
+  reasonCodes,
+  type CoverLevel,
+  type Product,
+  type ReasonCode,
+} from "#/server/db/schema/values";
+import { withTx, type Tx } from "#/server/db/tx";
 
 import {
   changeContext,
+  pendingFor,
+  type ChangeContext,
   changeLines,
   confirmBy,
   findChange,
@@ -32,7 +52,10 @@ import {
   summaryOf,
   VIEW_STATUSES,
 } from "./change-referral-rows";
-import { defineRead } from "./define";
+import { defineRead, defineWrite, rejected } from "./define";
+import { notify } from "./notification-rows";
+import { insertApprovals } from "./policy-approval-rows";
+import { insertChangeDecision, updatePolicyChange } from "./policy-change-rows";
 
 // Referred policy changes for staff (6.11b, decisions 7 to 11): the change page, the approve
 // dialog's price preview, and the decide write. Never the staff member's own policies.
@@ -161,3 +184,169 @@ export const staffPreviewChangeReferral = defineRead(
       );
     }),
 );
+
+// Deciding a referred change (6.11b, decisions 8, 9 and 13)
+
+const LOADING = "Enter a whole number from 0 to 100.";
+const CHOOSE_REASON = "Choose a reason for this product.";
+const note = z.string().trim().max(500, "Keep the note to 500 characters.").optional();
+const changeDecisionSchema = z.discriminatedUnion("decision", [
+  z.object({
+    decision: z.literal("approve"),
+    changeId: z.uuid(),
+    loadingPercent: z.number(LOADING).int(LOADING).min(0, LOADING).max(100, LOADING),
+    note,
+  }),
+  z.object({
+    decision: z.literal("decline"),
+    changeId: z.uuid(),
+    reasonCode: z.enum(reasonCodes, "Choose a reason."),
+    note,
+  }),
+]);
+
+/** Deciding needs a fresh sign-in, as 6.11's does: the page asks "Confirm it's you" and retries */
+async function freshOrConfirm(actor: Actor): Promise<ValidationFailure | null> {
+  requirePermission(actor, "referrals.decide");
+  try {
+    requireFresh(actor);
+  } catch {
+    return { code: "VALIDATION", message: NOT_FRESH, fields: {} };
+  }
+  return null;
+}
+
+const LONG_DAY = ukDateFormat({
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/London",
+});
+
+export const staffDecideChangeReferral = defineWrite(
+  changeDecisionSchema,
+  { idempotent: { action: "referral.change_decide" }, before: freshOrConfirm },
+  async (actor, input, tx): Promise<ChangeDecided | ReturnType<typeof rejected>> => {
+    requirePermission(actor, "referrals.decide");
+    const now = new Date();
+    const row = await findChange(tx, input.changeId, true);
+    assertNoConflict(actor, row.customerId);
+    if (row.status !== "referred") return rejected(REFERRAL_DECIDED);
+
+    // Priced on the policy as it was sent: if the policy has changed, or can't be changed any more,
+    // the change no longer waits (decision 8). Withdrawn here and reported, not rolled back.
+    const ctx = await changeContext(tx, row, now, true);
+    const gone =
+      !ctx || ctx.stored.policy.version !== row.fromVersion || ineligible(ctx.stored, ctx.today);
+    if (!ctx || gone) {
+      await updatePolicyChange(tx, row.id, { status: "withdrawn", failureReason: "stale" });
+      await audit(tx, {
+        actor,
+        action: "policy.change_withdrawn",
+        entityId: row.policyId,
+        changes: { change_id: row.id, reason: "stale" },
+      });
+      return { changeId: row.id, outcome: "withdrawn" };
+    }
+
+    const product = ctx.stored.product;
+    let decisionId: number;
+    if (input.decision === "decline") {
+      if (!REASON_CODES_BY_PRODUCT[product].includes(input.reasonCode)) {
+        return rejected(CHOOSE_REASON, { reasonCode: CHOOSE_REASON });
+      }
+      decisionId = await insertChangeDecision(tx, {
+        policyChangeId: row.id,
+        outcome: "declined",
+        reasonCode: input.reasonCode,
+        decidedBy: actor.userId,
+        note: input.note ?? null,
+      });
+      await updatePolicyChange(tx, row.id, {
+        status: "declined",
+        outcome: "declined",
+        reasonCode: input.reasonCode,
+      });
+    } else {
+      if (row.reasonCode === "vehicle_not_rated") return rejected(CHANGE_GONE_STAFF);
+      const priced = priceAsApproved(ctx, input.loadingPercent);
+      if (!priced || priced.outcome !== "quoted") return rejected(CHANGE_GONE_STAFF);
+      // The premium maximum, if approved, is approved up to the premium the handler priced
+      const pending = pendingFor(ctx, priced.after.premiumPence) ?? [];
+      decisionId = await insertChangeDecision(tx, {
+        policyChangeId: row.id,
+        outcome: "quoted",
+        loadingPercent: input.loadingPercent,
+        decidedBy: actor.userId,
+        note: input.note ?? null,
+      });
+      await insertApprovals(tx, row.policyId, pending, {
+        decisionId,
+        loadingPercent: input.loadingPercent,
+        sourceChangeId: row.id,
+        liveFrom: null,
+      });
+      await updatePolicyChange(tx, row.id, { status: "approved", outcome: "quoted" });
+    }
+
+    await audit(tx, {
+      actor,
+      action:
+        input.decision === "approve" ? "referral.change_approved" : "referral.change_declined",
+      entityId: row.id,
+      changes:
+        input.decision === "approve"
+          ? { loading_percent: input.loadingPercent, decision_id: decisionId }
+          : { reason_code: input.reasonCode, decision_id: decisionId },
+    });
+    await tellCustomer(tx, ctx, input, now);
+    return { changeId: row.id, outcome: input.decision === "approve" ? "approved" : "declined" };
+  },
+);
+
+/** The bell and the email (decision 13): never a figure or a threshold, only the plain reason */
+async function tellCustomer(
+  tx: Tx,
+  ctx: ChangeContext,
+  input: z.infer<typeof changeDecisionSchema>,
+  now: Date,
+) {
+  const { stored } = ctx;
+  const [owner] = await tx
+    .select({ userId: customers.userId })
+    .from(customers)
+    .where(eq(customers.id, stored.policy.customerId));
+  const path = `/account/policies/${stored.policy.reference}`;
+  const url = `${authUrls(getAuthEnv()).baseURL}${path}`;
+  const approved = input.decision === "approve";
+  await notify(tx, {
+    userId: owner!.userId,
+    type: "policy.change_reviewed",
+    title: "Your change has been reviewed",
+    body: approved ? "Good news: we can make your change." : "Sorry, we can’t make this change.",
+    linkPath: path,
+  });
+  const common = {
+    name: stored.customer.firstName,
+    policyReference: stored.policy.reference,
+    change: summaryOf(ctx),
+    url,
+  };
+  const idempotencyKey = `change-decided:${input.changeId}`;
+  if (input.decision === "approve") {
+    const day = new Date(`${confirmBy(now, stored.policy.endsOn)}T12:00:00Z`);
+    await queueEmail(tx, {
+      to: stored.customer.email,
+      template: "policy_change_approved",
+      params: { ...common, confirmBy: LONG_DAY.format(day) },
+      idempotencyKey,
+    });
+  } else {
+    await queueEmail(tx, {
+      to: stored.customer.email,
+      template: "policy_change_declined",
+      params: { ...common, reason: REASON_COPY[input.reasonCode].customer },
+      idempotencyKey,
+    });
+  }
+}
