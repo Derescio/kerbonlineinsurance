@@ -31,6 +31,7 @@ import { formatPounds } from "#/features/rating/money";
 
 import { repriceRenewal } from "#/server/renewals/offer";
 
+import { applyApprovals } from "./approved";
 import type { PricedChange } from "./price";
 import type { ResolvedChange } from "./resolve";
 
@@ -296,6 +297,15 @@ export async function changePolicy(
     version,
     today,
   );
+  // Before the version: it records the loading the approvals leave (6.11b, decision 14)
+  await applyApprovals(tx, {
+    stored,
+    change,
+    changeId,
+    approvedChangeId: input.approvedChangeId ?? null,
+    today,
+    now,
+  });
   const chosen = change.kind === "cover" ? change.addons : stored.addons;
   await writeVersion(
     tx,

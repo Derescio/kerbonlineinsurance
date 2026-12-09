@@ -66,6 +66,15 @@ export const sendMyChangeForReviewFn = createServerFn({ method: "POST" })
     return sendMyChangeForReview(context.actor, data, { headers: getRequestHeaders() });
   });
 
+/** Prices an approved referral for today, with its loading (6.11b) */
+export const priceMyApprovedChangeFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: ChangeIdEnvelope) => data)
+  .handler(async ({ context, data }): Promise<WriteResult<PriceChangeResult>> => {
+    const { priceMyApprovedChange } = await import("#/server/policy-changes/writes");
+    return priceMyApprovedChange(context.actor, data, { headers: getRequestHeaders() });
+  });
+
 /** Withdraws a change waiting for review or approved (6.11b) */
 export const withdrawMyChangeFn = createServerFn({ method: "POST" })
   .middleware([actorMiddleware])

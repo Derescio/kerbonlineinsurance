@@ -18,6 +18,7 @@ export interface PolicyApproval {
   driverId: string | null;
   approvedFigure: number | null;
   loadingPercent: number;
+  underwritingDecisionId: number;
   createdAt: Date;
 }
 
@@ -142,6 +143,7 @@ const columns = {
   driverId: policyApprovals.driverId,
   approvedFigure: policyApprovals.approvedFigure,
   loadingPercent: policyApprovals.loadingPercent,
+  underwritingDecisionId: policyApprovals.underwritingDecisionId,
   createdAt: policyApprovals.createdAt,
 };
 

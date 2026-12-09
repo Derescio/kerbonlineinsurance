@@ -93,6 +93,17 @@ function subjectsAfter(
   return { propertyId: stored.policy.quoteItemId, policyKey: stored.policy.quoteItemId };
 }
 
+/** The policy's subjects once the change applies: what applying clears approvals against */
+export function subjectsWith(
+  stored: StoredPolicy,
+  today: string,
+  change?: ResolvedChange,
+): ApprovalSubjects {
+  const driverIds =
+    stored.product === "car" ? carInputsFromPolicy(stored, today, change).driverIds : undefined;
+  return subjectsAfter(stored, driverIds, change);
+}
+
 /**
  * The policy as a priceQuote item, with the change applied when there is one (6.3e renews from
  * it). It carries the policy's live approvals that still apply and their loading; with

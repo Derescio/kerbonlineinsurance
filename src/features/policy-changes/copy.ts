@@ -36,5 +36,7 @@ export const endsLine = (day: string) =>
 // Referred changes (6.11b, decisions 1 to 5)
 export const NEEDS_REVIEW = "We need to check this change before we can make it.";
 export const ONE_WAITING = "You already have a change waiting for review.";
+export const APPROVAL_EXPIRED =
+  "This approval has expired. Please make the change again and send it for review.";
 export const STALE_NOTICE =
   "Your change for review was withdrawn because your policy changed. Please send it again.";

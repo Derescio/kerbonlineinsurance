@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 
 import type { CancellationChange } from "#/features/policy-changes/request";
 
@@ -619,6 +619,40 @@ export async function insertChangeDecision(
     .values(values)
     .returning({ id: underwritingDecisions.id });
   return row!.id;
+}
+
+/** The handler's approval of a referred change: its loading and when it was made (6.11b) */
+export async function approvalDecisionOf(
+  tx: Db | Tx,
+  changeId: string,
+): Promise<{ loadingPercent: number; createdAt: Date } | null> {
+  const [row] = await tx
+    .select({
+      loadingPercent: underwritingDecisions.loadingPercent,
+      createdAt: underwritingDecisions.createdAt,
+    })
+    .from(underwritingDecisions)
+    .where(
+      and(
+        eq(underwritingDecisions.policyChangeId, changeId),
+        eq(underwritingDecisions.outcome, "quoted"),
+        isNotNull(underwritingDecisions.decidedBy),
+      ),
+    )
+    .orderBy(desc(underwritingDecisions.createdAt))
+    .limit(1);
+  return row ? { loadingPercent: row.loadingPercent ?? 0, createdAt: row.createdAt } : null;
+}
+
+/** The named driver a change just added: the newest of the item's named drivers (6.11b) */
+export async function newestNamedDriverId(tx: Tx, quoteItemId: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ id: drivers.id })
+    .from(drivers)
+    .where(and(eq(drivers.quoteItemId, quoteItemId), eq(drivers.isMain, false)))
+    .orderBy(desc(drivers.createdAt), desc(drivers.id))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 /** The policy's change waiting for review or approved, if any (one at most, 6.11b decision 3) */
