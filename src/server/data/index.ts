@@ -17,6 +17,7 @@ export * from "./policies";
 // Saved quotes, the pay page and the purchase (5.6): owner-only
 export * from "./quotes";
 export * from "./referrals";
+export * from "./change-referrals";
 // Reviews (6.7): the review page and the Overview prompt, signed in; submit and edit are writes
 export * from "./reviews";
 // Review moderation (6.8): the queue, counts, photo links and the console, staff only; approve and reject are writes

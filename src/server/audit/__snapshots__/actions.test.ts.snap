@@ -158,6 +158,18 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A staff member approved a referred quote item",
     "entityType": "quote_item",
   },
+  "referral.change_approved": {
+    "description": "A staff member approved a referred policy change",
+    "entityType": "policy_change",
+  },
+  "referral.change_declined": {
+    "description": "A staff member declined a referred policy change",
+    "entityType": "policy_change",
+  },
+  "referral.change_viewed": {
+    "description": "A staff member opened a referred policy change",
+    "entityType": "policy_change",
+  },
   "referral.declined": {
     "description": "A staff member declined a referred quote item",
     "entityType": "quote_item",

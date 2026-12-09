@@ -3,6 +3,7 @@ import { getDb } from "#/server/db/client";
 import { claimEvents } from "#/server/db/schema";
 
 import {
+  makeChangeReferral,
   makeClaim,
   makeCustomer,
   makeFile,
@@ -48,6 +49,7 @@ export async function buildWorld() {
     { claimId: claimA.id, type: "note", visibility: "internal", note: "Staff only" },
   ]);
   const referralA = await makeReferral({ customerId: customerA.id });
+  const changeReferralA = await makeChangeReferral({ customerId: customerA.id });
   // A ready photo on A's claim (4.10)
   const fileA = await makeFile({ claimId: claimA.id });
   // A pending review of A's policy with one ready photo (6.8)
@@ -59,6 +61,7 @@ export async function buildWorld() {
 
   const adminClaim = await makeClaim({ customerId: adminCustomer.id });
   const adminReferral = await makeReferral({ customerId: adminCustomer.id });
+  const adminChangeReferral = await makeChangeReferral({ customerId: adminCustomer.id });
 
   return {
     guest: null,
@@ -75,6 +78,7 @@ export async function buildWorld() {
       claimA,
       draftClaimA,
       referralA,
+      changeReferralA,
       fileA,
       reviewA,
       reviewPhotoA,
@@ -82,6 +86,7 @@ export async function buildWorld() {
       claimB,
       adminClaim,
       adminReferral,
+      adminChangeReferral,
     },
   };
 }

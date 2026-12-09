@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, ne, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 import type { Actor } from "#/server/auth/actor";
 import type { Db } from "#/server/db/client";
@@ -14,6 +14,7 @@ import {
 import {
   businesses,
   drivers,
+  policyChanges,
   properties,
   quoteItemAddons,
   quoteItemOptions,
@@ -137,7 +138,49 @@ export async function itemDetailRows(
   };
 }
 
-/** Waiting referrals the actor may decide, own quotes and renewals left out: the nav badge (6.11) */
+/**
+ * True when the quote item isn't cover the customer already holds (6.1c decision 21, 6.11b decision
+ * 18): no live policy of theirs on the same registration, or the same address line and postcode.
+ * 6.1c's model-only match (a car with no plate) isn't made here.
+ */
+export function heldCoverSql(itemId: AnyColumn, customerId: AnyColumn): SQL {
+  return sql`not exists (
+    select 1 from policies p
+    join vehicles hv on hv.quote_item_id = p.quote_item_id
+    join vehicles iv on iv.quote_item_id = ${itemId}
+    where p.customer_id = ${customerId} and p.status = 'active'
+      and p.ends_on >= (now() at time zone 'Europe/London')::date
+      and iv.registration is not null and hv.registration is not null
+      and upper(replace(hv.registration, ' ', '')) = upper(replace(iv.registration, ' ', ''))
+  ) and not exists (
+    select 1 from policies p
+    join properties hp on hp.quote_item_id = p.quote_item_id
+    join properties ip on ip.quote_item_id = ${itemId}
+    where p.customer_id = ${customerId} and p.status = 'active'
+      and p.ends_on >= (now() at time zone 'Europe/London')::date
+      and lower(trim(hp.address_line1)) = lower(trim(ip.address_line1))
+      and upper(replace(hp.postcode, ' ', '')) = upper(replace(ip.postcode, ' ', ''))
+  )`;
+}
+
+/** Changes waiting for review the actor may decide: their part of the nav badge (6.11b) */
+async function waitingChangeCount(db: Db | Tx, actor: Actor): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(policyChanges)
+    .where(
+      and(
+        eq(policyChanges.status, "referred"),
+        actor.customerId === null ? undefined : ne(policyChanges.customerId, actor.customerId),
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+/**
+ * Waiting referrals the actor may decide, own quotes and renewals left out: the nav badge (6.11).
+ * Quote items for cover the customer holds are left out, and referred changes counted (6.11b).
+ */
 export async function waitingCount(db: Db | Tx, actor: Actor): Promise<number> {
   const [row] = await db
     .select({ n: count() })
@@ -148,9 +191,10 @@ export async function waitingCount(db: Db | Tx, actor: Actor): Promise<number> {
         eq(quoteItems.outcome, "referred"),
         isNull(quoteItems.renewalOfPolicyId),
         actor.customerId === null ? undefined : ne(quotes.customerId, actor.customerId),
+        heldCoverSql(quoteItems.id, quotes.customerId),
       ),
     );
-  return row?.n ?? 0;
+  return (row?.n ?? 0) + (await waitingChangeCount(db, actor));
 }
 
 /** A version's parameter, or a default when a test's bare version has none */

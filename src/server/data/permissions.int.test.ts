@@ -112,6 +112,17 @@ const cases: Case[] = [
     input: (w) => ({ quoteItemId: w.records.referralA.item.id, loadingPercent: 0 }),
     owner: "A",
   },
+  { read: data.staffListQueue, input: () => ({}), owner: null },
+  {
+    read: data.staffGetChangeReferral,
+    input: (w) => ({ id: w.records.changeReferralA.change.id }),
+    owner: "A",
+  },
+  {
+    read: data.staffPreviewChangeReferral,
+    input: (w) => ({ changeId: w.records.changeReferralA.change.id, loadingPercent: 0 }),
+    owner: "A",
+  },
   { read: data.listMyClaimFiles, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
   { read: data.getMyFileUrl, input: (w) => ({ fileId: w.records.fileA.id }), owner: "A" },
   {
@@ -578,6 +589,8 @@ const modules = import.meta.glob(
     "!./held-cover-rows.ts",
     // A policy's underwriting approvals, inside 6.11b's change, decide and purchase writes
     "!./policy-approval-rows.ts",
+    // A referred change's context, price and queue rows, behind 6.11b's staff reads and write
+    "!./change-referral-rows.ts",
   ],
   {
     eager: true,

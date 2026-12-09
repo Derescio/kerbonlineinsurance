@@ -116,8 +116,14 @@ export async function myPolicyId(
  * The policy, locked until the transaction ends, with everything a change is rated from. Null for
  * a policy that isn't a car (the caller refuses it): only car policies change online.
  */
-export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<StoredPolicy | null> {
-  const [policy] = await tx.select().from(policies).where(eq(policies.id, policyId)).for("update");
+export async function loadPolicyForChange(
+  tx: Tx,
+  policyId: string,
+  { lock = true }: { lock?: boolean } = {},
+): Promise<StoredPolicy | null> {
+  // A staff read of a referred change (6.11b) prices the policy without locking it
+  const query = tx.select().from(policies).where(eq(policies.id, policyId));
+  const [policy] = lock ? await query.for("update") : await query;
   if (!policy || (policy.product !== "car" && policy.product !== "home")) return null;
 
   const [item] = await tx
