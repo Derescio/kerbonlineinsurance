@@ -322,20 +322,39 @@ describe("what an approval accepts", () => {
     expect((await priceApproved(actor, changeId)).status).toBe("priced");
   });
 
-  it("a rule the handler didn't see (a birthday) offers review again", async () => {
+  it("a driver accepted for their age stays accepted after a birthday", async () => {
     const { actor, policy } = await boughtCarPolicy();
-    // Joy turns 86 tomorrow: the handler approves her at 85
     const tomorrow = addDays(todayIso(NOW), 1);
     const born = `${Number(tomorrow.slice(0, 4)) - 86}${tomorrow.slice(4)}`;
     const changeId = await send(actor, policy.reference, joy("1960-01-01", born));
     await approve(changeId, 20);
     const dayAfter = new Date(`${addDays(todayIso(NOW), 2)}T12:00:00Z`);
-    const result = await priceApproved(actor, changeId, dayAfter);
-    expect(result).toMatchObject({ status: "review", message: NEEDS_REVIEW });
-    expect(await changeRow(changeId)).toMatchObject({
-      status: "abandoned",
-      failureReason: "referred_again",
-    });
+    expect((await priceApproved(actor, changeId, dayAfter)).status).toBe("priced");
+  });
+
+  it("a rule the handler didn't see (the car's group rose) offers review again", async () => {
+    const { actor, policy } = await boughtCarPolicy();
+    const rocket = await catalogueCar("Group 46 test car", 46);
+    const changeId = await send(actor, policy.reference, newCar(rocket.id));
+    await approve(changeId, 20);
+    // The catalogue re-bands the car above the group the handler approved
+    await getOwnerDb()
+      .update(vehicleCatalogue)
+      .set({ insuranceGroup: 49 })
+      .where(eq(vehicleCatalogue.id, rocket.id));
+    try {
+      const result = await priceApproved(actor, changeId);
+      expect(result).toMatchObject({ status: "review", message: NEEDS_REVIEW });
+      expect(await changeRow(changeId)).toMatchObject({
+        status: "abandoned",
+        failureReason: "referred_again",
+      });
+    } finally {
+      await getOwnerDb()
+        .update(vehicleCatalogue)
+        .set({ insuranceGroup: 46 })
+        .where(eq(vehicleCatalogue.id, rocket.id));
+    }
   });
 
   it("replacing the approved car clears its approval and the loading; another high group refers again", async () => {

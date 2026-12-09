@@ -100,7 +100,9 @@ export function approvalsFromHits(hits: Hit[], subjects: ApprovalSubjects): NewA
         subject: "driver",
         subjectKey: driverId,
         driverId: driverId === "new" ? null : driverId,
-        approvedFigure: hit.figure,
+        // A driver accepted for their age stays accepted as they age: a birthday isn't a risk
+        // the handler didn't see (found building the renewal: every year would refer again)
+        approvedFigure: hit.reason === "driver_age" ? null : hit.figure,
       });
     } else if (POLICY_RULES.includes(hit.reason)) {
       out.push(subjectApproval(hit, "policy", subjects.policyKey));

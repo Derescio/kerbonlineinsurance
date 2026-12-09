@@ -27,6 +27,7 @@ import {
   type LockedCustomer,
   type PurchaseItem,
 } from "#/server/data/pay-quote";
+import { carryApprovals } from "#/server/data/referral-rows";
 import { writeVersion } from "#/server/data/policy-version-rows";
 import type { Tx } from "#/server/db/tx";
 import { getAuthEnv } from "#/server/env";
@@ -249,6 +250,17 @@ export async function writePurchase(
     detailsConfirmedAt: input.detailsConfirmedAt,
     coverAcknowledgedAt: input.coverAcknowledgedAt,
   });
+
+  // What an underwriter accepted carries onto each policy, before version 1 records its loading
+  // (6.11b, decisions 16 and 16b)
+  for (const policy of bought) {
+    await carryApprovals(tx, {
+      policyId: policy.id,
+      quoteItemId: policy.quoteItemId,
+      renewalOfPolicyId: input.renewalOf?.get(policy.quoteItemId) ?? null,
+      now,
+    });
+  }
 
   // Version 1 of each policy, as sold (6.3b, decision 9): its money needs the payments and the
   // accepted plan, so it comes after both
