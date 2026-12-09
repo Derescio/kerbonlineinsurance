@@ -1,11 +1,12 @@
 import type { CoverLevel, Product, ReasonCode } from "#/server/db/schema/values";
 
 import {
-  businessEligibility,
-  carEligibility,
+  businessHits,
+  carHits,
   coverAreaEligibility,
-  homeEligibility,
+  homeHits,
   type Eligibility,
+  type Hit,
 } from "./eligibility";
 import { ipt } from "./money";
 import { priceOptions, rateBusiness, rateCar, rateHome } from "./rate";
@@ -32,7 +33,31 @@ export type QuoteItemRequest = RatingInputs & {
   loadingPercent?: number;
   /** A handler approved the referral: eligibility and the maximum premium are skipped (6.11) */
   underwriterApproved?: boolean;
+  /** Referral rules a handler accepted on this risk (6.11b, decisions 14 and 15) */
+  approvals?: AcceptedHit[];
 };
+
+/**
+ * A referral rule an underwriter accepted: the same rule on the same driver (null for the car or
+ * the home itself), up to `maxFigure` (null: any figure). Declines are never accepted.
+ */
+export interface AcceptedHit {
+  reason: ReasonCode;
+  driver: "main" | number | null;
+  maxFigure: number | null;
+}
+
+function accepted(hit: Hit, approvals: AcceptedHit[]): boolean {
+  return (
+    hit.outcome === "referred" &&
+    approvals.some(
+      (a) =>
+        a.reason === hit.reason &&
+        a.driver === hit.driver &&
+        (a.maxFigure === null || (hit.figure !== null && hit.figure <= a.maxFigure)),
+    )
+  );
+}
 
 export interface SelectedPrice {
   coverLevel: CoverLevel;
@@ -237,15 +262,22 @@ function rate(t: Tables, r: RatingInputs): Rated {
   }
 }
 
-function eligibility(t: Tables, r: RatingInputs): Eligibility {
+/** Every rule the risk trips (6.11b, decision 9) */
+export function ratingHits(t: Tables, r: RatingInputs): Hit[] {
   switch (r.product) {
     case "car":
-      return carEligibility(t, r.inputs);
+      return carHits(t, r.inputs);
     case "home":
-      return homeEligibility(t, r.inputs);
+      return homeHits(t, r.inputs);
     case "business":
-      return businessEligibility(t, r.inputs);
+      return businessHits(t, r.inputs);
   }
+}
+
+/** The first rule that stands once the accepted ones are set aside; declines always stand */
+function eligibility(t: Tables, r: QuoteItemRequest): Eligibility {
+  const hit = ratingHits(t, r).find((h) => !accepted(h, r.approvals ?? []));
+  return hit ? { outcome: hit.outcome, reason: hit.reason, driver: hit.driver } : null;
 }
 
 /**
@@ -328,6 +360,7 @@ function draft(request: QuoteItemRequest): Draft {
   if (
     !result &&
     !request.underwriterApproved &&
+    !(request.approvals ?? []).some((a) => a.reason === "premium_above_max") &&
     option.annualPremiumPence > t.param("max_premium_pence")
   ) {
     result = { outcome: "referred", reason: "premium_above_max", driver: null };

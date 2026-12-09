@@ -140,7 +140,7 @@ function priceNewSide(
     return priceSide(stored, tables, today, change);
   } catch (error) {
     if (error instanceof Error && /has no band/.test(error.message)) {
-      return { outcome: "referred", reasonCode: null };
+      return { outcome: "referred", reasonCode: "vehicle_not_rated" };
     }
     throw error;
   }

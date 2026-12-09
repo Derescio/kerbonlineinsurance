@@ -37,6 +37,8 @@ export const reasonCodes = [
   "many_employees",
   "high_risk_employees",
   "premium_above_max",
+  // A replacement car the policy's rating version has no band for (6.11b, decision 17)
+  "vehicle_not_rated",
 ] as const;
 export type ReasonCode = (typeof reasonCodes)[number];
 // `scheduled`: published, not yet in force (6.3e, decision 15)

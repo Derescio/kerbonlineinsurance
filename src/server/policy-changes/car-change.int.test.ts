@@ -181,7 +181,7 @@ describe("pricing the new car", () => {
       if ("refused" in resolved) throw new Error("not resolved");
       expect(priceChange(stored, resolved, noElectric, TODAY)).toEqual({
         outcome: "referred",
-        reasonCode: null,
+        reasonCode: "vehicle_not_rated",
       });
     });
   });

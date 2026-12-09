@@ -71,6 +71,10 @@ export const REASON_COPY: Record<ReasonCode, { staff: string; customer: string }
     staff: "Premium above the maximum",
     customer: "The price for this cover is above what we can offer online",
   },
+  vehicle_not_rated: {
+    staff: "No rating band for this car in this rating version",
+    customer: "We need to check the details of this car",
+  },
 };
 
 /** Each rule's short name, for the staff queue and the decline reason select (6.11) */
@@ -91,6 +95,7 @@ export const REASON_LABELS: Record<ReasonCode, string> = {
   many_employees: "Many employees",
   high_risk_employees: "High-risk trade with many employees",
   premium_above_max: "Premium above maximum",
+  vehicle_not_rated: "Car not rated",
 };
 
 /**
@@ -108,6 +113,7 @@ export const REASON_CODES_BY_PRODUCT: Record<"car" | "home" | "business", readon
     "vehicle_value_too_high",
     "young_driver_high_group",
     "premium_above_max",
+    "vehicle_not_rated",
   ],
   home: [
     "high_rebuild_cost",
