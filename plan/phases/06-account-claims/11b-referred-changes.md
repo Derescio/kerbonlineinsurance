@@ -110,7 +110,21 @@ Also from 6.1c (decision 21): the queue hides referred quotes for cover the cust
 
 ### Figma
 
-27. **Designed in Figma first** *(my call, as 6.11: the change page and the policy-page cards are new screens)*, reusing 6.11's console frames and 6.3b's dialogs: the queue with the Type filter and a change row; the change page (waiting, approved, declined, `vehicle_not_rated`); the change dialog's Send for review state; the policy page's waiting, approved, declined and stale cards (web and phone). Brief: `11b-figma-brief.md`.
+27. **Designed in Figma first** *(my call, as 6.11: the change page and the policy-page cards are new screens)*, reusing 6.11's console frames and 6.3b's dialogs: the queue with the Type filter and a change row; the change page (waiting, approved, declined, `vehicle_not_rated`); the change dialog's Send for review state; the policy page's waiting, approved, declined and stale cards (web and phone). Brief: [11b-figma-brief.md](11b-figma-brief.md). Drawn 8 Dec 2026 on High Fidelity Wireframes (`32:15957`) beside the 6.11 frames; handoff note `386:24364`.
+
+| Frame | Node |
+|---|---|
+| Referrals · Waiting with changes (web / mobile) | `386:19741` / `386:19970` |
+| Referrals · Type select open / Policy changes only | `386:20144` / `386:20388` |
+| Change · Waiting (web / mobile) | `386:20599` / `386:20741` |
+| Change · Policy already loaded / Approved +20% | `386:20858` / `386:20987` |
+| Change · Declined / Car can’t be priced / No longer waiting | `386:21129` / `386:21272` / `386:21424` |
+| Approve change · Loading +20% (web / mobile) / Monthly | `386:21621` / `386:21762` / `386:21879` |
+| Policy page · Waiting card (web / mobile) | `386:22020` / `386:22251` |
+| Policy page · Approved card (web / mobile) | `386:22492` / `386:22651` |
+| Policy page · Declined card / Stale notice | `386:22896` / `386:23051` |
+| Change car dialog · Needs review (web / mobile) | `386:23447` / `386:23765` |
+| Change car dialog · Confirm approved change | `386:24062` |
 
 ## Left to the builder
 
