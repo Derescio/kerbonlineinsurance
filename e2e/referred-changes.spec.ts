@@ -140,7 +140,7 @@ test("a referred car change is approved with a loading, and the customer confirm
       staff.getByRole("heading", { level: 1, name: `${reference} · Policy change` }),
     ).toBeVisible();
     await expect(
-      staff.getByText(/^Insurance group 47, at or above the referral line of 45$/),
+      staff.getByText(/^Insurance group 47, above the referral line of 45$/),
     ).toBeVisible();
     await staff.waitForLoadState("networkidle");
     await axeAtEachWidth(staff);
@@ -212,7 +212,7 @@ test("a referred car change is approved with a loading, and the customer confirm
     await since.getByRole("textbox", { name: "Day" }).fill("1");
     await since.getByRole("textbox", { name: "Month" }).fill("6");
     await since.getByRole("textbox", { name: "Year" }).fill("2015");
-    await driver.getByRole("combobox", { name: "Employment status" }).selectOption("employed");
+    await driver.getByRole("combobox", { name: "Employment status" }).selectOption("retired");
     await expect(
       driver.getByText(/^You'll pay £[\d,]+\.\d\d now for the rest of the year$|^Your price/),
     ).toBeVisible({ timeout: 30_000 });

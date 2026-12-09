@@ -415,7 +415,8 @@
   padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--bg-sunken);
-  color: var(--fg-2);
+  /* fg-2 measured 4.32:1 on the sunken box (axe, 6.11b's E2E): the primary text colour passes */
+  color: var(--fg-1);
   font: 400 14px/20px var(--font-body);
 }
 
