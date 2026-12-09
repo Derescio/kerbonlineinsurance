@@ -796,6 +796,19 @@ export async function shiftScheduledInstalments(
 }
 
 /** The customer's change, unlocked (the top-up check locks it in its own transaction) */
+/** The customer's change's policy, unlocked; null when the change isn't theirs */
+export async function myChangePolicy(
+  db: Db | Tx,
+  changeId: string,
+  customerId: string,
+): Promise<{ policyId: string } | null> {
+  const [row] = await db
+    .select({ policyId: policyChanges.policyId })
+    .from(policyChanges)
+    .where(and(eq(policyChanges.id, changeId), eq(policyChanges.customerId, customerId)));
+  return row ?? null;
+}
+
 export async function myChange(
   db: Db | Tx,
   changeId: string,

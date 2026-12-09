@@ -80,11 +80,20 @@ export async function changeContext(
   if (!stored) return null;
   const request = row.request as PolicyChangeRequest;
   const resolved = await resolveChange(tx, request);
+  // A version whose tables fail their check (a test's bare one) can't price: shown unpriced. Only
+  // that check is caught; a database error still fails the read.
+  let tables: RatingTables;
+  try {
+    tables = await getRatingTables(tx, stored.ratingVersionId);
+  } catch (error) {
+    if (error instanceof Error && /failed its check/.test(error.message)) return null;
+    throw error;
+  }
   return {
     stored,
     request,
     resolved: "refused" in resolved ? null : resolved,
-    tables: await getRatingTables(tx, stored.ratingVersionId),
+    tables,
     today: todayIso(now),
   };
 }
@@ -390,7 +399,7 @@ export async function listChangeRows(
   const out: SortedChangeRow[] = [];
   for (const r of rows) {
     // A policy whose rows can't be rated (a test's bare one) still lists, unpriced
-    const ctx = await changeContext(db as Tx, r, now).catch(() => null);
+    const ctx = await changeContext(db as Tx, r, now);
     const code = r.reasonCode as ReasonCode;
     let nowPence: number | null = null;
     let afterPence: number | null = null;

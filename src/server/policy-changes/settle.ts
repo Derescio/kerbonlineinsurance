@@ -304,7 +304,8 @@ export async function completeTopUp(sessionId: string, deps: SettleDeps): Promis
       return fail("refused");
     }
     // An approved referral prices with the handler's approvals and loading (6.11b, decision 10)
-    const underwriting = await underwritingFor(tx, row.approvedChangeId);
+    const underwriting = await underwritingFor(tx, row.approvedChangeId, stored.policy, today);
+    if (underwriting === "gone") return fail("approval_gone");
     const priced = priceChange(stored, change, tables, today, underwriting);
     if (priced.outcome !== "quoted") return fail("refused");
     // What was paid must be this change's top-up today, or it's all given back

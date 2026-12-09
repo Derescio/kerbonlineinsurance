@@ -214,7 +214,12 @@ export async function makeLive(tx: Tx, sourceChangeId: string, now: Date): Promi
     .update(policyApprovals)
     .set({ liveFrom: now })
     .where(
-      and(eq(policyApprovals.sourceChangeId, sourceChangeId), isNull(policyApprovals.liveFrom)),
+      and(
+        eq(policyApprovals.sourceChangeId, sourceChangeId),
+        isNull(policyApprovals.liveFrom),
+        // A driver's "new" placeholder was cleared for its copy on the driver's row
+        isNull(policyApprovals.clearedAt),
+      ),
     );
 }
 

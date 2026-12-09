@@ -77,6 +77,10 @@ export function ChangeDialog({
   const priced = price.state === "done" && price.result.status === "priced" ? price.result : null;
   // Only the change itself is referred (6.11b, decision 1): it can be sent for review
   const review = price.state === "done" && price.result.status === "review" ? price.result : null;
+  // An approved change that needs checking again (a rule the handler didn't see) can't be sent
+  // from here: its approval is gone, and the change is made again from "Make a change"
+  const approvedMode =
+    typeof change === "object" && change !== null && "approvedChangeId" in change;
   const [sending, setSending] = useState(false);
   const toast = useToast();
   const router = useRouter();
@@ -163,7 +167,7 @@ export function ChangeDialog({
             <Button variant="ghost" onClick={close}>
               {backLabel}
             </Button>
-            {review ? (
+            {review && !approvedMode ? (
               <Button variant="primary" loading={sending} onClick={() => void sendForReview()}>
                 Send for review
               </Button>
@@ -190,7 +194,12 @@ export function ChangeDialog({
           <>
             {children}
             {fields?.(options)}
-            <PriceArea price={price} show={showPrice} pricingLabel={pricingLabel} />
+            <PriceArea
+              price={price}
+              show={showPrice}
+              pricingLabel={pricingLabel}
+              approvedMode={approvedMode}
+            />
             {refusal ? (
               <Alert tone="warning" announce>
                 <p>{refusal}</p>
@@ -207,10 +216,12 @@ function PriceArea({
   price,
   show,
   pricingLabel,
+  approvedMode = false,
 }: {
   price: ReturnType<typeof useChangePrice>;
   show?: (priced: Priced) => ReactNode;
   pricingLabel: string;
+  approvedMode?: boolean;
 }) {
   // A box where the price will be, so the dialog doesn't jump when it arrives
   if (price.state === "pricing") {
@@ -235,7 +246,11 @@ function PriceArea({
     return (
       <Alert tone="info" title={result.message} announce>
         <p>{result.reasonLine}.</p>
-        <p>Send it for review and we’ll email you when it’s been reviewed.</p>
+        <p>
+          {approvedMode
+            ? "Something has changed since it was approved. Make the change again from “Make a change” to send it for review."
+            : "Send it for review and we’ll email you when it’s been reviewed."}
+        </p>
       </Alert>
     );
   }

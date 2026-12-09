@@ -26,6 +26,7 @@ import {
   loadPolicyForChange,
   lockMyPolicyChange,
   myChange,
+  myChangePolicy,
   myPolicyId,
   openChangeFor,
   insertChangeDecision,
@@ -314,7 +315,11 @@ async function confirm(
 
       // Priced again under the policy's lock: anything that moved since the dialog's price is
       // refused with today's line (decision 14). An approved referral prices with its approval.
-      const underwriting = await underwritingFor(tx, row.approvedChangeId);
+      const underwriting = await underwritingFor(tx, row.approvedChangeId, stored.policy, today);
+      if (underwriting === "gone") {
+        await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
+        return { status: "refused", message: CHANGE_GONE };
+      }
       const priced = priceChange(stored, change, tables, today, underwriting);
       if (priced.outcome !== "quoted") {
         await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
@@ -472,6 +477,8 @@ async function sendForReview(
       if (priced.outcome === "quoted" || !reviewable(priced) || !priced.reasonCode) {
         return { status: "refused", message: CANT_CHANGE_ONLINE };
       }
+      // An approval not confirmed in time no longer holds the place (checkpoint review 2)
+      await expireApproval(tx, stored, today);
       if (await waitingChangeFor(tx, stored.policy.id)) {
         return { status: "refused", message: ONE_WAITING };
       }
@@ -555,10 +562,13 @@ async function priceApproved(
     { limit: { action: "policy.change_price", rule: POLICY_CHANGE_PRICE_RULE } },
     async (actor, { changeId }, tx) => {
       if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+      // The policy first, then the change: the order changePolicy takes them in (no deadlock)
+      const owner = await myChangePolicy(tx, changeId, actor.customerId);
+      if (!owner) throw new AuthzError("NOT_FOUND");
+      const stored = await loadPolicyForChange(tx, owner.policyId);
       const row = await lockMyPolicyChange(tx, changeId, actor.customerId);
       if (!row) throw new AuthzError("NOT_FOUND");
       if (row.status !== "approved") return { status: "refused", message: CHANGE_GONE };
-      const stored = await loadPolicyForChange(tx, row.policyId);
       if (!stored) return { status: "refused", message: CANT_CHANGE_ONLINE };
       if (await expireApproval(tx, stored, today)) {
         return { status: "refused", message: APPROVAL_EXPIRED };
@@ -576,7 +586,8 @@ async function priceApproved(
       const refusal = await refusedChange(tx, stored, resolved, tables, today);
       if (refusal) return { status: "refused", message: refusal };
 
-      const underwriting = await underwritingFor(tx, row.id);
+      const underwriting = await underwritingFor(tx, row.id, stored.policy, today);
+      if (underwriting === "gone") return { status: "refused", message: CHANGE_GONE };
       const priced = priceChange(stored, resolved, tables, today, underwriting);
       if (priced.outcome !== "quoted") {
         // A rule the handler didn't see (a birthday while it waited): it can be sent again

@@ -99,7 +99,7 @@ export const staffGetChangeReferral = defineRead(
       const history = await historyOf(tx, id);
       const approved = history.find((h) => h.outcome === "quoted" && h.by !== "rater") ?? null;
       // A policy whose rows can't be rated (a test's bare one) still shows, unpriced
-      const ctx = await changeContext(tx, row, new Date()).catch(() => null);
+      const ctx = await changeContext(tx, row, new Date());
       const priced = ctx ? priceAsApproved(ctx, approved?.loadingPercent ?? 0) : null;
       const code = row.reasonCode as ReasonCode;
       const request = row.request as PolicyChangeRequest;
@@ -171,7 +171,7 @@ export const staffPreviewChangeReferral = defineRead(
     withTx(db, async (tx) => {
       const row = await findChange(tx, changeId);
       assertNoConflict(actor, row.customerId);
-      const ctx = await changeContext(tx, row, new Date()).catch(() => null);
+      const ctx = await changeContext(tx, row, new Date());
       if (!ctx) return null;
       const [version] = await tx
         .select({ product: ratingVersions.product, version: ratingVersions.version })
@@ -229,13 +229,15 @@ export const staffDecideChangeReferral = defineWrite(
   async (actor, input, tx): Promise<ChangeDecided | ReturnType<typeof rejected>> => {
     requirePermission(actor, "referrals.decide");
     const now = new Date();
+    const found = await findChange(tx, input.changeId);
+    assertNoConflict(actor, found.customerId);
+    // The policy first, then the change: the order changePolicy takes them in (no deadlock)
+    const ctx = await changeContext(tx, found, now, true);
     const row = await findChange(tx, input.changeId, true);
-    assertNoConflict(actor, row.customerId);
     if (row.status !== "referred") return rejected(REFERRAL_DECIDED);
 
     // Priced on the policy as it was sent: if the policy has changed, or can't be changed any more,
     // the change no longer waits (decision 8). Withdrawn here and reported, not rolled back.
-    const ctx = await changeContext(tx, row, now, true);
     const gone =
       !ctx || ctx.stored.policy.version !== row.fromVersion || ineligible(ctx.stored, ctx.today);
     if (!ctx || gone) {

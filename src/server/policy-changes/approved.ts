@@ -10,6 +10,7 @@ import {
 } from "#/server/data/policy-approval-rows";
 import {
   approvalDecisionOf,
+  lockPolicyChange,
   newestNamedDriverId,
   updatePolicyChange,
   waitingChangeFor,
@@ -23,14 +24,27 @@ import type { ResolvedChange } from "./resolve";
 // An approved referral on its way to the policy (6.11b, decisions 10 and 14): what it prices with,
 // and what applying it does to the policy's approvals and loading.
 
-/** The handler's pending approvals and loading, to price the change they approved; else none */
+/**
+ * The handler's pending approvals and loading, to price the change they approved; undefined for an
+ * ordinary change. "gone" when the approval no longer stands: withdrawn, expired or used up since
+ * the change was priced (checkpoint review 2), so nothing is applied on it. Locks the approved row.
+ */
 export async function underwritingFor(
   tx: Tx,
   approvedChangeId: string | null,
-): Promise<Underwriting | undefined> {
+  policy: { endsOn: string },
+  today: string,
+): Promise<Underwriting | "gone" | undefined> {
   if (!approvedChangeId) return undefined;
+  const approved = await lockPolicyChange(tx, approvedChangeId);
   const decision = await approvalDecisionOf(tx, approvedChangeId);
-  if (!decision) return undefined;
+  if (
+    approved?.status !== "approved" ||
+    !decision ||
+    confirmBy(decision.createdAt, policy.endsOn) < today
+  ) {
+    return "gone";
+  }
   return {
     pending: await pendingApprovals(tx, approvedChangeId),
     loadingPercent: decision.loadingPercent,

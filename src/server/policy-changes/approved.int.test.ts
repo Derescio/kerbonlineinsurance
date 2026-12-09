@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { APPROVAL_EXPIRED, NEEDS_REVIEW } from "#/features/policy-changes/copy";
+import { APPROVAL_EXPIRED, CHANGE_GONE, NEEDS_REVIEW } from "#/features/policy-changes/copy";
 import { addDays } from "#/features/policy-changes/money";
 import { todayIso } from "#/features/quote/schemas/dates";
 import { resolveActor, type Actor } from "#/server/auth/actor";
@@ -36,6 +36,7 @@ import {
   priceMyApprovedChange,
   priceMyPolicyChange,
   sendMyChangeForReview,
+  withdrawMyChange,
 } from "./writes";
 
 // Confirming an approved referral (6.11b, decisions 10, 11, 14 and 15): priced for the day with the
@@ -294,6 +295,66 @@ describe("the approval waits until it's applied or expires", () => {
       status: "refused",
       message: APPROVAL_EXPIRED,
     });
+    expect(await changeRow(changeId)).toMatchObject({
+      status: "abandoned",
+      failureReason: "expired",
+    });
+  });
+});
+
+describe("an approval that no longer stands (checkpoint review 2)", () => {
+  it("a priced confirm on a withdrawn approval is refused, and nothing is applied", async () => {
+    const { actor, policy } = await boughtCarPolicy();
+    const changeId = await send(actor, policy.reference, joy());
+    await approve(changeId, 20);
+    const priced = await priceApproved(actor, changeId);
+    if (priced.status !== "priced") throw new Error("not priced");
+    await withdrawMyChange(actor, { input: { changeId } }, ctx);
+    expect(await confirm(actor, priced.changeId)).toEqual({
+      status: "refused",
+      message: CHANGE_GONE,
+    });
+    expect(await changeRow(changeId)).toMatchObject({ status: "withdrawn" });
+    expect((await policyRow(policy.id)).version).toBe(1);
+  });
+
+  it("a top-up paid after the approval was withdrawn is refunded, and nothing is applied", async () => {
+    const { actor, policy } = await boughtCarPolicy();
+    const changeId = await send(actor, policy.reference, joy());
+    await approve(changeId, 20);
+    const priced = await priceApproved(actor, changeId);
+    if (priced.status !== "priced") throw new Error("not priced");
+    await confirm(actor, priced.changeId);
+    await withdrawMyChange(actor, { input: { changeId } }, ctx);
+    const { stripeSessionId } = await changeRow(priced.changeId);
+    stripe.set("checkout.sessions.retrieve", stripeSessionId!, {
+      object: "checkout.session",
+      status: "complete",
+      payment_status: "paid",
+      amount_total: priced.amountPence,
+      payment_intent: "pi_topup_gone",
+      metadata: { kerb_env: "local", policy_change_id: priced.changeId },
+    });
+    await completeTopUp(stripeSessionId!, { stripe, now: NOW, jobs });
+    expect(await changeRow(priced.changeId)).toMatchObject({
+      status: "failed",
+      failureReason: "approval_gone",
+    });
+    expect((await policyRow(policy.id)).version).toBe(1);
+  });
+
+  it("an expired approval doesn't block sending the change again", async () => {
+    const { actor, policy } = await boughtCarPolicy();
+    const changeId = await send(actor, policy.reference, joy());
+    await approve(changeId, 20);
+    const later = new Date(`${addDays(todayIso(NOW), 31)}T12:00:00Z`);
+    const again = await sendMyChangeForReview(
+      actor,
+      { input: { reference: policy.reference, change: joy() }, idempotencyKey: randomUUID() },
+      ctx,
+      deps(later),
+    );
+    expect(again).toMatchObject({ ok: true, data: { status: "sent" } });
     expect(await changeRow(changeId)).toMatchObject({
       status: "abandoned",
       failureReason: "expired",

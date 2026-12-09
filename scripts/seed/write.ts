@@ -114,7 +114,7 @@ select p.id, r.reason_code,
     when 'high_vehicle_value' then v.value_pence
     when 'high_rebuild_cost' then pr.rebuild_cost_pence
     when 'high_contents_value' then pr.contents_value_pence
-    when 'past_claims' then null
+    when 'premium_above_max' then o.annual_premium_pence
     else null
   end,
   coalesce(h.loading_percent, 0), h.id, p.created_at, p.created_at, p.created_at
@@ -131,9 +131,13 @@ join lateral (
 ) r on true
 left join vehicles v on v.quote_item_id = p.quote_item_id
 left join properties pr on pr.quote_item_id = p.quote_item_id
+join quote_items qi on qi.id = p.quote_item_id
+left join quote_item_options o on o.id = qi.selected_option_id
 where r.reason_code not in ('new_licence_high_group', 'driver_age');
 update policies p set loading_percent = a.loading_percent
-from policy_approvals a where a.policy_id = p.id;
+from (select distinct on (policy_id) policy_id, loading_percent from policy_approvals
+  order by policy_id, created_at desc, id desc) a
+where a.policy_id = p.id;
 `;
 
 /** 0027's version-1 backfill, between its markers */
