@@ -41,6 +41,7 @@ const EXPECTED_GRANTS: Record<string, readonly Privilege[]> = {
   notifications: ALL,
   payments: ALL,
   policies: ALL,
+  policy_approvals: ALL,
   policy_changes: ALL,
   policy_versions: ALL,
   properties: ALL,

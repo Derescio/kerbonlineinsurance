@@ -194,7 +194,7 @@ describe("generateSeed", () => {
     const quoteOfItem = new Map(plan.quoteItems.map((i) => [i.id, i.quoteId]));
     for (const d of plan.underwritingDecisions) {
       if (!d.decidedBy) continue;
-      const customer = customerOfQuote.get(quoteOfItem.get(d.quoteItemId)!);
+      const customer = customerOfQuote.get(quoteOfItem.get(d.quoteItemId!)!);
       expect(d.decidedBy).not.toBe(userOfCustomer.get(customer!));
     }
   });

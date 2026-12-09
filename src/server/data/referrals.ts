@@ -263,6 +263,8 @@ const latestDecision = (db: Db | Tx) =>
       createdAt: underwritingDecisions.createdAt,
     })
     .from(underwritingDecisions)
+    // A policy change's decisions (6.11b) have no item; they're read by change-referrals.ts
+    .where(isNotNull(underwritingDecisions.quoteItemId))
     .orderBy(
       underwritingDecisions.quoteItemId,
       desc(underwritingDecisions.createdAt),

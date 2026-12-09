@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -19,6 +21,7 @@ import {
 import { createdAt, id, lastFour, oneOf, pence, updatedAt } from "./columns";
 import { customers } from "./customers";
 import { quoteItems, quotes } from "./quotes";
+import { underwritingDecisions } from "./underwriting";
 import {
   checkoutSessionStatuses,
   paymentPlans,
@@ -26,6 +29,7 @@ import {
   policyChangeKinds,
   policyChangeSettlements,
   policyChangeStatuses,
+  approvalSubjects,
   policyStatuses,
   products,
   reasonCodes,
@@ -87,6 +91,8 @@ export const policies = pgTable(
     cancelledAt: timestamp({ withTimezone: true }),
     // Set while `lapsed`: a monthly instalment went unpaid (5.6b, decision 8)
     lapsedAt: timestamp({ withTimezone: true }),
+    // The newest live approval's loading (6.11b, decision 14); null when no approval is live
+    loadingPercent: smallint(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -106,6 +112,10 @@ export const policies = pgTable(
     ),
     check("policies_lapsed_at_check", sql`${t.lapsedAt} is null or ${t.status} = 'lapsed'`),
     check("policies_renewal_check", sql`${t.renewalOfPolicyId} <> ${t.id}`),
+    check(
+      "policies_loading_percent_check",
+      sql`${t.loadingPercent} is null or ${t.loadingPercent} between 0 and 100`,
+    ),
     // Ownership is checked by composite keys (review M4): the quote is the customer's, the item is
     // on that quote and of the same product, the bundle is that quote's, and a renewal renews one
     // of the customer's own policies.
@@ -273,6 +283,10 @@ export const policyChanges = pgTable(
     amountPence: integer().notNull(),
     status: text().notNull().default("priced"),
     failureReason: text(),
+    // A priced row confirming an approved referral points at it (6.11b, decision 10)
+    approvedChangeId: uuid().references((): AnyPgColumn => policyChanges.id, {
+      onDelete: "restrict",
+    }),
     stripeSessionId: text().unique("policy_changes_stripe_session_id_unique"),
     stripePaymentIntentId: text().unique("policy_changes_stripe_payment_intent_id_unique"),
     stripeRefundId: text().unique("policy_changes_stripe_refund_id_unique"),
@@ -298,6 +312,13 @@ export const policyChanges = pgTable(
     uniqueIndex("policy_changes_one_open_per_policy")
       .on(t.policyId)
       .where(sql`${t.status} = 'awaiting_payment'`),
+    // One change waiting for review or approved, per policy (6.11b, decision 3)
+    uniqueIndex("policy_changes_one_waiting_per_policy")
+      .on(t.policyId)
+      .where(sql`${t.status} in ('referred', 'approved')`),
+    // The referral queue's keyset (6.11b, decision 6)
+    index().on(t.status, t.createdAt, t.id),
+    index().on(t.approvedChangeId),
     index().on(t.policyId),
     index().on(t.customerId),
     index().on(t.status),
@@ -328,5 +349,55 @@ export const policyVersions = pgTable(
     unique("policy_versions_policy_id_version_unique").on(t.policyId, t.version),
     index().on(t.policyChangeId),
     index().on(t.createdAt),
+  ],
+);
+
+// What an underwriter accepted on a policy (6.11b, decision 14): one referral rule on one subject
+// (the car, a driver, the home, the business), up to the figure approved. Pending until the change
+// it came with applies (live_from), cleared when a change removes the subject. Rows are inserted,
+// then only go live and are cleared (the 0037 guard trigger).
+export const policyApprovals = pgTable(
+  "policy_approvals",
+  {
+    id: id(),
+    policyId: uuid()
+      .notNull()
+      .references(() => policies.id, { onDelete: "restrict" }),
+    reasonCode: text().notNull(),
+    subject: text().notNull(),
+    // The car's registration (or catalogue variant), or the drivers / properties / businesses row
+    subjectKey: text().notNull(),
+    // Set for a driver rule: the drivers row it covers
+    driverId: uuid(),
+    approvedFigure: bigint({ mode: "number" }),
+    loadingPercent: smallint().notNull(),
+    underwritingDecisionId: bigint({ mode: "number" })
+      .notNull()
+      .references(() => underwritingDecisions.id, { onDelete: "restrict" }),
+    sourceChangeId: uuid().references(() => policyChanges.id, { onDelete: "restrict" }),
+    liveFrom: timestamp({ withTimezone: true }),
+    clearedAt: timestamp({ withTimezone: true }),
+    clearedByChangeId: uuid().references(() => policyChanges.id, { onDelete: "restrict" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("policy_approvals_reason_code_check", oneOf(t.reasonCode, reasonCodes)),
+    check("policy_approvals_subject_check", oneOf(t.subject, approvalSubjects)),
+    check("policy_approvals_loading_percent_check", sql`${t.loadingPercent} between 0 and 100`),
+    check(
+      "policy_approvals_driver_check",
+      sql`(${t.subject} = 'driver') = (${t.driverId} is not null)`,
+    ),
+    check(
+      "policy_approvals_cleared_check",
+      sql`(${t.clearedAt} is null) = (${t.clearedByChangeId} is null)`,
+    ),
+    index("policy_approvals_live_idx")
+      .on(t.policyId)
+      .where(sql`${t.clearedAt} is null`),
+    index().on(t.underwritingDecisionId),
+    index().on(t.sourceChangeId),
+    index().on(t.updatedAt),
   ],
 );
