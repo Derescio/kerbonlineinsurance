@@ -13,6 +13,7 @@ import { ageLabel, longDay, longTime } from "../claims/dates";
 import { ApproveDialog, DeclineDialog, type Failure } from "./ReferralDialogs";
 import { productName, referralHref } from "./search";
 import {
+  HELD_COVER_STAFF,
   REFERRAL_DECIDED,
   type BusinessRisk,
   type CarRisk,
@@ -81,7 +82,7 @@ export function ReferralPage({ referral, actions, now, onChanged }: ReferralPage
     `referral:${referral.quoteItemId}:${open ?? "page"}`,
     confirmFresh,
   );
-  const waiting = referral.outcome === "referred";
+  const waiting = referral.outcome === "referred" && !referral.heldCover;
   const status = statusLine(referral, now);
   const heading = `${referral.quoteReference} · ${productName(referral.product)}`;
 
@@ -131,6 +132,11 @@ export function ReferralPage({ referral, actions, now, onChanged }: ReferralPage
           }
         >
           <p className="claim-staff__alert-text">{REFERRAL_DECIDED}</p>
+        </Alert>
+      )}
+      {referral.heldCover && (
+        <Alert tone="info">
+          <p className="claim-staff__alert-text">{HELD_COVER_STAFF}</p>
         </Alert>
       )}
       <div className="claim-staff__summary">

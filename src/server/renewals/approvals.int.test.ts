@@ -14,6 +14,7 @@ import {
   vehicles,
 } from "#/server/db/schema";
 import { withTx } from "#/server/db/tx";
+import { priceMyPolicyChange } from "#/server/policy-changes/writes";
 import { boughtCarPolicy, resetPolicyWorld, setUpPolicyWorld } from "#/test/bought-policy";
 import { getOwnerDb } from "#/test/db";
 import { makeStaff } from "#/test/factories";
@@ -80,6 +81,28 @@ describe("a policy from an approved quote", () => {
         loadingPercent: 20,
       }),
     ]);
+  });
+
+  it("then prices a later change without referring, with the loading", async () => {
+    const { actor, policy } = await approvedHighGroup();
+    await backfillApprovals(getDb(), OFFER_AT);
+    const result = await priceMyPolicyChange(
+      actor,
+      {
+        input: {
+          reference: policy.reference,
+          change: {
+            kind: "cover",
+            coverLevel: "comprehensive",
+            addons: [],
+            voluntaryExcessPence: 25_000,
+          },
+        },
+      },
+      { headers: new Headers() },
+      { now: new Date("2027-02-20T10:00:00Z"), stripe },
+    );
+    expect(result).toMatchObject({ ok: true, data: { status: "priced" } });
   });
 
   it("an ordinary bought policy gets nothing", async () => {

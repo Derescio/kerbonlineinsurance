@@ -17,6 +17,9 @@ export type ReferralProductFilter = (typeof REFERRAL_PRODUCT_FILTERS)[number];
 export const REFERRAL_TYPE_FILTERS = ["all", "quote", "change"] as const;
 export type ReferralTypeFilter = (typeof REFERRAL_TYPE_FILTERS)[number];
 
+/** A quote referral for cover the customer has since bought (6.11b, decision 18) */
+export const HELD_COVER_STAFF = "The customer has since bought this cover.";
+
 /** A handler's decision on a change that no longer waits: the policy changed under it (6.11b) */
 export const CHANGE_GONE_STAFF = "This change is no longer waiting";
 
@@ -169,6 +172,8 @@ export interface ReferralHistoryEntry {
 }
 
 export interface ReferralView {
+  /** Waiting, but for cover the customer has since bought: shown with no actions (6.11b) */
+  heldCover?: boolean;
   quoteItemId: string;
   quoteReference: string;
   product: Product;

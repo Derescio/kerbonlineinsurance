@@ -894,3 +894,38 @@ describe("a change sent for review (6.11b)", () => {
       .toBeVisible();
   });
 });
+
+describe("final review fixes (6.11b)", () => {
+  const approved = (over: Record<string, unknown> = {}) =>
+    policyDetail({
+      changes: changesFixture({
+        eligible: true,
+        review: {
+          id: `a-${Math.random()}`,
+          status: "approved",
+          summary: "Replace car with Mercedes-AMG A 45 S",
+          sentOn: "2026-12-08",
+          confirmBy: "2027-01-07",
+          reasonLine: null,
+          ...over,
+        },
+      }),
+    });
+
+  it("withdrawing an approved change asks first", async () => {
+    fns.withdrawMyChangeFn.mockResolvedValue({ ok: true, data: { status: "withdrawn" } });
+    await show(approved());
+    await userEvent.click(page.getByRole("button", { name: "Withdraw" }));
+    expect(fns.withdrawMyChangeFn).not.toHaveBeenCalled();
+    await expect.element(page.getByText(/Withdraw this approved change\?/)).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Yes, withdraw it" }));
+    expect(fns.withdrawMyChangeFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when an approved change wasn't confirmed in time", async () => {
+    await show(approved({ status: "expired", confirmBy: null }));
+    await expect
+      .element(page.getByText("Your approved change wasn’t confirmed in time"))
+      .toBeVisible();
+  });
+});

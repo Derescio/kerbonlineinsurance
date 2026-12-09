@@ -6,7 +6,7 @@ import { Alert } from "#/components/feedback/Alert";
 import { longDay } from "#/features/account/overview-model";
 import type { ChangeForReview } from "#/server/data/policies";
 
-import { STALE_NOTICE } from "./copy";
+import { APPROVAL_EXPIRED, STALE_NOTICE } from "./copy";
 import type { Done, Priced } from "./ChangeDialog";
 
 // A change sent for review, on the policy page above "Make a change" (6.11b, decisions 4, 5, 10
@@ -17,6 +17,8 @@ import type { Done, Priced } from "./ChangeDialog";
 const ConfirmApprovedDialog = lazy(() =>
   import("./ConfirmApprovedDialog").then((m) => ({ default: m.ConfirmApprovedDialog })),
 );
+
+const WITHDRAW_FAILED = "We couldn’t withdraw it. Try again.";
 
 const dismissKey = (id: string) => `kerb.change-review.dismissed.${id}`;
 
@@ -41,7 +43,11 @@ export function WaitingChangeCard({
   const [dismissed, setDismissed] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const notice = review.status === "declined" || review.status === "stale";
+  // Withdrawing an approved change throws the handler's approval away: asked once more first
+  const [sure, setSure] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const notice =
+    review.status === "declined" || review.status === "stale" || review.status === "expired";
   // Read after mounting: the server can't know what this browser dismissed
   useEffect(() => {
     if (notice) setDismissed(wasDismissed(review.id));
@@ -58,15 +64,21 @@ export function WaitingChangeCard({
 
   async function withdraw() {
     setWithdrawing(true);
+    setFailed(null);
     try {
       // Loaded on click, so the page itself doesn't carry the change dialogs' server code
       const { withdrawMyChangeFn } = await import("./server");
-      await withdrawMyChangeFn({ data: { input: { changeId: review.id } } });
-      await router.invalidate();
+      const answer = await withdrawMyChangeFn({ data: { input: { changeId: review.id } } });
+      if (!answer.ok) setFailed(answer.error.message);
+      else await router.invalidate();
+    } catch {
+      setFailed(WITHDRAW_FAILED);
     } finally {
       setWithdrawing(false);
+      setSure(false);
     }
   }
+  const failure = failed ? <p role="alert">{failed}</p> : null;
 
   if (notice && dismissed) return null;
   const sent = `${review.summary} · sent ${longDay(review.sentOn)}`;
@@ -89,6 +101,7 @@ export function WaitingChangeCard({
         }
       >
         <p>{sent}. We’ll email you when it’s been reviewed.</p>
+        {failure}
       </Alert>
     );
   }
@@ -100,25 +113,40 @@ export function WaitingChangeCard({
           title="Your change is approved"
           className="pc-review"
           action={
-            <>
-              <Button variant="primary" size="sm" onClick={() => setConfirming(true)}>
-                Confirm change
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                loading={withdrawing}
-                onClick={() => void withdraw()}
-              >
-                Withdraw
-              </Button>
-            </>
+            sure ? (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={withdrawing}
+                  onClick={() => void withdraw()}
+                >
+                  Yes, withdraw it
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setSure(false)}>
+                  Keep it
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="primary" size="sm" onClick={() => setConfirming(true)}>
+                  Confirm change
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setSure(true)}>
+                  Withdraw
+                </Button>
+              </>
+            )
           }
         >
           <p>
             {review.summary}
             {review.confirmBy ? ` · confirm by ${longDay(review.confirmBy)}` : ""}.
           </p>
+          {sure ? (
+            <p>Withdraw this approved change? To make it later, it would need reviewing again.</p>
+          ) : null}
+          {failure}
         </Alert>
         {confirming ? (
           <Suspense fallback={null}>
@@ -151,6 +179,22 @@ export function WaitingChangeCard({
         <p>
           {review.summary}. {review.reasonLine ? `${review.reasonLine}.` : ""}
         </p>
+      </Alert>
+    );
+  }
+  if (review.status === "expired") {
+    return (
+      <Alert
+        tone="info"
+        title="Your approved change wasn’t confirmed in time"
+        className="pc-review"
+        action={
+          <Button variant="secondary" size="sm" onClick={dismiss}>
+            Dismiss
+          </Button>
+        }
+      >
+        <p>{`${review.summary}. ${APPROVAL_EXPIRED}`}</p>
       </Alert>
     );
   }

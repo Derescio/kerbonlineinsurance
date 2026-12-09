@@ -8,7 +8,7 @@ import type { PolicyChangeRequest } from "#/features/policy-changes/request";
 import type { Actor } from "#/server/auth/actor";
 import { getMyPolicy } from "#/server/data/policies";
 import { closeDb, getDb } from "#/server/db/client";
-import { auditLog, policyChanges, underwritingDecisions } from "#/server/db/schema";
+import { auditLog, drivers, policyChanges, underwritingDecisions } from "#/server/db/schema";
 import {
   boughtCarPolicy,
   presetSubscription,
@@ -150,6 +150,19 @@ describe("sending a change for review", () => {
       message: CANT_CHANGE_ONLINE,
     });
     expect(await changesOf(policy.id)).toEqual([]);
+  });
+
+  it("a change on a policy that refers as it stands isn't sent", async () => {
+    const { actor, policy } = await boughtCarPolicy();
+    // The main driver is now over refer_age_min: the policy as it stands refers
+    await getDb()
+      .update(drivers)
+      .set({ dateOfBirth: "1940-01-01" })
+      .where(and(eq(drivers.quoteItemId, policy.quoteItemId), eq(drivers.isMain, true)));
+    expect(await send(actor, policy.reference, YOUNGER_DRIVER)).toEqual({
+      status: "refused",
+      message: CANT_CHANGE_ONLINE,
+    });
   });
 
   it("another customer can't send one for this policy", async () => {

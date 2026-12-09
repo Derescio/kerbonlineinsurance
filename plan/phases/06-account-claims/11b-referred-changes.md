@@ -155,6 +155,7 @@ Also from 6.1c (decision 21): the queue hides referred quotes for cover the cust
   - **6.11's quote-only `staffListReferrals` stays as it was**; the page reads the merged `staffListQueue`.
   - **The seed** gives policies bought from an approved referral their approval (SQL after the inserts; driver rules left out). No waiting changes are seeded.
   - **The pricing box's "Working out your price…"** now uses the primary text colour: `--fg-2` measured 4.32:1 on the sunken box, which axe caught in 6.3b's home spec.
+- **From the reviews:** a confirm or a paid top-up on an approval withdrawn or expired since it was priced is refused or refunded (`approval_gone`); an expired approval frees its place when the change is sent again, and the policy page says it wasn't confirmed in time; Withdraw on an approved change asks first; a lapsed or ended policy's waiting change leaves the queue, the badge and the page (filtered when read; there's no one lapse hook to withdraw it from); the quote referral page for cover the customer now holds says so and can't be decided (decision 18); the decide and the approved price lock the policy before the change, as `changePolicy` does.
 - **Migration 0037 on `dev`:** applied by Damion, 9 Dec 2026. `vp run db:backfill-approvals` is still to run, on `dev` and on `prod` after the release.
 
 ## Commit message

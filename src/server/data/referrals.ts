@@ -27,6 +27,7 @@ import {
   type ReferralRow,
   type ReferralView,
   type StaffPerson,
+  HELD_COVER_STAFF,
   REFERRAL_DECIDED,
   type ReferralDecided,
 } from "#/features/staff/referrals/types";
@@ -518,6 +519,7 @@ async function findReferral(tx: Tx, where: ReturnType<typeof and>) {
       createdAt: quoteItems.createdAt,
       quoteReference: quotes.reference,
       customerId: quotes.customerId,
+      heldCover: sql<boolean>`not (${notHeldCover})`,
     })
     .from(quoteItems)
     .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
@@ -699,6 +701,7 @@ export const staffGetReferral = defineRead(
       const sibling = siblings[0];
       const code = item.reasonCode as ReasonCode;
       const view: ReferralView = {
+        heldCover: item.outcome === "referred" && item.heldCover,
         quoteItemId: item.id,
         quoteReference: item.quoteReference,
         product: item.product as Product,
@@ -907,6 +910,13 @@ export const staffDecideReferral = defineWrite(
     if (!item) throw new AuthzError("NOT_FOUND");
     // quote_items has no version: the outcome is the state (decision 11)
     if (item.outcome !== "referred") return rejected(REFERRAL_DECIDED);
+    // Cover the customer has since bought isn't decided (6.1c decision 21, 6.11b decision 18)
+    const [held] = await tx
+      .select({ held: sql<boolean>`not (${notHeldCover})` })
+      .from(quoteItems)
+      .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
+      .where(eq(quoteItems.id, item.id));
+    if (held?.held) return rejected(HELD_COVER_STAFF);
 
     if (
       input.decision === "decline" &&

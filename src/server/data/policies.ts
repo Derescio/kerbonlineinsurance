@@ -256,8 +256,8 @@ export interface PolicyChanges {
 
 export interface ChangeForReview {
   id: string;
-  /** "stale": withdrawn because the policy changed under it */
-  status: "referred" | "approved" | "declined" | "stale";
+  /** "stale": withdrawn because the policy changed under it; "expired": approved, not confirmed in time */
+  status: "referred" | "approved" | "declined" | "stale" | "expired";
   /** "Replace car with Mercedes-AMG A 45 S" */
   summary: string;
   sentOn: string;
@@ -270,9 +270,11 @@ export interface ChangeForReview {
 /** The policy's latest change sent for review, unless it was confirmed, withdrawn or expired */
 async function changeForReview(
   db: Db | Tx,
-  policy: { id: string; endsOn: string },
+  policy: { id: string; endsOn: string; status: string },
   today: string,
 ): Promise<ChangeForReview | null> {
+  // A lapsed, cancelled or ended policy has no change waiting (decision 5)
+  if (policy.status !== "active" || today >= policy.endsOn) return null;
   const [row] = await db
     .select({
       id: policyChanges.id,
@@ -293,13 +295,14 @@ async function changeForReview(
     .limit(1);
   if (!row) return null;
   const stale = row.status === "withdrawn" && row.failureReason === "stale";
-  if (!["referred", "approved", "declined"].includes(row.status) && !stale) return null;
+  let expired = row.status === "abandoned" && row.failureReason === "expired";
+  if (!["referred", "approved", "declined"].includes(row.status) && !stale && !expired) return null;
   let confirmByDay: string | null = null;
   if (row.status === "approved") {
     const decision = await approvalDecisionOf(db, row.id);
     confirmByDay = decision ? confirmBy(decision.createdAt, policy.endsOn) : null;
-    // Expired: the next price marks it so; until then it's not offered
-    if (!confirmByDay || confirmByDay < today) return null;
+    // Past its day: shown as expired (the next price or send marks the row so)
+    if (!confirmByDay || confirmByDay < today) expired = true;
   }
   const request = row.request as PolicyChangeRequest;
   let car: string | undefined;
@@ -320,10 +323,10 @@ async function changeForReview(
   }
   return {
     id: row.id,
-    status: stale ? "stale" : (row.status as ChangeForReview["status"]),
+    status: stale ? "stale" : expired ? "expired" : (row.status as ChangeForReview["status"]),
     summary: changeSummary(request, { car, removedDriver }),
     sentOn: todayIso(row.createdAt),
-    confirmBy: confirmByDay,
+    confirmBy: expired ? null : confirmByDay,
     reasonLine:
       row.status === "declined" && row.reasonCode
         ? REASON_COPY[row.reasonCode as ReasonCode].customer

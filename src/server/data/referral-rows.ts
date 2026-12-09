@@ -185,9 +185,12 @@ async function waitingChangeCount(db: Db | Tx, actor: Actor): Promise<number> {
   const [row] = await db
     .select({ n: count() })
     .from(policyChanges)
+    .innerJoin(policies, eq(policies.id, policyChanges.policyId))
     .where(
       and(
         eq(policyChanges.status, "referred"),
+        eq(policies.status, "active"),
+        sql`${policies.endsOn} > (now() at time zone 'Europe/London')::date`,
         actor.customerId === null ? undefined : ne(policyChanges.customerId, actor.customerId),
       ),
     );

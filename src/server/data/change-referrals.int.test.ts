@@ -15,7 +15,7 @@ import {
   underwritingDecisions,
   vehicles,
 } from "#/server/db/schema";
-import { REFERRAL_DECIDED } from "#/features/staff/referrals/types";
+import { HELD_COVER_STAFF, REFERRAL_DECIDED } from "#/features/staff/referrals/types";
 import { sendMyChangeForReview } from "#/server/policy-changes/writes";
 import { boughtCarPolicy, resetPolicyWorld, setUpPolicyWorld } from "#/test/bought-policy";
 import {
@@ -32,7 +32,12 @@ import {
   staffGetChangeReferral,
   staffPreviewChangeReferral,
 } from "./change-referrals";
-import { staffListQueue, staffReferralCount } from "./referrals";
+import {
+  staffDecideReferral,
+  staffGetReferral,
+  staffListQueue,
+  staffReferralCount,
+} from "./referrals";
 
 // Referred policy changes in the staff queue (6.11b, decisions 6 to 9 and 18)
 
@@ -361,5 +366,41 @@ describe("deciding a referred change (6.11b, decision 8)", () => {
     await expect(
       decide(own, { decision: "approve", changeId, loadingPercent: 0 }),
     ).rejects.toThrow();
+  });
+});
+
+describe("final review fixes", () => {
+  it("a quote referral for cover the customer now holds shows it, and can't be decided", async () => {
+    const staff = await handler();
+    const customer = await makeCustomer();
+    const { quote, item } = await makeReferral({ customerId: customer.id });
+    await makePolicy({ customerId: customer.id });
+    await db()
+      .update(vehicles)
+      .set({ registration: "AB19 CDE" })
+      .where(eq(vehicles.quoteItemId, item.id));
+    const view = await staffGetReferral(staff, { reference: quote.reference, product: "car" });
+    expect(view.heldCover).toBe(true);
+    const decided = await staffDecideReferral(
+      staff,
+      {
+        input: { decision: "approve", quoteItemId: item.id, loadingPercent: 0 },
+        idempotencyKey: randomUUID(),
+      },
+      ctx,
+    );
+    expect(decided).toMatchObject({ ok: false, error: { message: HELD_COVER_STAFF } });
+  });
+
+  it("a lapsed policy's waiting change leaves the queue and the badge", async () => {
+    const staff = await handler();
+    const { policy } = await makeChangeReferral();
+    expect(await staffReferralCount(staff, {})).toEqual({ waiting: 1 });
+    await db()
+      .update(policies)
+      .set({ status: "lapsed", lapsedAt: new Date() })
+      .where(eq(policies.id, policy.id));
+    expect((await staffListQueue(staff, { type: "change" })).rows).toEqual([]);
+    expect(await staffReferralCount(staff, {})).toEqual({ waiting: 0 });
   });
 });

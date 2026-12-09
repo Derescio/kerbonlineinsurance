@@ -383,7 +383,12 @@ export async function listChangeRows(
         opts.product === "all" ? undefined : eq(policies.product, opts.product),
         searchFor(opts.q),
         waiting
-          ? eq(policyChanges.status, "referred")
+          ? and(
+              eq(policyChanges.status, "referred"),
+              // A policy that has lapsed or ended takes its waiting change with it (decision 5)
+              eq(policies.status, "active"),
+              sql`${policies.endsOn} > (now() at time zone 'Europe/London')::date`,
+            )
           : eq(handler.outcome, opts.status === "approved" ? "quoted" : "declined"),
         page,
       ),
