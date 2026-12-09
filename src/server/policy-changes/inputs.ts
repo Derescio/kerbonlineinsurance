@@ -54,7 +54,13 @@ export function carInputsFromPolicy(
   rows: PolicyRatingRows,
   today: string,
   change?: ResolvedChange,
-): { inputs: CarInputs; coverLevel: CoverLevel; addons: string[] } {
+): {
+  inputs: CarInputs;
+  coverLevel: CoverLevel;
+  addons: string[];
+  /** Main driver first, then named drivers in rating order ("new" for one being added, 6.11b) */
+  driverIds: string[];
+} {
   const main = rows.drivers.find((d) => d.isMain);
   if (!main) throw new Error("carInputsFromPolicy: no main driver");
   let named = rows.drivers
@@ -136,6 +142,7 @@ export function carInputsFromPolicy(
     },
     coverLevel,
     addons,
+    driverIds: [main.id, ...named.map((d) => d.id)],
   };
 }
 

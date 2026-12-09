@@ -27,6 +27,7 @@ import type { Tx } from "#/server/db/tx";
 import type { HomeRatingRows, PolicyRatingRows } from "#/server/policy-changes/inputs";
 import type { ResolvedChange } from "#/server/policy-changes/resolve";
 
+import { liveApprovals, type PolicyApproval } from "./policy-approval-rows";
 import { itemDetailRows } from "./referral-rows";
 
 // The rows behind a policy change (6.3b): the policy locked with everything it's rated from, the
@@ -73,6 +74,10 @@ interface StoredBase {
   scheduledCancellation: { changeId: string; endsOn: string } | null;
   /** A change waiting for its top-up (6.3b, decision 7) */
   awaitingPayment: boolean;
+  /** The newest live approval's loading (6.11b, decision 14) */
+  loadingPercent: number | null;
+  /** What underwriters accepted on the policy, live ones only */
+  approvals: PolicyApproval[];
 }
 
 export type StoredCarPolicy = StoredBase & { product: "car" } & PolicyRatingRows;
@@ -206,6 +211,8 @@ export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<Sto
       ? { changeId: scheduled.id, endsOn: (scheduled.request as CancellationChange).endsOn }
       : null,
     awaitingPayment: waiting.some((c) => c.status === "awaiting_payment"),
+    loadingPercent: policy.loadingPercent,
+    approvals: await liveApprovals(tx, policy.id),
   };
   const common = {
     coverLevel: policy.coverLevel as CoverLevel,

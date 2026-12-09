@@ -7,6 +7,14 @@ import {
 } from "#/features/rating/price-quote";
 import { Tables } from "#/features/rating/tables";
 import type { PricedAddon } from "#/features/rating/types";
+import {
+  acceptedHit,
+  loadingOf,
+  stillApplies,
+  vehicleKey,
+  type ApprovalSubjects,
+  type NewApproval,
+} from "#/server/data/policy-approval-rows";
 import type { StoredPolicy } from "#/server/data/policy-change-rows";
 import type { RatingTables } from "#/server/data/reference";
 import { coverLevels, type CoverLevel, type ReasonCode } from "#/server/db/schema/values";
@@ -52,36 +60,98 @@ export type PricedChange =
       amountPence: number;
       priceLine: string;
     }
-  | { outcome: "referred" | "declined"; reasonCode: ReasonCode | null };
+  | {
+      outcome: "referred" | "declined";
+      reasonCode: ReasonCode | null;
+      /** Which price stopped it: the policy as it stands, or with the change (6.11b, decision 1) */
+      side: "before" | "after";
+    };
 
-/** The policy as a priceQuote item, with the change applied when there is one (6.3e renews from it) */
+/**
+ * What an underwriter has accepted, for one side of the comparison (6.11b, decisions 10 and 15).
+ * `pending` are a handler's approvals on the change being confirmed, with its loading: they price
+ * the after side only.
+ */
+export interface Underwriting {
+  pending: NewApproval[];
+  loadingPercent: number;
+}
+
+/** The policy's subjects as they'd stand with the change: what an approval must still be on */
+function subjectsAfter(
+  stored: StoredPolicy,
+  driverIds: string[] | undefined,
+  change?: ResolvedChange,
+): ApprovalSubjects {
+  if (stored.product === "car") {
+    const vehicle =
+      change?.kind === "car_replaced"
+        ? { registration: change.registration, catalogueVariantId: change.car.id }
+        : stored.vehicle;
+    return { vehicleKey: vehicleKey(vehicle), driverIds };
+  }
+  return { propertyId: stored.policy.quoteItemId };
+}
+
+/**
+ * The policy as a priceQuote item, with the change applied when there is one (6.3e renews from
+ * it). It carries the policy's live approvals that still apply and their loading; with
+ * `underwriting`, the handler's pending approvals and loading too (6.11b, decision 15).
+ */
 export function itemRequest(
   stored: StoredPolicy,
   tables: RatingTables,
   today: string,
   change?: ResolvedChange,
-): { request: QuoteItemRequest; coverLevel: CoverLevel; addons: string[] } {
+  underwriting?: Underwriting,
+): {
+  request: QuoteItemRequest;
+  coverLevel: CoverLevel;
+  addons: string[];
+  subjects: ApprovalSubjects;
+} {
+  let base: { product: "car" | "home"; inputs: unknown; coverLevel: CoverLevel; addons: string[] };
+  let subjects: ApprovalSubjects;
   if (stored.product === "car") {
-    const { inputs, coverLevel, addons } = carInputsFromPolicy(stored, today, change);
-    return {
-      request: { product: "car", inputs, tables, coverLevel, addons } as QuoteItemRequest,
-      coverLevel,
-      addons,
+    const built = carInputsFromPolicy(stored, today, change);
+    base = { product: "car", ...built };
+    subjects = subjectsAfter(stored, built.driverIds, change);
+  } else {
+    // A home takes a cover change's level and add-ons, and its own changes into its inputs
+    const cover = change?.kind === "cover" ? change : null;
+    const own =
+      change?.kind === "home_contents" || change?.kind === "home_security"
+        ? (change as HomeChange)
+        : undefined;
+    base = {
+      product: "home",
+      inputs: homeInputsFromPolicy(stored, own),
+      coverLevel: cover?.coverLevel ?? stored.coverLevel,
+      addons: cover?.addons ?? stored.addons,
     };
+    subjects = subjectsAfter(stored, undefined, change);
   }
-  // A home takes a cover change's level and add-ons, and its own changes into its inputs
-  const cover = change?.kind === "cover" ? change : null;
-  const coverLevel = cover?.coverLevel ?? stored.coverLevel;
-  const addons = cover?.addons ?? stored.addons;
-  const own =
-    change?.kind === "home_contents" || change?.kind === "home_security"
-      ? (change as HomeChange)
-      : undefined;
-  const inputs = homeInputsFromPolicy(stored, own);
+  // The approvals still on the policy with the change, newest loading among them; a handler's
+  // pending approval brings its own loading, which replaces the policy's (decision 14)
+  const surviving = stored.approvals.filter((a) => stillApplies(a, subjects));
+  const all: NewApproval[] = [...surviving, ...(underwriting?.pending ?? [])];
+  const approvals = all
+    .map((a) => acceptedHit(a, subjects))
+    .filter((a): a is NonNullable<typeof a> => a !== null);
+  const loading = underwriting ? underwriting.loadingPercent : loadingOf(surviving);
   return {
-    request: { product: "home", inputs, tables, coverLevel, addons } as QuoteItemRequest,
-    coverLevel,
-    addons,
+    request: {
+      product: base.product,
+      inputs: base.inputs,
+      tables,
+      coverLevel: base.coverLevel,
+      addons: base.addons,
+      ...(approvals.length > 0 ? { approvals } : {}),
+      ...(loading !== null ? { loadingPercent: loading } : {}),
+    } as QuoteItemRequest,
+    coverLevel: base.coverLevel,
+    addons: base.addons,
+    subjects,
   };
 }
 
@@ -90,8 +160,9 @@ function priceSide(
   tables: RatingTables,
   today: string,
   change?: ResolvedChange,
+  underwriting?: Underwriting,
 ): Side {
-  const { request, coverLevel, addons } = itemRequest(stored, tables, today, change);
+  const { request, coverLevel, addons } = itemRequest(stored, tables, today, change, underwriting);
   const t = new Tables(tables);
   let priced = priceQuote([request]);
   // The policy's saving, at the version's rate, whichever kind it had (bundle or multi-policy)
@@ -134,10 +205,11 @@ function priceNewSide(
   tables: RatingTables,
   today: string,
   change: ResolvedChange,
+  underwriting?: Underwriting,
 ): Side {
-  if (change.kind !== "car_replaced") return priceSide(stored, tables, today, change);
+  if (change.kind !== "car_replaced") return priceSide(stored, tables, today, change, underwriting);
   try {
-    return priceSide(stored, tables, today, change);
+    return priceSide(stored, tables, today, change, underwriting);
   } catch (error) {
     if (error instanceof Error && /has no band/.test(error.message)) {
       return { outcome: "referred", reasonCode: "vehicle_not_rated" };
@@ -151,11 +223,12 @@ export function priceChange(
   change: ResolvedChange,
   tables: RatingTables,
   today: string,
+  underwriting?: Underwriting,
 ): PricedChange {
   const before = priceSide(stored, tables, today);
-  if (before.outcome !== "quoted") return before;
-  const after = priceNewSide(stored, tables, today, change);
-  if (after.outcome !== "quoted") return after;
+  if (before.outcome !== "quoted") return { ...before, side: "before" };
+  const after = priceNewSide(stored, tables, today, change, underwriting);
+  if (after.outcome !== "quoted") return { ...after, side: "after" };
 
   const { policy } = stored;
   const diffPence = after.price.totalPence - before.price.totalPence;

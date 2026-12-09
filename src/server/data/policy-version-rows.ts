@@ -3,8 +3,10 @@ import { desc, eq } from "drizzle-orm";
 import { ageOn, todayIso } from "#/features/quote/schemas/dates";
 import type { Db } from "#/server/db/client";
 import { policies, policyVersions } from "#/server/db/schema";
-import type { CancellationReason } from "#/server/db/schema/values";
+import type { ApprovalSubject, CancellationReason, ReasonCode } from "#/server/db/schema/values";
 import type { Tx } from "#/server/db/tx";
+
+import { liveApprovals } from "./policy-approval-rows";
 
 // The policy as it stands, as a policy_versions row stores it (6.3b, decision 9; v2 from 6.3c). `snapshot` is
 // what Phase 9 may copy; names, dates of birth and the address go in `personal`, which it never
@@ -66,6 +68,18 @@ export interface PolicySnapshotV2 extends Omit<PolicySnapshotV1, "snapshotVersio
    * 6.3d (decision 10): set only on the version an applied cancellation writes. Readers treat it
    * as absent on older rows.
    */
+  /**
+   * 6.11b (decision 14): set only while the policy carries an underwriter's loading. Readers treat
+   * it as absent (no loading) on older rows.
+   */
+  underwriting?: {
+    loadingPercent: number;
+    approvals: {
+      reasonCode: ReasonCode;
+      subject: ApprovalSubject;
+      approvedFigure: number | null;
+    }[];
+  };
   cancellation?: {
     reason: CancellationReason;
     /** The last day of cover */
@@ -277,15 +291,38 @@ export async function writeVersion(
   cancellation?: PolicySnapshotV2["cancellation"],
 ): Promise<void> {
   const read = await readSnapshot(tx, policyId, effectiveFrom);
+  const underwriting = await underwritingOf(tx, policyId);
   const snapshot = {
     ...read.snapshot,
     ...(money ? { money } : {}),
     ...(cancellation ? { cancellation } : {}),
+    ...(underwriting ? { underwriting } : {}),
   };
   const { personal } = read;
   await tx
     .insert(policyVersions)
     .values({ policyId, version, policyChangeId, effectiveFrom, snapshot, personal });
+}
+
+/** The policy's loading and what it covers, or null when it carries none (6.11b) */
+async function underwritingOf(
+  tx: Db | Tx,
+  policyId: string,
+): Promise<PolicySnapshotV2["underwriting"] | null> {
+  const [row] = await tx
+    .select({ loadingPercent: policies.loadingPercent })
+    .from(policies)
+    .where(eq(policies.id, policyId));
+  if (row?.loadingPercent == null) return null;
+  const approvals = await liveApprovals(tx, policyId);
+  return {
+    loadingPercent: row.loadingPercent,
+    approvals: approvals.map((a) => ({
+      reasonCode: a.reasonCode,
+      subject: a.subject,
+      approvedFigure: a.approvedFigure,
+    })),
+  };
 }
 
 /** The policy's newest version: what the policy page's money is read from */

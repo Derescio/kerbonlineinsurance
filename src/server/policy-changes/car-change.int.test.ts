@@ -182,6 +182,7 @@ describe("pricing the new car", () => {
       expect(priceChange(stored, resolved, noElectric, TODAY)).toEqual({
         outcome: "referred",
         reasonCode: "vehicle_not_rated",
+        side: "after",
       });
     });
   });
