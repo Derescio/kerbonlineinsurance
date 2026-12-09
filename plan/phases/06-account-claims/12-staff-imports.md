@@ -1,6 +1,6 @@
 # 6.12 Staff spreadsheet imports
 
-**Status:** approved by Damion, 9 Dec 2026. Frames to draw.
+**Status:** approved by Damion, 9 Dec 2026. Frames drawn (decision 37).
 **Phase:** 06-account-claims
 
 ## Goal
@@ -115,7 +115,23 @@ A staff member with the new **data uploader** role uploads the business's own ma
 
 ### Figma
 
-37. **Designed in Figma first** (Damion, 9 Dec 2026), reusing 6.10's console frames. Brief: [12-figma-brief.md](12-figma-brief.md).
+37. **Designed in Figma first** (Damion, 9 Dec 2026), reusing 6.10's console frames. Brief: [12-figma-brief.md](12-figma-brief.md). Drawn 9 Dec 2026 on High Fidelity Wireframes (`32:15957`) beside the 6.11b frames.
+
+| Frame | Node |
+|---|---|
+| Imports · List (web / mobile) | `393:20587` / `393:20876` |
+| Imports · Filtered to Comparison site fees | `393:21121` |
+| Imports · Dataset menu open (Ready / Replaced / Withdrawn) | `393:21284` / `393:21566` / `393:22312` |
+| Imports · Template menu open / Empty / No access | `393:21846` / `393:22132` / `393:22216` |
+| Upload · Empty (web / mobile) | `393:22577` / `393:22851` |
+| Upload · CSV chosen / Replace warning / Checking / Imported | `393:23088` / `393:23359` / `393:23647` / `393:23885` |
+| Upload · Rejected (web / mobile) / Many problems | `393:24145` / `393:24437` / `393:24685` |
+| Upload · Couldn’t check / Not a spreadsheet | `393:25257` / `393:25519` |
+| View problems · Rejected workbook | `393:25790` |
+| Withdraw · Confirm | `393:26047` |
+| Toasts · Withdrawn / Imported | `393:27074` / `393:27288` |
+| Console menu · Open (Nadia Brooks / Rosa Alvarez, mobile) | `393:27502` / `393:27720` |
+| Staff · Add staff / Change roles with Data uploader | `393:27935` / `393:28055` |
 
 ## Left to the builder
 
