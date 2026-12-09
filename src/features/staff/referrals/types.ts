@@ -213,7 +213,8 @@ export interface ReferralActions {
     product: ReferralProductFilter,
     after: ReferralCursor,
     q: string,
-  ) => Promise<ReferralPage>;
+    type?: ReferralTypeFilter,
+  ) => Promise<QueuePage>;
   preview: (input: { quoteItemId: string; loadingPercent: number }) => Promise<ReferralPreview>;
   decide: (
     input: ReferralDecision,

@@ -12,15 +12,27 @@ import { REASON_LABELS } from "#/features/rating/reason-copy";
 import { ukDateFormat } from "#/lib/uk-date";
 
 import { ageLabel, sentAt } from "../claims/dates";
-import { PRODUCT_LABELS, productName, referralHref, referralsHref, STATUS_LABELS } from "./search";
+import {
+  changeReferralHref,
+  PRODUCT_LABELS,
+  productName,
+  referralHref,
+  referralsHref,
+  STATUS_LABELS,
+  TYPE_LABELS,
+} from "./search";
 import {
   REFERRAL_PRODUCT_FILTERS,
   REFERRAL_STATUS_FILTERS,
+  REFERRAL_TYPE_FILTERS,
+  type ChangeReferralRow,
+  type QueuePage,
+  type QueueRow,
   type ReferralActions,
-  type ReferralPage,
   type ReferralProductFilter,
   type ReferralRow,
   type ReferralStatusFilter,
+  type ReferralTypeFilter,
 } from "./types";
 import "../claims/claims-console.css";
 import "./referrals-console.css";
@@ -33,8 +45,10 @@ export interface ReferralQueueProps {
   product: ReferralProductFilter;
   /** The customer name or quote reference searched for; "" for none */
   q?: string;
+  /** New quotes, policy changes or both (6.11b, decision 6) */
+  type?: ReferralTypeFilter;
   waiting: number;
-  first: ReferralPage;
+  first: QueuePage;
   actions: ReferralActions;
   now: number;
 }
@@ -61,13 +75,14 @@ export function ReferralQueue({
   status,
   product,
   q = "",
+  type = "all",
   waiting,
   first,
   actions,
   now,
 }: ReferralQueueProps) {
   const navigate = useNavigate();
-  const [extra, setExtra] = useState<ReferralRow[]>([]);
+  const [extra, setExtra] = useState<QueueRow[]>([]);
   const [next, setNext] = useState(first.next);
   const [loading, setLoading] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
@@ -81,16 +96,16 @@ export function ReferralQueue({
 
   const rows = [
     ...first.rows,
-    ...extra.filter((e) => !first.rows.some((r) => r.quoteItemId === e.quoteItemId)),
+    ...extra.filter((e) => !first.rows.some((r) => rowKey(r) === rowKey(e))),
   ];
-  const setCount = (product === "all" ? 0 : 1) + (q ? 1 : 0);
+  const setCount = (product === "all" ? 0 : 1) + (type === "all" ? 0 : 1) + (q ? 1 : 0);
 
   async function showMore() {
     if (!next) return;
     setLoading(true);
     setMoreFailed(false);
     try {
-      const page = await actions.loadMore(status, product, next, q);
+      const page = await actions.loadMore(status, product, next, q, type);
       setExtra((shown) => [...shown, ...page.rows]);
       setNext(page.next);
     } catch {
@@ -110,7 +125,7 @@ export function ReferralQueue({
           {REFERRAL_STATUS_FILTERS.map((s) => (
             <li key={s}>
               <a
-                href={referralsHref(s, product, q)}
+                href={referralsHref(s, product, q, type)}
                 className="claims-queue__tab"
                 aria-current={s === status ? "page" : undefined}
               >
@@ -142,7 +157,17 @@ export function ReferralQueue({
           options={REFERRAL_PRODUCT_FILTERS.map((p) => ({ value: p, label: PRODUCT_LABELS[p] }))}
           onChange={(e) =>
             void navigate({
-              href: referralsHref(status, e.target.value as ReferralProductFilter, q),
+              href: referralsHref(status, e.target.value as ReferralProductFilter, q, type),
+            })
+          }
+        />
+        <Select
+          label="Type"
+          value={type}
+          options={REFERRAL_TYPE_FILTERS.map((t) => ({ value: t, label: TYPE_LABELS[t] }))}
+          onChange={(e) =>
+            void navigate({
+              href: referralsHref(status, product, q, e.target.value as ReferralTypeFilter),
             })
           }
         />
@@ -156,16 +181,17 @@ export function ReferralQueue({
         >
           {status !== "waiting" && <input type="hidden" name="status" value={status} />}
           {product !== "all" && <input type="hidden" name="product" value={product} />}
+          {type !== "all" && <input type="hidden" name="type" value={type} />}
           <Input
             type="search"
             name="q"
-            label="Customer name or quote"
+            label="Customer name or reference"
             defaultValue={q}
             maxLength={80}
             placeholder="e.g. Taurrean Allen or KRB-Q-20275"
           />
           {q && (
-            <a href={referralsHref(status, product)} className="claims-queue__clear">
+            <a href={referralsHref(status, product, "", type)} className="claims-queue__clear">
               Clear search
             </a>
           )}
@@ -179,8 +205,8 @@ export function ReferralQueue({
 
       {rows.length === 0 ? (
         <div className="claims-queue__empty">
-          {status === "waiting" && product === "all" && !q ? (
-            <p>No referrals waiting. Quotes the rules refer appear here.</p>
+          {status === "waiting" && product === "all" && type === "all" && !q ? (
+            <p>No referrals waiting. Quotes and policy changes the rules refer appear here.</p>
           ) : (
             <>
               <p>No referrals match these filters.</p>
@@ -194,8 +220,8 @@ export function ReferralQueue({
         <table className="claims-queue__table">
           <thead>
             <tr>
-              <th scope="col">Quote</th>
-              <th scope="col">Risk</th>
+              <th scope="col">Reference</th>
+              <th scope="col">Risk or change</th>
               <th scope="col">Customer</th>
               <th scope="col">Why it was referred</th>
               <th scope="col">Cover and price</th>
@@ -203,9 +229,13 @@ export function ReferralQueue({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <Row key={row.quoteItemId} row={row} now={now} />
-            ))}
+            {rows.map((row) =>
+              row.kind === "change" ? (
+                <ChangeRow key={rowKey(row)} row={row} now={now} />
+              ) : (
+                <Row key={rowKey(row)} row={row} now={now} />
+              ),
+            )}
           </tbody>
         </table>
       )}
@@ -222,10 +252,52 @@ export function ReferralQueue({
   );
 }
 
+const rowKey = (row: QueueRow) =>
+  row.kind === "change" ? `change:${row.changeId}` : `quote:${row.quoteItemId}`;
+
+/** A referred policy change (6.11b, decision 6; frame 386:19741): its price now → with it */
+function ChangeRow({ row, now }: { row: ChangeReferralRow; now: number }) {
+  return (
+    <tr className="claims-queue__row">
+      <td data-label="Reference">
+        <a href={changeReferralHref(row.changeId)} className="claims-queue__ref">
+          {`${row.policyReference} · ${productName(row.product)}`}
+        </a>
+        <span className="claims-queue__flags">
+          <Badge tone="neutral">Policy change</Badge>
+        </span>
+      </td>
+      <td data-label="Risk or change">
+        <span className="claims-queue__product">
+          <Icon name={productIcon(row.product)} size={16} />
+          {row.summary}
+        </span>
+      </td>
+      <td data-label="Customer">{row.customerName}</td>
+      <td data-label="Why it was referred">{row.staffReason}</td>
+      <td data-label="Cover and price">
+        {row.nowPence !== null && row.afterPence !== null
+          ? `${formatPounds(row.nowPence)} → ${formatPounds(row.afterPence)}`
+          : "—"}
+      </td>
+      <td data-label={row.decision ? "Decision" : "Sent"}>
+        {row.decision ? (
+          <span className="claims-queue__line">{decisionLine(row.decision)}</span>
+        ) : (
+          <>
+            <span className="claims-queue__line">{`Sent ${sentAt(row.sentAt, now)}`}</span>
+            <span className="claims-queue__muted">{ageLabel(row.sentAt, now)}</span>
+          </>
+        )}
+      </td>
+    </tr>
+  );
+}
+
 function Row({ row, now }: { row: ReferralRow; now: number }) {
   return (
     <tr className="claims-queue__row">
-      <td data-label="Quote">
+      <td data-label="Reference">
         <a href={referralHref(row.quoteReference, row.product)} className="claims-queue__ref">
           {`${row.quoteReference} · ${productName(row.product)}`}
         </a>
@@ -236,7 +308,7 @@ function Row({ row, now }: { row: ReferralRow; now: number }) {
           </span>
         )}
       </td>
-      <td data-label="Risk">
+      <td data-label="Risk or change">
         <span className="claims-queue__product">
           <Icon name={productIcon(row.product)} size={16} />
           {row.riskLine}

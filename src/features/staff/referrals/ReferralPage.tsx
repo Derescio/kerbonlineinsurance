@@ -420,7 +420,7 @@ function historyText(h: ReferralHistoryEntry): string {
     : `Declined by ${who}`;
 }
 
-function HistoryCard({ history }: { history: ReferralHistoryEntry[] }) {
+export function HistoryCard({ history }: { history: ReferralHistoryEntry[] }) {
   return (
     <section className="claim-staff__card" aria-labelledby="referral-history">
       <h2 id="referral-history" className="claim-staff__h2">
