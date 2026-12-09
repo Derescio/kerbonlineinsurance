@@ -149,7 +149,8 @@ export const policyChangeStatuses = [
 ] as const;
 export type PolicyChangeStatus = (typeof policyChangeStatuses)[number];
 // What a policy approval covers (6.11b, decision 14)
-export const approvalSubjects = ["vehicle", "driver", "property", "business"] as const;
+// "policy" is the whole risk: past claims and the premium maximum, which no one subject carries
+export const approvalSubjects = ["vehicle", "driver", "property", "business", "policy"] as const;
 export type ApprovalSubject = (typeof approvalSubjects)[number];
 // Why a customer cancels (6.3d, decision 7), in the dialog's order. Codes only: no free text.
 export const CANCELLATION_REASONS = [

@@ -65,10 +65,6 @@ export interface PolicySnapshotV2 extends Omit<PolicySnapshotV1, "snapshotVersio
     hasSmokeAlarm: boolean;
   } | null;
   /**
-   * 6.3d (decision 10): set only on the version an applied cancellation writes. Readers treat it
-   * as absent on older rows.
-   */
-  /**
    * 6.11b (decision 14): set only while the policy carries an underwriter's loading. Readers treat
    * it as absent (no loading) on older rows.
    */
@@ -80,6 +76,10 @@ export interface PolicySnapshotV2 extends Omit<PolicySnapshotV1, "snapshotVersio
       approvedFigure: number | null;
     }[];
   };
+  /**
+   * 6.3d (decision 10): set only on the version an applied cancellation writes. Readers treat it
+   * as absent on older rows.
+   */
   cancellation?: {
     reason: CancellationReason;
     /** The last day of cover */

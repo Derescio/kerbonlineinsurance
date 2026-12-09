@@ -1,5 +1,5 @@
 {
-  "id": "71960070-4e4a-4ad7-a381-e5f8d201ed03",
+  "id": "908c27d5-a675-4015-8068-0a927fa567bb",
   "prevId": "71d23f5c-c37c-445f-8674-eabc5bfe8724",
   "version": "7",
   "dialect": "postgresql",
@@ -4256,7 +4256,7 @@
         },
         "policy_approvals_subject_check": {
           "name": "policy_approvals_subject_check",
-          "value": "\"policy_approvals\".\"subject\" in ('vehicle', 'driver', 'property', 'business')"
+          "value": "\"policy_approvals\".\"subject\" in ('vehicle', 'driver', 'property', 'business', 'policy')"
         },
         "policy_approvals_loading_percent_check": {
           "name": "policy_approvals_loading_percent_check",
@@ -4264,7 +4264,7 @@
         },
         "policy_approvals_driver_check": {
           "name": "policy_approvals_driver_check",
-          "value": "(\"policy_approvals\".\"subject\" = 'driver') = (\"policy_approvals\".\"driver_id\" is not null)"
+          "value": "(\"policy_approvals\".\"subject\" = 'driver') = (\"policy_approvals\".\"driver_id\" is not null or \"policy_approvals\".\"subject_key\" = 'new')"
         },
         "policy_approvals_cleared_check": {
           "name": "policy_approvals_cleared_check",

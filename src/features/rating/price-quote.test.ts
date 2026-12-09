@@ -326,6 +326,19 @@ describe("priceQuote", () => {
       expect(item.outcome).toBe("quoted");
     });
 
+    it("an approved premium maximum covers up to its figure, no more (6.11b)", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 700_000 }, tiers });
+      const at = (maxFigure: number) =>
+        priceQuote([
+          {
+            ...carItem(tables),
+            approvals: [{ reason: "premium_above_max", driver: null, maxFigure }],
+          },
+        ]).items[0]!;
+      expect(at(700_000).outcome).toBe("quoted");
+      expect(at(699_999).reasonCode).toBe("premium_above_max");
+    });
+
     it("approvals with a loading price with the factor (6.11b)", () => {
       const a45 = carItem(
         carV1,

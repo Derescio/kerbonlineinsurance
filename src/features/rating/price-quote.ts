@@ -360,8 +360,13 @@ function draft(request: QuoteItemRequest): Draft {
   if (
     !result &&
     !request.underwriterApproved &&
-    !(request.approvals ?? []).some((a) => a.reason === "premium_above_max") &&
-    option.annualPremiumPence > t.param("max_premium_pence")
+    option.annualPremiumPence > t.param("max_premium_pence") &&
+    // An approved premium maximum covers the premium the handler saw, no more (6.11b)
+    !(request.approvals ?? []).some(
+      (a) =>
+        a.reason === "premium_above_max" &&
+        (a.maxFigure === null || option.annualPremiumPence <= a.maxFigure),
+    )
   ) {
     result = { outcome: "referred", reason: "premium_above_max", driver: null };
   }

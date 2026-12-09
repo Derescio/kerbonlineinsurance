@@ -365,9 +365,10 @@ export const policyApprovals = pgTable(
       .references(() => policies.id, { onDelete: "restrict" }),
     reasonCode: text().notNull(),
     subject: text().notNull(),
-    // The car's registration (or catalogue variant), or the drivers / properties / businesses row
+    // The car's registration (or catalogue variant); the policy's quote item for a home, a business
+    // or the whole policy; the drivers row for a driver, "new" while that driver is being added
     subjectKey: text().notNull(),
-    // Set for a driver rule: the drivers row it covers
+    // Set for a driver rule once the driver has a row
     driverId: uuid(),
     approvedFigure: bigint({ mode: "number" }),
     loadingPercent: smallint().notNull(),
@@ -387,7 +388,7 @@ export const policyApprovals = pgTable(
     check("policy_approvals_loading_percent_check", sql`${t.loadingPercent} between 0 and 100`),
     check(
       "policy_approvals_driver_check",
-      sql`(${t.subject} = 'driver') = (${t.driverId} is not null)`,
+      sql`(${t.subject} = 'driver') = (${t.driverId} is not null or ${t.subjectKey} = 'new')`,
     ),
     check(
       "policy_approvals_cleared_check",

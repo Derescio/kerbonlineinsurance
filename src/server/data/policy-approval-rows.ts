@@ -34,7 +34,12 @@ export interface ApprovalSubjects {
   driverIds?: string[];
   propertyId?: string;
   businessId?: string;
+  /** The policy's own quote item: the whole risk (past claims, the premium maximum) */
+  policyKey: string;
 }
+
+/** Rules about the whole risk rather than one thing on it */
+const POLICY_RULES: readonly ReasonCode[] = ["past_claims", "premium_above_max"];
 
 /** The key a car is approved under (6.11b, decision 14) */
 export function vehicleKey(vehicle: {
@@ -50,13 +55,18 @@ export function stillApplies(approval: NewApproval, subjects: ApprovalSubjects):
     case "vehicle":
       return approval.subjectKey === subjects.vehicleKey;
     case "driver":
-      return approval.driverId !== null && (subjects.driverIds ?? []).includes(approval.driverId);
+      return (subjects.driverIds ?? []).includes(driverKey(approval));
     case "property":
       return approval.subjectKey === subjects.propertyId;
     case "business":
       return approval.subjectKey === subjects.businessId;
+    case "policy":
+      return approval.subjectKey === subjects.policyKey;
   }
 }
+
+/** A driver approval's driver: its row, or "new" for the driver its change adds */
+const driverKey = (approval: NewApproval): string => approval.driverId ?? approval.subjectKey;
 
 /** The approval as priceQuote() matches it: a driver row becomes its rating position */
 export function acceptedHit(
@@ -66,13 +76,17 @@ export function acceptedHit(
   if (!stillApplies(approval, subjects)) return null;
   let driver: "main" | number | null = null;
   if (approval.subject === "driver") {
-    const index = (subjects.driverIds ?? []).indexOf(approval.driverId!);
+    const index = (subjects.driverIds ?? []).indexOf(driverKey(approval));
     driver = index === 0 ? "main" : index;
   }
   return { reason: approval.reasonCode, driver, maxFigure: approval.approvedFigure };
 }
 
-/** The approvals for an underwriter's decision: every referral hit, on its subject */
+/**
+ * The approvals for an underwriter's decision: every referral hit, on its subject. A driver being
+ * added has no row yet: its approval is keyed "new" until the change applies. The premium maximum
+ * is approved up to the premium the handler saw (its hit's figure).
+ */
 export function approvalsFromHits(hits: Hit[], subjects: ApprovalSubjects): NewApproval[] {
   const out: NewApproval[] = [];
   for (const hit of hits) {
@@ -84,17 +98,17 @@ export function approvalsFromHits(hits: Hit[], subjects: ApprovalSubjects): NewA
         reasonCode: hit.reason,
         subject: "driver",
         subjectKey: driverId,
-        driverId,
+        driverId: driverId === "new" ? null : driverId,
         approvedFigure: hit.figure,
       });
+    } else if (POLICY_RULES.includes(hit.reason)) {
+      out.push(subjectApproval(hit, "policy", subjects.policyKey));
     } else if (subjects.vehicleKey !== undefined) {
       out.push(subjectApproval(hit, "vehicle", subjects.vehicleKey));
     } else if (subjects.propertyId !== undefined) {
       out.push(subjectApproval(hit, "property", subjects.propertyId));
     } else if (subjects.businessId !== undefined) {
       out.push(subjectApproval(hit, "business", subjects.businessId));
-    } else {
-      throw new Error(`approvalsFromHits: nothing to approve ${hit.reason} on`);
     }
   }
   return out;
@@ -109,8 +123,14 @@ const subjectApproval = (hit: Hit, subject: ApprovalSubject, key: string): NewAp
 });
 
 /** The newest approval's loading among these, or null when there are none */
-export function loadingOf(approvals: { loadingPercent: number; createdAt: Date }[]): number | null {
-  const newest = [...approvals].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+export function loadingOf(
+  approvals: { id?: string; loadingPercent: number; createdAt: Date }[],
+): number | null {
+  // Newest first, ties by the higher id, as syncLoading orders them
+  const newest = [...approvals].sort(
+    (a, b) =>
+      b.createdAt.getTime() - a.createdAt.getTime() || (b.id ?? "").localeCompare(a.id ?? ""),
+  )[0];
   return newest?.loadingPercent ?? null;
 }
 

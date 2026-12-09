@@ -88,9 +88,9 @@ function subjectsAfter(
       change?.kind === "car_replaced"
         ? { registration: change.registration, catalogueVariantId: change.car.id }
         : stored.vehicle;
-    return { vehicleKey: vehicleKey(vehicle), driverIds };
+    return { vehicleKey: vehicleKey(vehicle), driverIds, policyKey: stored.policy.quoteItemId };
   }
-  return { propertyId: stored.policy.quoteItemId };
+  return { propertyId: stored.policy.quoteItemId, policyKey: stored.policy.quoteItemId };
 }
 
 /**
@@ -138,7 +138,11 @@ export function itemRequest(
   const approvals = all
     .map((a) => acceptedHit(a, subjects))
     .filter((a): a is NonNullable<typeof a> => a !== null);
-  const loading = underwriting ? underwriting.loadingPercent : loadingOf(surviving);
+  // Only an approval brings a loading: with none pending, the policy's own stands
+  const loading =
+    underwriting && underwriting.pending.length > 0
+      ? underwriting.loadingPercent
+      : loadingOf(surviving);
   return {
     request: {
       product: base.product,

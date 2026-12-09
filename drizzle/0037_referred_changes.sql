@@ -15,9 +15,9 @@ CREATE TABLE "policy_approvals" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "policy_approvals_reason_code_check" CHECK ("policy_approvals"."reason_code" in ('outside_cover_area', 'vehicle_value_too_high', 'young_driver_high_group', 'high_insurance_group', 'high_vehicle_value', 'past_claims', 'new_licence_high_group', 'driver_age', 'rebuild_cost_too_high', 'high_rebuild_cost', 'high_contents_value', 'old_property', 'high_turnover', 'many_employees', 'high_risk_employees', 'premium_above_max', 'vehicle_not_rated')),
-	CONSTRAINT "policy_approvals_subject_check" CHECK ("policy_approvals"."subject" in ('vehicle', 'driver', 'property', 'business')),
+	CONSTRAINT "policy_approvals_subject_check" CHECK ("policy_approvals"."subject" in ('vehicle', 'driver', 'property', 'business', 'policy')),
 	CONSTRAINT "policy_approvals_loading_percent_check" CHECK ("policy_approvals"."loading_percent" between 0 and 100),
-	CONSTRAINT "policy_approvals_driver_check" CHECK (("policy_approvals"."subject" = 'driver') = ("policy_approvals"."driver_id" is not null)),
+	CONSTRAINT "policy_approvals_driver_check" CHECK (("policy_approvals"."subject" = 'driver') = ("policy_approvals"."driver_id" is not null or "policy_approvals"."subject_key" = 'new')),
 	CONSTRAINT "policy_approvals_cleared_check" CHECK (("policy_approvals"."cleared_at" is null) = ("policy_approvals"."cleared_by_change_id" is null))
 );
 --> statement-breakpoint
