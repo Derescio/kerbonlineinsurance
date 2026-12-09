@@ -1,6 +1,6 @@
 # 6.11b Referred policy changes
 
-**Status:** approved by Damion, 8 Dec 2026
+**Status:** done (E2E passed locally on `dev`, 9 Dec 2026; preview to check). Approved by Damion, 8 Dec 2026.
 **Phase:** 06-account-claims
 
 ## Goal
@@ -134,6 +134,28 @@ Also from 6.1c (decision 21): the queue hides referred quotes for cover the cust
 - The one-line change summary per kind, shared by the queue, page, card and email.
 
 ## Notes from the build
+
+- **Where the code is:**
+  - Rating: `carHits` / `homeHits` / `businessHits` list every rule a risk trips with its figure (`src/features/rating/eligibility.ts`); `priceQuote()` takes `approvals` (`AcceptedHit[]`) and exports `ratingHits` (`price-quote.ts`).
+  - Data: migration `0037_referred_changes.sql` (with the `policy_approvals_guard` trigger); approvals in `src/server/data/policy-approval-rows.ts`; the queue's change rows, a change's context and its price as approved in `change-referral-rows.ts`; the staff reads and the decide write in `change-referrals.ts`; `staffListQueue` (quotes and changes merged) in `referrals.ts`; the held-cover filter (`heldCoverSql`), `boughtItemApprovals`, `carryApprovals` and `backfillApprovals` in `referral-rows.ts`; the policy page's `changes.review` in `policies.ts`.
+  - Writes: `sendMyChangeForReview`, `withdrawMyChange`, `priceMyApprovedChange` in `src/server/policy-changes/writes.ts`; `underwritingFor`, `applyApprovals` and `expireApproval` in `approved.ts`; stale withdrawal in `apply.ts` (`withdrawStale`) and `cancel.ts`.
+  - UI: Send for review in `ChangeDialog.tsx`; `WaitingChangeCard.tsx` and `ConfirmApprovedDialog.tsx` (the policy page); `ChangeReferralPage.tsx` and the queue's Type filter and change rows (`ReferralQueue.tsx`); route `/staff/referrals/change/$id`.
+  - Script: `vp run db:backfill-approvals` (`scripts/backfill-approvals.ts`, through Vite's module runner like `db:seed`).
+  - Tests: `review.int.test.ts`, `approved.int.test.ts`, `change-referrals.int.test.ts`, `policy-approval-rows.int.test.ts`, `renewals/approvals.int.test.ts`, the browser tests beside each page, `e2e/referred-changes.spec.ts`.
+- **Changed from the spec, or settled while building:**
+  - **A driver accepted for their age stays accepted at any age** (`approved_figure` null for `driver_age`). With a figure, every renewal and any change after a birthday would refer again. A driver who wasn't approved still refers at the line.
+  - **Past claims and the premium maximum are on the whole policy** (a new subject, `policy`), so swapping the car doesn't clear a past-claims approval. The premium maximum is approved only up to the premium the handler priced (checkpoint review 1), and only when it's what still stands once the other rules are accepted.
+  - **A driver being added** is approved under `subject_key = 'new'` until the change applies; then a live copy on the driver's row replaces it (the guard trigger allows no re-keying).
+  - **A home's or business's subject key is the policy's quote item**, not the `properties` row (both are one per item).
+  - **The snapshot carries `underwriting` only while there's a loading**, as an optional field on v2, not a v3, so 0027's backfill check stays exact.
+  - **Decisions on changes have their own audit actions** (`referral.change_viewed`, `referral.change_approved`, `referral.change_declined`, entity `policy_change`): an action has one entity type. Customer side: `policy.change_referred`, `policy.change_withdrawn`.
+  - **A stale decision is reported, not refused**: `staffDecideChangeReferral` withdraws the change and returns `withdrawn`, since a refusal would roll the withdrawal back.
+  - **A new rule at Confirm** (say the catalogue re-bands the car above the approved group) abandons the approval (`referred_again`) and offers Send for review again.
+  - **The queue's held-cover filter matches in SQL** on the same registration, or the same address line and postcode; 6.1c's model-only match isn't made. The test factory's referrals now get a registration of their own.
+  - **6.11's quote-only `staffListReferrals` stays as it was**; the page reads the merged `staffListQueue`.
+  - **The seed** gives policies bought from an approved referral their approval (SQL after the inserts; driver rules left out). No waiting changes are seeded.
+  - **The pricing box's "Working out your price…"** now uses the primary text colour: `--fg-2` measured 4.32:1 on the sunken box, which axe caught in 6.3b's home spec.
+- **Migration 0037 on `dev`:** applied by Damion, 9 Dec 2026. `vp run db:backfill-approvals` is still to run, on `dev` and on `prod` after the release.
 
 ## Commit message
 
