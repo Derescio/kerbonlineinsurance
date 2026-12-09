@@ -34,6 +34,7 @@ import {
   type CancellationFacts,
   type CancellationQuote,
 } from "./cancellation";
+import { withdrawStale } from "./apply";
 import { cancellationRefusal } from "./eligibility";
 import { currentYearPence } from "./price";
 import { settleCancellation } from "./settle";
@@ -116,6 +117,7 @@ interface CancellationInput {
 export async function scheduleCancellation(tx: Tx, input: CancellationInput): Promise<number> {
   const { stored, change, quote, changeId, actor, now } = input;
   await updatePolicyChange(tx, changeId, { status: "scheduled" });
+  await withdrawStale(tx, stored.policy.id, actor, null);
   // The policy won't be renewed while it's ending (6.3d decision 5, 6.3e decision 14)
   await dropOfferedRenewal(tx, stored.policy.id);
   await audit(tx, {
@@ -158,6 +160,7 @@ export async function cancelPolicy(
   const version = stored.policy.version + 1;
   const cancelledAt = quote.coolingOff ? now : londonMidnight(addDays(quote.endsOn, 1));
   await setPolicyCancelled(tx, stored.policy.id, cancelledAt, version);
+  await withdrawStale(tx, stored.policy.id, actor, null);
   await dropOfferedRenewal(tx, stored.policy.id);
   const { money } = (await latestVersion(tx, stored.policy.id)).snapshot;
   await writeVersion(tx, stored.policy.id, version, changeId, now, money, {

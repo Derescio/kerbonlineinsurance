@@ -412,8 +412,9 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
     copied: true,
     columns: keep("id", "quote_item_id", "factor", "input_value", "multiplier", "created_at"),
   },
+  // 6.11b: a decision is on a quote item or on a referred policy change, never both
   underwriting_decisions: {
-    grain: "one underwriting decision on a quote item",
+    grain: "one underwriting decision on a quote item or a policy change",
     primaryKey: ["id"],
     changeColumn: "id",
     kind: "append-only",
@@ -424,6 +425,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       ...keep(
         "id",
         "quote_item_id",
+        "policy_change_id",
         "outcome",
         "reason_code",
         "loading_percent",
@@ -597,6 +599,8 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       "version",
       "cancelled_at",
       "lapsed_at",
+      // 6.11b: the newest live approval's loading; what it covers is in policy_approvals
+      "loading_percent",
       "created_at",
       "updated_at",
     ),
@@ -632,6 +636,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "amount_pence",
         "status",
         "failure_reason",
+        "approved_change_id",
         "applied_at",
         "created_at",
         "updated_at",
@@ -642,6 +647,35 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       stripe_session_id: "drop",
       stripe_payment_intent_id: "drop",
       stripe_refund_id: "drop",
+    },
+  },
+  // 6.11b (decision 14): what an underwriter accepted on a policy, one rule on one subject up to a
+  // figure. Inserted, then only goes live and is cleared (the 0037 guard trigger).
+  policy_approvals: {
+    grain: "one referral rule an underwriter accepted on a policy",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: true,
+    columns: {
+      ...keep(
+        "id",
+        "policy_id",
+        "reason_code",
+        "subject",
+        "driver_id",
+        "approved_figure",
+        "loading_percent",
+        "underwriting_decision_id",
+        "source_change_id",
+        "live_from",
+        "cleared_at",
+        "cleared_by_change_id",
+        "created_at",
+        "updated_at",
+      ),
+      // A car's registration, which identifies the vehicle and so the person
+      subject_key: "drop",
     },
   },
   policy_versions: {

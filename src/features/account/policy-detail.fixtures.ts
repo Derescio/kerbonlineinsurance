@@ -11,6 +11,7 @@ export const changesFixture = (over: Partial<PolicyChanges> = {}): PolicyChanges
   owed: false,
   coolingOff: false,
   endDays: null,
+  review: null,
   ...over,
 });
 

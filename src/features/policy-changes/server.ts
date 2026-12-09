@@ -3,7 +3,11 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 
 import type { WriteResult } from "#/lib/validation";
 import { actorMiddleware } from "#/server/auth/middleware";
-import type { ConfirmChangeResult, PriceChangeResult } from "#/server/policy-changes/writes";
+import type {
+  ConfirmChangeResult,
+  PriceChangeResult,
+  SendForReviewResult,
+} from "#/server/policy-changes/writes";
 
 // Policy changes' server functions (6.3b). Server modules are imported inside the handlers so the
 // database stays server-side.
@@ -51,6 +55,33 @@ export const keepMyPolicyFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<WriteResult<{ status: "withdrawn" }>> => {
     const { keepMyPolicy } = await import("#/server/policy-changes/writes");
     return keepMyPolicy(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+/** Sends a referred change for an underwriter's review (6.11b); one idempotency key per press */
+export const sendMyChangeForReviewFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: PriceChangeEnvelope & { idempotencyKey?: string }) => data)
+  .handler(async ({ context, data }): Promise<WriteResult<SendForReviewResult>> => {
+    const { sendMyChangeForReview } = await import("#/server/policy-changes/writes");
+    return sendMyChangeForReview(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+/** Prices an approved referral for today, with its loading (6.11b) */
+export const priceMyApprovedChangeFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: ChangeIdEnvelope) => data)
+  .handler(async ({ context, data }): Promise<WriteResult<PriceChangeResult>> => {
+    const { priceMyApprovedChange } = await import("#/server/policy-changes/writes");
+    return priceMyApprovedChange(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+/** Withdraws a change waiting for review or approved (6.11b) */
+export const withdrawMyChangeFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator((data: ChangeIdEnvelope) => data)
+  .handler(async ({ context, data }): Promise<WriteResult<{ status: "withdrawn" }>> => {
+    const { withdrawMyChange } = await import("#/server/policy-changes/writes");
+    return withdrawMyChange(context.actor, data, { headers: getRequestHeaders() });
   });
 
 /** Back on the policy page with a top-up waiting: applies it if Stripe has it paid */

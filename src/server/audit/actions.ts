@@ -33,6 +33,18 @@ export const AUDIT_ACTIONS = {
     description: "A staff member added an internal note to a claim",
   },
   "referral.viewed": { entityType: "quote_item", description: "A staff member opened a referral" },
+  "referral.change_viewed": {
+    entityType: "policy_change",
+    description: "A staff member opened a referred policy change",
+  },
+  "referral.change_approved": {
+    entityType: "policy_change",
+    description: "A staff member approved a referred policy change",
+  },
+  "referral.change_declined": {
+    entityType: "policy_change",
+    description: "A staff member declined a referred policy change",
+  },
   "referral.approved": {
     entityType: "quote_item",
     description: "A staff member approved a referred quote item",
@@ -125,6 +137,14 @@ export const AUDIT_ACTIONS = {
   "policy.security_changed": {
     entityType: "policy",
     description: "A customer changed their home's locks or alarms",
+  },
+  "policy.change_referred": {
+    entityType: "policy",
+    description: "A customer sent a change the rules referred for an underwriter's review",
+  },
+  "policy.change_withdrawn": {
+    entityType: "policy",
+    description: "A change waiting for review was withdrawn, by the customer or by a later change",
   },
   "policy.cancellation_scheduled": {
     entityType: "policy",

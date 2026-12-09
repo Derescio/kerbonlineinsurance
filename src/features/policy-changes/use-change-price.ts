@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 
 import type { PriceChangeResult } from "#/server/policy-changes/writes";
 
-import { priceMyPolicyChangeFn } from "./server";
+import { priceMyApprovedChangeFn, priceMyPolicyChangeFn } from "./server";
 
 // Prices a change as its dialog's form fills in (6.3b, decision 14): 300 ms after the last edit,
-// once the form makes a whole change. An older answer that arrives late is dropped.
+// once the form makes a whole change. An older answer that arrives late is dropped. An approved
+// referral (6.11b) is `{ approvedChangeId }`: its own request, priced with the handler's loading.
 
 export type ChangePrice =
   | { state: "idle" }
@@ -28,7 +29,15 @@ export function useChangePrice(reference: string, change: unknown, retry = 0): C
     let current = true;
     setPrice({ state: "pricing" });
     const timer = setTimeout(() => {
-      priceMyPolicyChangeFn({ data: { input: { reference, change: JSON.parse(key) } } })
+      const parsed = JSON.parse(key) as unknown;
+      const approved =
+        parsed && typeof parsed === "object" && "approvedChangeId" in parsed
+          ? String((parsed as { approvedChangeId: unknown }).approvedChangeId)
+          : null;
+      (approved
+        ? priceMyApprovedChangeFn({ data: { input: { changeId: approved } } })
+        : priceMyPolicyChangeFn({ data: { input: { reference, change: parsed } } })
+      )
         .then((answer) => {
           if (!current) return;
           setPrice(

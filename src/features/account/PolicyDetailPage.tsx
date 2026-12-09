@@ -33,6 +33,8 @@ import { shownAs } from "#/features/reviews/review-model";
 import { YourReviewCard } from "#/features/reviews/YourReviewCard";
 import type { PolicyDetail } from "#/server/data/policies";
 
+import { WaitingChangeCard } from "#/features/policy-changes/WaitingChangeCard";
+
 import { DocumentList } from "./DocumentList";
 import { documentFilename, documentHref, policyDocuments } from "./documents";
 import { dayAfter, longDay, rowStatus } from "./overview-model";
@@ -45,6 +47,7 @@ import { driverLine, excessParts, fullName, insuredName, wholePounds } from "./p
 // payment owed, only Cancel policy shows, and it says to pay first. "Start a claim" (6.4) shows while cover runs.
 
 // The dialogs load when one opens: they bring the address lookup, the occupation list and Stripe
+
 const ChangeDialogs = lazy(() =>
   import("#/features/policy-changes/ChangeDialogs").then((m) => ({ default: m.ChangeDialogs })),
 );
@@ -326,6 +329,14 @@ export function PolicyDetailPage({
           <DatesStat policy={policy} today={today} />
         )}
       </div>
+
+      {policy.changes.review ? (
+        <WaitingChangeCard
+          review={policy.changes.review}
+          reference={policy.reference}
+          onApplied={() => applied()}
+        />
+      ) : null}
 
       {cancellation ? (
         <section className="pd__changes" aria-labelledby="changes-title">

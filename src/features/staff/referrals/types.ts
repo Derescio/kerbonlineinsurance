@@ -13,6 +13,16 @@ export type ReferralStatusFilter = (typeof REFERRAL_STATUS_FILTERS)[number];
 export const REFERRAL_PRODUCT_FILTERS = ["all", "car", "home", "business"] as const;
 export type ReferralProductFilter = (typeof REFERRAL_PRODUCT_FILTERS)[number];
 
+/** New quotes, policy changes, or both (6.11b, decision 6) */
+export const REFERRAL_TYPE_FILTERS = ["all", "quote", "change"] as const;
+export type ReferralTypeFilter = (typeof REFERRAL_TYPE_FILTERS)[number];
+
+/** A quote referral for cover the customer has since bought (6.11b, decision 18) */
+export const HELD_COVER_STAFF = "The customer has since bought this cover.";
+
+/** A handler's decision on a change that no longer waits: the policy changed under it (6.11b) */
+export const CHANGE_GONE_STAFF = "This change is no longer waiting";
+
 export const REFERRAL_PAGE_SIZE = 25;
 
 /** A referral waiting longer than a quote is valid gets flagged (decision 14) */
@@ -38,6 +48,8 @@ export interface ReferralDecisionSummary {
 }
 
 export interface ReferralRow {
+  /** Set in the merged queue (6.11b); 6.11's quote-only list leaves it out */
+  kind?: "quote";
   quoteItemId: string;
   quoteReference: string;
   product: Product;
@@ -53,6 +65,32 @@ export interface ReferralRow {
   overThirtyDays: boolean;
   bundle: boolean;
   decision: ReferralDecisionSummary | null;
+}
+
+/** A referred policy change in the queue (6.11b, decision 6) */
+export interface ChangeReferralRow {
+  kind: "change";
+  changeId: string;
+  policyReference: string;
+  product: Product;
+  /** "Replace car with Mercedes-AMG A 45 S" */
+  summary: string;
+  customerName: string;
+  reasonCode: ReasonCode;
+  staffReason: string;
+  /** The policy's year today, and with the change before any loading; null when it can't be priced */
+  nowPence: number | null;
+  afterPence: number | null;
+  sentAt: Date;
+  decision: ReferralDecisionSummary | null;
+}
+
+export type QueueRow = ReferralRow | ChangeReferralRow;
+
+/** The merged queue's page: quotes and changes, in one order (6.11b, decision 6) */
+export interface QueuePage {
+  rows: QueueRow[];
+  next: ReferralCursor | null;
 }
 
 export interface ReferralPage {
@@ -134,6 +172,8 @@ export interface ReferralHistoryEntry {
 }
 
 export interface ReferralView {
+  /** Waiting, but for cover the customer has since bought: shown with no actions (6.11b) */
+  heldCover?: boolean;
   quoteItemId: string;
   quoteReference: string;
   product: Product;
@@ -178,10 +218,70 @@ export interface ReferralActions {
     product: ReferralProductFilter,
     after: ReferralCursor,
     q: string,
-  ) => Promise<ReferralPage>;
+    type?: ReferralTypeFilter,
+  ) => Promise<QueuePage>;
   preview: (input: { quoteItemId: string; loadingPercent: number }) => Promise<ReferralPreview>;
   decide: (
     input: ReferralDecision,
     idempotencyKey: string,
   ) => Promise<WriteResult<ReferralDecided>>;
 }
+
+// A referred policy change (6.11b, decisions 7 to 10)
+
+export interface ChangePrice {
+  /** The policy's year as it stands, and with the change; with the loading once one is chosen */
+  nowPence: number;
+  afterPence: number;
+  /** The year's difference with IPT */
+  diffPence: number;
+  settlement: "charge" | "refund" | "instalments" | "none";
+  amountPence: number;
+  /** "You'll pay £969.64 now for the rest of the year", as the customer would see it today */
+  priceLine: string;
+  /** "car v1" */
+  ratingVersion: string;
+  daysLeft: number;
+  termDays: number;
+}
+
+export interface ChangeReferralView {
+  changeId: string;
+  policyReference: string;
+  product: Product;
+  status: "referred" | "approved" | "declined" | "withdrawn" | "applied" | "abandoned";
+  summary: string;
+  reasonCode: ReasonCode;
+  staffReason: string;
+  sentAt: Date;
+  /** Approved: the last day the customer can confirm it */
+  confirmBy: string | null;
+  customer: { name: string; email: string; mobile: string | null };
+  change: { now: string[]; asked: string[] };
+  policy: {
+    coverLevel: CoverLevel;
+    paymentPlan: "annual" | "monthly";
+    startsOn: string;
+    endsOn: string;
+    lines: string[];
+    loadingPercent: number | null;
+    approvals: string[];
+  };
+  /** Without any loading; null when the change can't be priced on the policy's rates */
+  price: ChangePrice | null;
+  /** The loading of the handler's approval, once approved */
+  approvedLoading: number | null;
+  canApprove: boolean;
+  history: ReferralHistoryEntry[];
+}
+
+export type ChangeDecision =
+  | { decision: "approve"; changeId: string; loadingPercent: number; note?: string }
+  | { decision: "decline"; changeId: string; reasonCode: ReasonCode; note?: string };
+
+/** A type, not an interface, so it's JSON for the idempotency record */
+export type ChangeDecided = {
+  changeId: string;
+  /** "withdrawn": the policy changed while it waited, so it no longer waits (decision 8) */
+  outcome: "approved" | "declined" | "withdrawn";
+};

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { CANT_CHANGE_ONLINE } from "#/features/policy-changes/copy";
+import { CANT_CHANGE_ONLINE, NEEDS_REVIEW } from "#/features/policy-changes/copy";
 import type { PolicyChangeRequest } from "#/features/policy-changes/request";
 import { findDemoPlate } from "#/features/quote/demo-plates";
 import type { Actor } from "#/server/auth/actor";
@@ -156,8 +156,9 @@ describe("pricing the new car", () => {
     const { actor, policy } = await boughtCarPolicy();
     const rocket = await groupFortySix();
     expect(await price(actor, policy.reference, newCar(rocket.id, null))).toEqual({
-      status: "refused",
-      message: CANT_CHANGE_ONLINE,
+      status: "review",
+      message: NEEDS_REVIEW,
+      reasonLine: "The car’s insurance group is above what we can cover online",
     });
     const [vehicle] = await getDb()
       .select()
@@ -181,7 +182,8 @@ describe("pricing the new car", () => {
       if ("refused" in resolved) throw new Error("not resolved");
       expect(priceChange(stored, resolved, noElectric, TODAY)).toEqual({
         outcome: "referred",
-        reasonCode: null,
+        reasonCode: "vehicle_not_rated",
+        side: "after",
       });
     });
   });

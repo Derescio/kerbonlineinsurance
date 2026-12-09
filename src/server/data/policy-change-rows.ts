@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 
 import type { CancellationChange } from "#/features/policy-changes/request";
 
@@ -18,15 +18,17 @@ import {
   quoteItemOptions,
   quoteItems,
   quotes,
+  underwritingDecisions,
   users,
   vehicleCatalogue,
   vehicles,
 } from "#/server/db/schema";
-import type { CoverLevel } from "#/server/db/schema/values";
+import type { CoverLevel, ReasonCode } from "#/server/db/schema/values";
 import type { Tx } from "#/server/db/tx";
 import type { HomeRatingRows, PolicyRatingRows } from "#/server/policy-changes/inputs";
 import type { ResolvedChange } from "#/server/policy-changes/resolve";
 
+import { liveApprovals, type PolicyApproval } from "./policy-approval-rows";
 import { itemDetailRows } from "./referral-rows";
 
 // The rows behind a policy change (6.3b): the policy locked with everything it's rated from, the
@@ -73,6 +75,10 @@ interface StoredBase {
   scheduledCancellation: { changeId: string; endsOn: string } | null;
   /** A change waiting for its top-up (6.3b, decision 7) */
   awaitingPayment: boolean;
+  /** The newest live approval's loading (6.11b, decision 14) */
+  loadingPercent: number | null;
+  /** What underwriters accepted on the policy, live ones only */
+  approvals: PolicyApproval[];
 }
 
 export type StoredCarPolicy = StoredBase & { product: "car" } & PolicyRatingRows;
@@ -110,8 +116,14 @@ export async function myPolicyId(
  * The policy, locked until the transaction ends, with everything a change is rated from. Null for
  * a policy that isn't a car (the caller refuses it): only car policies change online.
  */
-export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<StoredPolicy | null> {
-  const [policy] = await tx.select().from(policies).where(eq(policies.id, policyId)).for("update");
+export async function loadPolicyForChange(
+  tx: Tx,
+  policyId: string,
+  { lock = true }: { lock?: boolean } = {},
+): Promise<StoredPolicy | null> {
+  // A staff read of a referred change (6.11b) prices the policy without locking it
+  const query = tx.select().from(policies).where(eq(policies.id, policyId));
+  const [policy] = lock ? await query.for("update") : await query;
   if (!policy || (policy.product !== "car" && policy.product !== "home")) return null;
 
   const [item] = await tx
@@ -206,6 +218,8 @@ export async function loadPolicyForChange(tx: Tx, policyId: string): Promise<Sto
       ? { changeId: scheduled.id, endsOn: (scheduled.request as CancellationChange).endsOn }
       : null,
     awaitingPayment: waiting.some((c) => c.status === "awaiting_payment"),
+    loadingPercent: policy.loadingPercent,
+    approvals: await liveApprovals(tx, policy.id),
   };
   const common = {
     coverLevel: policy.coverLevel as CoverLevel,
@@ -588,6 +602,92 @@ export async function stripeCustomerOf(
   };
 }
 
+/** An underwriting decision on a referred change (6.11b): the rater's, or a handler's */
+export async function insertChangeDecision(
+  tx: Tx,
+  values: {
+    policyChangeId: string;
+    outcome: "referred" | "quoted" | "declined";
+    reasonCode?: ReasonCode | null;
+    loadingPercent?: number | null;
+    decidedBy?: string | null;
+    note?: string | null;
+  },
+): Promise<number> {
+  const [row] = await tx
+    .insert(underwritingDecisions)
+    .values(values)
+    .returning({ id: underwritingDecisions.id });
+  return row!.id;
+}
+
+/** The handler's approval of a referred change: its loading and when it was made (6.11b) */
+export async function approvalDecisionOf(
+  tx: Db | Tx,
+  changeId: string,
+): Promise<{ loadingPercent: number; createdAt: Date } | null> {
+  const [row] = await tx
+    .select({
+      loadingPercent: underwritingDecisions.loadingPercent,
+      createdAt: underwritingDecisions.createdAt,
+    })
+    .from(underwritingDecisions)
+    .where(
+      and(
+        eq(underwritingDecisions.policyChangeId, changeId),
+        eq(underwritingDecisions.outcome, "quoted"),
+        isNotNull(underwritingDecisions.decidedBy),
+      ),
+    )
+    .orderBy(desc(underwritingDecisions.createdAt))
+    .limit(1);
+  return row ? { loadingPercent: row.loadingPercent ?? 0, createdAt: row.createdAt } : null;
+}
+
+/** The named driver a change just added: the newest of the item's named drivers (6.11b) */
+export async function newestNamedDriverId(tx: Tx, quoteItemId: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ id: drivers.id })
+    .from(drivers)
+    .where(and(eq(drivers.quoteItemId, quoteItemId), eq(drivers.isMain, false)))
+    .orderBy(desc(drivers.createdAt), desc(drivers.id))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/** The policy's change waiting for review or approved, if any (one at most, 6.11b decision 3) */
+export async function waitingChangeFor(
+  tx: Db | Tx,
+  policyId: string,
+): Promise<PolicyChangeRow | null> {
+  const [row] = await tx
+    .select()
+    .from(policyChanges)
+    .where(
+      and(
+        eq(policyChanges.policyId, policyId),
+        inArray(policyChanges.status, ["referred", "approved"]),
+      ),
+    );
+  return row ?? null;
+}
+
+/**
+ * Withdraws the policy's waiting change (6.11b, decision 5): the policy changed under it, or the
+ * customer withdrew it. `exceptId` is the approved change being applied now. Returns its id.
+ */
+export async function withdrawWaiting(
+  tx: Tx,
+  policyId: string,
+  reason: "stale" | "customer",
+  exceptId?: string | null,
+): Promise<string | null> {
+  const waiting = await waitingChangeFor(tx, policyId);
+  if (!waiting || waiting.id === exceptId) return null;
+  await updatePolicyChange(tx, waiting.id, { status: "withdrawn", failureReason: reason });
+  return waiting.id;
+}
+
 /** The policy's change waiting for its top-up, if any (one at most, decision 7) */
 export async function openChangeFor(tx: Tx, policyId: string): Promise<PolicyChangeRow | null> {
   const [row] = await tx
@@ -696,6 +796,19 @@ export async function shiftScheduledInstalments(
 }
 
 /** The customer's change, unlocked (the top-up check locks it in its own transaction) */
+/** The customer's change's policy, unlocked; null when the change isn't theirs */
+export async function myChangePolicy(
+  db: Db | Tx,
+  changeId: string,
+  customerId: string,
+): Promise<{ policyId: string } | null> {
+  const [row] = await db
+    .select({ policyId: policyChanges.policyId })
+    .from(policyChanges)
+    .where(and(eq(policyChanges.id, changeId), eq(policyChanges.customerId, customerId)));
+  return row ?? null;
+}
+
 export async function myChange(
   db: Db | Tx,
   changeId: string,

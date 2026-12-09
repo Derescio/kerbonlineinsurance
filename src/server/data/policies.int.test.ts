@@ -333,6 +333,7 @@ describe("getMyPolicy (6.2)", () => {
       // Bought just now: inside its 14 days
       coolingOff: true,
       endDays: null,
+      review: null,
     });
     expect(carDetail.drivers[0]!.id).toMatch(/^[0-9a-f-]{36}$/);
     expect((await getMyPolicy(actor, { reference: home.reference })).changes.eligible).toBe(true);

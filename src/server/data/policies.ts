@@ -2,16 +2,31 @@ import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, or, sql } f
 import { z } from "zod";
 
 import { claimablePolicy } from "#/features/claims/incident";
+import type { PolicyChangeRequest } from "#/features/policy-changes/request";
+import { changeSummary } from "#/features/policy-changes/summary";
 import { todayIso } from "#/features/quote/schemas/dates";
+import { REASON_COPY } from "#/features/rating/reason-copy";
+import type { ReasonCode } from "#/server/db/schema/values";
+import type { Tx } from "#/server/db/tx";
 import { coolingOffLastDay, monthlyEndDays } from "#/server/policy-changes/cancellation";
 import { renewalDays } from "#/server/renewals/renewal";
 import { AuthzError } from "#/server/auth/errors";
-import { payments, policies, policyChanges, policyVersions, quotes } from "#/server/db/schema";
+import {
+  drivers,
+  payments,
+  policies,
+  policyChanges,
+  policyVersions,
+  quotes,
+  vehicleCatalogue,
+} from "#/server/db/schema";
 
 import type { ClaimSummary } from "./claims";
 import type { Db } from "#/server/db/client";
 
+import { confirmBy } from "./change-referral-rows";
 import { defineRead } from "./define";
+import { approvalDecisionOf } from "./policy-change-rows";
 import { latestVersion } from "./policy-version-rows";
 import { renewalState, type RenewalState } from "./renewal-rows";
 import { reviewSummaryOf, type ReviewSummary } from "./review-rows";
@@ -235,6 +250,88 @@ export interface PolicyChanges {
   coolingOff: boolean;
   /** A monthly policy's days a cancellation can end on (6.3d, decision 2); null when annual */
   endDays: string[] | null;
+  /** The latest change sent for review and what became of it (6.11b, decisions 4, 5, 10, 12) */
+  review: ChangeForReview | null;
+}
+
+export interface ChangeForReview {
+  id: string;
+  /** "stale": withdrawn because the policy changed under it; "expired": approved, not confirmed in time */
+  status: "referred" | "approved" | "declined" | "stale" | "expired";
+  /** "Replace car with Mercedes-AMG A 45 S" */
+  summary: string;
+  sentOn: string;
+  /** Approved: the last day to confirm it */
+  confirmBy: string | null;
+  /** Declined: the customer's reason line, never a figure */
+  reasonLine: string | null;
+}
+
+/** The policy's latest change sent for review, unless it was confirmed, withdrawn or expired */
+async function changeForReview(
+  db: Db | Tx,
+  policy: { id: string; endsOn: string; status: string },
+  today: string,
+): Promise<ChangeForReview | null> {
+  // A lapsed, cancelled or ended policy has no change waiting (decision 5)
+  if (policy.status !== "active" || today >= policy.endsOn) return null;
+  const [row] = await db
+    .select({
+      id: policyChanges.id,
+      status: policyChanges.status,
+      failureReason: policyChanges.failureReason,
+      request: policyChanges.request,
+      reasonCode: policyChanges.reasonCode,
+      createdAt: policyChanges.createdAt,
+    })
+    .from(policyChanges)
+    .where(
+      and(
+        eq(policyChanges.policyId, policy.id),
+        sql`exists (select 1 from underwriting_decisions d where d.policy_change_id = ${policyChanges.id})`,
+      ),
+    )
+    .orderBy(desc(policyChanges.createdAt), desc(policyChanges.id))
+    .limit(1);
+  if (!row) return null;
+  const stale = row.status === "withdrawn" && row.failureReason === "stale";
+  let expired = row.status === "abandoned" && row.failureReason === "expired";
+  if (!["referred", "approved", "declined"].includes(row.status) && !stale && !expired) return null;
+  let confirmByDay: string | null = null;
+  if (row.status === "approved") {
+    const decision = await approvalDecisionOf(db, row.id);
+    confirmByDay = decision ? confirmBy(decision.createdAt, policy.endsOn) : null;
+    // Past its day: shown as expired (the next price or send marks the row so)
+    if (!confirmByDay || confirmByDay < today) expired = true;
+  }
+  const request = row.request as PolicyChangeRequest;
+  let car: string | undefined;
+  if (request.kind === "car_replaced") {
+    const [model] = await db
+      .select({ make: vehicleCatalogue.make, model: vehicleCatalogue.model })
+      .from(vehicleCatalogue)
+      .where(eq(vehicleCatalogue.id, request.catalogueVariantId));
+    car = model ? `${model.make} ${model.model}` : undefined;
+  }
+  let removedDriver: string | undefined;
+  if (request.kind === "driver_removed") {
+    const [driver] = await db
+      .select({ firstName: drivers.firstName, lastName: drivers.lastName })
+      .from(drivers)
+      .where(eq(drivers.id, request.driverId));
+    removedDriver = driver ? `${driver.firstName} ${driver.lastName}` : undefined;
+  }
+  return {
+    id: row.id,
+    status: stale ? "stale" : expired ? "expired" : (row.status as ChangeForReview["status"]),
+    summary: changeSummary(request, { car, removedDriver }),
+    sentOn: todayIso(row.createdAt),
+    confirmBy: expired ? null : confirmByDay,
+    reasonLine:
+      row.status === "declined" && row.reasonCode
+        ? REASON_COPY[row.reasonCode as ReasonCode].customer
+        : null,
+  };
 }
 
 const summaryColumns = {
@@ -686,5 +783,6 @@ async function changesOf(
     owed: inForce && owes && !scheduled,
     coolingOff: today <= coolingOffLastDay(todayIso(policy.createdAt)) || today < policy.startsOn,
     endDays: monthly ? monthlyEndDays(instalments, today, policy.endsOn) : null,
+    review: await changeForReview(db, policy, today),
   };
 }

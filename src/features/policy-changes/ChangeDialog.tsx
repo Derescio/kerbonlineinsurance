@@ -1,12 +1,18 @@
+import { useRouter } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "#/components/actions/Button";
 import { Alert } from "#/components/feedback/Alert";
 import { Dialog } from "#/components/feedback/Dialog";
+import { useToast } from "#/components/feedback/Toaster";
 import type { ConfirmChangeResult, PriceChangeResult } from "#/server/policy-changes/writes";
 
-import { APPLIES_FROM_TODAY } from "./copy";
-import { abandonMyPolicyChangeFn, confirmMyPolicyChangeFn } from "./server";
+import { APPLIES_FROM_TODAY, SENT_FOR_REVIEW } from "./copy";
+import {
+  abandonMyPolicyChangeFn,
+  confirmMyPolicyChangeFn,
+  sendMyChangeForReviewFn,
+} from "./server";
 import { PRICE_FAILED, useChangePrice } from "./use-change-price";
 
 // The frame of every "Make a change" dialog (Figma 183:3955, 183:4072, 183:4168): the fields, the
@@ -69,10 +75,19 @@ export function ChangeDialog({
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const priced = price.state === "done" && price.result.status === "priced" ? price.result : null;
+  // Only the change itself is referred (6.11b, decision 1): it can be sent for review
+  const review = price.state === "done" && price.result.status === "review" ? price.result : null;
+  // An approved change that needs checking again (a rule the handler didn't see) can't be sent
+  // from here: its approval is gone, and the change is made again from "Make a change"
+  const approvedMode =
+    typeof change === "object" && change !== null && "approvedChangeId" in change;
+  const [sending, setSending] = useState(false);
+  const toast = useToast();
+  const router = useRouter();
   const [options, setOptions] = useState<CoverOptions | null>(null);
   const answer = price.state === "done" ? price.result : null;
   useEffect(() => {
-    if (answer && answer.status !== "refused") {
+    if (answer && answer.status !== "refused" && answer.status !== "review") {
       setOptions({ levels: answer.levels, addons: answer.addons });
     }
   }, [answer]);
@@ -120,6 +135,27 @@ export function ChangeDialog({
     }
   }
 
+  async function sendForReview() {
+    setSending(true);
+    setRefusal(null);
+    try {
+      const answer = await sendMyChangeForReviewFn({
+        data: { input: { reference, change }, idempotencyKey: crypto.randomUUID() },
+      });
+      if (!answer.ok) setRefusal(answer.error.message);
+      else if (answer.data.status === "refused") setRefusal(answer.data.message);
+      else {
+        onClose();
+        toast({ tone: "success", title: SENT_FOR_REVIEW });
+        void router.invalidate();
+      }
+    } catch {
+      setRefusal(PRICE_FAILED);
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <Dialog
       open={open}
@@ -131,14 +167,20 @@ export function ChangeDialog({
             <Button variant="ghost" onClick={close}>
               {backLabel}
             </Button>
-            <Button
-              variant={danger ? "danger" : "primary"}
-              disabled={!priced || !ready}
-              loading={confirming}
-              onClick={() => void confirm()}
-            >
-              {confirmLabel}
-            </Button>
+            {review && !approvedMode ? (
+              <Button variant="primary" loading={sending} onClick={() => void sendForReview()}>
+                Send for review
+              </Button>
+            ) : (
+              <Button
+                variant={danger ? "danger" : "primary"}
+                disabled={!priced || !ready}
+                loading={confirming}
+                onClick={() => void confirm()}
+              >
+                {confirmLabel}
+              </Button>
+            )}
           </>
         )
       }
@@ -152,7 +194,12 @@ export function ChangeDialog({
           <>
             {children}
             {fields?.(options)}
-            <PriceArea price={price} show={showPrice} pricingLabel={pricingLabel} />
+            <PriceArea
+              price={price}
+              show={showPrice}
+              pricingLabel={pricingLabel}
+              approvedMode={approvedMode}
+            />
             {refusal ? (
               <Alert tone="warning" announce>
                 <p>{refusal}</p>
@@ -169,10 +216,12 @@ function PriceArea({
   price,
   show,
   pricingLabel,
+  approvedMode = false,
 }: {
   price: ReturnType<typeof useChangePrice>;
   show?: (priced: Priced) => ReactNode;
   pricingLabel: string;
+  approvedMode?: boolean;
 }) {
   // A box where the price will be, so the dialog doesn't jump when it arrives
   if (price.state === "pricing") {
@@ -193,6 +242,18 @@ function PriceArea({
   if (price.state !== "done") return null;
   const { result } = price;
   if (result.status === "unchanged") return null;
+  if (result.status === "review") {
+    return (
+      <Alert tone="info" title={result.message} announce>
+        <p>{result.reasonLine}.</p>
+        <p>
+          {approvedMode
+            ? "Something has changed since it was approved. Make the change again from “Make a change” to send it for review."
+            : "Send it for review and we’ll email you when it’s been reviewed."}
+        </p>
+      </Alert>
+    );
+  }
   if (result.status === "refused") {
     return (
       <Alert tone="warning" announce>

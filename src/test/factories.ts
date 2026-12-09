@@ -12,6 +12,7 @@ import {
   files,
   payments,
   policies,
+  policyChanges,
   policyVersions,
   properties,
   quoteItemAddons,
@@ -359,6 +360,14 @@ export async function makeClaim({ status = "received", ...overrides }: Insert<ty
 /** A car quote item referred to a handler, with the automatic underwriting decision that referred it. */
 export async function makeReferral({ customerId }: { customerId?: string } = {}) {
   const { quote, items } = await makeQuote({ customerId });
+  // A car of its own: the factory's policies are all "AB19 CDE", which would make the referral
+  // cover the customer already holds (6.11b, decision 18)
+  await getDb()
+    .update(vehicles)
+    .set({
+      registration: `RF${randomUUID().slice(0, 2).toUpperCase()} ${randomUUID().slice(0, 3).toUpperCase()}`,
+    })
+    .where(eq(vehicles.quoteItemId, items[0]!.item.id));
   const [item] = await getDb()
     .update(quoteItems)
     .set({ outcome: "referred", reasonCode: "high_vehicle_value" })
@@ -371,6 +380,36 @@ export async function makeReferral({ customerId }: { customerId?: string } = {})
     decidedBy: null,
   });
   return { quote, item: item! };
+}
+
+/** A policy change sent for review (6.11b): a cover change, with the rater's decision */
+export async function makeChangeReferral({ customerId }: { customerId?: string } = {}) {
+  const policy = await makePolicy(customerId ? { customerId } : {});
+  const [change] = await getDb()
+    .insert(policyChanges)
+    .values({
+      policyId: policy.id,
+      customerId: policy.customerId,
+      kind: "cover",
+      request: { kind: "cover", coverLevel: "plus", addons: [], voluntaryExcessPence: 0 },
+      fromVersion: policy.version,
+      oldAnnualPence: policy.annualPremiumPence,
+      newAnnualPence: policy.annualPremiumPence,
+      priceBeforePence: 0,
+      priceAfterPence: 0,
+      outcome: "referred",
+      reasonCode: "premium_above_max",
+      settlement: "none",
+      amountPence: 0,
+      status: "referred",
+    })
+    .returning();
+  await getDb().insert(underwritingDecisions).values({
+    policyChangeId: change!.id,
+    outcome: "referred",
+    reasonCode: "premium_above_max",
+  });
+  return { policy, change: change! };
 }
 
 /** A pending review of a policy (a new policy unless `policyId` is given). */

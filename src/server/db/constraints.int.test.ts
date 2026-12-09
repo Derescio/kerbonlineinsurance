@@ -22,6 +22,7 @@ import {
   events,
   notifications,
   policies,
+  policyApprovals,
   policyChanges,
   policyVersions,
   priorClaims,
@@ -241,6 +242,130 @@ describe("Postgres integrity rules", () => {
           status,
         });
       }
+    });
+
+    describe("referred policy changes (6.11b)", () => {
+      const referredChange = (policy: { id: string; customerId: string }) =>
+        ({
+          policyId: policy.id,
+          customerId: policy.customerId,
+          kind: "car_replaced",
+          request: {},
+          fromVersion: 1,
+          oldAnnualPence: 50_000,
+          newAnnualPence: 50_000,
+          priceBeforePence: 0,
+          priceAfterPence: 0,
+          outcome: "referred",
+          reasonCode: "vehicle_not_rated",
+          settlement: "none",
+          amountPence: 0,
+          status: "referred",
+        }) as const;
+
+      async function decisionFor(changeId: string) {
+        const [row] = await db()
+          .insert(underwritingDecisions)
+          .values({
+            policyChangeId: changeId,
+            outcome: "referred",
+            reasonCode: "high_insurance_group",
+          })
+          .returning();
+        return row!;
+      }
+
+      it("a decision needs exactly one of quote item and policy change", async () => {
+        const policy = await makePolicy();
+        const [change] = await db()
+          .insert(policyChanges)
+          .values(referredChange(policy))
+          .returning();
+        await decisionFor(change!.id);
+        await expectRefused(
+          db().insert(underwritingDecisions).values({ outcome: "quoted" }),
+          CHECK,
+          "underwriting_decisions_one_subject_check",
+        );
+        const quote = await makeQuote();
+        await expectRefused(
+          db().insert(underwritingDecisions).values({
+            quoteItemId: quote.items[0]!.item.id,
+            policyChangeId: change!.id,
+            outcome: "quoted",
+          }),
+          CHECK,
+          "underwriting_decisions_one_subject_check",
+        );
+      });
+
+      it("a policy holds one waiting change", async () => {
+        const policy = await makePolicy();
+        await db().insert(policyChanges).values(referredChange(policy));
+        await expectRefused(
+          db()
+            .insert(policyChanges)
+            .values({
+              ...referredChange(policy),
+              status: "approved",
+              outcome: "quoted",
+              reasonCode: null,
+            }),
+          UNIQUE,
+          "policy_changes_one_waiting_per_policy",
+        );
+        // A declined one no longer waits
+        await db()
+          .insert(policyChanges)
+          .values({ ...referredChange(policy), status: "declined" });
+      });
+
+      it("policy_approvals refuses edits other than going live and clearing, once each", async () => {
+        const policy = await makePolicy();
+        const [change] = await db()
+          .insert(policyChanges)
+          .values(referredChange(policy))
+          .returning();
+        const decision = await decisionFor(change!.id);
+        const [approval] = await db()
+          .insert(policyApprovals)
+          .values({
+            policyId: policy.id,
+            reasonCode: "high_insurance_group",
+            subject: "vehicle",
+            subjectKey: "MA22 AMG",
+            approvedFigure: 47,
+            loadingPercent: 20,
+            underwritingDecisionId: decision.id,
+            sourceChangeId: change!.id,
+          })
+          .returning();
+        const where = eq(policyApprovals.id, approval!.id);
+        const live = new Date("2026-12-08T16:40:00Z");
+        await db().update(policyApprovals).set({ liveFrom: live }).where(where);
+        await expectRefused(
+          db().update(policyApprovals).set({ liveFrom: new Date() }).where(where),
+          APPEND_ONLY,
+        );
+        await expectRefused(
+          db().update(policyApprovals).set({ loadingPercent: 30 }).where(where),
+          APPEND_ONLY,
+        );
+        await db()
+          .update(policyApprovals)
+          .set({ clearedAt: new Date(), clearedByChangeId: change!.id })
+          .where(where);
+        await expectRefused(db().delete(policyApprovals).where(where), APPEND_ONLY);
+      });
+
+      it("loading_percent outside 0–100 is refused", async () => {
+        await expectRefused(
+          makePolicy({ loadingPercent: 101 }),
+          CHECK,
+          "policies_loading_percent_check",
+        );
+        await makePolicy({ loadingPercent: 20 });
+      });
     });
 
     it("quotes accept renewal_offered, rating versions accept scheduled (6.3e)", async () => {

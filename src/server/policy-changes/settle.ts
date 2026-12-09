@@ -26,6 +26,7 @@ import type { StripeClient } from "#/server/payments/stripe";
 import { changePolicy, sendChangeEmail } from "./apply";
 import type { CancellationQuote } from "./cancellation";
 import { ineligible, refusedChange } from "./eligibility";
+import { underwritingFor } from "./approved";
 import { priceChange, type PricedChange } from "./price";
 import { resolveChange, type ResolvedChange } from "./resolve";
 
@@ -302,7 +303,10 @@ export async function completeTopUp(sessionId: string, deps: SettleDeps): Promis
     if (ineligible(stored, today) || (await refusedChange(tx, stored, change, tables, today))) {
       return fail("refused");
     }
-    const priced = priceChange(stored, change, tables, today);
+    // An approved referral prices with the handler's approvals and loading (6.11b, decision 10)
+    const underwriting = await underwritingFor(tx, row.approvedChangeId, stored.policy, today);
+    if (underwriting === "gone") return fail("approval_gone");
+    const priced = priceChange(stored, change, tables, today, underwriting);
     if (priced.outcome !== "quoted") return fail("refused");
     // What was paid must be this change's top-up today, or it's all given back
     if (priced.settlement !== "charge" || priced.amountPence !== session.amount_total) {
@@ -316,6 +320,7 @@ export async function completeTopUp(sessionId: string, deps: SettleDeps): Promis
       changeId: row.id,
       actor: null,
       now,
+      approvedChangeId: row.approvedChangeId,
     }));
   });
   sendChangeEmail(emailJobId, deps.jobs);

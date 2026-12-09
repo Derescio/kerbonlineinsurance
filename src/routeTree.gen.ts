@@ -73,6 +73,7 @@ import { Route as AccountClaimsReferenceWhatHappenedRouteImport } from './routes
 import { Route as AccountPoliciesReferenceReviewRouteImport } from './routes/account_.policies_.$reference_.review'
 import { Route as MediaRFileIdThumbRouteImport } from './routes/media/r.$fileId.thumb'
 import { Route as StaffStaffReferralsReferenceProductRouteImport } from './routes/_staff/staff/referrals.$reference.$product'
+import { Route as StaffStaffReferralsChangeIdRouteImport } from './routes/_staff/staff/referrals.change.$id'
 import { Route as ApiPoliciesReferenceDocumentsKindRouteImport } from './routes/api/policies.$reference.documents.$kind'
 
 const AuthRoute = AuthRouteImport.update({
@@ -403,6 +404,12 @@ const StaffStaffReferralsReferenceProductRoute =
     path: '/staff/referrals/$reference/$product',
     getParentRoute: () => StaffRoute,
   } as any)
+const StaffStaffReferralsChangeIdRoute =
+  StaffStaffReferralsChangeIdRouteImport.update({
+    id: '/staff/referrals/change/$id',
+    path: '/staff/referrals/change/$id',
+    getParentRoute: () => StaffRoute,
+  } as any)
 const ApiPoliciesReferenceDocumentsKindRoute =
   ApiPoliciesReferenceDocumentsKindRouteImport.update({
     id: '/api/policies/$reference/documents/$kind',
@@ -471,6 +478,7 @@ export interface FileRoutesByFullPath {
   '/staff/referrals/': typeof StaffStaffReferralsIndexRoute
   '/account/claims/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
+  '/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesByTo {
@@ -533,6 +541,7 @@ export interface FileRoutesByTo {
   '/staff/referrals': typeof StaffStaffReferralsIndexRoute
   '/account/claims/$reference': typeof AccountClaimsReferenceIndexRoute
   '/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
+  '/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesById {
@@ -601,6 +610,7 @@ export interface FileRoutesById {
   '/_staff/staff/referrals/': typeof StaffStaffReferralsIndexRoute
   '/account_/claims_/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/_staff/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
+  '/_staff/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRouteTypes {
@@ -666,6 +676,7 @@ export interface FileRouteTypes {
     | '/staff/referrals/'
     | '/account/claims/$reference/'
     | '/staff/referrals/$reference/$product'
+    | '/staff/referrals/change/$id'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -728,6 +739,7 @@ export interface FileRouteTypes {
     | '/staff/referrals'
     | '/account/claims/$reference'
     | '/staff/referrals/$reference/$product'
+    | '/staff/referrals/change/$id'
     | '/api/policies/$reference/documents/$kind'
   id:
     | '__root__'
@@ -795,6 +807,7 @@ export interface FileRouteTypes {
     | '/_staff/staff/referrals/'
     | '/account_/claims_/$reference/'
     | '/_staff/staff/referrals/$reference/$product'
+    | '/_staff/staff/referrals/change/$id'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesById: FileRoutesById
 }
@@ -1287,6 +1300,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStaffReferralsReferenceProductRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/_staff/staff/referrals/change/$id': {
+      id: '/_staff/staff/referrals/change/$id'
+      path: '/staff/referrals/change/$id'
+      fullPath: '/staff/referrals/change/$id'
+      preLoaderRoute: typeof StaffStaffReferralsChangeIdRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/api/policies/$reference/documents/$kind': {
       id: '/api/policies/$reference/documents/$kind'
       path: '/api/policies/$reference/documents/$kind'
@@ -1382,6 +1402,7 @@ interface StaffRouteChildren {
   StaffStaffClaimsIndexRoute: typeof StaffStaffClaimsIndexRoute
   StaffStaffReferralsIndexRoute: typeof StaffStaffReferralsIndexRoute
   StaffStaffReferralsReferenceProductRoute: typeof StaffStaffReferralsReferenceProductRoute
+  StaffStaffReferralsChangeIdRoute: typeof StaffStaffReferralsChangeIdRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
@@ -1392,6 +1413,7 @@ const StaffRouteChildren: StaffRouteChildren = {
   StaffStaffReferralsIndexRoute: StaffStaffReferralsIndexRoute,
   StaffStaffReferralsReferenceProductRoute:
     StaffStaffReferralsReferenceProductRoute,
+  StaffStaffReferralsChangeIdRoute: StaffStaffReferralsChangeIdRoute,
 }
 
 const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)

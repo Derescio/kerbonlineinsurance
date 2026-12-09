@@ -80,7 +80,7 @@ describe("the referral queue", () => {
   it("searches by customer or quote, keeping the other filters (preview check)", async () => {
     await show({ status: "approved", product: "car", q: "Taurrean", first: approvedPage });
     const search = page.getByRole("search", { name: "Find a referral" });
-    const box = search.getByRole("searchbox", { name: "Customer name or quote" });
+    const box = search.getByRole("searchbox", { name: "Customer name or reference" });
     await expect.element(box).toHaveValue("Taurrean");
     const form = search.element() as HTMLFormElement;
     expect(form.getAttribute("action")).toBe("/staff/referrals");
@@ -100,7 +100,13 @@ describe("the referral queue", () => {
     const actions = fakeActions();
     await show({ actions, q: "Hale" });
     await page.getByRole("button", { name: "Show more referrals" }).click();
-    expect(actions.loadMore).toHaveBeenCalledWith("waiting", "all", waitingPage.next, "Hale");
+    expect(actions.loadMore).toHaveBeenCalledWith(
+      "waiting",
+      "all",
+      waitingPage.next,
+      "Hale",
+      "all",
+    );
   });
 
   it("Over 30 days chip", async () => {
@@ -122,7 +128,7 @@ describe("the referral queue", () => {
     await show({ actions });
     await page.getByRole("button", { name: "Show more referrals" }).click();
     await expect.element(page.getByRole("link", { name: "KRB-Q-10102 · Car" })).toBeVisible();
-    expect(actions.loadMore).toHaveBeenCalledWith("waiting", "all", waitingPage.next, "");
+    expect(actions.loadMore).toHaveBeenCalledWith("waiting", "all", waitingPage.next, "", "all");
     await expect
       .element(page.getByRole("button", { name: "Show more referrals" }))
       .not.toBeInTheDocument();
@@ -144,7 +150,11 @@ describe("the referral queue", () => {
   it("empty and no-match states with Clear filters", async () => {
     await show({ first: { rows: [], next: null }, waiting: 0 });
     await expect
-      .element(page.getByText("No referrals waiting. Quotes the rules refer appear here."))
+      .element(
+        page.getByText(
+          "No referrals waiting. Quotes and policy changes the rules refer appear here.",
+        ),
+      )
       .toBeVisible();
     await show({ first: { rows: [], next: null }, product: "business" });
     await expect.element(page.getByText("No referrals match these filters.")).toBeVisible();
@@ -167,5 +177,42 @@ describe("the referral queue", () => {
     await expect.element(page.getByRole("combobox", { name: "Product" })).toBeVisible();
     const cells = page.getByRole("row").nth(1).getByRole("cell").elements();
     expect(getComputedStyle(cells[0]!).display).toBe("block");
+  });
+});
+
+describe("policy changes in the queue (6.11b)", () => {
+  const changeRow = {
+    kind: "change" as const,
+    changeId: "0190f3a2-6c1e-7b1a-9d2e-4f5a6b7c8d01",
+    policyReference: "KRB-204518",
+    product: "car" as const,
+    summary: "Replace car with Mercedes-AMG A 45 S",
+    customerName: "Daniel Okafor",
+    reasonCode: "high_insurance_group" as const,
+    staffReason: "Insurance group 47, at or above the referral line of 45",
+    nowPence: 74_180,
+    afterPence: 209_700,
+    sentAt: new Date("2026-12-07T08:02:00Z"),
+    decision: null,
+  };
+
+  it("a change row shows the summary, the Policy change tag, the prices and when it was sent", async () => {
+    await show({ first: { rows: [changeRow], next: null }, type: "change" });
+    const row = page.getByRole("row").nth(1);
+    await expect
+      .element(row.getByRole("link", { name: "KRB-204518 · Car" }))
+      .toHaveAttribute("href", `/staff/referrals/change/${changeRow.changeId}`);
+    await expect.element(row.getByText("Policy change")).toBeVisible();
+    await expect.element(row.getByText("Replace car with Mercedes-AMG A 45 S")).toBeVisible();
+    await expect.element(row.getByText("£741.80 → £2,097.00")).toBeVisible();
+    await expect.element(row.getByText(/^Sent /)).toBeVisible();
+  });
+
+  it("the Type filter is in the URL, and the search keeps it", async () => {
+    await show({ type: "change" });
+    await expect.element(page.getByRole("combobox", { name: "Type" })).toHaveValue("change");
+    await expect
+      .element(page.getByRole("link", { name: "Approved" }))
+      .toHaveAttribute("href", "/staff/referrals?status=approved&type=change");
   });
 });

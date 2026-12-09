@@ -37,6 +37,8 @@ export const reasonCodes = [
   "many_employees",
   "high_risk_employees",
   "premium_above_max",
+  // A replacement car the policy's rating version has no band for (6.11b, decision 17)
+  "vehicle_not_rated",
 ] as const;
 export type ReasonCode = (typeof reasonCodes)[number];
 // `scheduled`: published, not yet in force (6.3e, decision 15)
@@ -140,8 +142,16 @@ export const policyChangeStatuses = [
   "refused",
   "scheduled",
   "withdrawn",
+  // A referred change sent for review, then a handler's decision on it (6.11b, decisions 2 and 8)
+  "referred",
+  "approved",
+  "declined",
 ] as const;
 export type PolicyChangeStatus = (typeof policyChangeStatuses)[number];
+// What a policy approval covers (6.11b, decision 14)
+// "policy" is the whole risk: past claims and the premium maximum, which no one subject carries
+export const approvalSubjects = ["vehicle", "driver", "property", "business", "policy"] as const;
+export type ApprovalSubject = (typeof approvalSubjects)[number];
 // Why a customer cancels (6.3d, decision 7), in the dialog's order. Codes only: no free text.
 export const CANCELLATION_REASONS = [
   "sold_or_moved",

@@ -94,6 +94,52 @@ const TABLES: readonly (readonly [Exclude<keyof SeedPlan, "users" | "audit">, Pg
 
 const CHUNK = 500;
 
+const SEEDED_APPROVALS = `
+insert into policy_approvals (policy_id, reason_code, subject, subject_key, approved_figure,
+  loading_percent, underwriting_decision_id, live_from, created_at, updated_at)
+select p.id, r.reason_code,
+  case
+    when r.reason_code in ('high_insurance_group', 'high_vehicle_value') then 'vehicle'
+    when r.reason_code in ('high_rebuild_cost', 'high_contents_value', 'old_property') then 'property'
+    when r.reason_code in ('high_turnover', 'many_employees', 'high_risk_employees') then 'business'
+    else 'policy'
+  end,
+  case
+    when r.reason_code in ('high_insurance_group', 'high_vehicle_value')
+      then coalesce(v.registration, v.catalogue_variant_id::text, 'unregistered')
+    else p.quote_item_id::text
+  end,
+  case r.reason_code
+    when 'high_insurance_group' then v.insurance_group
+    when 'high_vehicle_value' then v.value_pence
+    when 'high_rebuild_cost' then pr.rebuild_cost_pence
+    when 'high_contents_value' then pr.contents_value_pence
+    when 'premium_above_max' then o.annual_premium_pence
+    else null
+  end,
+  coalesce(h.loading_percent, 0), h.id, p.created_at, p.created_at, p.created_at
+from policies p
+join lateral (
+  select d.id, d.loading_percent from underwriting_decisions d
+  where d.quote_item_id = p.quote_item_id and d.decided_by is not null and d.outcome = 'quoted'
+  order by d.created_at desc, d.id desc limit 1
+) h on true
+join lateral (
+  select d.reason_code from underwriting_decisions d
+  where d.quote_item_id = p.quote_item_id and d.outcome = 'referred'
+  order by d.created_at, d.id limit 1
+) r on true
+left join vehicles v on v.quote_item_id = p.quote_item_id
+left join properties pr on pr.quote_item_id = p.quote_item_id
+join quote_items qi on qi.id = p.quote_item_id
+left join quote_item_options o on o.id = qi.selected_option_id
+where r.reason_code not in ('new_licence_high_group', 'driver_age');
+update policies p set loading_percent = a.loading_percent
+from (select distinct on (policy_id) policy_id, loading_percent from policy_approvals
+  order by policy_id, created_at desc, id desc) a
+where a.policy_id = p.id;
+`;
+
 /** 0027's version-1 backfill, between its markers */
 async function versionOneBackfill(): Promise<string> {
   const file = await readFile(
@@ -259,6 +305,12 @@ export async function seedDatabase(db: Db, opts: SeedOptions): Promise<SeedResul
     // Version 1 for every policy, built by 0027's own backfill (6.3b), so seeded history matches
     // what the migration made for real policies
     await tx.execute(sql.raw(await versionOneBackfill()));
+
+    // What a handler accepted on a referral the customer then bought (6.11b, decision 16b), as the
+    // backfill gives real policies: the rule the rater referred, on its subject, live from purchase.
+    // A seeded decision's id is the database's, so this is SQL after the inserts. Driver rules need
+    // a driver row the seed doesn't pick out, so they're left out.
+    await tx.execute(sql.raw(SEEDED_APPROVALS));
 
     await writeAudit(tx, plan, staff, opts.keys, now);
 

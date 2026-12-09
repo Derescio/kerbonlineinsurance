@@ -31,6 +31,8 @@ const params = {
   items: "Car · Porsche 911 · KR23 PZX: approved",
   total: "£2,751.84",
   validUntil: "6 Jan 2027",
+  change: "Replace car with Mercedes-AMG A 45 S",
+  confirmBy: "7 Jan 2027",
 };
 
 describe("renderEmail", () => {
@@ -52,6 +54,8 @@ describe("renderEmail", () => {
       "payment_refunded",
       "policy_cancelled",
       "policy_cancelled_unpaid",
+      "policy_change_approved",
+      "policy_change_declined",
       "policy_changed",
       "policy_confirmed",
       "referral_approved",
@@ -371,6 +375,37 @@ describe("renderEmail", () => {
     expect(email.subject).toBe("An update on your quote KRB-Q-10433");
     for (const part of [email.html, email.text]) {
       expect(part).toContain("The rebuild cost is above what we can cover online");
+      expect(part).not.toContain("£");
+    }
+  });
+
+  it("tells the customer a referred change is approved, with the day to confirm by (6.11b)", () => {
+    const email = renderEmail("policy_change_approved", {
+      name: "Daniel Okafor",
+      policyReference: "KRB-204518",
+      change: "Replace car with Mercedes-AMG A 45 S",
+      confirmBy: "7 Jan 2027",
+      url: "https://x/account/policies/KRB-204518",
+    });
+    expect(email.subject).toBe("Your change to KRB-204518 is approved");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("7 Jan 2027");
+      expect(part).toContain("Mercedes-AMG A 45 S");
+      expect(part).not.toMatch(/\+\d+%/);
+    }
+  });
+
+  it("tells the customer a referred change was declined, with the reason and no figure (6.11b)", () => {
+    const email = renderEmail("policy_change_declined", {
+      name: "Daniel Okafor",
+      policyReference: "KRB-204518",
+      change: "Replace car with Mercedes-AMG A 45 S",
+      reason: "The car’s insurance group is above what we can cover online",
+      url: "https://x/account/policies/KRB-204518",
+    });
+    expect(email.subject).toBe("An update on your change to KRB-204518");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain("insurance group is above what we can cover online");
       expect(part).not.toContain("£");
     }
   });

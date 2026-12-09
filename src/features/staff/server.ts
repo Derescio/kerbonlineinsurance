@@ -21,6 +21,11 @@ import type {
   StaffClaimView,
 } from "./claims/types";
 import type {
+  ChangeDecided,
+  ChangeDecision,
+  ChangePrice,
+  ChangeReferralView,
+  QueuePage,
   ReferralCursor,
   ReferralDecided,
   ReferralDecision,
@@ -28,6 +33,7 @@ import type {
   ReferralPreview,
   ReferralProductFilter,
   ReferralStatusFilter,
+  ReferralTypeFilter,
   ReferralView,
 } from "./referrals/types";
 import type {
@@ -382,6 +388,51 @@ export const staffListReferralsFn = createServerFn({ method: "GET" })
     noStore();
     const { staffListReferrals } = await import("#/server/data/referrals");
     return orNotFound(() => staffListReferrals(context.actor, data));
+  });
+
+/** The queue with referred policy changes (6.11b, decision 6) */
+export const staffListQueueFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator(
+    (input: {
+      status: ReferralStatusFilter;
+      product: ReferralProductFilter;
+      type?: ReferralTypeFilter;
+      q?: string;
+      after?: ReferralCursor;
+    }) => input,
+  )
+  .handler(async ({ context, data }): Promise<QueuePage> => {
+    noStore();
+    const { staffListQueue } = await import("#/server/data/referrals");
+    return orNotFound(() => staffListQueue(context.actor, data));
+  });
+
+export const staffGetChangeReferralFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { id: string }) => ({ id: String(input?.id ?? "") }))
+  .handler(async ({ context, data }): Promise<ChangeReferralView> => {
+    noStore();
+    const { staffGetChangeReferral } = await import("#/server/data/change-referrals");
+    return orNotFound(() => staffGetChangeReferral(context.actor, data));
+  });
+
+export const staffPreviewChangeReferralFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { changeId: string; loadingPercent: number }) => input)
+  .handler(async ({ context, data }): Promise<ChangePrice | null> => {
+    noStore();
+    const { staffPreviewChangeReferral } = await import("#/server/data/change-referrals");
+    return orNotFound(() => staffPreviewChangeReferral(context.actor, data));
+  });
+
+export const staffDecideChangeReferralFn = createServerFn({ method: "POST" })
+  .middleware([actorMiddleware])
+  .validator(envelope<ChangeDecision>)
+  .handler(async ({ context, data }): Promise<WriteResult<ChangeDecided>> => {
+    noStore();
+    const { staffDecideChangeReferral } = await import("#/server/data/change-referrals");
+    return staffDecideChangeReferral(context.actor, data, { headers: getRequestHeaders() });
   });
 
 export const staffReferralCountFn = createServerFn({ method: "GET" })

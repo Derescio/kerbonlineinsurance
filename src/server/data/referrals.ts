@@ -16,6 +16,9 @@ import {
   REFERRAL_PAGE_SIZE,
   REFERRAL_PRODUCT_FILTERS,
   REFERRAL_STATUS_FILTERS,
+  REFERRAL_TYPE_FILTERS,
+  type QueuePage,
+  type QueueRow,
   type ReferralHistoryEntry,
   type ReferralPage,
   type ReferralPreview,
@@ -24,6 +27,7 @@ import {
   type ReferralRow,
   type ReferralView,
   type StaffPerson,
+  HELD_COVER_STAFF,
   REFERRAL_DECIDED,
   type ReferralDecided,
 } from "#/features/staff/referrals/types";
@@ -66,7 +70,8 @@ import { defineRead, defineWrite, rejected } from "./define";
 import { notify } from "./notification-rows";
 import { VALID_DAYS } from "./save-quote";
 import { getRatingTables } from "./reference";
-import { itemRequest, paramOr, retotal, waitingCount } from "./referral-rows";
+import { listChangeRows } from "./change-referral-rows";
+import { heldCoverSql, itemRequest, paramOr, retotal, waitingCount } from "./referral-rows";
 
 // The staff referral queue's reads (6.11): quote items the rater referred, decided item by item.
 // Never a renewal item, and never the staff member's own quotes. The decide write is further down.
@@ -79,6 +84,7 @@ const msText = (column: unknown) =>
 const notMine = (actor: Actor) =>
   actor.customerId === null ? undefined : ne(quotes.customerId, actor.customerId);
 const newBusiness = isNull(quoteItems.renewalOfPolicyId);
+const notHeldCover = heldCoverSql(quoteItems.id, quotes.customerId);
 
 /** Referred by the rater: an item still referred, or one with the rater's `referred` decision */
 const wasReferred = (tx: Db | Tx) =>
@@ -263,6 +269,8 @@ const latestDecision = (db: Db | Tx) =>
       createdAt: underwritingDecisions.createdAt,
     })
     .from(underwritingDecisions)
+    // A policy change's decisions (6.11b) have no item; they're read by change-referrals.ts
+    .where(isNotNull(underwritingDecisions.quoteItemId))
     .orderBy(
       underwritingDecisions.quoteItemId,
       desc(underwritingDecisions.createdAt),
@@ -270,142 +278,220 @@ const latestDecision = (db: Db | Tx) =>
     )
     .as("latest");
 
+const listSchema = z.object({
+  status: z.enum(REFERRAL_STATUS_FILTERS).default("waiting"),
+  product: z.enum(REFERRAL_PRODUCT_FILTERS).default("all"),
+  /** A customer's name or a quote reference (preview check) */
+  q: z.string().trim().max(80).default(""),
+  after: cursorSchema.optional(),
+});
+type ListInput = z.infer<typeof listSchema>;
+
+interface SortedQuoteRow extends ReferralRow {
+  sortAt: string;
+  sortId: string;
+}
+
+/**
+ * Up to `limit` referred quote items after the cursor, in the queue's order, each with its sort
+ * key. Waiting leaves out cover the customer has since bought (6.1c decision 21, 6.11b decision 18).
+ */
+async function listQuoteRows(
+  actor: Actor,
+  { status, product, q, after }: ListInput,
+  db: Db | Tx,
+  limit: number,
+): Promise<SortedQuoteRow[]> {
+  const waiting = status === "waiting";
+  // The cursor's id is the item's uuid while waiting, the decision's bigint once decided: one
+  // from the other filter, or a tampered one, is refused before it reaches a cast
+  if (after && !(waiting ? z.uuid().safeParse(after.id).success : /^[0-9]{1,18}$/.test(after.id))) {
+    throw new AuthzError("NOT_FOUND");
+  }
+  const latest = latestDecision(db);
+  // Waiting: oldest first by when it was referred. Decided: newest decision first (decision 3)
+  const sortAt = waiting ? quoteItems.createdAt : latest.createdAt;
+  const sortId = waiting ? quoteItems.id : sql`${latest.id}::text`;
+  const page = after
+    ? waiting
+      ? sql`(${toMs(quoteItems.createdAt)}, ${quoteItems.id}) > (${after.at}::timestamptz, ${after.id}::uuid)`
+      : sql`(${toMs(latest.createdAt)}, ${latest.id}) < (${after.at}::timestamptz, ${after.id}::bigint)`
+    : undefined;
+
+  const rows = await db
+    .select({
+      quoteItemId: quoteItems.id,
+      quoteId: quotes.id,
+      quoteReference: quotes.reference,
+      product: quoteItems.product,
+      ratingVersionId: quoteItems.ratingVersionId,
+      referredAt: quoteItems.createdAt,
+      reasonCode: referredReason,
+      coverLevel: quoteItemOptions.coverLevel,
+      premiumPence: quoteItemOptions.annualPremiumPence,
+      firstName: customers.firstName,
+      lastName: customers.lastName,
+      bundle: sql<boolean>`(select count(*) from quote_items o where o.quote_id = ${quotes.id}) > 1`,
+      decisionOutcome: latest.outcome,
+      decisionReason: latest.reasonCode,
+      decisionLoading: latest.loadingPercent,
+      decisionAt: latest.createdAt,
+      deciderName: staffMembers.displayName,
+      deciderCode: staffMembers.staffCode,
+      sortAtMs: msText(sortAt),
+      sortId: sql<string>`${sortId}::text`,
+    })
+    .from(quoteItems)
+    .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
+    .innerJoin(customers, eq(customers.id, quotes.customerId))
+    .innerJoin(latest, eq(latest.quoteItemId, quoteItems.id))
+    .leftJoin(staffMembers, eq(staffMembers.userId, latest.decidedBy))
+    .leftJoin(
+      quoteItemOptions,
+      and(
+        eq(quoteItemOptions.id, quoteItems.selectedOptionId),
+        eq(quoteItemOptions.quoteItemId, quoteItems.id),
+      ),
+    )
+    .where(
+      and(
+        newBusiness,
+        notMine(actor),
+        product === "all" ? undefined : eq(quoteItems.product, product),
+        searchFor(q),
+        waiting
+          ? and(eq(quoteItems.outcome, "referred"), notHeldCover)
+          : and(
+              isNotNull(latest.decidedBy),
+              eq(latest.outcome, status === "approved" ? "quoted" : "declined"),
+              wasReferred(db),
+            ),
+        page,
+      ),
+    )
+    .orderBy(
+      ...(waiting
+        ? [asc(toMs(quoteItems.createdAt)), asc(quoteItems.id)]
+        : [desc(toMs(latest.createdAt)), desc(latest.id)]),
+    )
+    .limit(limit);
+
+  const shown = rows;
+  const ids = shown.map((r) => r.quoteItemId);
+  const [details, addons] = await Promise.all([detailsOf(db, ids), selectedAddonsPence(db, ids)]);
+  const now = Date.now();
+  const out: SortedQuoteRow[] = [];
+  for (const r of shown) {
+    const code = r.reasonCode as ReasonCode;
+    const decided = person(r.deciderName, r.deciderCode);
+    const line =
+      r.premiumPence === null
+        ? null
+        : await itemLine(db, r.ratingVersionId, r.premiumPence, addons.get(r.quoteItemId) ?? 0);
+    out.push({
+      quoteItemId: r.quoteItemId,
+      quoteReference: r.quoteReference,
+      product: r.product as Product,
+      riskLine: riskLineOf(details, r.quoteItemId, r.product),
+      customerName: `${r.firstName} ${r.lastName}`,
+      reasonCode: code,
+      staffReason: await staffReason(
+        db,
+        code,
+        factsInputs(details, r.quoteItemId, r.product),
+        r.ratingVersionId,
+      ),
+      coverLevel: (r.coverLevel as CoverLevel | null) ?? null,
+      pricePence: line?.totalPence ?? null,
+      referredAt: r.referredAt,
+      overThirtyDays: now - r.referredAt.getTime() > OVER_DAYS * 86_400_000,
+      bundle: r.bundle,
+      decision:
+        !waiting && decided
+          ? {
+              outcome: r.decisionOutcome as "quoted" | "declined",
+              loadingPercent: r.decisionLoading,
+              reasonCode: r.decisionReason as ReasonCode | null,
+              by: decided,
+              at: r.decisionAt,
+            }
+          : null,
+      sortAt: r.sortAtMs,
+      sortId: r.sortId,
+    });
+  }
+  return out;
+}
+
+const withoutSort = <R extends { sortAt: string; sortId: string }>({
+  sortAt: _at,
+  sortId: _id,
+  ...row
+}: R): Omit<R, "sortAt" | "sortId"> => row;
+
 export const staffListReferrals = defineRead(
   "referrals.read",
-  z.object({
-    status: z.enum(REFERRAL_STATUS_FILTERS).default("waiting"),
-    product: z.enum(REFERRAL_PRODUCT_FILTERS).default("all"),
-    /** A customer's name or a quote reference (preview check) */
-    q: z.string().trim().max(80).default(""),
-    after: cursorSchema.optional(),
-  }),
-  async (actor, { status, product, q, after }, db): Promise<ReferralPage> => {
-    const waiting = status === "waiting";
-    // The cursor's id is the item's uuid while waiting, the decision's bigint once decided: one
-    // from the other filter, or a tampered one, is refused before it reaches a cast
-    if (
-      after &&
-      !(waiting ? z.uuid().safeParse(after.id).success : /^[0-9]{1,18}$/.test(after.id))
-    ) {
-      throw new AuthzError("NOT_FOUND");
-    }
-    const latest = latestDecision(db);
-    // Waiting: oldest first by when it was referred. Decided: newest decision first (decision 3)
-    const sortAt = waiting ? quoteItems.createdAt : latest.createdAt;
-    const sortId = waiting ? quoteItems.id : sql`${latest.id}::text`;
-    const page = after
-      ? waiting
-        ? sql`(${toMs(quoteItems.createdAt)}, ${quoteItems.id}) > (${after.at}::timestamptz, ${after.id}::uuid)`
-        : sql`(${toMs(latest.createdAt)}, ${latest.id}) < (${after.at}::timestamptz, ${after.id}::bigint)`
-      : undefined;
-
-    const rows = await db
-      .select({
-        quoteItemId: quoteItems.id,
-        quoteId: quotes.id,
-        quoteReference: quotes.reference,
-        product: quoteItems.product,
-        ratingVersionId: quoteItems.ratingVersionId,
-        referredAt: quoteItems.createdAt,
-        reasonCode: referredReason,
-        coverLevel: quoteItemOptions.coverLevel,
-        premiumPence: quoteItemOptions.annualPremiumPence,
-        firstName: customers.firstName,
-        lastName: customers.lastName,
-        bundle: sql<boolean>`(select count(*) from quote_items o where o.quote_id = ${quotes.id}) > 1`,
-        decisionOutcome: latest.outcome,
-        decisionReason: latest.reasonCode,
-        decisionLoading: latest.loadingPercent,
-        decisionAt: latest.createdAt,
-        deciderName: staffMembers.displayName,
-        deciderCode: staffMembers.staffCode,
-        sortAtMs: msText(sortAt),
-        sortId: sql<string>`${sortId}::text`,
-      })
-      .from(quoteItems)
-      .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
-      .innerJoin(customers, eq(customers.id, quotes.customerId))
-      .innerJoin(latest, eq(latest.quoteItemId, quoteItems.id))
-      .leftJoin(staffMembers, eq(staffMembers.userId, latest.decidedBy))
-      .leftJoin(
-        quoteItemOptions,
-        and(
-          eq(quoteItemOptions.id, quoteItems.selectedOptionId),
-          eq(quoteItemOptions.quoteItemId, quoteItems.id),
-        ),
-      )
-      .where(
-        and(
-          newBusiness,
-          notMine(actor),
-          product === "all" ? undefined : eq(quoteItems.product, product),
-          searchFor(q),
-          waiting
-            ? eq(quoteItems.outcome, "referred")
-            : and(
-                isNotNull(latest.decidedBy),
-                eq(latest.outcome, status === "approved" ? "quoted" : "declined"),
-                wasReferred(db),
-              ),
-          page,
-        ),
-      )
-      .orderBy(
-        ...(waiting
-          ? [asc(toMs(quoteItems.createdAt)), asc(quoteItems.id)]
-          : [desc(toMs(latest.createdAt)), desc(latest.id)]),
-      )
-      .limit(REFERRAL_PAGE_SIZE + 1);
-
+  listSchema,
+  async (actor, input, db): Promise<ReferralPage> => {
+    const rows = await listQuoteRows(actor, input, db, REFERRAL_PAGE_SIZE + 1);
     const shown = rows.slice(0, REFERRAL_PAGE_SIZE);
-    const ids = shown.map((r) => r.quoteItemId);
-    const [details, addons] = await Promise.all([detailsOf(db, ids), selectedAddonsPence(db, ids)]);
-    const now = Date.now();
-    const out: ReferralRow[] = [];
-    for (const r of shown) {
-      const code = r.reasonCode as ReasonCode;
-      const decided = person(r.deciderName, r.deciderCode);
-      const line =
-        r.premiumPence === null
-          ? null
-          : await itemLine(db, r.ratingVersionId, r.premiumPence, addons.get(r.quoteItemId) ?? 0);
-      out.push({
-        quoteItemId: r.quoteItemId,
-        quoteReference: r.quoteReference,
-        product: r.product as Product,
-        riskLine: riskLineOf(details, r.quoteItemId, r.product),
-        customerName: `${r.firstName} ${r.lastName}`,
-        reasonCode: code,
-        staffReason: await staffReason(
-          db,
-          code,
-          factsInputs(details, r.quoteItemId, r.product),
-          r.ratingVersionId,
-        ),
-        coverLevel: (r.coverLevel as CoverLevel | null) ?? null,
-        pricePence: line?.totalPence ?? null,
-        referredAt: r.referredAt,
-        overThirtyDays: now - r.referredAt.getTime() > OVER_DAYS * 86_400_000,
-        bundle: r.bundle,
-        decision:
-          !waiting && decided
-            ? {
-                outcome: r.decisionOutcome as "quoted" | "declined",
-                loadingPercent: r.decisionLoading,
-                reasonCode: r.decisionReason as ReasonCode | null,
-                by: decided,
-                at: r.decisionAt,
-              }
-            : null,
-      });
-    }
     const last = shown.at(-1);
     return {
-      rows: out,
-      next:
-        rows.length > REFERRAL_PAGE_SIZE && last ? { at: last.sortAtMs, id: last.sortId } : null,
+      rows: shown.map(withoutSort),
+      next: rows.length > REFERRAL_PAGE_SIZE && last ? { at: last.sortAt, id: last.sortId } : null,
     };
   },
+);
+
+/**
+ * The queue (6.11b, decision 6): referred quote items and referred policy changes, filtered by
+ * type, in one order. Each kind brings a page after the cursor; the two merge on the sort key, which
+ * both share (waiting: when it was referred, then a uuid; decided: the decision's time and id).
+ */
+export const staffListQueue = defineRead(
+  "referrals.read",
+  listSchema.extend({ type: z.enum(REFERRAL_TYPE_FILTERS).default("all") }),
+  async (actor, input, db): Promise<QueuePage> =>
+    withTx(db, async (tx) => {
+      const waiting = input.status === "waiting";
+      if (
+        input.after &&
+        !(waiting
+          ? z.uuid().safeParse(input.after.id).success
+          : /^[0-9]{1,18}$/.test(input.after.id))
+      ) {
+        throw new AuthzError("NOT_FOUND");
+      }
+      const limit = REFERRAL_PAGE_SIZE + 1;
+      const [quoteRows, changeRows] = await Promise.all([
+        input.type === "change" ? [] : listQuoteRows(actor, input, tx, limit),
+        input.type === "quote"
+          ? []
+          : listChangeRows(tx, actor, {
+              status: input.status,
+              product: input.product === "business" ? "business" : input.product,
+              q: input.q,
+              after: input.after,
+              limit,
+            }),
+      ]);
+      const before = (a: { sortAt: string; sortId: string }, b: typeof a) => {
+        if (a.sortAt !== b.sortAt) return waiting ? a.sortAt < b.sortAt : a.sortAt > b.sortAt;
+        if (waiting) return a.sortId < b.sortId;
+        return BigInt(a.sortId) > BigInt(b.sortId);
+      };
+      const merged = [
+        ...quoteRows.map((r) => ({ ...r, kind: "quote" as const })),
+        ...changeRows,
+      ].sort((a, b) => (before(a, b) ? -1 : before(b, a) ? 1 : 0));
+      const shown = merged.slice(0, REFERRAL_PAGE_SIZE);
+      const last = shown.at(-1);
+      return {
+        rows: shown.map(withoutSort) as QueueRow[],
+        next:
+          merged.length > REFERRAL_PAGE_SIZE && last ? { at: last.sortAt, id: last.sortId } : null,
+      };
+    }),
 );
 
 export const staffReferralCount = defineRead(
@@ -433,6 +519,7 @@ async function findReferral(tx: Tx, where: ReturnType<typeof and>) {
       createdAt: quoteItems.createdAt,
       quoteReference: quotes.reference,
       customerId: quotes.customerId,
+      heldCover: sql<boolean>`not (${notHeldCover})`,
     })
     .from(quoteItems)
     .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
@@ -614,6 +701,7 @@ export const staffGetReferral = defineRead(
       const sibling = siblings[0];
       const code = item.reasonCode as ReasonCode;
       const view: ReferralView = {
+        heldCover: item.outcome === "referred" && item.heldCover,
         quoteItemId: item.id,
         quoteReference: item.quoteReference,
         product: item.product as Product,
@@ -822,6 +910,13 @@ export const staffDecideReferral = defineWrite(
     if (!item) throw new AuthzError("NOT_FOUND");
     // quote_items has no version: the outcome is the state (decision 11)
     if (item.outcome !== "referred") return rejected(REFERRAL_DECIDED);
+    // Cover the customer has since bought isn't decided (6.1c decision 21, 6.11b decision 18)
+    const [held] = await tx
+      .select({ held: sql<boolean>`not (${notHeldCover})` })
+      .from(quoteItems)
+      .innerJoin(quotes, eq(quotes.id, quoteItems.quoteId))
+      .where(eq(quoteItems.id, item.id));
+    if (held?.held) return rejected(HELD_COVER_STAFF);
 
     if (
       input.decision === "decline" &&
