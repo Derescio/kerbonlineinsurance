@@ -20,6 +20,7 @@ import {
   deletedRows,
   drivers,
   events,
+  importRows,
   notifications,
   policies,
   policyApprovals,
@@ -43,6 +44,9 @@ import { getOwnerDb, TEST_DATABASE_URL, truncateAll } from "#/test/db";
 import {
   makeClaim,
   makeCustomer,
+  makeFile,
+  makeImportBatch,
+  makeImportUpload,
   makePayment,
   makePolicy,
   makeQuote,
@@ -1723,6 +1727,79 @@ describe("Postgres integrity rules", () => {
         "policies_reference_check",
       );
       await expectRefused(makeClaim({ reference: "KRB-123456" }), CHECK, "claims_reference_check");
+    });
+  });
+
+  describe("staff imports (6.12)", () => {
+    it("accepts a data uploader role", async () => {
+      const staff = await makeStaff({ roles: ["data_uploader"] });
+      expect(staff.roles).toEqual(["data_uploader"]);
+    });
+
+    it("keeps a data_import file without a parent", async () => {
+      const uploader = await makeStaff({ roles: ["data_uploader"] });
+      const file = await makeFile({ kind: "data_import", ownerUserId: uploader.userId });
+      expect(file.claimId).toBeNull();
+      const claim = await makeClaim();
+      await expectRefused(
+        makeFile({ kind: "data_import", ownerUserId: uploader.userId, claimId: claim.id }),
+        CHECK,
+        "files_parent_check",
+      );
+    });
+
+    it("needs a dataset on a CSV upload and none on a workbook", async () => {
+      await expectRefused(
+        makeImportUpload({ format: "csv", dataset: null }),
+        CHECK,
+        "import_uploads_dataset_check",
+      );
+      await expectRefused(
+        makeImportUpload({ format: "xlsx", dataset: "marketing_spend" }),
+        CHECK,
+        "import_uploads_dataset_check",
+      );
+    });
+
+    it("refuses a period that isn't YYYY-MM", async () => {
+      await expectRefused(
+        makeImportUpload({ period: "2026-13" }),
+        CHECK,
+        "import_uploads_period_check",
+      );
+    });
+
+    it("holds one ready batch per dataset and month", async () => {
+      await makeImportBatch({ dataset: "marketing_spend", period: "2026-11" });
+      await expectRefused(
+        makeImportBatch({ dataset: "marketing_spend", period: "2026-11" }),
+        UNIQUE,
+        "import_batches_one_ready",
+      );
+      await makeImportBatch({ dataset: "email_campaigns", period: "2026-11" });
+    });
+
+    it("names the replacement of a superseded batch", async () => {
+      await expectRefused(
+        makeImportBatch({ status: "superseded", supersededBy: null }),
+        CHECK,
+        "import_batches_superseded_check",
+      );
+    });
+
+    it("refuses updating or deleting an import row", async () => {
+      const batch = await makeImportBatch();
+      await db()
+        .insert(importRows)
+        .values({ batchId: batch.id, rowNumber: 2, data: { week: "2026-11-02" } });
+      await expectRefused(
+        db().update(importRows).set({ rowNumber: 3 }).where(eq(importRows.batchId, batch.id)),
+        APPEND_ONLY,
+      );
+      await expectRefused(
+        db().delete(importRows).where(eq(importRows.batchId, batch.id)),
+        APPEND_ONLY,
+      );
     });
   });
 

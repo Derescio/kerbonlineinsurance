@@ -4,7 +4,8 @@
 export const products = ["car", "home", "business"] as const;
 export type Product = (typeof products)[number];
 
-export const staffRoles = ["claims_handler", "admin"] as const;
+// data_uploader (6.12) uploads marketing data for the pipeline and sees nothing else
+export const staffRoles = ["claims_handler", "admin", "data_uploader"] as const;
 export type StaffRole = (typeof staffRoles)[number];
 
 export const quoteStatuses = [
@@ -234,12 +235,20 @@ export type ReviewTag = (typeof reviewTags)[number];
 export const jobStatuses = ["queued", "running", "done", "failed", "dead"] as const;
 
 // Uploads (4.10). Kerbie's `kerbie_image` arrives with the chat tables in Phase 7.
-export const fileKinds = ["claim_photo", "claim_document", "review_photo"] as const;
+export const fileKinds = ["claim_photo", "claim_document", "review_photo", "data_import"] as const;
 export type FileKind = (typeof fileKinds)[number];
 export const fileStatuses = ["pending", "ready", "rejected", "deleted"] as const;
 export type FileStatus = (typeof fileStatuses)[number];
 // What is stored: photos re-encoded in the browser (JPEG where the browser can't encode WebP), PDFs as uploaded
-export const fileMimes = ["image/webp", "image/jpeg", "application/pdf"] as const;
+// A staff import (6.12) is an .xlsx workbook or a CSV, stored as uploaded
+export const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+export const fileMimes = [
+  "image/webp",
+  "image/jpeg",
+  "application/pdf",
+  XLSX_MIME,
+  "text/csv",
+] as const;
 export type FileMime = (typeof fileMimes)[number];
 
 // security_events.type (4.4, 4.6)
@@ -268,3 +277,40 @@ export const SECURITY_EVENT_TYPES = [
 ] as const;
 
 export type SecurityEventType = (typeof SECURITY_EVENT_TYPES)[number];
+
+// Where a quote came from (6.14). Moved forward by 6.12, whose marketing_spend channels are the
+// paid ones here.
+export const ACQUISITION_CHANNELS = [
+  "comparison_site",
+  "paid_search",
+  "paid_social",
+  "affiliate",
+  "email",
+  "organic",
+  "direct",
+] as const;
+export type AcquisitionChannel = (typeof ACQUISITION_CHANNELS)[number];
+
+// The price comparison sites' keys (6.12 comparison_site_fees.site; 6.14's referrer matching and
+// acquisition_campaign use the same)
+export const COMPARISON_SITES = [
+  "comparethemarket",
+  "gocompare",
+  "moneysupermarket",
+  "confused",
+] as const;
+export type ComparisonSite = (typeof COMPARISON_SITES)[number];
+
+// Staff spreadsheet imports (6.12)
+export const IMPORT_DATASETS = [
+  "marketing_spend",
+  "comparison_site_fees",
+  "email_campaigns",
+] as const;
+export type ImportDataset = (typeof IMPORT_DATASETS)[number];
+export const importFormats = ["xlsx", "csv"] as const;
+export type ImportFormat = (typeof importFormats)[number];
+export const importUploadStatuses = ["checking", "accepted", "rejected"] as const;
+export type ImportUploadStatus = (typeof importUploadStatuses)[number];
+export const importBatchStatuses = ["ready", "withdrawn", "superseded"] as const;
+export type ImportBatchStatus = (typeof importBatchStatuses)[number];

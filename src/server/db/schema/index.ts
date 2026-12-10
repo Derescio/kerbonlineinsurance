@@ -7,6 +7,7 @@ export * from "./claims";
 export * from "./customers";
 export * from "./data";
 export * from "./files";
+export * from "./imports";
 export * from "./notifications";
 export * from "./platform";
 export * from "./policies";

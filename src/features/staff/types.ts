@@ -78,6 +78,7 @@ export interface StaffConsoleData {
 export const ROLE_LABELS: Record<StaffRole, string> = {
   admin: "Admin",
   claims_handler: "Claims handler",
+  data_uploader: "Data uploader",
 };
 
 /** One row of the staff page (6.8b, decision 2) */
