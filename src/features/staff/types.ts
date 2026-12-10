@@ -68,6 +68,8 @@ export interface StaffConsoleData {
     } | null;
     /** Referred quote items waiting for a decision (6.11, decision 2) */
     referrals: { waiting: number } | null;
+    /** Staff spreadsheet imports (6.12) */
+    imports: Record<string, never> | null;
     reviews: { pending: number } | null;
     staff: Record<string, never> | null;
     audit: Record<string, never> | null;
@@ -78,6 +80,7 @@ export interface StaffConsoleData {
 export const ROLE_LABELS: Record<StaffRole, string> = {
   admin: "Admin",
   claims_handler: "Claims handler",
+  data_uploader: "Data uploader",
 };
 
 /** One row of the staff page (6.8b, decision 2) */

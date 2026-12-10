@@ -10,7 +10,7 @@ export const databaseUrl = process.env.E2E_DATABASE_URL ?? "";
 // Only ever touches an address a spec just made, so a mis-set E2E_DATABASE_URL can't confirm
 // anyone else
 const OWN_EMAIL =
-  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate|staffadmin|staffnew|auditadmin|staffclaims|handler|referred|underwriter|existing|changereview|changeunderwriter)-\d+@resend\.dev$/;
+  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate|staffadmin|staffnew|auditadmin|staffclaims|handler|referred|underwriter|existing|changereview|changeunderwriter|importer)-\d+@resend\.dev$/;
 
 export async function confirmEmailInDatabase(email: string): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
@@ -206,7 +206,12 @@ export async function publishReview(email: string, reference: string): Promise<v
  * this is test set-up. The next free H-### staff code. The account still has to turn on 2FA before
  * the staff area lets it in.
  */
-export async function makeStaffAdmin(email: string, displayName: string): Promise<void> {
+export async function makeStaffAdmin(
+  email: string,
+  displayName: string,
+  /** Another role instead of admin, e.g. a data uploader (6.12) */
+  role: "admin" | "claims_handler" | "data_uploader" = "admin",
+): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
     throw new Error(`Refusing to make ${email} staff: not an address a spec created`);
   }
@@ -228,7 +233,7 @@ export async function makeStaffAdmin(email: string, displayName: string): Promis
       "insert into staff_members (user_id, display_name, staff_code) values ($1, $2, $3)",
       [userId, displayName, `H-${String(n).padStart(3, "0")}`],
     );
-    await client.query("insert into staff_roles (user_id, role) values ($1, 'admin')", [userId]);
+    await client.query("insert into staff_roles (user_id, role) values ($1, $2)", [userId, role]);
     await client.query("commit");
   } catch (error) {
     await client.query("rollback");

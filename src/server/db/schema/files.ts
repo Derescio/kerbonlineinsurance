@@ -43,10 +43,11 @@ export const files = pgTable(
       "files_dimensions_check",
       sql`(${t.width} is null or ${t.width} > 0) and (${t.height} is null or ${t.height} > 0)`,
     ),
-    // A live file has exactly the parent its kind needs; a deleted one may have lost it
+    // A live file has exactly the parent its kind needs (a staff import has none: its import_uploads
+    // row points at it, 6.12); a deleted one may have lost it
     check(
       "files_parent_check",
-      sql`${t.status} = 'deleted' or (${t.kind} in ('claim_photo', 'claim_document') and ${t.claimId} is not null and ${t.reviewId} is null) or (${t.kind} = 'review_photo' and ${t.reviewId} is not null and ${t.claimId} is null)`,
+      sql`${t.status} = 'deleted' or (${t.kind} in ('claim_photo', 'claim_document') and ${t.claimId} is not null and ${t.reviewId} is null) or (${t.kind} = 'review_photo' and ${t.reviewId} is not null and ${t.claimId} is null) or (${t.kind} = 'data_import' and ${t.claimId} is null and ${t.reviewId} is null)`,
     ),
     check("files_confirmed_check", sql`${t.status} <> 'ready' or ${t.confirmedAt} is not null`),
     index().on(t.ownerUserId),

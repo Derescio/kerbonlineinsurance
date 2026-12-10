@@ -50,6 +50,7 @@ import { Route as StaffAdminAuditRouteImport } from './routes/_staff/admin/audit
 import { Route as StaffAdminReviewsRouteImport } from './routes/_staff/admin/reviews'
 import { Route as StaffAdminUsersRouteImport } from './routes/_staff/admin/users'
 import { Route as StaffStaffIndexRouteImport } from './routes/_staff/staff/index'
+import { Route as StaffStaffImportsRouteImport } from './routes/_staff/staff/imports'
 import { Route as AccountClaimsNewRouteImport } from './routes/account_.claims_.new'
 import { Route as AccountPoliciesReferenceRouteImport } from './routes/account_.policies_.$reference'
 import { Route as AccountSettingsSecurityRouteImport } from './routes/account_.settings_.security'
@@ -71,6 +72,7 @@ import { Route as AccountClaimsReferenceReviewRouteImport } from './routes/accou
 import { Route as AccountClaimsReferenceSubmittedRouteImport } from './routes/account_.claims_.$reference.submitted'
 import { Route as AccountClaimsReferenceWhatHappenedRouteImport } from './routes/account_.claims_.$reference.what-happened'
 import { Route as AccountPoliciesReferenceReviewRouteImport } from './routes/account_.policies_.$reference_.review'
+import { Route as ApiStaffImportsTemplateRouteImport } from './routes/api/staff/imports/template'
 import { Route as MediaRFileIdThumbRouteImport } from './routes/media/r.$fileId.thumb'
 import { Route as StaffStaffReferralsReferenceProductRouteImport } from './routes/_staff/staff/referrals.$reference.$product'
 import { Route as StaffStaffReferralsChangeIdRouteImport } from './routes/_staff/staff/referrals.change.$id'
@@ -277,6 +279,11 @@ const StaffStaffIndexRoute = StaffStaffIndexRouteImport.update({
   path: '/staff/',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffStaffImportsRoute = StaffStaffImportsRouteImport.update({
+  id: '/staff/imports',
+  path: '/staff/imports',
+  getParentRoute: () => StaffRoute,
+} as any)
 const AccountClaimsNewRoute = AccountClaimsNewRouteImport.update({
   id: '/account_/claims_/new',
   path: '/account/claims/new',
@@ -393,6 +400,11 @@ const AccountPoliciesReferenceReviewRoute =
     path: '/account/policies/$reference/review',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiStaffImportsTemplateRoute = ApiStaffImportsTemplateRouteImport.update({
+  id: '/api/staff/imports/template',
+  path: '/api/staff/imports/template',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MediaRFileIdThumbRoute = MediaRFileIdThumbRouteImport.update({
   id: '/thumb',
   path: '/thumb',
@@ -452,6 +464,7 @@ export interface FileRoutesByFullPath {
   '/admin/audit': typeof StaffAdminAuditRoute
   '/admin/reviews': typeof StaffAdminReviewsRoute
   '/admin/users': typeof StaffAdminUsersRoute
+  '/staff/imports': typeof StaffStaffImportsRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
@@ -473,6 +486,7 @@ export interface FileRoutesByFullPath {
   '/account/claims/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account/policies/$reference/review': typeof AccountPoliciesReferenceReviewRoute
+  '/api/staff/imports/template': typeof ApiStaffImportsTemplateRoute
   '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
   '/staff/claims/': typeof StaffStaffClaimsIndexRoute
   '/staff/referrals/': typeof StaffStaffReferralsIndexRoute
@@ -515,6 +529,7 @@ export interface FileRoutesByTo {
   '/admin/audit': typeof StaffAdminAuditRoute
   '/admin/reviews': typeof StaffAdminReviewsRoute
   '/admin/users': typeof StaffAdminUsersRoute
+  '/staff/imports': typeof StaffStaffImportsRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
@@ -536,6 +551,7 @@ export interface FileRoutesByTo {
   '/account/claims/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account/policies/$reference/review': typeof AccountPoliciesReferenceReviewRoute
+  '/api/staff/imports/template': typeof ApiStaffImportsTemplateRoute
   '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
   '/staff/claims': typeof StaffStaffClaimsIndexRoute
   '/staff/referrals': typeof StaffStaffReferralsIndexRoute
@@ -584,6 +600,7 @@ export interface FileRoutesById {
   '/_staff/admin/audit': typeof StaffAdminAuditRoute
   '/_staff/admin/reviews': typeof StaffAdminReviewsRoute
   '/_staff/admin/users': typeof StaffAdminUsersRoute
+  '/_staff/staff/imports': typeof StaffStaffImportsRoute
   '/account_/claims_/new': typeof AccountClaimsNewRoute
   '/account_/policies_/$reference': typeof AccountPoliciesReferenceRoute
   '/account_/settings_/security': typeof AccountSettingsSecurityRoute
@@ -605,6 +622,7 @@ export interface FileRoutesById {
   '/account_/claims_/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
   '/account_/claims_/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
   '/account_/policies_/$reference_/review': typeof AccountPoliciesReferenceReviewRoute
+  '/api/staff/imports/template': typeof ApiStaffImportsTemplateRoute
   '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
   '/_staff/staff/claims/': typeof StaffStaffClaimsIndexRoute
   '/_staff/staff/referrals/': typeof StaffStaffReferralsIndexRoute
@@ -650,6 +668,7 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/reviews'
     | '/admin/users'
+    | '/staff/imports'
     | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
@@ -671,6 +690,7 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/submitted'
     | '/account/claims/$reference/what-happened'
     | '/account/policies/$reference/review'
+    | '/api/staff/imports/template'
     | '/media/r/$fileId/thumb'
     | '/staff/claims/'
     | '/staff/referrals/'
@@ -713,6 +733,7 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/reviews'
     | '/admin/users'
+    | '/staff/imports'
     | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
@@ -734,6 +755,7 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/submitted'
     | '/account/claims/$reference/what-happened'
     | '/account/policies/$reference/review'
+    | '/api/staff/imports/template'
     | '/media/r/$fileId/thumb'
     | '/staff/claims'
     | '/staff/referrals'
@@ -781,6 +803,7 @@ export interface FileRouteTypes {
     | '/_staff/admin/audit'
     | '/_staff/admin/reviews'
     | '/_staff/admin/users'
+    | '/_staff/staff/imports'
     | '/account_/claims_/new'
     | '/account_/policies_/$reference'
     | '/account_/settings_/security'
@@ -802,6 +825,7 @@ export interface FileRouteTypes {
     | '/account_/claims_/$reference/submitted'
     | '/account_/claims_/$reference/what-happened'
     | '/account_/policies_/$reference_/review'
+    | '/api/staff/imports/template'
     | '/media/r/$fileId/thumb'
     | '/_staff/staff/claims/'
     | '/_staff/staff/referrals/'
@@ -846,6 +870,7 @@ export interface RootRouteChildren {
   AccountClaimsReferenceSubmittedRoute: typeof AccountClaimsReferenceSubmittedRoute
   AccountClaimsReferenceWhatHappenedRoute: typeof AccountClaimsReferenceWhatHappenedRoute
   AccountPoliciesReferenceReviewRoute: typeof AccountPoliciesReferenceReviewRoute
+  ApiStaffImportsTemplateRoute: typeof ApiStaffImportsTemplateRoute
   AccountClaimsReferenceIndexRoute: typeof AccountClaimsReferenceIndexRoute
   ApiPoliciesReferenceDocumentsKindRoute: typeof ApiPoliciesReferenceDocumentsKindRoute
 }
@@ -1139,6 +1164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStaffIndexRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/_staff/staff/imports': {
+      id: '/_staff/staff/imports'
+      path: '/staff/imports'
+      fullPath: '/staff/imports'
+      preLoaderRoute: typeof StaffStaffImportsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/account_/claims_/new': {
       id: '/account_/claims_/new'
       path: '/account/claims/new'
@@ -1286,6 +1318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountPoliciesReferenceReviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/staff/imports/template': {
+      id: '/api/staff/imports/template'
+      path: '/api/staff/imports/template'
+      fullPath: '/api/staff/imports/template'
+      preLoaderRoute: typeof ApiStaffImportsTemplateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/media/r/$fileId/thumb': {
       id: '/media/r/$fileId/thumb'
       path: '/thumb'
@@ -1397,6 +1436,7 @@ const StaffAdminRouteWithChildren = StaffAdminRoute._addFileChildren(
 
 interface StaffRouteChildren {
   StaffAdminRoute: typeof StaffAdminRouteWithChildren
+  StaffStaffImportsRoute: typeof StaffStaffImportsRoute
   StaffStaffIndexRoute: typeof StaffStaffIndexRoute
   StaffStaffClaimsReferenceRoute: typeof StaffStaffClaimsReferenceRoute
   StaffStaffClaimsIndexRoute: typeof StaffStaffClaimsIndexRoute
@@ -1407,6 +1447,7 @@ interface StaffRouteChildren {
 
 const StaffRouteChildren: StaffRouteChildren = {
   StaffAdminRoute: StaffAdminRouteWithChildren,
+  StaffStaffImportsRoute: StaffStaffImportsRoute,
   StaffStaffIndexRoute: StaffStaffIndexRoute,
   StaffStaffClaimsReferenceRoute: StaffStaffClaimsReferenceRoute,
   StaffStaffClaimsIndexRoute: StaffStaffClaimsIndexRoute,
@@ -1466,6 +1507,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountClaimsReferenceWhatHappenedRoute:
     AccountClaimsReferenceWhatHappenedRoute,
   AccountPoliciesReferenceReviewRoute: AccountPoliciesReferenceReviewRoute,
+  ApiStaffImportsTemplateRoute: ApiStaffImportsTemplateRoute,
   AccountClaimsReferenceIndexRoute: AccountClaimsReferenceIndexRoute,
   ApiPoliciesReferenceDocumentsKindRoute:
     ApiPoliciesReferenceDocumentsKindRoute,

@@ -21,6 +21,10 @@ overrides:
   # (GHSA-67mh-4wv8-2f99, its dev server answers any site; fixed in 0.25.0). drizzle-kit only
   # transforms the schema with it, never serves. Drop once a stable drizzle-kit drops @esbuild-kit.
   "@esbuild-kit/core-utils>esbuild": ^0.25.0
+  # exceljs 4.4 pins unzipper ^0.10.11 (GHSA-2756-j7rr-9464, Zip Slip on extract; fixed in 0.12.4).
+  # Only exceljs's streaming WorkbookReader uses it; 6.12's imports read through xlsx.load (jszip)
+  # and never extract to disk. Drop once an exceljs release depends on a patched unzipper.
+  "exceljs>unzipper": ^0.12.5
 auditConfig:
   ignoreGhsas:
     # picomatch ReDoS through attacker-supplied extglobs; no patched release (4.0.7 is the latest).

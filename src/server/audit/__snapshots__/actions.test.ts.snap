@@ -70,6 +70,22 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A staff member opened a claim file",
     "entityType": "file",
   },
+  "import.accepted": {
+    "description": "An uploaded marketing data file passed its checks and was stored",
+    "entityType": "import_upload",
+  },
+  "import.rejected": {
+    "description": "An uploaded marketing data file failed its checks; nothing was stored",
+    "entityType": "import_upload",
+  },
+  "import.uploaded": {
+    "description": "A staff member uploaded a marketing data file for checking",
+    "entityType": "import_upload",
+  },
+  "import.withdrawn": {
+    "description": "A staff member withdrew a month of imported marketing data",
+    "entityType": "import_batch",
+  },
   "payment.refunded": {
     "description": "A checkout's payment was refunded because it couldn't be honoured",
     "entityType": "checkout_session",

@@ -73,7 +73,12 @@ describe("landingFor (6.10, decision 1)", () => {
     }
   });
 
-  it("is /account for a customer, a guest and staff with no claims access", async () => {
+  it("is /staff for a data uploader, which opens Imports (6.12, decision 3)", async () => {
+    const uploader = await makeStaff({ roles: ["data_uploader"] });
+    expect(landingFor(await resolveActor(getDb(), uploader.userId, signedIn))).toBe("/staff");
+  });
+
+  it("is /account for a customer, a guest and staff with no role", async () => {
     const customer = await makeCustomer();
     expect(landingFor(await resolveActor(getDb(), customer.userId))).toBe("/account");
     expect(landingFor(null)).toBe("/account");

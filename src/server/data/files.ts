@@ -104,6 +104,8 @@ export const createUpload = defineWrite(
       }
     }
     if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+    // Staff imports have their own writes (imports.ts, 6.12)
+    if (rule.parent === "none") throw new AuthzError("NOT_FOUND");
 
     const parent = await lockParent(tx, input.kind, input.parentId, actor.customerId);
     if (!parent) throw new AuthzError("NOT_FOUND");
@@ -186,6 +188,8 @@ const keysOf = (file: { objectKey: string; thumbKey: string | null }) =>
 
 export const confirmUpload = defineWrite(fileInput, {}, async (actor, { fileId }, tx) => {
   const file = await lockOwnFile(tx, actor, fileId);
+  // A staff import is confirmed by confirmImportUpload (6.12), which writes its upload row
+  if (file.kind === "data_import") throw new AuthzError("NOT_FOUND");
   // A repeat, or a file the cleanup already took: say where it stands, never revive it
   if (file.status !== "pending") {
     return { fileId, status: file.status as FileStatus, message: null } satisfies UploadResult;

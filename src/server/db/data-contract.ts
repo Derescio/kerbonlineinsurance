@@ -929,7 +929,8 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
 
   // --- Uploads (4.10) ---
   files: {
-    grain: "one uploaded file's metadata (4.10): a claim photo or document, or a review photo",
+    grain:
+      "one uploaded file's metadata (4.10): a claim photo or document, a review photo, or a staff import (6.12)",
     primaryKey: ["id"],
     changeColumn: "updated_at",
     kind: "mutable",
@@ -1064,5 +1065,64 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       ),
       payload: "drop",
     },
+  },
+  // Staff spreadsheet imports (6.12). Business data, not copied: the 6.13 endpoint serves the rows
+  // of ready batches and the withdrawn and superseded batch ids, not the analytics views.
+  import_uploads: {
+    grain: "one file a data uploader uploaded for a month, and how its check went (6.12)",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: false,
+    columns: {
+      ...keep(
+        "id",
+        "file_id",
+        "period",
+        "format",
+        "dataset",
+        "status",
+        "errors",
+        "error_total",
+        "checked_at",
+        "created_at",
+        "updated_at",
+      ),
+      uploaded_by: "drop",
+      // As the uploader's computer named it, which can name a person
+      file_name: "drop",
+    },
+  },
+  import_batches: {
+    grain: "one dataset's month from an accepted import file (6.12)",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: false,
+    columns: {
+      ...keep(
+        "id",
+        "upload_id",
+        "dataset",
+        "period",
+        "sheet",
+        "status",
+        "row_count",
+        "superseded_by",
+        "withdrawn_at",
+        "collected_at",
+        "created_at",
+        "updated_at",
+      ),
+      withdrawn_by: "drop",
+    },
+  },
+  import_rows: {
+    grain: "one checked row of an import batch, column names as keys (6.12)",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "append-only",
+    copied: false,
+    columns: keep("id", "batch_id", "row_number", "data", "updated_at"),
   },
 };

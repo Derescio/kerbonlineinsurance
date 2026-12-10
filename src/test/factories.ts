@@ -10,6 +10,8 @@ import {
   customers,
   drivers,
   files,
+  importBatches,
+  importUploads,
   payments,
   policies,
   policyChanges,
@@ -27,7 +29,13 @@ import {
   users,
   vehicles,
 } from "#/server/db/schema";
-import type { FileKind, FileMime, Product, StaffRole } from "#/server/db/schema/values";
+import {
+  XLSX_MIME,
+  type FileKind,
+  type FileMime,
+  type Product,
+  type StaffRole,
+} from "#/server/db/schema/values";
 import { objectKey, thumbKey } from "#/server/uploads/keys";
 
 // Test factories (4.2): each inserts one valid row, and its parents when they aren't given, with
@@ -447,9 +455,17 @@ export async function makeFile(overrides: Insert<typeof files> = {}) {
   const kind = (overrides.kind ??
     (overrides.reviewId ? "review_photo" : "claim_photo")) as FileKind;
   const mime = (overrides.mime ??
-    (kind === "claim_document" ? "application/pdf" : "image/webp")) as FileMime;
+    (kind === "claim_document"
+      ? "application/pdf"
+      : kind === "data_import"
+        ? XLSX_MIME
+        : "image/webp")) as FileMime;
   let { claimId, reviewId, ownerUserId } = overrides;
-  if (!claimId && !reviewId) claimId = (await makeClaim()).id;
+  // A staff import has no parent (6.12): owned by a data uploader unless told otherwise
+  if (kind === "data_import" && ownerUserId === undefined) {
+    ownerUserId = (await makeStaff({ roles: ["data_uploader"] })).userId;
+  }
+  if (!claimId && !reviewId && kind !== "data_import") claimId = (await makeClaim()).id;
   if (ownerUserId === undefined) {
     const parent = claimId
       ? db.select({ customerId: claims.customerId }).from(claims).where(eq(claims.id, claimId))
@@ -466,7 +482,7 @@ export async function makeFile(overrides: Insert<typeof files> = {}) {
   }
   const id = overrides.id ?? randomUUID();
   const status = overrides.status ?? "ready";
-  const image = mime !== "application/pdf";
+  const image = mime.startsWith("image/");
   const [file] = await db
     .insert(files)
     .values({
@@ -487,4 +503,49 @@ export async function makeFile(overrides: Insert<typeof files> = {}) {
     })
     .returning();
   return file!;
+}
+
+/**
+ * A staff import upload (6.12): a checking workbook for November 2026 unless told otherwise, with
+ * its data_import file and uploader made when not given
+ */
+export async function makeImportUpload(overrides: Insert<typeof importUploads> = {}) {
+  const uploadedBy = overrides.uploadedBy ?? (await makeStaff({ roles: ["data_uploader"] })).userId;
+  const fileId =
+    overrides.fileId ?? (await makeFile({ kind: "data_import", ownerUserId: uploadedBy })).id;
+  const status = overrides.status ?? "checking";
+  const [upload] = await getDb()
+    .insert(importUploads)
+    .values({
+      fileName: "kerb-marketing-2026-11.xlsx",
+      period: "2026-11",
+      format: "xlsx",
+      checkedAt: status === "checking" ? null : new Date(),
+      ...(status === "rejected" ? { errors: [], errorTotal: 0 } : {}),
+      ...overrides,
+      status,
+      uploadedBy,
+      fileId,
+    })
+    .returning();
+  return upload!;
+}
+
+/** A ready batch of marketing spend for its upload's month, the upload accepted, unless told otherwise */
+export async function makeImportBatch(overrides: Insert<typeof importBatches> = {}) {
+  const period = overrides.period ?? "2026-11";
+  const uploadId =
+    overrides.uploadId ?? (await makeImportUpload({ status: "accepted", period })).id;
+  const [batch] = await getDb()
+    .insert(importBatches)
+    .values({
+      dataset: "marketing_spend",
+      sheet: overrides.sheet === undefined ? (overrides.dataset ?? "marketing_spend") : null,
+      rowCount: 1,
+      ...overrides,
+      period,
+      uploadId,
+    })
+    .returning();
+  return batch!;
 }

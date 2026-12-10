@@ -11,6 +11,8 @@ export * from "./claim-messages";
 export * from "./notifications";
 // Uploads (4.10): the four reads; the writes (createUpload and the rest) are `kind: "write"`
 export * from "./files";
+export * from "./import-reads";
+export * from "./imports";
 // Adding the other product (6.1b): the saving's offer and the Overview's cards, signed in
 export * from "./multi-policy";
 export * from "./policies";

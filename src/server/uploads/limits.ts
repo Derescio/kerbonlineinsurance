@@ -25,10 +25,12 @@ export const UPLOAD_COPY = {
   notReceived: "We didn't receive that file. Please try again.",
   uploadFailed: "The upload didn't finish. Please try again.",
   heic: "This photo's format isn't supported here. Try saving it as a JPEG.",
+  notSpreadsheet: "That file isn’t an .xlsx workbook or a UTF-8 CSV.",
 } as const;
 
 export interface KindLimit {
-  parent: "claim" | "review";
+  /** A staff import (6.12) has none: its import_uploads row points at it */
+  parent: "claim" | "review" | "none";
   image: boolean;
   /** What may be stored (and signed into the upload link) */
   mimes: readonly FileMime[];
@@ -69,6 +71,16 @@ export const KIND_LIMITS: Readonly<Record<FileKind, KindLimit>> = {
     maxCount: 3,
     countMessage: "This review already has 3 photos.",
     typeMessage: UPLOAD_COPY.notPhoto,
+  },
+  data_import: {
+    parent: "none",
+    image: false,
+    mimes: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text/csv"],
+    maxBytes: 10 * MB,
+    // Not counted: a staff import has no parent to count against
+    maxCount: Number.POSITIVE_INFINITY,
+    countMessage: "",
+    typeMessage: UPLOAD_COPY.notSpreadsheet,
   },
 };
 

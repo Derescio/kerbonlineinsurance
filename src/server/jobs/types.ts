@@ -14,7 +14,9 @@ export type JobType =
   | "payments.retry_invoice"
   | "uploads.cleanup"
   | "housekeeping.expired_rows"
-  | "audit.anchor";
+  | "audit.anchor"
+  // Checks an uploaded import file (6.12)
+  | "imports.check";
 
 export type { JobRow };
 export type JobStatus = (typeof jobStatuses)[number];

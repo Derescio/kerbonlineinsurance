@@ -1,12 +1,15 @@
+import { eq } from "drizzle-orm";
+
 import { resolveActor } from "#/server/auth/actor";
 import { getDb } from "#/server/db/client";
-import { claimEvents } from "#/server/db/schema";
+import { claimEvents, importUploads } from "#/server/db/schema";
 
 import {
   makeChangeReferral,
   makeClaim,
   makeCustomer,
   makeFile,
+  makeImportBatch,
   makePolicy,
   makeReferral,
   makeReview,
@@ -55,6 +58,13 @@ export async function buildWorld() {
   // A pending review of A's policy with one ready photo (6.8)
   const reviewA = await makeReview({ policyId: policyA.id, customerId: customerA.id });
   const reviewPhotoA = await makeFile({ reviewId: reviewA.id });
+  // A month of marketing spend a data uploader imported (6.12)
+  const importBatch = await makeImportBatch();
+  const [importUpload] = await db
+    .select({ fileId: importUploads.fileId })
+    .from(importUploads)
+    .where(eq(importUploads.id, importBatch.uploadId));
+  const importFileId = importUpload!.fileId;
 
   const policyB = await makePolicy({ customerId: customerB.id });
   const claimB = await makeClaim({ customerId: customerB.id, policyId: policyB.id });
@@ -82,6 +92,8 @@ export async function buildWorld() {
       fileA,
       reviewA,
       reviewPhotoA,
+      importBatch,
+      importFileId,
       policyB,
       claimB,
       adminClaim,

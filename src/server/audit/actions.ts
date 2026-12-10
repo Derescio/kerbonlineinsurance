@@ -175,6 +175,22 @@ export const AUDIT_ACTIONS = {
     entityType: "policy",
     description: "A policy ended without a renewal: the customer opted out, or it wasn't paid",
   },
+  "import.uploaded": {
+    entityType: "import_upload",
+    description: "A staff member uploaded a marketing data file for checking",
+  },
+  "import.accepted": {
+    entityType: "import_upload",
+    description: "An uploaded marketing data file passed its checks and was stored",
+  },
+  "import.rejected": {
+    entityType: "import_upload",
+    description: "An uploaded marketing data file failed its checks; nothing was stored",
+  },
+  "import.withdrawn": {
+    entityType: "import_batch",
+    description: "A staff member withdrew a month of imported marketing data",
+  },
   "audit.verified": {
     entityType: "audit_log",
     description: "An admin checked the audit log hadn't been tampered with",

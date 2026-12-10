@@ -135,6 +135,17 @@ describe("Add staff", () => {
     return page.getByRole("dialog", { name: "Add staff" });
   }
 
+  it("offers Data uploader with its line (6.12, frame 393:27935)", async () => {
+    const dialog = await openAdd();
+    const role = dialog.getByRole("checkbox", { name: "Data uploader" });
+    await expect.element(role).toBeVisible();
+    await expect
+      .element(role)
+      .toHaveAccessibleDescription(
+        "Uploads marketing data for the pipeline. Can’t see claims, referrals or customers.",
+      );
+  });
+
   it("needs a role before sending", async () => {
     const dialog = await openAdd();
     await dialog.getByLabelText("Email").fill("sam.patel@kerb.example");

@@ -10,6 +10,8 @@ import { ROLE_LABELS } from "../types";
 const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   claims_handler: "Works on claims and referrals",
   admin: "Manages reviews, staff and the audit log",
+  data_uploader:
+    "Uploads marketing data for the pipeline. Can’t see claims, referrals or customers.",
 };
 
 export const OWN_ADMIN = "You can't remove your own admin access.";
