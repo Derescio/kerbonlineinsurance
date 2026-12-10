@@ -5,7 +5,7 @@ import {
   readRowsPage,
   readWithdrawalsPage,
   stampCollected,
-} from "#/server/data/import-pulls";
+} from "#/server/data/import-pull-rows";
 import { IMPORT_PULL_RULE } from "#/server/data/rate-limit-rules";
 import { limit } from "#/server/db/rate-limit";
 import type { ImportDataset } from "#/server/db/schema/values";

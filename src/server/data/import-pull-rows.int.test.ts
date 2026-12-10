@@ -6,7 +6,7 @@ import { importBatches, importPulls } from "#/server/db/schema";
 import { truncateAll } from "#/test/db";
 import { makeImportBatch, makeImportRows, makeStaff } from "#/test/factories";
 
-import { logPull, readRowsPage, readWithdrawalsPage, stampCollected } from "./import-pulls";
+import { logPull, readRowsPage, readWithdrawalsPage, stampCollected } from "./import-pull-rows";
 
 // The 6.13 endpoint's reads and writes (decisions 7, 12, 14 and 16): keyset pages on
 // (updated_at, id), the collected_at stamp and the pull log.
