@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { closeDb, getDb } from "#/server/db/client";
 import { files } from "#/server/db/schema";
 import { getOwnerDb, truncateAll } from "#/test/db";
-import { makeFile } from "#/test/factories";
+import { makeFile, makeImportUpload } from "#/test/factories";
 
 import { runUploadsCleanup } from "./cleanup";
 import { MemoryObjectStore } from "./store-memory";
@@ -55,6 +55,42 @@ describe("runUploadsCleanup", () => {
     for (const file of [fresh, ready, purged]) expect(store.has(file.objectKey)).toBe(true);
     expect((await row(fresh.id)).status).toBe("pending");
     expect((await row(ready.id)).purgedAt).toBeNull();
+  });
+
+  it("purges a rejected import's file after 30 days, and keeps an accepted one (6.12)", async () => {
+    const rejectedOld = await stored({ kind: "data_import" });
+    const rejectedNew = await stored({ kind: "data_import" });
+    const acceptedOld = await stored({ kind: "data_import" });
+    const day = 24 * 60 * 60 * 1000;
+    const checkedAt = (days: number) => new Date(Date.now() - days * day);
+    await makeImportUpload({
+      fileId: rejectedOld.id,
+      status: "rejected",
+      errors: [],
+      errorTotal: 1,
+      checkedAt: checkedAt(31),
+    });
+    await makeImportUpload({
+      fileId: rejectedNew.id,
+      status: "rejected",
+      errors: [],
+      errorTotal: 1,
+      checkedAt: checkedAt(29),
+    });
+    await makeImportUpload({
+      fileId: acceptedOld.id,
+      status: "accepted",
+      checkedAt: checkedAt(90),
+    });
+
+    expect(await runUploadsCleanup(getDb(), store, new Date())).toEqual({ purged: 1, failed: 0 });
+    expect(store.has(rejectedOld.objectKey)).toBe(false);
+    expect(await row(rejectedOld.id)).toMatchObject({ status: "deleted" });
+    expect((await row(rejectedOld.id)).purgedAt).not.toBeNull();
+    for (const file of [rejectedNew, acceptedOld]) {
+      expect(store.has(file.objectKey)).toBe(true);
+      expect((await row(file.id)).status).toBe("ready");
+    }
   });
 
   it("a second run finds nothing", async () => {

@@ -4,13 +4,13 @@ import { z } from "zod";
 import { audit } from "#/server/audit/audit";
 import { AuthzError } from "#/server/auth/errors";
 import { requirePermission } from "#/server/auth/actor";
-import { getDb } from "#/server/db/client";
 import { files, importUploads } from "#/server/db/schema";
 import { IMPORT_DATASETS, type FileMime } from "#/server/db/schema/values";
 import { enqueue } from "#/server/jobs/enqueue";
 import { objectKey } from "#/server/uploads/keys";
 import { checkUpload, LINK_SECONDS, UPLOAD_COPY } from "#/server/uploads/limits";
 import { detectType, MAGIC_BYTES } from "#/server/uploads/magic";
+import { allowedPeriods } from "#/server/imports/periods";
 import { getObjectStore } from "#/server/uploads/store";
 
 import { defineWrite, rejected } from "./define";
@@ -69,22 +69,6 @@ export const createImportUpload = defineWrite(
     return ticket;
   },
 );
-
-/** `YYYY-MM` months an upload may be for: this one and the 23 before it (decision 26), in London */
-export function allowedPeriods(now: Date): string[] {
-  const [year, month] = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/London",
-    year: "numeric",
-    month: "2-digit",
-  })
-    .format(now)
-    .split("-")
-    .map(Number) as [number, number];
-  return Array.from({ length: 24 }, (_, i) => {
-    const d = new Date(Date.UTC(year, month - 1 - i, 1));
-    return d.toISOString().slice(0, 7);
-  });
-}
 
 const confirmInput = z.object({
   fileId: z.uuid(),
@@ -191,21 +175,3 @@ export const confirmImportUpload = defineWrite(
     return { uploadId, jobId };
   },
 );
-
-/**
- * Runs the check straight after confirm commits (waitUntil), with the app's database and deps. A
- * failure to start is left for the retry cron. Imported lazily: the runner imports this module.
- */
-export async function runImportCheckSoon(jobId: number): Promise<void> {
-  const [{ runJob }, { jobDeps }, { logSafeError }] = await Promise.all([
-    import("#/server/jobs/runner"),
-    import("#/server/jobs/deps"),
-    import("#/server/auth/errors"),
-  ]);
-  const deps = jobDeps();
-  deps.defer(
-    runJob(getDb(), jobId, deps).catch((error: unknown) => {
-      console.error("[imports] run failed:", jobId, logSafeError(error));
-    }),
-  );
-}

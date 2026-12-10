@@ -139,6 +139,19 @@ const cases: Case[] = [
     owner: "A",
   },
   { read: data.getStaffConsole, input: () => ({}), owner: null },
+  { read: data.staffListImports, input: () => ({}), owner: null },
+  {
+    read: data.staffGetImportUpload,
+    input: (w) => ({ uploadId: w.records.importBatch.uploadId }),
+    owner: null,
+  },
+  { read: data.staffImportsReadyFor, input: () => ({ period: "2026-11" }), owner: null },
+  {
+    read: data.staffImportFileUrl,
+    input: (w) => ({ fileId: w.records.importFileId }),
+    owner: null,
+  },
+  { read: data.staffImportTemplate, input: () => ({ dataset: "email_campaigns" }), owner: null },
   { read: data.staffListMembers, input: () => ({ status: "active" }), owner: null },
   { read: data.auditList, input: () => ({ filters: {} }), owner: null },
   { read: data.auditStaffPeople, input: () => ({}), owner: null },
@@ -591,6 +604,8 @@ const modules = import.meta.glob(
     "!./policy-approval-rows.ts",
     // A referred change's context, price and queue rows, behind 6.11b's staff reads and write
     "!./change-referral-rows.ts",
+    // The imports.check job's store and reject helpers, and starting the job (6.12)
+    "!./import-rows.ts",
   ],
   {
     eager: true,

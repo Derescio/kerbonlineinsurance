@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 
-import type { Db } from "#/server/db/client";
+import { getDb, type Db } from "#/server/db/client";
 import { files, importBatches, importRows, importUploads } from "#/server/db/schema";
 import type { Tx } from "#/server/db/tx";
 import type { CheckedBatch, ImportProblem } from "#/server/imports/check";
@@ -167,4 +167,22 @@ export async function rejectUpload(
     .update(importUploads)
     .set({ status: "rejected", errors: [...problems], errorTotal: total, checkedAt: now })
     .where(eq(importUploads.id, uploadId));
+}
+
+/**
+ * Runs the check straight after confirm commits (waitUntil), with the app's database and deps. A
+ * failure to start is left for the retry cron. Imported lazily: the runner imports this module.
+ */
+export async function runImportCheckSoon(jobId: number): Promise<void> {
+  const [{ runJob }, { jobDeps }, { logSafeError }] = await Promise.all([
+    import("#/server/jobs/runner"),
+    import("#/server/jobs/deps"),
+    import("#/server/auth/errors"),
+  ]);
+  const deps = jobDeps();
+  deps.defer(
+    runJob(getDb(), jobId, deps).catch((error: unknown) => {
+      console.error("[imports] run failed:", jobId, logSafeError(error));
+    }),
+  );
 }
