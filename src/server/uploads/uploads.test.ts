@@ -82,6 +82,11 @@ describe("detectType", () => {
     expect(detectType(bytes("%PDF-1.7\n"))).toBe("application/pdf");
   });
 
+  it("knows a ZIP archive, which an .xlsx workbook is (6.12)", () => {
+    expect(detectType(bytes("PK", 3, 4, 20, 0, 6, 0))).toBe("application/zip");
+    expect(detectType(bytes("PK", 5, 6))).toBeNull();
+  });
+
   it("refuses a renamed .exe, HTML and other RIFF files", () => {
     expect(detectType(bytes("MZ", 0x90, 0, 3, 0, 0, 0))).toBeNull();
     expect(detectType(bytes("<!DOCTYPE html>"))).toBeNull();

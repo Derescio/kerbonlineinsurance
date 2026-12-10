@@ -1,7 +1,14 @@
 // What a file really is, from its first bytes (4.10). A renamed .exe or an HTML page is null,
 // whatever its name or declared type says.
 
-export type Detected = "image/jpeg" | "image/png" | "image/webp" | "application/pdf" | null;
+export type Detected =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp"
+  | "application/pdf"
+  // An .xlsx workbook is a ZIP archive (6.12); exceljs reads what's inside
+  | "application/zip"
+  | null;
 
 /** How many bytes the server reads from the start of an uploaded object */
 export const MAGIC_BYTES = 16;
@@ -23,5 +30,6 @@ export function detectType(bytes: Uint8Array): Detected {
   }
   if (ascii(bytes, 0, "RIFF") && ascii(bytes, 8, "WEBP")) return "image/webp";
   if (ascii(bytes, 0, "%PDF-")) return "application/pdf";
+  if (ascii(bytes, 0, "PK")) return "application/zip";
   return null;
 }

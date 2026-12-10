@@ -1,4 +1,5 @@
 import { anchorHandler } from "#/server/audit/anchor";
+import { importsCheckHandler } from "#/server/imports/job";
 import { retryInvoiceHandler } from "#/server/payments/charge";
 
 import {
@@ -26,4 +27,5 @@ export const HANDLERS: Handlers = {
   "uploads.cleanup": cleanupHandler,
   "housekeeping.expired_rows": housekeepingHandler,
   "audit.anchor": anchorHandler,
+  "imports.check": importsCheckHandler,
 };
