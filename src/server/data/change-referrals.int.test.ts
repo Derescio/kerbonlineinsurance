@@ -317,7 +317,7 @@ describe("deciding a referred change (6.11b, decision 8)", () => {
     );
     // No threshold: not the age line (80) as a number of its own, nor the staff wording. (A bare
     // /80/ also matched a policy reference such as KRB-454680.)
-    expect(JSON.stringify(email!.payload)).not.toMatch(/80|referral line/);
+    expect(JSON.stringify(email!.payload)).not.toMatch(/\b80\b|referral line/);
   });
 
   it("a home reason is refused for a car, and a decided change can't be decided again", async () => {

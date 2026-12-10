@@ -154,12 +154,13 @@ test("a guest creates an account mid-quote, pays monthly, and finds the policy o
   await page.waitForLoadState("networkidle");
   await expectNoSeriousAxeViolationsAtEachWidth(page);
 
-  // 8. The Overview (6.1): the car by name, Active, and the next monthly payment; then settings
+  // 8. The Overview (6.1): the car by name, when cover starts, and the next monthly payment; then settings
   await page.getByRole("link", { name: "Go to my account" }).click();
   await expect(page).toHaveURL(/\/account$/);
   const policies = page.getByRole("region", { name: "Your policies" });
   await expect(policies).toContainText("Volkswagen Golf");
-  await expect(policies).toContainText("Active");
+  // Cover starts tomorrow unless the quote chose today, so the card reads "Starts 11 Dec" (6.3e, #119)
+  await expect(policies).toContainText(/Starts \d{1,2} [A-Z][a-z]{2}|Active/);
   await expect(page.getByRole("group", { name: "Next payment" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expectNoSeriousAxeViolationsAtEachWidth(page);
@@ -203,7 +204,8 @@ test("a guest creates an account mid-quote, pays monthly, and finds the policy o
   await page.getByRole("button", { name: /account menu$/ }).click();
   await page.getByRole("link", { name: "Account settings" }).click();
   await expect(page).toHaveURL(/\/account\/settings$/);
-  await expect(page.getByRole("heading", { level: 2, name: "Ways to log in" })).toBeVisible();
+  // Settings opens on Personal details; ways to log in moved to Security in 6.3 (#113)
+  await expect(page.getByRole("heading", { level: 2, name: "Personal details" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   await expectNoSeriousAxeViolationsAtEachWidth(page);
 
