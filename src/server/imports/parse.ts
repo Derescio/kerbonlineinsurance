@@ -39,8 +39,10 @@ function toCell(value: unknown): Cell {
     }
     if ("text" in v) return toCell(v.text);
     if ("error" in v) return String(v.error);
+    // Anything else (a shape exceljs adds later) reads as empty, so its column says what it needs
+    return null;
   }
-  return String(value);
+  return typeof value === "bigint" ? Number(value) : null;
 }
 
 /** Headers without the empty cells after the last one */
