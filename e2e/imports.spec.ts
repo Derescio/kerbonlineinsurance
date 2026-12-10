@@ -190,7 +190,7 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
       expect(ours.map((row) => row.week)).toEqual(month.mondays);
       expect(new Set(ours.map((row) => row._period))).toEqual(new Set([month.period]));
       await page.reload();
-      await expect(group.getByText(/^Collected /)).toHaveCount(1);
+      await expect(group.getByRole("cell", { name: /^Collected / })).toHaveCount(1);
       await expect(group.getByText("Waiting for the pipeline")).toHaveCount(2);
     } else {
       test.info().annotations.push({

@@ -1,6 +1,6 @@
 # 6.13 Import endpoint for ADF
 
-**Status:** done (unit, integration and browser suites pass; the E2E pull waits on 0039 and the test key on `dev`). Approved by Damion, 10 Dec 2026.
+**Status:** done (E2E passed locally on `dev` with 0039 and the test key, 10 Dec 2026; preview to check). Approved by Damion, 10 Dec 2026.
 **Phase:** 06-account-claims
 
 ## Goal
