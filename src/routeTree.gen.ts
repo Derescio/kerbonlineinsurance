@@ -50,6 +50,7 @@ import { Route as StaffAdminAuditRouteImport } from './routes/_staff/admin/audit
 import { Route as StaffAdminReviewsRouteImport } from './routes/_staff/admin/reviews'
 import { Route as StaffAdminUsersRouteImport } from './routes/_staff/admin/users'
 import { Route as StaffStaffIndexRouteImport } from './routes/_staff/staff/index'
+import { Route as StaffStaffImportsRouteImport } from './routes/_staff/staff/imports'
 import { Route as AccountClaimsNewRouteImport } from './routes/account_.claims_.new'
 import { Route as AccountPoliciesReferenceRouteImport } from './routes/account_.policies_.$reference'
 import { Route as AccountSettingsSecurityRouteImport } from './routes/account_.settings_.security'
@@ -278,6 +279,11 @@ const StaffStaffIndexRoute = StaffStaffIndexRouteImport.update({
   path: '/staff/',
   getParentRoute: () => StaffRoute,
 } as any)
+const StaffStaffImportsRoute = StaffStaffImportsRouteImport.update({
+  id: '/staff/imports',
+  path: '/staff/imports',
+  getParentRoute: () => StaffRoute,
+} as any)
 const AccountClaimsNewRoute = AccountClaimsNewRouteImport.update({
   id: '/account_/claims_/new',
   path: '/account/claims/new',
@@ -458,6 +464,7 @@ export interface FileRoutesByFullPath {
   '/admin/audit': typeof StaffAdminAuditRoute
   '/admin/reviews': typeof StaffAdminReviewsRoute
   '/admin/users': typeof StaffAdminUsersRoute
+  '/staff/imports': typeof StaffStaffImportsRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
@@ -522,6 +529,7 @@ export interface FileRoutesByTo {
   '/admin/audit': typeof StaffAdminAuditRoute
   '/admin/reviews': typeof StaffAdminReviewsRoute
   '/admin/users': typeof StaffAdminUsersRoute
+  '/staff/imports': typeof StaffStaffImportsRoute
   '/account/claims/new': typeof AccountClaimsNewRoute
   '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
   '/account/settings/security': typeof AccountSettingsSecurityRoute
@@ -592,6 +600,7 @@ export interface FileRoutesById {
   '/_staff/admin/audit': typeof StaffAdminAuditRoute
   '/_staff/admin/reviews': typeof StaffAdminReviewsRoute
   '/_staff/admin/users': typeof StaffAdminUsersRoute
+  '/_staff/staff/imports': typeof StaffStaffImportsRoute
   '/account_/claims_/new': typeof AccountClaimsNewRoute
   '/account_/policies_/$reference': typeof AccountPoliciesReferenceRoute
   '/account_/settings_/security': typeof AccountSettingsSecurityRoute
@@ -659,6 +668,7 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/reviews'
     | '/admin/users'
+    | '/staff/imports'
     | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
@@ -723,6 +733,7 @@ export interface FileRouteTypes {
     | '/admin/audit'
     | '/admin/reviews'
     | '/admin/users'
+    | '/staff/imports'
     | '/account/claims/new'
     | '/account/policies/$reference'
     | '/account/settings/security'
@@ -792,6 +803,7 @@ export interface FileRouteTypes {
     | '/_staff/admin/audit'
     | '/_staff/admin/reviews'
     | '/_staff/admin/users'
+    | '/_staff/staff/imports'
     | '/account_/claims_/new'
     | '/account_/policies_/$reference'
     | '/account_/settings_/security'
@@ -1152,6 +1164,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStaffIndexRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/_staff/staff/imports': {
+      id: '/_staff/staff/imports'
+      path: '/staff/imports'
+      fullPath: '/staff/imports'
+      preLoaderRoute: typeof StaffStaffImportsRouteImport
+      parentRoute: typeof StaffRoute
+    }
     '/account_/claims_/new': {
       id: '/account_/claims_/new'
       path: '/account/claims/new'
@@ -1417,6 +1436,7 @@ const StaffAdminRouteWithChildren = StaffAdminRoute._addFileChildren(
 
 interface StaffRouteChildren {
   StaffAdminRoute: typeof StaffAdminRouteWithChildren
+  StaffStaffImportsRoute: typeof StaffStaffImportsRoute
   StaffStaffIndexRoute: typeof StaffStaffIndexRoute
   StaffStaffClaimsReferenceRoute: typeof StaffStaffClaimsReferenceRoute
   StaffStaffClaimsIndexRoute: typeof StaffStaffClaimsIndexRoute
@@ -1427,6 +1447,7 @@ interface StaffRouteChildren {
 
 const StaffRouteChildren: StaffRouteChildren = {
   StaffAdminRoute: StaffAdminRouteWithChildren,
+  StaffStaffImportsRoute: StaffStaffImportsRoute,
   StaffStaffIndexRoute: StaffStaffIndexRoute,
   StaffStaffClaimsReferenceRoute: StaffStaffClaimsReferenceRoute,
   StaffStaffClaimsIndexRoute: StaffStaffClaimsIndexRoute,
@@ -1494,7 +1515,6 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
 import type { getRouter } from './router.tsx'
 import type { startInstance } from './start.ts'
 declare module '@tanstack/react-start' {

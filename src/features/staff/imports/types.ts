@@ -64,3 +64,29 @@ export interface ImportTemplate {
   contentType: string;
   body: Uint8Array;
 }
+
+export interface ImportSearch {
+  dataset?: ImportDataset;
+  /** The page's cursor, `createdAt~id` in the URL */
+  cursor?: string;
+}
+
+/** What an upload from the dialog came to: the upload to watch, or the sentence to show */
+export type UploadOutcome = { uploadId: string } | { error: string };
+
+/** The page's server calls, handed in by the route (no component imports a server function) */
+export interface ImportActions {
+  get: (uploadId: string) => Promise<ImportUploadDetail>;
+  readyFor: (period: string, dataset?: ImportDataset) => Promise<ReadyDataset[]>;
+  withdraw: (
+    batchId: string,
+    seenUpdatedAt: string,
+  ) => Promise<{ ok: true } | { ok: false; message: string }>;
+  fileUrl: (fileId: string) => Promise<string>;
+  upload: (
+    file: File,
+    period: string,
+    dataset: ImportDataset | null,
+    onProgress: (fraction: number) => void,
+  ) => Promise<UploadOutcome>;
+}
