@@ -180,9 +180,11 @@ function UploadGroup({
     <tbody className="imports__group" aria-label={`${month} upload ${upload.fileName}`}>
       <tr className="imports__upload">
         <th scope="rowgroup" colSpan={2} className="imports__upload-what">
-          <span className="imports__month">{month}</span>
-          <span className="imports__file">
-            {upload.fileName} · {formatLabel(upload.format)}
+          <span className="imports__upload-what-inner">
+            <span className="imports__month">{month}</span>
+            <span className="imports__file">
+              {upload.fileName} · {formatLabel(upload.format)}
+            </span>
           </span>
         </th>
         <td colSpan={2} className="imports__upload-who">

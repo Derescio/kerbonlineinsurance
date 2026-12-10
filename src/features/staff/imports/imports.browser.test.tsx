@@ -163,6 +163,29 @@ describe("the list", () => {
       .toBeVisible();
   });
 
+  it("keeps each upload's header row a table row, its cells lined up with the columns", async () => {
+    await show();
+    const group = page.getByRole("rowgroup", { name: /kerb-marketing-2026-11\.xlsx/ });
+    const header = group.element().querySelector("tr")!;
+    for (const cell of header.children) {
+      expect(getComputedStyle(cell).display).toBe("table-cell");
+    }
+    const table = group.element().closest("table")!;
+    const line = group.element().querySelectorAll("tr")[1]!;
+    // The header row ends where the dataset lines do, so no white gap sits on its right
+    expect(header.getBoundingClientRect().right).toBe(line.getBoundingClientRect().right);
+    expect(header.getBoundingClientRect().right).toBe(table.getBoundingClientRect().right);
+  });
+
+  it("keeps the collection icon beside its words", async () => {
+    await show();
+    const waiting = page
+      .getByText("Waiting for the pipeline")
+      .element()
+      .closest(".imports__collection")!;
+    expect(getComputedStyle(waiting).flexWrap).toBe("nowrap");
+  });
+
   it("stacks each line on a phone", async () => {
     await show({ width: 390 });
     await expect.element(page.getByText("Waiting for the pipeline")).toBeVisible();

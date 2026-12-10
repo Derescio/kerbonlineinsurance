@@ -73,7 +73,8 @@
   font-weight: 400;
   text-align: left;
 }
-.imports__upload-what {
+/* The cell stays a table cell (a flex cell drops out of the columns); its contents wrap */
+.imports__upload-what-inner {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-6);
@@ -131,12 +132,22 @@
   font-family: var(--font-mono);
   font-size: var(--text-caption);
 }
-.imports__line-status,
-.imports__collection {
+.imports__line-status {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+/* The icon stays beside its words; the words wrap under themselves */
+.imports__collection {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.imports__collection .kb-icon {
+  flex: none;
+  margin-top: 3px;
 }
 .imports__line-status > span:not(.kb-badge),
 .imports__collection {
