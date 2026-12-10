@@ -1,6 +1,6 @@
 # 6.13 Import endpoint for ADF
 
-**Status:** approved by Damion, 10 Dec 2026.
+**Status:** done (unit, integration and browser suites pass; the E2E pull waits on 0039 and the test key on `dev`). Approved by Damion, 10 Dec 2026.
 **Phase:** 06-account-claims
 
 ## Goal
@@ -78,6 +78,23 @@ Azure Data Factory (wired up in 9.3) collects the rows that 6.12's staff imports
 - File layout under `src/server/imports/` (pure: auth, cursor, params, page shaping) and `src/server/data/` (queries, stamp, log), and how the two routes share a handler.
 - Whether the rows query reads the batch status with a join or a subquery, as long as it uses the `(updated_at, id)` index.
 - The `.env.example` section wording.
+
+## Notes from the build
+
+- **Where the code is:**
+  - Pure: the key check (`src/server/imports/pipeline-auth.ts`), the cursor (`pipeline-cursor.ts`), the query string (`pipeline-params.ts`), the page shape (`pipeline-page.ts`), the shared handler (`pipeline-endpoint.ts`); `getPipelineKeyHashes` in `env.ts`; `IMPORT_PULL_RULE` in `rate-limit-rules.ts`.
+  - Data: migration `0039_import_pulls.sql`; the page reads, the stamp and the log in `src/server/data/import-pull-rows.ts`; the purge in `deleteExpiredRows` (`job-rows.ts`).
+  - Routes: `src/routes/api/data/v1/imports/$dataset.ts` and `withdrawals.ts`. Script: `pnpm pipeline-key` (`scripts/pipeline-key.ts`).
+  - Tests: `src/server/imports/pipeline-*.test.ts`, `src/server/data/import-pull-rows.int.test.ts`, `src/routes/api/data/v1/imports/-imports.int.test.ts`, the constraint, housekeeping, app-role and env suites, `e2e/imports.spec.ts`.
+- **Changed from the spec, or settled while building:**
+  - **The cursor's id is a row's number or a batch's uuid** (decision 10 assumed a number): the withdrawals feed pages on `import_batches`, whose ids are uuids. A cursor from one feed used on the other is a 400 (checkpoint review).
+  - **A cursor whose time can't exist** (31 February) is a 400, not a Postgres error (checkpoint review).
+  - **`next` appears when more rows remain** (the read fetches `limit + 1`), not whenever a page is full.
+  - **An unknown dataset's 404 isn't logged or counted** against the rate limit: the dataset is checked before both, since `import_pulls` only holds real datasets (decision 16 said every request past the key).
+  - **The data helpers are `import-pull-rows.ts`**, outside the permissions completeness check like `job-rows.ts`: they have no actor; the pipeline key gates the route. The handler reaches the database through `pipelineDb()`.
+- **Left as they are (minor, from the reviews):** a 400 for a bad `limit` logs `since` and the cursor as null; a missing `DATABASE_URL` is an unlogged 500; a `since` such as `2026-02-31T…` rolls to 3 March (ADF only sends watermarks it was given).
+- **From the final review (minor, left):** a malformed entry in `IMPORTS_PIPELINE_KEY_HASHES` is dropped silently, so a bad paste shows only as 401s (check it when 9.2 sets the real key); `Bearer` is matched case-sensitively; the stamp doesn't re-check that the batch is still ready (the row was served while it was, so it was collected); the E2E's pull can stamp other ready batches uploaded on `dev` in its window.
+- **For 9.3:** ADF must URL-encode a `+` in `since` as `%2B` (a `Z` time needs nothing). The watermark the last page returns is UTC at microseconds.
 
 ## Commit message
 
