@@ -10,6 +10,8 @@ export const PERMISSIONS = [
   "reviews.moderate",
   "staff.manage",
   "audit.read",
+  // Staff spreadsheet imports (6.12)
+  "data.upload",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -18,8 +20,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 // admin is listed in full, not as "everything", so a permission added later is never granted to admins unchosen.
 export const ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>> = {
   claims_handler: ["claims.read_all", "claims.update", "referrals.read", "referrals.decide"],
-  // 6.12: granted data.upload in Task 4
-  data_uploader: [],
+  data_uploader: ["data.upload"],
   admin: [
     "claims.read_all",
     "claims.update",
@@ -29,6 +30,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>
     "reviews.moderate",
     "staff.manage",
     "audit.read",
+    "data.upload",
   ],
 };
 

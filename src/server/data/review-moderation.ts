@@ -209,6 +209,7 @@ export const getStaffConsole = defineRead(
         referrals: permissions.has("referrals.read")
           ? { waiting: await waitingCount(db, actor) }
           : null,
+        imports: permissions.has("data.upload") ? {} : null,
         reviews: permissions.has("reviews.moderate")
           ? { pending: (await countsFor(db, actor)).pending }
           : null,

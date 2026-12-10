@@ -17,12 +17,16 @@ describe("ROLE_PERMISSIONS", () => {
           "reviews.moderate",
           "staff.manage",
           "audit.read",
+          "data.upload",
         ],
         "claims_handler": [
           "claims.read_all",
           "claims.update",
           "referrals.read",
           "referrals.decide",
+        ],
+        "data_uploader": [
+          "data.upload",
         ],
       }
     `);

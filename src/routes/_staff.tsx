@@ -30,6 +30,7 @@ export const Route = createFileRoute("/_staff")({
 function toolFor(pathname: string): StaffTool | null {
   if (pathname.startsWith("/staff/claims")) return "claims";
   if (pathname.startsWith("/staff/referrals")) return "referrals";
+  if (pathname.startsWith("/staff/imports")) return "imports";
   if (pathname.startsWith("/admin/reviews")) return "reviews";
   if (pathname.startsWith("/admin/users")) return "staff";
   if (pathname.startsWith("/admin/audit")) return "audit";

@@ -3,7 +3,13 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { renderWithRouter } from "#/test/router";
 
-import { adminConsole, handlerConsole, noToolsConsole, NOW } from "./console.fixtures";
+import {
+  adminConsole,
+  handlerConsole,
+  noToolsConsole,
+  NOW,
+  uploaderConsole,
+} from "./console.fixtures";
 import { StaffConsole, type StaffTool } from "./StaffConsole";
 import type { StaffConsoleData } from "./types";
 
@@ -34,7 +40,7 @@ describe("the sidebar", () => {
     await show();
     await expect.element(page.getByRole("img", { name: "Kerb ops" }).first()).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Staff tools" });
-    expect(nav.getByRole("link").elements()).toHaveLength(5);
+    expect(nav.getByRole("link").elements()).toHaveLength(6);
     const reviews = nav.getByRole("link", { name: "Reviews 12 waiting" });
     await expect.element(reviews).toHaveAttribute("href", "/admin/reviews");
     // The name above carries the badge: "12" shown, " waiting" for screen readers
@@ -48,6 +54,7 @@ describe("the sidebar", () => {
     expect(links.map((l) => l.textContent?.trim())).toEqual([
       "Claims 7 unassigned",
       "Referrals 5 waiting",
+      "Imports",
       "Reviews 12 waiting",
       "Staff",
       "Audit log",
@@ -79,6 +86,26 @@ describe("the sidebar", () => {
     await expect
       .element(nav.getByRole("link", { name: "Audit log", exact: true }))
       .not.toBeInTheDocument();
+  });
+
+  it("shows Imports after Referrals, marked as the current page on the imports page (6.12)", async () => {
+    await show(adminConsole, 1440, "imports");
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    const imports = nav.getByRole("link", { name: "Imports", exact: true });
+    await expect.element(imports).toHaveAttribute("href", "/staff/imports");
+    await expect.element(imports).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows a data uploader only Imports (6.12)", async () => {
+    await show(uploaderConsole, 1440, "imports");
+    const nav = page.getByRole("navigation", { name: "Staff tools" });
+    expect(
+      nav
+        .getByRole("link")
+        .elements()
+        .map((l) => l.textContent?.trim()),
+    ).toEqual(["Imports"]);
+    await expect.element(page.getByText("Data uploader", { exact: true })).toBeVisible();
   });
 
   it("shows the person, their role and Log out", async () => {

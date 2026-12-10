@@ -8,6 +8,7 @@ import { resolveActor, type Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
 import { auditLog, files, notifications, reviews } from "#/server/db/schema";
+import type { StaffRole } from "#/server/db/schema/values";
 import { setObjectStore } from "#/server/uploads/store";
 import { UPLOAD_COPY } from "#/server/uploads/limits";
 import { MemoryObjectStore } from "#/server/uploads/store-memory";
@@ -40,7 +41,7 @@ afterEach(() => {
 
 const ctx = { headers: new Headers() };
 
-async function staff(roles: ("admin" | "claims_handler")[], over = {}) {
+async function staff(roles: StaffRole[], over = {}) {
   const member = await makeStaff({ roles, displayName: "Rosa Alvarez", ...over });
   return (await resolveActor(getDb(), member.userId, { twoFactorVerifiedAt: new Date() }))!;
 }
@@ -473,6 +474,7 @@ describe("getStaffConsole", () => {
       nav: {
         claims: { unassigned: 0, canAssign: true },
         referrals: { waiting: 0 },
+        imports: {},
         reviews: { pending: 1 },
         staff: {},
         audit: {},
@@ -489,6 +491,24 @@ describe("getStaffConsole", () => {
       nav: {
         claims: { unassigned: 0, canAssign: false },
         referrals: { waiting: 0 },
+        imports: null,
+        reviews: null,
+        staff: null,
+        audit: null,
+      },
+    });
+  });
+
+  it("gives a data uploader Imports and nothing else (6.12)", async () => {
+    const uploader = await staff(["data_uploader"], { displayName: "Nadia Brooks" });
+    expect(await getStaffConsole(uploader, {})).toEqual({
+      displayName: "Nadia Brooks",
+      initials: "NB",
+      roleLabel: "Data uploader",
+      nav: {
+        claims: null,
+        referrals: null,
+        imports: {},
         reviews: null,
         staff: null,
         audit: null,

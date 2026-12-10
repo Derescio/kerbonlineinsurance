@@ -11,7 +11,7 @@ import "./staff-console.css";
 // by every staff page from 6.8 on, so it imports no server functions: the /admin route's loader
 // passes the person and the counts in, and the route passes the log-out action.
 
-export type StaffTool = "claims" | "referrals" | "reviews" | "staff" | "audit";
+export type StaffTool = "claims" | "referrals" | "imports" | "reviews" | "staff" | "audit";
 
 export interface StaffConsoleProps {
   data: StaffConsoleData;
@@ -89,7 +89,7 @@ function Brand() {
 }
 
 function StaffNav({ data, current }: { data: StaffConsoleData; current: StaffTool | null }) {
-  const { claims, referrals, reviews, staff, audit } = data.nav;
+  const { claims, referrals, imports, reviews, staff, audit } = data.nav;
   return (
     <nav className="staff-nav" aria-label="Staff tools">
       <ul>
@@ -126,6 +126,18 @@ function StaffNav({ data, current }: { data: StaffConsoleData; current: StaffToo
                   <span className="kb-sr-only"> waiting</span>
                 </span>
               )}
+            </a>
+          </li>
+        )}
+        {imports && (
+          <li>
+            <a
+              href="/staff/imports"
+              className="staff-nav__link"
+              aria-current={current === "imports" ? "page" : undefined}
+            >
+              <Icon name="file-spreadsheet" size={18} />
+              <span className="staff-nav__label">Imports</span>
             </a>
           </li>
         )}
