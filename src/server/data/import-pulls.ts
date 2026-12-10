@@ -1,6 +1,6 @@
 import { and, inArray, isNull, sql, type SQL } from "drizzle-orm";
 
-import type { Db } from "#/server/db/client";
+import { getDb, type Db } from "#/server/db/client";
 import { importBatches, importPulls } from "#/server/db/schema";
 import type { ImportDataset } from "#/server/db/schema/values";
 import type { PipelineRow } from "#/server/imports/pipeline-page";
@@ -9,6 +9,11 @@ import type { PipelineRow } from "#/server/imports/pipeline-page";
 // on (updated_at, id), the indexes 0038 made. Times leave as UTC text at microseconds and come back
 // in a cursor as the same text, compared as timestamptz, so paging never loses precision. Each read
 // returns up to `limit + 1` rows: the extra one only tells the caller there's more.
+
+/** The app's database, for the endpoint's handler (src/server/imports can't reach db/client) */
+export function pipelineDb(): Db {
+  return getDb();
+}
 
 /** Where a page starts: strictly after this (updated_at, id); the id a row's number or a batch's uuid */
 export interface Position {
