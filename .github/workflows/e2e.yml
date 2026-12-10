@@ -69,6 +69,9 @@ jobs:
           # The deploy's own test publishable key (5.6b), so the Stripe buy journeys (buy.spec.ts,
           # home-buy.spec.ts) fill Stripe's form instead of skipping
           VITE_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+          # The 6.13 import endpoint's test key (its hash is in the deploy's env), so imports.spec.ts
+          # pulls its rows through /api/data/v1/imports; the pull skips without it
+          E2E_PIPELINE_KEY: ${{ secrets.E2E_PIPELINE_KEY }}
           CI: "true"
         run: |
           if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
