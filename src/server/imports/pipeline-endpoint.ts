@@ -67,6 +67,11 @@ export function pipelineRoute(
       }
       log.since = query.since;
       log.cursorAt = query.cursor?.t ?? null;
+      // A rows cursor names a row's number, a withdrawals cursor a batch's uuid
+      if (query.cursor && typeof query.cursor.i !== (route === "rows" ? "number" : "string")) {
+        status = 400;
+        return json(400, { error: "bad_request", detail: "cursor isn't one this feed gave" });
+      }
 
       const page = {
         after: query.cursor ? { t: query.cursor.t, i: query.cursor.i } : null,

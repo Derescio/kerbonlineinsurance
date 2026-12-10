@@ -28,4 +28,11 @@ describe("cursor", () => {
     expect(decodeCursor(enc({ t: T, i: 1, w: "yesterday" }))).toBeNull();
     expect(decodeCursor(enc({ t: T, i: 1 }))).toBeNull();
   });
+
+  it("decodes an impossible date to null (checkpoint review)", () => {
+    const enc = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+    expect(decodeCursor(enc({ t: "2026-02-31T00:00:00.000000Z", i: 1, w: null }))).toBeNull();
+    expect(decodeCursor(enc({ t: "2026-13-45T00:00:00.000000Z", i: 1, w: null }))).toBeNull();
+    expect(decodeCursor(enc({ t: T, i: 1, w: "2026-02-30T00:00:00.000000Z" }))).toBeNull();
+  });
 });

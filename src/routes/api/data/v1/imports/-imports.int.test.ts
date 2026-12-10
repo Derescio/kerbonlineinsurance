@@ -106,6 +106,22 @@ describe("requests", () => {
     expect(await response.json()).toEqual({ error: "unknown_dataset" });
   });
 
+  it("answers 400 to one feed's cursor on the other, and logs it (checkpoint review)", async () => {
+    const rowsCursor = Buffer.from(
+      JSON.stringify({ t: "2026-12-01T00:00:00.000000Z", i: 5, w: null }),
+    ).toString("base64url");
+    const batchCursor = Buffer.from(
+      JSON.stringify({
+        t: "2026-12-01T00:00:00.000000Z",
+        i: "0193a0c4-0000-7000-8000-000000000001",
+        w: null,
+      }),
+    ).toString("base64url");
+    expect((await get(`${ORIGIN}/withdrawals?cursor=${rowsCursor}`)).status).toBe(400);
+    expect((await get(`${ORIGIN}/marketing_spend?cursor=${batchCursor}`)).status).toBe(400);
+    expect((await db().select().from(importPulls)).map((p) => p.status)).toEqual([400, 400]);
+  });
+
   it("answers 400 to a bad limit or since", async () => {
     for (const query of ["?limit=0", "?limit=5001", "?since=2026-12-01", "?cursor=x"]) {
       const response = await get(`${ORIGIN}/marketing_spend${query}`);
