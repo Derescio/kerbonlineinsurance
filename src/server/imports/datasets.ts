@@ -191,7 +191,16 @@ function wholeNumber(cell: Cell): number | null {
   return null;
 }
 
+/**
+ * What the cell held, for the problem's message, so an uploader sees what was read: text as
+ * typed, a number as it is (a formula's 184500.00000000003 included), a date cell as YYYY-MM-DD.
+ * Nothing for a blank cell.
+ */
 function found(cell: Cell): string {
+  if (cell instanceof Date) {
+    return Number.isNaN(cell.getTime()) ? "" : `. Found "${cell.toISOString().slice(0, 10)}"`;
+  }
+  if (typeof cell === "number") return `. Found "${cell}"`;
   return typeof cell === "string" && cell.trim() !== "" ? `. Found "${cell.trim()}"` : "";
 }
 
@@ -204,9 +213,9 @@ function checkCell(
   switch (rule.type) {
     case "date": {
       const date = isoDate(cell);
-      if (!date) return { problem: `${column} must be a date (YYYY-MM-DD)` };
+      if (!date) return { problem: `${column} must be a date (YYYY-MM-DD)${found(cell)}` };
       if (rule.monday && new Date(`${date}T00:00:00Z`).getUTCDay() !== 1) {
-        return { problem: `${column} must be a Monday` };
+        return { problem: `${column} must be a Monday${found(date)}` };
       }
       return { value: date };
     }
@@ -221,12 +230,14 @@ function checkCell(
       const text = typeof cell === "string" ? cell.trim() : "";
       return SLUG.test(text)
         ? { value: text }
-        : { problem: `${column} must use only a–z, 0–9, - and _` };
+        : { problem: `${column} must use only a–z, 0–9, - and _${found(cell)}` };
     }
     case "oneOf": {
       if (rule.blankAllowed && blank(cell)) return { value: null };
       const text = typeof cell === "string" ? cell.trim() : "";
-      return rule.values.includes(text) ? { value: text } : { problem: rule.message };
+      return rule.values.includes(text)
+        ? { value: text }
+        : { problem: `${rule.message}${found(cell)}` };
     }
   }
 }

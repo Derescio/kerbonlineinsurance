@@ -135,7 +135,8 @@ describe("checkFile", () => {
           sheet: "comparison_site_fees",
           row: 3,
           column: "site",
-          message: "site must be one of comparethemarket, gocompare, moneysupermarket, confused",
+          message:
+            'site must be one of comparethemarket, gocompare, moneysupermarket, confused. Found "CTM"',
         },
       ],
       total: 1,
@@ -204,7 +205,7 @@ describe("checkFile", () => {
       sheet: "marketing_spend",
       row: 2,
       column: "week",
-      message: "week must be a Monday",
+      message: 'week must be a Monday. Found "2026-11-03"',
     });
     // Repeats are only looked for among rows that passed their own checks
     expect(result.total).toBe(162);

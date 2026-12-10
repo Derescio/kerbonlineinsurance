@@ -140,7 +140,7 @@ describe("importsCheckHandler", () => {
           sheet: "email_campaigns",
           row: 2,
           column: "campaign",
-          message: "campaign must use only a–z, 0–9, - and _",
+          message: 'campaign must use only a–z, 0–9, - and _. Found "Black Friday!"',
         },
       ],
     });

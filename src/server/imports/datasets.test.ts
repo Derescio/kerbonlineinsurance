@@ -54,11 +54,16 @@ describe("checkRow", () => {
 
   it("makes negative and fractional numbers problems", () => {
     expect(problems(checkRow("marketing_spend", { ...spend, clicks: -1 }, PERIOD))).toEqual([
-      { column: "clicks", message: "clicks must be a whole number" },
+      { column: "clicks", message: 'clicks must be a whole number. Found "-1"' },
     ]);
     expect(
       problems(checkRow("marketing_spend", { ...spend, spend_pence: 1845.5 }, PERIOD)),
-    ).toEqual([{ column: "spend_pence", message: "spend_pence must be a whole number of pence" }]);
+    ).toEqual([
+      {
+        column: "spend_pence",
+        message: 'spend_pence must be a whole number of pence. Found "1845.5"',
+      },
+    ]);
   });
 
   it("makes money with a comma or £ a problem, not a number", () => {
@@ -90,14 +95,16 @@ describe("checkRow", () => {
 
   it("needs week to be a Monday", () => {
     expect(problems(checkRow("marketing_spend", { ...spend, week: "2026-11-03" }, PERIOD))).toEqual(
-      [{ column: "week", message: "week must be a Monday" }],
+      [{ column: "week", message: 'week must be a Monday. Found "2026-11-03"' }],
     );
   });
 
   it("makes a bad date a problem", () => {
     expect(
       problems(checkRow("email_campaigns", { ...email, send_date: "12/11/2026" }, PERIOD)),
-    ).toEqual([{ column: "send_date", message: "send_date must be a date (YYYY-MM-DD)" }]);
+    ).toEqual([
+      { column: "send_date", message: 'send_date must be a date (YYYY-MM-DD). Found "12/11/2026"' },
+    ]);
   });
 
   it("makes a row outside the month a problem", () => {
@@ -113,7 +120,11 @@ describe("checkRow", () => {
     expect(
       problems(checkRow("marketing_spend", { ...spend, channel: "comparison_site" }, PERIOD)),
     ).toEqual([
-      { column: "channel", message: "channel must be one of paid_search, paid_social, affiliate" },
+      {
+        column: "channel",
+        message:
+          'channel must be one of paid_search, paid_social, affiliate. Found "comparison_site"',
+      },
     ]);
   });
 
@@ -121,7 +132,8 @@ describe("checkRow", () => {
     expect(problems(checkRow("comparison_site_fees", { ...fees, site: "CTM" }, PERIOD))).toEqual([
       {
         column: "site",
-        message: "site must be one of comparethemarket, gocompare, moneysupermarket, confused",
+        message:
+          'site must be one of comparethemarket, gocompare, moneysupermarket, confused. Found "CTM"',
       },
     ]);
   });
@@ -141,13 +153,46 @@ describe("checkRow", () => {
   });
 
   it("refuses a campaign that isn't a slug", () => {
-    const slug = { column: "campaign", message: "campaign must use only a–z, 0–9, - and _" };
     for (const campaign of ["=SUM(A1)", "Black Friday!", "a".repeat(65), "-start"]) {
-      expect(problems(checkRow("marketing_spend", { ...spend, campaign }, PERIOD))).toEqual([slug]);
+      expect(problems(checkRow("marketing_spend", { ...spend, campaign }, PERIOD))).toEqual([
+        {
+          column: "campaign",
+          message: `campaign must use only a–z, 0–9, - and _. Found "${campaign}"`,
+        },
+      ]);
     }
     expect(checkRow("marketing_spend", { ...spend, campaign: "a".repeat(64) }, PERIOD).ok).toBe(
       true,
     );
+  });
+
+  it("says what it found in every refused cell, as an uploader typed it", () => {
+    const row = {
+      week: "1",
+      channel: "IG",
+      campaign: "CAR+HOME",
+      spend_pence: "$500",
+      impressions: "25000",
+      clicks: "25",
+    };
+    expect(problems(checkRow("marketing_spend", row, PERIOD))).toEqual([
+      { column: "week", message: 'week must be a date (YYYY-MM-DD). Found "1"' },
+      {
+        column: "channel",
+        message: 'channel must be one of paid_search, paid_social, affiliate. Found "IG"',
+      },
+      { column: "campaign", message: 'campaign must use only a–z, 0–9, - and _. Found "CAR+HOME"' },
+      {
+        column: "spend_pence",
+        message: 'spend_pence must be a whole number of pence. Found "$500"',
+      },
+    ]);
+  });
+
+  it("says nothing found for a blank cell", () => {
+    expect(problems(checkRow("marketing_spend", { ...spend, channel: null }, PERIOD))).toEqual([
+      { column: "channel", message: "channel must be one of paid_search, paid_social, affiliate" },
+    ]);
   });
 
   it("names the columns of each sense check", () => {
