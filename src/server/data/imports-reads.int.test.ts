@@ -303,7 +303,7 @@ describe("staffImportTemplate", () => {
     const actor = await uploader();
     const book = await staffImportTemplate(actor, {});
     expect(book).toMatchObject({ fileName: "kerb-import-template.xlsx", contentType: XLSX_MIME });
-    expect(book.body.slice(0, 2)).toEqual([0x50, 0x4b]);
+    expect(Array.from(book.body.subarray(0, 2))).toEqual([0x50, 0x4b]);
     const csv = await staffImportTemplate(actor, { dataset: "email_campaigns" });
     expect(csv).toMatchObject({
       fileName: "email_campaigns-template.csv",
