@@ -72,10 +72,15 @@ export async function readWorkbook(bytes: Uint8Array): Promise<ParsedSheet[]> {
     throw new UnreadableFile("We couldn’t read this workbook. Save it as .xlsx and try again.");
   }
   return book.worksheets.map((sheet) => {
-    const width = sheet.columnCount;
+    // The header row's cells that hold something: a formatted but empty cell far to the right
+    // (which widens Excel's used range to thousands of columns) isn't walked on every row
+    const headerCells: Cell[] = [];
+    sheet.getRow(1).eachCell({ includeEmpty: false }, (cell, column) => {
+      headerCells[column - 1] = toCell(cell.value);
+    });
+    const headers = trimHeaders(Array.from(headerCells, (cell) => cell ?? null));
     const valuesOf = (row: ExcelJS.Row): Cell[] =>
-      Array.from({ length: width }, (_, i) => toCell(row.getCell(i + 1).value));
-    const headers = trimHeaders(valuesOf(sheet.getRow(1)));
+      Array.from({ length: headers.length }, (_, i) => toCell(row.getCell(i + 1).value));
     const rows: ParsedSheet["rows"] = [];
     sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
       if (rowNumber === 1) return;

@@ -114,5 +114,17 @@ export async function importsCheckHandler(
     await finish(db, uploadId, now, couldntCheck);
     return { skipped: "check failed" };
   }
-  return (await finish(db, uploadId, now, checked)) ? undefined : { skipped: "already checked" };
+  // Storing can fail for a moment (a lock wait behind another check of the month, a statement
+  // timeout): once more, then the upload is rejected rather than left checking for hours
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      return (await finish(db, uploadId, now, checked))
+        ? undefined
+        : { skipped: "already checked" };
+    } catch (error) {
+      console.error("[imports] store failed:", uploadId, attempt, logSafeError(error));
+    }
+  }
+  await finish(db, uploadId, now, couldntCheck);
+  return { skipped: "check failed" };
 }

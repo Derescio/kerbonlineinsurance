@@ -88,6 +88,27 @@ describe("readWorkbook", () => {
     expect(sheet!.rows.map((r) => r.rowNumber)).toEqual([2, 4]);
   });
 
+  it("reads a sheet with one formatted cell far to the right without walking every column", async () => {
+    const rows = Array.from({ length: 4000 }, () => [
+      "2026-11-02",
+      "paid_search",
+      "brand_car",
+      1,
+      2,
+      1,
+    ]);
+    const bytes = await workbook({ marketing_spend: [SPEND_HEADERS, ...rows] }, (book) => {
+      // A whole-row format or a stray styled cell makes Excel's used range 3,000 columns wide
+      book.getWorksheet("marketing_spend")!.getCell(1, 3000).style = { font: { bold: true } };
+    });
+    const started = performance.now();
+    const [sheet] = await readWorkbook(bytes);
+    const readMs = performance.now() - started;
+    expect(sheet!.headers).toEqual(SPEND_HEADERS);
+    expect(sheet!.rows).toHaveLength(4000);
+    expect(readMs).toBeLessThan(1500);
+  });
+
   it("reads an Excel date cell so checkRow takes it as the same day", async () => {
     const bytes = await workbook({
       marketing_spend: [

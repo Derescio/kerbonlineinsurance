@@ -79,6 +79,9 @@ export async function storeAccepted(
   now: Date,
 ): Promise<StoredFile> {
   const stored: StoredFile = { batches: [], superseded: [] };
+  // Another check of the same month can hold its lock while it inserts up to 20,000 rows: wait
+  // longer than the app's usual lock_timeout before giving up (this transaction only)
+  await tx.execute(sql`select set_config('lock_timeout', '30s', true)`);
   const ordered = [...batches].sort((a, b) => a.dataset.localeCompare(b.dataset));
   for (const batch of ordered) {
     await tx.execute(
