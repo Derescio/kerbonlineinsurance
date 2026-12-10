@@ -15,12 +15,15 @@ export function WithdrawDialog({
   withdraw,
   onClose,
   onWithdrawn,
+  onStale,
 }: {
   line: ImportBatchLine | null;
   period: string;
   withdraw: ImportActions["withdraw"];
   onClose: () => void;
   onWithdrawn: (sentence: string) => void;
+  /** The batch changed meanwhile: read the list again, so a second try sends what it is now */
+  onStale: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +42,7 @@ export function WithdrawDialog({
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
+      onStale();
       return;
     }
     onWithdrawn(`Withdrawn: ${datasetPhrase(line.dataset)}, ${monthLabel(period)}`);

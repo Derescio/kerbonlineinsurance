@@ -131,12 +131,16 @@ describe("the list", () => {
       .getByRole("button", { name: "Actions for Marketing spend, November 2026, 5 Dec upload" })
       .click();
     await expect.element(page.getByRole("button", { name: "Withdraw" })).toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Download original" })).toBeVisible();
+    await expect
+      .element(page.getByRole("listitem").getByRole("button", { name: "Download original" }))
+      .toBeVisible();
     await userEvent.keyboard("{Escape}");
     await page
       .getByRole("button", { name: "Actions for Marketing spend, November 2026, 2 Dec upload" })
       .click();
-    await expect.element(page.getByRole("button", { name: "Download original" })).toBeVisible();
+    await expect
+      .element(page.getByRole("listitem").getByRole("button", { name: "Download original" }))
+      .toBeVisible();
     await expect.element(page.getByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
   });
 
@@ -207,10 +211,36 @@ describe("withdraw", () => {
     await expect
       .element(dialog.getByText("This batch has changed. Refresh to see it."))
       .toBeVisible();
+    // The list is read again, so the next try sends what the batch is now
+    expect(onChanged).toHaveBeenCalled();
+  });
+});
+
+describe("a rejected upload's original", () => {
+  it("can be downloaded from its row", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    actions.fileUrl.mockResolvedValue("https://r2.example/original.xlsx");
+    await show();
+    const rejected = page.getByRole("rowgroup", { name: /kerb-marketing-2026-11-v2\.xlsx/ });
+    await rejected.getByRole("button", { name: "Download original" }).click();
+    expect(actions.fileUrl).toHaveBeenCalledWith("f-rejected");
+    await expect.poll(() => open.mock.calls.length).toBe(1);
+    open.mockRestore();
   });
 });
 
 describe("the upload dialog", () => {
+  it("says the upload didn't finish when a server call fails", async () => {
+    actions.upload.mockRejectedValue(new Error("Network error"));
+    await show();
+    const dialog = await openUpload();
+    await dialog.getByLabelText("File").upload(bookFile);
+    await dialog.getByRole("button", { name: "Upload" }).click();
+    await expect
+      .element(dialog.getByLabelText("File"))
+      .toHaveAccessibleDescription("The upload didn't finish. Please try again.");
+  });
+
   it("asks which dataset a CSV holds", async () => {
     await show();
     const dialog = await openUpload();

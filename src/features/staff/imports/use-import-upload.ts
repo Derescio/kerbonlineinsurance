@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { ImportDataset } from "#/server/db/schema/values";
+import { UPLOAD_COPY } from "#/server/uploads/limits";
 
 import type { ImportActions, ImportUploadDetail } from "./types";
 
@@ -27,9 +28,11 @@ export function useImportUpload(
   const start = useCallback(
     async (file: File, period: string, dataset: ImportDataset | null) => {
       setState({ phase: "sending", progress: 0 });
-      const outcome = await actions.upload(file, period, dataset, (progress) =>
-        setState({ phase: "sending", progress }),
-      );
+      // A server call that throws (the network, a 500) is a refusal to try again, never a
+      // dialog left sending
+      const outcome = await actions
+        .upload(file, period, dataset, (progress) => setState({ phase: "sending", progress }))
+        .catch(() => ({ error: UPLOAD_COPY.uploadFailed }));
       setState(
         "error" in outcome
           ? { phase: "refused", error: outcome.error }

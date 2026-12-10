@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { resolveActor, type Actor } from "#/server/auth/actor";
@@ -11,7 +11,7 @@ import { XLSX_MIME, type ImportDataset, type StaffRole } from "#/server/db/schem
 import { setObjectStore } from "#/server/uploads/store";
 import { MemoryObjectStore } from "#/server/uploads/store-memory";
 import { env } from "#/test/auth";
-import { truncateAll } from "#/test/db";
+import { getOwnerDb, truncateAll } from "#/test/db";
 import { makeFile, makeImportBatch, makeImportUpload, makeStaff } from "#/test/factories";
 
 import {
@@ -99,6 +99,22 @@ describe("staffListImports", () => {
       fileName: "kerb-marketing-2026-11.xlsx",
       problemTotal: null,
     });
+  });
+
+  it("loses no upload at a page break inside one millisecond", async () => {
+    const actor = await uploader();
+    for (let i = 0; i < 21; i++) {
+      await makeImportUpload({ uploadedBy: actor.userId, status: "accepted" });
+    }
+    // All 21 in the same millisecond, apart by microseconds, as Postgres keeps them
+    await getOwnerDb().execute(
+      sql`update import_uploads set created_at = '2026-11-01T12:00:00.123Z'::timestamptz
+            + (floor(random() * 900) + 1) * interval '1 microsecond'`,
+    );
+    const first = await staffListImports(actor, {});
+    const second = await staffListImports(actor, { cursor: first.next! });
+    const ids = [...first.uploads, ...second.uploads].map((u) => u.id);
+    expect(new Set(ids).size).toBe(21);
   });
 
   it("pages newest first with an exact cursor", async () => {

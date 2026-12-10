@@ -54,12 +54,31 @@ function TemplateMenu() {
   );
 }
 
+/** A rejected file's original stays downloadable for 30 days (decisions 24 and 32) */
+function DownloadOriginal({
+  upload,
+  onDownload,
+}: {
+  upload: ImportUploadView;
+  onDownload: (fileId: string) => void;
+}) {
+  if (!upload.fileId) return null;
+  const fileId = upload.fileId;
+  return (
+    <button type="button" className="imports__link" onClick={() => onDownload(fileId)}>
+      Download original
+    </button>
+  );
+}
+
 function UploadStatus({
   upload,
   onViewProblems,
+  onDownload,
 }: {
   upload: ImportUploadView;
   onViewProblems: () => void;
+  onDownload: (fileId: string) => void;
 }) {
   switch (upload.status) {
     case "checking":
@@ -69,7 +88,12 @@ function UploadStatus({
         </Badge>
       );
     case "couldnt_check":
-      return <Badge tone="danger">Couldn’t check</Badge>;
+      return (
+        <span className="imports__rejected">
+          <Badge tone="danger">Couldn’t check</Badge>
+          <DownloadOriginal upload={upload} onDownload={onDownload} />
+        </span>
+      );
     case "rejected":
       return (
         <span className="imports__rejected">
@@ -79,6 +103,7 @@ function UploadStatus({
           <button type="button" className="imports__link" onClick={onViewProblems}>
             View problems
           </button>
+          <DownloadOriginal upload={upload} onDownload={onDownload} />
         </span>
       );
     case "accepted":
@@ -164,7 +189,7 @@ function UploadGroup({
           {upload.uploadedBy} · {shortTime(upload.createdAt)}
         </td>
         <td colSpan={2} className="imports__upload-status">
-          <UploadStatus upload={upload} onViewProblems={onViewProblems} />
+          <UploadStatus upload={upload} onViewProblems={onViewProblems} onDownload={onDownload} />
         </td>
       </tr>
       {pending && (
@@ -400,6 +425,7 @@ export function ImportsPage({
         period={withdrawing?.period ?? ""}
         withdraw={actions.withdraw}
         onClose={() => setWithdrawing(null)}
+        onStale={onChanged}
         onWithdrawn={(sentence) => {
           toast({ tone: "success", title: sentence });
           onChanged();

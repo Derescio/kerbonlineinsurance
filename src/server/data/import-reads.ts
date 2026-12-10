@@ -30,6 +30,10 @@ import type { FileLink } from "./files";
 // data.upload. The upload writes are in imports.ts.
 
 const PAGE_SIZE = 20;
+
+// Postgres keeps microseconds and the cursor a JavaScript Date's milliseconds: the list orders and
+// compares at the millisecond, so two uploads inside one never straddle a page break unseen
+const createdMs = sql`date_trunc('milliseconds', ${importUploads.createdAt})`;
 const PERIOD = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 const listInput = z.object({
@@ -170,7 +174,7 @@ export const staffListImports = defineRead(
         )
       : undefined;
     const before = input.cursor
-      ? sql`(${importUploads.createdAt}, ${importUploads.id}) < (${input.cursor.createdAt}::timestamptz, ${input.cursor.id}::uuid)`
+      ? sql`(${createdMs}, ${importUploads.id}) < (${input.cursor.createdAt}::timestamptz, ${input.cursor.id}::uuid)`
       : undefined;
     const rows = await db
       .select(uploadColumns)
@@ -178,7 +182,7 @@ export const staffListImports = defineRead(
       .innerJoin(files, eq(files.id, importUploads.fileId))
       .innerJoin(staffMembers, eq(staffMembers.userId, importUploads.uploadedBy))
       .where(and(holds, before))
-      .orderBy(desc(importUploads.createdAt), desc(importUploads.id))
+      .orderBy(desc(createdMs), desc(importUploads.id))
       .limit(PAGE_SIZE + 1);
     const page = rows.slice(0, PAGE_SIZE);
     const lines = await linesFor(
