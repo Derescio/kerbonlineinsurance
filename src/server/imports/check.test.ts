@@ -8,7 +8,7 @@ import type { ParsedSheet } from "./parse";
 
 const PERIOD = "2026-11";
 
-const SPEND = ["week", "channel", "campaign", "spend_pence", "impressions", "clicks"];
+const SPEND = ["week", "channel", "platform", "campaign", "spend_pence", "impressions", "clicks"];
 const FEES = [
   "week",
   "site",
@@ -44,6 +44,7 @@ function sheet(name: string | null, headers: string[], rows: Cell[][]): ParsedSh
 const spendRow = (week = "2026-11-02", campaign = "brand_car"): Cell[] => [
   week,
   "paid_search",
+  "google",
   campaign,
   184500,
   92000,
@@ -86,6 +87,7 @@ describe("checkFile", () => {
       data: {
         week: "2026-11-09",
         channel: "paid_search",
+        platform: "google",
         campaign: "brand_car",
         spend_pence: 184500,
         impressions: 92000,
@@ -168,7 +170,7 @@ describe("checkFile", () => {
       [
         sheet(
           "marketing_spend",
-          ["week", "channel", "campaign", "spend", "impressions", "clicks"],
+          ["week", "channel", "platform", "campaign", "spend", "impressions", "clicks"],
           [spendRow()],
         ),
       ],

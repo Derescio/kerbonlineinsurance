@@ -10,6 +10,7 @@ const PERIOD = "2026-11";
 const spend: Record<string, Cell> = {
   week: "2026-11-02",
   channel: "paid_search",
+  platform: "google",
   campaign: "brand_car",
   spend_pence: 184500,
   impressions: 92000,
@@ -170,6 +171,7 @@ describe("checkRow", () => {
     const row = {
       week: "1",
       channel: "IG",
+      platform: "instagram",
       campaign: "CAR+HOME",
       spend_pence: "$500",
       impressions: "25000",
@@ -180,6 +182,11 @@ describe("checkRow", () => {
       {
         column: "channel",
         message: 'channel must be one of paid_search, paid_social, affiliate. Found "IG"',
+      },
+      {
+        column: "platform",
+        message:
+          'platform must be one of google, bing, meta, tiktok, linkedin, snapchat, pinterest, x, awin, cj, impact, other. Found "instagram"',
       },
       { column: "campaign", message: 'campaign must use only a–z, 0–9, - and _. Found "CAR+HOME"' },
       {
@@ -192,6 +199,45 @@ describe("checkRow", () => {
   it("says nothing found for a blank cell", () => {
     expect(problems(checkRow("marketing_spend", { ...spend, channel: null }, PERIOD))).toEqual([
       { column: "channel", message: "channel must be one of paid_search, paid_social, affiliate" },
+    ]);
+  });
+
+  it("takes a platform that belongs to the channel, or other", () => {
+    for (const [channel, platform] of [
+      ["paid_search", "bing"],
+      ["paid_social", "tiktok"],
+      ["affiliate", "awin"],
+      ["paid_social", "other"],
+    ]) {
+      expect(checkRow("marketing_spend", { ...spend, channel, platform }, PERIOD).ok).toBe(true);
+    }
+  });
+
+  it("refuses a platform from another channel, and says which belong", () => {
+    expect(
+      problems(
+        checkRow(
+          "marketing_spend",
+          { ...spend, channel: "paid_social", platform: "google" },
+          PERIOD,
+        ),
+      ),
+    ).toEqual([
+      {
+        column: "platform",
+        message:
+          'platform for paid_social must be one of meta, tiktok, linkedin, snapchat, pinterest, x, other. Found "google"',
+      },
+    ]);
+  });
+
+  it("refuses a platform that isn't on the list, case and all", () => {
+    expect(problems(checkRow("marketing_spend", { ...spend, platform: "Meta" }, PERIOD))).toEqual([
+      {
+        column: "platform",
+        message:
+          'platform must be one of google, bing, meta, tiktok, linkedin, snapchat, pinterest, x, awin, cj, impact, other. Found "Meta"',
+      },
     ]);
   });
 
@@ -231,16 +277,31 @@ describe("checkRow", () => {
 
 describe("matchHeaders", () => {
   it("ignores case and surrounding spaces, in any order", () => {
-    const headers = [" Clicks", "WEEK ", "channel", "campaign", "spend_pence", "impressions"];
+    const headers = [
+      " Clicks",
+      "WEEK ",
+      "channel",
+      "Platform",
+      "campaign",
+      "spend_pence",
+      "impressions",
+    ];
     expect(matchHeaders("marketing_spend", headers)).toEqual({
       ok: true,
-      order: ["clicks", "week", "channel", "campaign", "spend_pence", "impressions"],
+      order: ["clicks", "week", "channel", "platform", "campaign", "spend_pence", "impressions"],
     });
   });
 
   it("names unknown and missing headers", () => {
     expect(
-      matchHeaders("marketing_spend", ["week", "channel", "campaign", "spend", "impressions"]),
+      matchHeaders("marketing_spend", [
+        "week",
+        "channel",
+        "platform",
+        "campaign",
+        "spend",
+        "impressions",
+      ]),
     ).toEqual({
       ok: false,
       problems: [

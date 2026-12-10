@@ -1,4 +1,10 @@
-import { COMPARISON_SITES, products, type ImportDataset } from "#/server/db/schema/values";
+import {
+  AD_PLATFORMS,
+  COMPARISON_SITES,
+  PLATFORMS_BY_CHANNEL,
+  products,
+  type ImportDataset,
+} from "#/server/db/schema/values";
 
 // The three staff import datasets (6.12, decisions 5–7): their columns in template order, how each
 // column is checked, and the rules across columns. Pure, with no imports beyond the closed sets, so
@@ -46,6 +52,11 @@ const RULES: Readonly<Record<ImportDataset, Readonly<Record<string, ColumnRule>>
       type: "oneOf",
       values: PAID_CHANNELS,
       message: `channel must be one of ${PAID_CHANNELS.join(", ")}`,
+    },
+    platform: {
+      type: "oneOf",
+      values: AD_PLATFORMS,
+      message: `platform must be one of ${AD_PLATFORMS.join(", ")}`,
     },
     campaign: { type: "slug" },
     spend_pence: { type: "pence" },
@@ -99,11 +110,14 @@ export const DATASETS: Readonly<Record<ImportDataset, DatasetSpec>> = {
     key: "marketing_spend",
     name: "Marketing spend",
     columns: Object.keys(RULES.marketing_spend),
-    uniqueBy: ["week", "channel", "campaign"],
+    uniqueBy: ["week", "channel", "platform", "campaign"],
     monthBy: "week",
     help: {
       week: HELP_WEEK,
       channel: `One of ${PAID_CHANNELS.join(", ")}`,
+      platform: PAID_CHANNELS.map(
+        (c) => `${c}: ${[...PLATFORMS_BY_CHANNEL[c], "other"].join(", ")}`,
+      ).join("; "),
       campaign: HELP_CAMPAIGN,
       spend_pence: HELP_PENCE,
       impressions: "A whole number",
@@ -266,6 +280,24 @@ export function checkRow(
     if (column === spec.monthBy && String(result.value).slice(0, 7) !== period) {
       const label = column === "week" ? "Week" : "Send date";
       problems.push({ column, message: `${label} ${result.value} isn’t in ${monthLabel(period)}` });
+    }
+  }
+  // A paid channel's platform must be one of its own (or other), so spend by platform adds up
+  const channel = data.channel;
+  const platform = data.platform;
+  if (
+    dataset === "marketing_spend" &&
+    typeof channel === "string" &&
+    typeof platform === "string" &&
+    platform !== "other"
+  ) {
+    const own: readonly string[] =
+      PLATFORMS_BY_CHANNEL[channel as keyof typeof PLATFORMS_BY_CHANNEL];
+    if (!own.includes(platform)) {
+      problems.push({
+        column: "platform",
+        message: `platform for ${channel} must be one of ${[...own, "other"].join(", ")}. Found "${platform}"`,
+      });
     }
   }
   for (const [smaller, larger] of SENSE[dataset]) {

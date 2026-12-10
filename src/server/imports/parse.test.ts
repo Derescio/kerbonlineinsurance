@@ -7,7 +7,15 @@ import { readCsv, readWorkbook } from "./parse";
 // Reading an uploaded file (6.12, decisions 9–12): cells by header, row numbers as in the sheet,
 // a formula's saved value, blank rows dropped. Checking is datasets.ts's and check.ts's.
 
-const SPEND_HEADERS = ["week", "channel", "campaign", "spend_pence", "impressions", "clicks"];
+const SPEND_HEADERS = [
+  "week",
+  "channel",
+  "platform",
+  "campaign",
+  "spend_pence",
+  "impressions",
+  "clicks",
+];
 
 async function workbook(
   sheets: Record<string, unknown[][]>,
@@ -29,7 +37,7 @@ describe("readWorkbook", () => {
     const bytes = await workbook({
       marketing_spend: [
         SPEND_HEADERS,
-        ["2026-11-02", "paid_search", "brand_car", 184500, 92000, 3100],
+        ["2026-11-02", "paid_search", "google", "brand_car", 184500, 92000, 3100],
       ],
       email_campaigns: [["send_date"]],
     });
@@ -44,6 +52,7 @@ describe("readWorkbook", () => {
           cells: {
             week: "2026-11-02",
             channel: "paid_search",
+            platform: "google",
             campaign: "brand_car",
             spend_pence: 184500,
             impressions: 92000,
@@ -60,11 +69,11 @@ describe("readWorkbook", () => {
       {
         marketing_spend: [
           SPEND_HEADERS,
-          ["2026-11-02", "paid_search", "brand_car", 0, 92000, 3100],
+          ["2026-11-02", "paid_search", "google", "brand_car", 0, 92000, 3100],
         ],
       },
       (book) => {
-        book.getWorksheet("marketing_spend")!.getCell("D2").value = {
+        book.getWorksheet("marketing_spend")!.getCell("E2").value = {
           formula: "1000+500",
           result: 1500,
         };
@@ -78,9 +87,9 @@ describe("readWorkbook", () => {
     const bytes = await workbook({
       marketing_spend: [
         SPEND_HEADERS,
-        ["2026-11-02", "paid_search", "brand_car", 1, 2, 1],
+        ["2026-11-02", "paid_search", "google", "brand_car", 1, 2, 1],
         [],
-        ["2026-11-09", "paid_search", "brand_car", 1, 2, 1],
+        ["2026-11-09", "paid_search", "google", "brand_car", 1, 2, 1],
         [null, null, null, null, null, null],
       ],
     });
@@ -92,6 +101,7 @@ describe("readWorkbook", () => {
     const rows = Array.from({ length: 4000 }, () => [
       "2026-11-02",
       "paid_search",
+      "google",
       "brand_car",
       1,
       2,
@@ -113,7 +123,7 @@ describe("readWorkbook", () => {
     const bytes = await workbook({
       marketing_spend: [
         SPEND_HEADERS,
-        [new Date(Date.UTC(2026, 10, 2)), "paid_search", "brand_car", 1, 2, 1],
+        [new Date(Date.UTC(2026, 10, 2)), "paid_search", "google", "brand_car", 1, 2, 1],
       ],
     });
     const [sheet] = await readWorkbook(bytes);
@@ -124,9 +134,9 @@ describe("readWorkbook", () => {
 
 describe("readCsv", () => {
   const text =
-    "week,channel,campaign,spend_pence,impressions,clicks\r\n" +
-    "2026-11-02,paid_search,brand_car,184500,92000,3100\r\n" +
-    '2026-11-09,paid_social,"spend, with comma",1,2,1\r\n' +
+    "week,channel,platform,campaign,spend_pence,impressions,clicks\r\n" +
+    "2026-11-02,paid_search,google,brand_car,184500,92000,3100\r\n" +
+    '2026-11-09,paid_social,meta,"spend, with comma",1,2,1\r\n' +
     "\r\n";
 
   it("gives the same cells as text, with sheet null", async () => {
@@ -139,6 +149,7 @@ describe("readCsv", () => {
         cells: {
           week: "2026-11-02",
           channel: "paid_search",
+          platform: "google",
           campaign: "brand_car",
           spend_pence: "184500",
           impressions: "92000",
@@ -150,6 +161,7 @@ describe("readCsv", () => {
         cells: {
           week: "2026-11-09",
           channel: "paid_social",
+          platform: "meta",
           campaign: "spend, with comma",
           spend_pence: "1",
           impressions: "2",
@@ -169,7 +181,7 @@ describe("readCsv", () => {
       await workbook({
         marketing_spend: [
           SPEND_HEADERS,
-          ["2026-11-02", "paid_search", "brand_car", 184500, 92000, 3100],
+          ["2026-11-02", "paid_search", "google", "brand_car", 184500, 92000, 3100],
         ],
       }),
     );

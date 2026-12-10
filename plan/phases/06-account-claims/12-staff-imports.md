@@ -48,13 +48,14 @@ A staff member with the new **data uploader** role uploads the business's own ma
 
    | Key | Name | Columns | Unique within a batch | Month by |
    |---|---|---|---|---|
-   | `marketing_spend` | Marketing spend | `week`, `channel`, `campaign`, `spend_pence`, `impressions`, `clicks` | week, channel, campaign | `week` |
+   | `marketing_spend` | Marketing spend | `week`, `channel`, `platform`, `campaign`, `spend_pence`, `impressions`, `clicks` | week, channel, platform, campaign | `week` |
    | `comparison_site_fees` | Comparison site fees | `week`, `site`, `product`, `appearances`, `click_throughs`, `sales_reported`, `fee_pence` | week, site, product | `week` |
    | `email_campaigns` | Email campaigns | `send_date`, `campaign`, `product`, `sent`, `delivered`, `opened`, `clicked`, `unsubscribed`, `cost_pence` | send_date, campaign, product | `send_date` |
 
 7. **Column rules:**
    - `week` is a Monday (the week's start); `send_date` any date. Accepted as an Excel date cell or `YYYY-MM-DD` text; stored as `YYYY-MM-DD`.
    - `channel` is one of `paid_search`, `paid_social`, `affiliate` (the paid channels in `ACQUISITION_CHANNELS`; comparison sites and email have their own datasets).
+   - `platform` (added by Damion, 9 Dec 2026, so paid social and the other paid channels break down by where the money went) is one of `PLATFORMS_BY_CHANNEL` in `values.ts`, and must belong to the row's channel: `paid_search` → `google`, `bing`; `paid_social` → `meta`, `tiktok`, `linkedin`, `snapchat`, `pinterest`, `x`; `affiliate` → `awin`, `cj`, `impact`; `other` with any. 6.14 records the same key on quotes (`acquisition_platform`, from `utm_source`), so cost per quote and per policy splits by platform. *(The list is my default; Damion trims it.)*
    - `site` is a key from `COMPARISON_SITES` (new in `values.ts`: `comparethemarket`, `gocompare`, `moneysupermarket`, `confused`) *(my call: 6.14's referrer matching and `acquisition_campaign` for comparison sites use the same keys)*.
    - `product` is `car`, `home` or `business`. On `email_campaigns` it may be blank, for a campaign that isn't about one product *(my call)*.
    - `campaign` is a slug: `^[a-z0-9][a-z0-9_-]{0,63}$`. It's the only text column, so a formula, a leading `=`, or free text can't get through.
@@ -158,8 +159,10 @@ A staff member with the new **data uploader** role uploads the business's own ma
   - **The list orders and pages at the millisecond** (`date_trunc`), the precision the cursor carries (checkpoint review 2).
   - **A rejected or couldn’t-check upload** offers Download original on its row (checkpoint review 2).
   - **Permission failures are `FORBIDDEN`**, as every staff write.
+  - **Every refused cell says what it found** (`Found "IG"`), dates, lists and campaigns included, from Damion's preview check (9 Dec 2026).
+  - **`platform` column** on `marketing_spend` (decision 7), added after Damion asked how to tell which paid social performed best.
   - **Problem messages keep the column name** ("spend_pence must be a whole number of pence"), though the frames' table drops it.
-- **Left as they are (minor, from the reviews):** an `.xlsx` text cell holding only digits is read as a number; `channel`, `site` and `product` are case-sensitive; a number-stored date says only "must be a date"; a CSV row number counts records, not lines, when a quoted field spans lines; if the month's newest batch is withdrawn, an older upload still checking becomes ready; a zip bomb inside 10 MB could exhaust the check's memory (staff only, ends in a reject).
+- **Left as they are (minor, from the reviews):** an `.xlsx` text cell holding only digits is read as a number; `channel`, `platform`, `site` and `product` are case-sensitive; a CSV row number counts records, not lines, when a quoted field spans lines; if the month's newest batch is withdrawn, an older upload still checking becomes ready; a zip bomb inside 10 MB could exhaust the check's memory (staff only, ends in a reject).
 - **From the final review:** a data uploader's plain sign-in lands on `/staff` (so Imports), not `/account`; the store raises `statement_timeout` too, or the 10 s default cut the 30 s lock wait short; the E2E imports the oldest month the dialog offers and withdraws all three lines, so it never replaces or leaves data on `dev`. The replace warning uses one wording for a CSV and a workbook (the month's ready datasets; a CSV's list is its own dataset).
 - **Migration 0038 on `dev`:** applied by Damion, 9 Dec 2026.
 

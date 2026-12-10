@@ -89,6 +89,7 @@ describe("importsCheckHandler", () => {
         {
           week: "2026-11-02",
           channel: "paid_search",
+          platform: "google",
           campaign: "brand_car",
           spend_pence: 184500,
           impressions: 92000,
@@ -100,6 +101,7 @@ describe("importsCheckHandler", () => {
         {
           week: "2026-11-09",
           channel: "paid_social",
+          platform: "meta",
           campaign: "home_launch",
           spend_pence: 52000,
           impressions: 61000,
@@ -268,6 +270,6 @@ describe("importsCheckHandler", () => {
       datasets: [{ dataset: "marketing_spend", rows: 2 }],
       superseded: [],
     });
-    expect(rows[1]!.changes).toEqual({ errorTotal: 6 });
+    expect(rows[1]!.changes).toEqual({ errorTotal: 7 });
   });
 });

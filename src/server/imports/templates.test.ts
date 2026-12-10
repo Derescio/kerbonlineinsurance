@@ -33,7 +33,7 @@ describe("templates", () => {
   it("puts each column's help in a note on its header", async () => {
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(Buffer.from(await workbookTemplate()) as unknown as ArrayBuffer);
-    const note = book.getWorksheet("marketing_spend")!.getCell("D1").note;
+    const note = book.getWorksheet("marketing_spend")!.getCell("E1").note;
     const text = typeof note === "string" ? note : note?.texts?.map((t) => t.text).join("");
     expect(text).toBe(DATASETS.marketing_spend.help.spend_pence);
   });

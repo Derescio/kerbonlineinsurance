@@ -291,6 +291,17 @@ export const ACQUISITION_CHANNELS = [
 ] as const;
 export type AcquisitionChannel = (typeof ACQUISITION_CHANNELS)[number];
 
+// Where a paid channel's money went (6.12, added on Damion's question "which paid social performed
+// best?"): marketing_spend.platform, and 6.14's acquisition_platform from utm_source. `other` goes
+// with any paid channel.
+export const PLATFORMS_BY_CHANNEL = {
+  paid_search: ["google", "bing"],
+  paid_social: ["meta", "tiktok", "linkedin", "snapchat", "pinterest", "x"],
+  affiliate: ["awin", "cj", "impact"],
+} as const;
+export const AD_PLATFORMS = [...Object.values(PLATFORMS_BY_CHANNEL).flat(), "other"] as const;
+export type AdPlatform = (typeof AD_PLATFORMS)[number];
+
 // The price comparison sites' keys (6.12 comparison_site_fees.site; 6.14's referrer matching and
 // acquisition_campaign use the same)
 export const COMPARISON_SITES = [

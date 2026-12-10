@@ -349,7 +349,9 @@ describe("importTemplateResponse", () => {
     );
     expect(book.headers.get("Cache-Control")).toBe("private, no-store");
     const csv = await importTemplateResponse(actor, url("?dataset=marketing_spend"));
-    expect(await csv.text()).toBe("week,channel,campaign,spend_pence,impressions,clicks\r\n");
+    expect(await csv.text()).toBe(
+      "week,channel,platform,campaign,spend_pence,impressions,clicks\r\n",
+    );
   });
 
   it("404s for a handler, a guest and an unknown dataset", async () => {

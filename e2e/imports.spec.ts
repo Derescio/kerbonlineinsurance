@@ -129,7 +129,7 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
     for (const [i, monday] of month.mondays.entries()) {
       book
         .getWorksheet("marketing_spend")!
-        .addRow([monday, "paid_search", campaign, 1000 + i, 500, 20]);
+        .addRow([monday, "paid_search", "google", campaign, 1000 + i, 500, 20]);
     }
     book
       .getWorksheet("comparison_site_fees")!

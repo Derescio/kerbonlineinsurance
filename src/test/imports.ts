@@ -7,8 +7,8 @@ import type { ImportDataset } from "#/server/db/schema/values";
 
 export const SAMPLE_ROWS: Readonly<Record<ImportDataset, readonly (readonly unknown[])[]>> = {
   marketing_spend: [
-    ["2026-11-02", "paid_search", "brand_car", 184500, 92000, 3100],
-    ["2026-11-09", "paid_social", "home_launch", 52000, 61000, 900],
+    ["2026-11-02", "paid_search", "google", "brand_car", 184500, 92000, 3100],
+    ["2026-11-09", "paid_social", "meta", "home_launch", 52000, 61000, 900],
   ],
   comparison_site_fees: [["2026-11-02", "gocompare", "car", 41000, 2300, 61, 4575000]],
   email_campaigns: [["2026-11-12", "black_friday", "home", 20000, 19650, 8200, 1100, 40, 15000]],
