@@ -1,6 +1,6 @@
 # 6.12 Staff spreadsheet imports
 
-**Status:** approved by Damion, 9 Dec 2026. Frames drawn (decision 37).
+**Status:** done (E2E passed locally on `dev`, 9 Dec 2026; preview to check). Approved by Damion, 9 Dec 2026.
 **Phase:** 06-account-claims
 
 ## Goal
@@ -139,6 +139,29 @@ A staff member with the new **data uploader** role uploads the business's own ma
 - How `import_rows` are inserted (chunked multi-row inserts inside the one transaction).
 - Whether the problems list is stored as the first 50 or worked out again on View problems (stored is assumed above).
 - The note text on each template header.
+
+## Notes from the build
+
+- **Where the code is:**
+  - Pure: the datasets and row checks (`src/server/imports/datasets.ts`), reading files (`parse.ts`), the whole-file check (`check.ts`), templates (`templates.ts`), upload months (`periods.ts`), the template download (`template-response.ts`), the job (`job.ts`).
+  - Data: migration `0038_staff_imports.sql`; the upload writes in `src/server/data/imports.ts`; the reads and the withdraw in `import-reads.ts`; the job's store/reject helpers and `runImportCheckSoon` in `import-rows.ts`; the 30-day purge in `file-rows.ts`.
+  - UI: `src/features/staff/imports/` (page, upload dialog and its polling hook, problems table, withdraw dialog, server functions); route `/staff/imports`; `GET /api/staff/imports/template`; `firstStaffPath` (`src/features/staff/landing.ts`) for `/staff`.
+  - Tests: `src/server/imports/*.test.ts`, `job.int.test.ts`, `job-finish.int.test.ts`, `src/server/data/imports.int.test.ts`, `imports-reads.int.test.ts`, the cleanup and permission suites, `imports.browser.test.tsx`, `e2e/imports.spec.ts`.
+- **Changed from the spec, or settled while building:**
+  - **Audit:** `import.uploaded` is written at confirm by the uploader; the job writes `import.accepted` or `import.rejected` as the system (it has no actor).
+  - **A corrupt workbook or a non-UTF-8 CSV** is rejected with its own message ("We couldn’t read this workbook. Save it as .xlsx and try again."); "We couldn’t check this file" is kept for a crash.
+  - **Storing can fail for a moment** (a lock wait behind another check of the same month): the job tries once more, then rejects as couldn’t check. Its transaction waits up to 30 s for the month's lock, not the app's usual 5 s (checkpoint review 1).
+  - **The reader walks the header's width,** not Excel's used range, so one formatted cell far to the right can't slow a check to a timeout (checkpoint review 1).
+  - **Confirm also refuses** a month outside this one and the 23 before, and a CSV without a dataset.
+  - **Column rules are typed descriptors,** not zod schemas, so every problem in a row comes back with its own message. CSVs are read by a small RFC 4180 reader rather than exceljs's CSV reader.
+  - **Repeats** are looked for only among rows that passed their own checks.
+  - **The list orders and pages at the millisecond** (`date_trunc`), the precision the cursor carries (checkpoint review 2).
+  - **A rejected or couldn’t-check upload** offers Download original on its row (checkpoint review 2).
+  - **Permission failures are `FORBIDDEN`**, as every staff write.
+  - **Problem messages keep the column name** ("spend_pence must be a whole number of pence"), though the frames' table drops it.
+- **Left as they are (minor, from the reviews):** an `.xlsx` text cell holding only digits is read as a number; `channel`, `site` and `product` are case-sensitive; a number-stored date says only "must be a date"; a CSV row number counts records, not lines, when a quoted field spans lines; if the month's newest batch is withdrawn, an older upload still checking becomes ready; a zip bomb inside 10 MB could exhaust the check's memory (staff only, ends in a reject).
+- **From the final review:** a data uploader's plain sign-in lands on `/staff` (so Imports), not `/account`; the store raises `statement_timeout` too, or the 10 s default cut the 30 s lock wait short; the E2E imports the oldest month the dialog offers and withdraws all three lines, so it never replaces or leaves data on `dev`. The replace warning uses one wording for a CSV and a workbook (the month's ready datasets; a CSV's list is its own dataset).
+- **Migration 0038 on `dev`:** applied by Damion, 9 Dec 2026.
 
 ## Commit message
 
