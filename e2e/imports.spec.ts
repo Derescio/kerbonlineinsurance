@@ -14,6 +14,13 @@ import { confirmEmailInDatabase, databaseUrl, deactivateStaff, makeStaffAdmin } 
 
 const PASSWORD = "kerb e2e password 2026";
 
+// The config's Vercel headers go on every request, the upload's PUT to R2 included, and the
+// bucket's CORS allows only content-type. Locally there's no Vercel to skip, so send none (as
+// claims.spec.ts, 6.5).
+if (!process.env.BASE_URL || /localhost|127.0.0.1/.test(process.env.BASE_URL)) {
+  test.use({ extraHTTPHeaders: {} });
+}
+
 async function passTurnstile(page: Page) {
   await expect(page.locator('[name="cf-turnstile-response"]')).not.toHaveValue("", {
     timeout: 15_000,
@@ -30,7 +37,11 @@ async function freshCode(key: string, used: string): Promise<string> {
 }
 
 /** Last month in London, as the dialog's default: `YYYY-MM` and its Mondays */
-function lastMonth(): { period: string; label: string; mondays: string[]; firstDay: string } {
+/**
+ * The oldest month the dialog offers (23 before this one, in London), so a run never replaces a
+ * real uploader's recent data on the shared `dev`; and its Mondays
+ */
+function oldestMonth(): { period: string; label: string; mondays: string[]; firstDay: string } {
   const [year, month] = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/London",
     year: "numeric",
@@ -39,7 +50,7 @@ function lastMonth(): { period: string; label: string; mondays: string[]; firstD
     .format(new Date())
     .split("-")
     .map(Number) as [number, number];
-  const start = new Date(Date.UTC(year, month - 2, 1));
+  const start = new Date(Date.UTC(year, month - 1 - 23, 1));
   const period = start.toISOString().slice(0, 7);
   const label = start.toLocaleDateString("en-GB", {
     month: "long",
@@ -68,7 +79,7 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
   const stamp = Date.now();
   const email = `delivered+e2e-importer-${stamp}@resend.dev`;
   const name = `Nadia Brooks ${stamp % 100000}`;
-  const month = lastMonth();
+  const month = oldestMonth();
 
   try {
     // 1. A new data uploader turns on two-factor and lands on Imports
@@ -131,7 +142,7 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
     // 3. Upload it
     await page.getByRole("button", { name: "Upload file" }).click();
     const dialog = page.getByRole("dialog", { name: "Upload a file" });
-    await expect(dialog.getByLabel("Month")).toHaveValue(month.period);
+    await dialog.getByLabel("Month").selectOption(month.period);
     await dialog.getByLabel("File").setInputFiles({
       name: `kerb-e2e-${stamp}.xlsx`,
       mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -164,6 +175,7 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
           `${month.firstDay},Black Friday!,home,1,1,1,1,0,1\r\n`,
       ),
     });
+    await dialog.getByLabel("Month").selectOption(month.period);
     await dialog.getByLabel("Which dataset is this?").selectOption("email_campaigns");
     await dialog.getByRole("button", { name: /^Upload( and replace)?$/ }).click();
     await expect(dialog.getByText("We couldn’t import this file. Nothing was stored.")).toBeVisible(
@@ -174,17 +186,21 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
     await expect(dialog.getByText("campaign must use only a–z, 0–9, - and _")).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).last().click();
 
-    // 5. Withdraw the marketing spend line
-    await group
-      .getByRole("button", { name: new RegExp(`^Actions for Marketing spend, ${month.label}`) })
-      .click();
-    await page.getByRole("button", { name: "Withdraw", exact: true }).click();
-    const withdraw = page.getByRole("dialog", {
-      name: `Withdraw marketing spend for ${month.label}?`,
-    });
-    await withdraw.getByRole("button", { name: "Withdraw" }).click();
-    await expect(page.getByText(`Withdrawn: marketing spend, ${month.label}`)).toBeVisible();
-    await expect(group.getByText("Withdrawn", { exact: true })).toBeVisible();
+    // 5. Withdraw every line, so nothing this run stored is left for the pipeline on `dev`
+    for (const name of ["Marketing spend", "Comparison site fees", "Email campaigns"]) {
+      await group
+        .getByRole("button", { name: new RegExp(`^Actions for ${name}, ${month.label}`) })
+        .click();
+      await page.getByRole("button", { name: "Withdraw", exact: true }).click();
+      const withdraw = page.getByRole("dialog", {
+        name: `Withdraw ${name.toLowerCase()} for ${month.label}?`,
+      });
+      await withdraw.getByRole("button", { name: "Withdraw" }).click();
+      await expect(
+        page.getByText(`Withdrawn: ${name.toLowerCase()}, ${month.label}`),
+      ).toBeVisible();
+    }
+    await expect(group.getByText("Withdrawn", { exact: true })).toHaveCount(3);
   } finally {
     await deactivateStaff(email);
   }

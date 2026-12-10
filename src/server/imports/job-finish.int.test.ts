@@ -1,9 +1,10 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { JobRow } from "#/server/data/job-rows";
 import { closeDb, getDb } from "#/server/db/client";
 import { importBatches, importUploads } from "#/server/db/schema";
+import { withTx } from "#/server/db/tx";
 import { setObjectStore } from "#/server/uploads/store";
 import { MemoryObjectStore } from "#/server/uploads/store-memory";
 import { env } from "#/test/auth";
@@ -81,5 +82,22 @@ describe("storing a checked file", () => {
       errors: [{ sheet: null, row: null, column: null, message: COULDNT_CHECK }],
     });
     expect(await getDb().select().from(importBatches)).toEqual([]);
+  });
+});
+
+describe("the store's waits", () => {
+  it("lets the month's lock wait 30 s without the 10 s statement limit cutting it short", async () => {
+    const upload = await checking();
+    const { storeAccepted: store } = await vi.importActual<
+      typeof import("#/server/data/import-rows")
+    >("#/server/data/import-rows");
+    const settings = await withTx(getDb(), async (tx) => {
+      await store(tx, upload, [], new Date());
+      const { rows } = await tx.execute<{ lock: string; statement: string }>(
+        sql`select current_setting('lock_timeout') as lock, current_setting('statement_timeout') as statement`,
+      );
+      return rows[0]!;
+    });
+    expect(settings).toEqual({ lock: "30s", statement: "1min" });
   });
 });
