@@ -142,3 +142,33 @@ export const importRows = pgTable(
     index().on(t.updatedAt, t.id),
   ],
 );
+
+// One request to the 6.13 import endpoint that got past the pipeline key: which feed, from where,
+// how many rows it served and the answer's status. Kept 90 days for debugging the pipeline's runs,
+// then deleted by housekeeping, so only updates are refused.
+export const importPulls = pgTable(
+  "import_pulls",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    route: text().notNull(),
+    // The rows feed's dataset; null for withdrawals
+    dataset: text(),
+    // The `since` the request gave, before the overlap
+    since: timestamp({ withTimezone: true }),
+    // Where the request's cursor stood; null on a run's first page
+    cursorAt: timestamp({ withTimezone: true }),
+    rowCount: integer().notNull(),
+    status: integer().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("import_pulls_route_check", sql`${t.route} in ('rows', 'withdrawals')`),
+    check(
+      "import_pulls_dataset_check",
+      sql`(${t.route} = 'rows') = (${t.dataset} is not null) and (${t.dataset} is null or ${oneOf(t.dataset, IMPORT_DATASETS)})`,
+    ),
+    check("import_pulls_row_count_check", sql`${t.rowCount} >= 0`),
+    check("import_pulls_status_check", sql`${t.status} between 100 and 599`),
+    index().on(t.createdAt),
+  ],
+);
