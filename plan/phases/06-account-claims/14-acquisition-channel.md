@@ -1,6 +1,6 @@
 # 6.14 Acquisition channel and matching marketing files
 
-**Status:** approved by Damion, 10 Dec 2026
+**Status:** done (built 10 Dec 2026; E2E and `marketing:files` on `dev` once 0040 is there). Approved by Damion, 10 Dec 2026.
 **Phase:** 06-account-claims
 
 ## Goal
