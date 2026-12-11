@@ -61,8 +61,9 @@ export const quotes = pgTable(
     detailsConfirmedAt: timestamp({ withTimezone: true }),
     coverAcknowledgedAt: timestamp({ withTimezone: true }),
     validUntil: timestamp({ withTimezone: true }).notNull(),
-    // Where the visit came from (6.14): sorted in the browser, never the URL or referrer itself
-    acquisitionChannel: text().notNull(),
+    // Where the visit came from (6.14): sorted in the browser, never the URL or referrer itself.
+    // The default is for the app still live while a release migrates (its saves don't name it)
+    acquisitionChannel: text().notNull().default("direct"),
     acquisitionPlatform: text(),
     acquisitionCampaign: text(),
     createdAt: createdAt(),

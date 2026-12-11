@@ -1850,6 +1850,11 @@ describe("Postgres integrity rules", () => {
       await makeQuote(acq("organic"));
     });
 
+    it("a quote saved by code from before 0040 is direct (the app during a deploy)", async () => {
+      const { quote } = await makeQuote({ acquisitionChannel: undefined } as never);
+      expect(quote.acquisitionChannel).toBe("direct");
+    });
+
     it("a quote's platform must belong to its paid channel", async () => {
       await makeQuote(acq("paid_social", "meta", "car-young-drivers"));
       await makeQuote(acq("affiliate", "other"));

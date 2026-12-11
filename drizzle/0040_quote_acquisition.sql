@@ -1,7 +1,5 @@
--- 6.14: existing quotes (previews and local E2E write them before this runs) count as direct
-ALTER TABLE "quotes" ADD COLUMN "acquisition_channel" text;--> statement-breakpoint
-UPDATE "quotes" SET "acquisition_channel" = 'direct' WHERE "acquisition_channel" IS NULL;--> statement-breakpoint
-ALTER TABLE "quotes" ALTER COLUMN "acquisition_channel" SET NOT NULL;--> statement-breakpoint
+-- 6.14: existing quotes, and the app still live while a release migrates, count as direct
+ALTER TABLE "quotes" ADD COLUMN "acquisition_channel" text DEFAULT 'direct' NOT NULL;--> statement-breakpoint
 ALTER TABLE "quotes" ADD COLUMN "acquisition_platform" text;--> statement-breakpoint
 ALTER TABLE "quotes" ADD COLUMN "acquisition_campaign" text;--> statement-breakpoint
 ALTER TABLE "quotes" ADD CONSTRAINT "quotes_acquisition_channel_check" CHECK ("quotes"."acquisition_channel" in ('comparison_site', 'paid_search', 'paid_social', 'affiliate', 'email', 'organic', 'direct'));--> statement-breakpoint
