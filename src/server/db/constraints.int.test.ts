@@ -20,6 +20,7 @@ import {
   deletedRows,
   drivers,
   events,
+  importPulls,
   importRows,
   notifications,
   policies,
@@ -1800,6 +1801,39 @@ describe("Postgres integrity rules", () => {
         db().delete(importRows).where(eq(importRows.batchId, batch.id)),
         APPEND_ONLY,
       );
+    });
+  });
+
+  describe("import endpoint pulls (6.13)", () => {
+    it("names a dataset on a rows pull and none on a withdrawals pull", async () => {
+      await db()
+        .insert(importPulls)
+        .values({ route: "rows", dataset: "marketing_spend", rowCount: 3, status: 200 });
+      await db().insert(importPulls).values({ route: "withdrawals", rowCount: 0, status: 200 });
+      await expectRefused(
+        db().insert(importPulls).values({ route: "rows", rowCount: 0, status: 200 }),
+        CHECK,
+        "import_pulls_dataset_check",
+      );
+      await expectRefused(
+        db()
+          .insert(importPulls)
+          .values({ route: "withdrawals", dataset: "marketing_spend", rowCount: 0, status: 200 }),
+        CHECK,
+        "import_pulls_dataset_check",
+      );
+      await expectRefused(
+        db().insert(importPulls).values({ route: "files", rowCount: 0, status: 200 }),
+        CHECK,
+        "import_pulls_route_check",
+      );
+    });
+
+    it("refuses updating an import pull and allows deleting one", async () => {
+      await db().insert(importPulls).values({ route: "withdrawals", rowCount: 0, status: 200 });
+      await expectRefused(db().update(importPulls).set({ status: 500 }), APPEND_ONLY);
+      await db().delete(importPulls);
+      expect(await db().select().from(importPulls)).toEqual([]);
     });
   });
 

@@ -1125,4 +1125,21 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
     copied: false,
     columns: keep("id", "batch_id", "row_number", "data", "updated_at"),
   },
+  import_pulls: {
+    grain: "one request to the 6.13 import endpoint past the pipeline key (90 days, then deleted)",
+    primaryKey: ["id"],
+    changeColumn: "created_at",
+    kind: "append-only",
+    copied: false,
+    columns: keep(
+      "id",
+      "route",
+      "dataset",
+      "since",
+      "cursor_at",
+      "row_count",
+      "status",
+      "created_at",
+    ),
+  },
 };

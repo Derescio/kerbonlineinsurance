@@ -46,6 +46,8 @@ const EXPECTED_GRANTS: Record<string, readonly Privilege[]> = {
   import_uploads: ALL,
   import_batches: ALL,
   import_rows: ALL,
+  // 6.13: import_pulls refuse UPDATE by trigger; housekeeping deletes them after 90 days
+  import_pulls: ALL,
   policy_changes: ALL,
   policy_versions: ALL,
   properties: ALL,

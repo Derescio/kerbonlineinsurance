@@ -11,6 +11,7 @@ import {
   drivers,
   files,
   importBatches,
+  importRows,
   importUploads,
   payments,
   policies,
@@ -548,4 +549,26 @@ export async function makeImportBatch(overrides: Insert<typeof importBatches> = 
     })
     .returning();
   return batch!;
+}
+
+/**
+ * Rows 2…count+1 of a batch in one statement, so they share one `updated_at` as the 6.12 store's
+ * do, unless `updatedAt` gives each its own (6.13's paging tests)
+ */
+export async function makeImportRows(
+  batchId: string,
+  count: number,
+  options: { updatedAt?: (index: number) => Date } = {},
+) {
+  return getDb()
+    .insert(importRows)
+    .values(
+      Array.from({ length: count }, (_, index) => ({
+        batchId,
+        rowNumber: index + 2,
+        data: { week: "2026-11-02", campaign: `campaign_${index + 1}`, spend_pence: index },
+        ...(options.updatedAt ? { updatedAt: options.updatedAt(index) } : {}),
+      })),
+    )
+    .returning();
 }

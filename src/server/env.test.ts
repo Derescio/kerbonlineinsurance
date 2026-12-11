@@ -5,6 +5,7 @@ import {
   CronConfigError,
   getAuditEnv,
   getCronSecret,
+  getPipelineKeyHashes,
   getR2Env,
   R2ConfigError,
 } from "#/server/env";
@@ -91,5 +92,27 @@ describe("getR2Env", () => {
     expect(message).toMatch(/R2_ACCOUNT_ID is not 32 hex characters/);
     expect(message).not.toContain("not-an-account");
     expect(message).not.toContain(valid.R2_SECRET_ACCESS_KEY);
+  });
+});
+
+describe("getPipelineKeyHashes", () => {
+  const a = "a".repeat(64);
+  const b = "b".repeat(64);
+
+  it("trims and lower-cases the hashes", () => {
+    expect(
+      getPipelineKeyHashes({ IMPORTS_PIPELINE_KEY_HASHES: ` ${a.toUpperCase()} \n, ${b}\n` }),
+    ).toEqual([a, b]);
+  });
+
+  it("drops a malformed entry", () => {
+    expect(getPipelineKeyHashes({ IMPORTS_PIPELINE_KEY_HASHES: `${a},not-a-hash,,abc` })).toEqual([
+      a,
+    ]);
+  });
+
+  it("gives [] when unset or empty", () => {
+    expect(getPipelineKeyHashes({})).toEqual([]);
+    expect(getPipelineKeyHashes({ IMPORTS_PIPELINE_KEY_HASHES: " " })).toEqual([]);
   });
 });

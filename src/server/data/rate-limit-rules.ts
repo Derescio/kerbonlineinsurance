@@ -17,3 +17,6 @@ export const REVIEW_WRITE_RULE: RateRule = { max: 10, windowSeconds: 60 * 60 };
 
 /** Finding a customer by email on the audit log (6.8c, decision 11): it tells whether an account exists */
 export const AUDIT_LOOKUP_RULE: RateRule = { max: 30, windowSeconds: 60 * 60 };
+
+/** The 6.13 import endpoint (decision 3): one key for the one pipeline, every page of every run */
+export const IMPORT_PULL_RULE: RateRule = { max: 600, windowSeconds: 60 * 60 };

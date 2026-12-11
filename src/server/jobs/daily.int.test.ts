@@ -11,6 +11,7 @@ import {
   customers,
   files,
   idempotencyKeys,
+  importPulls,
   jobs,
   quotes,
   rateLimits,
@@ -228,6 +229,27 @@ describe("housekeeping.expired_rows", () => {
       ]);
     expect(await deleteExpiredRows(getDb(), now)).toMatchObject({ stripeEvents: 1 });
     expect((await getDb().select().from(stripeEvents)).map((e) => e.eventId)).toEqual(["evt_new"]);
+  });
+
+  it("deletes import endpoint pulls after 90 days and keeps newer ones (6.13, decision 17)", async () => {
+    await getDb()
+      .insert(importPulls)
+      .values([
+        {
+          route: "withdrawals",
+          rowCount: 0,
+          status: 200,
+          createdAt: new Date(now.getTime() - 91 * DAY),
+        },
+        {
+          route: "withdrawals",
+          rowCount: 7,
+          status: 200,
+          createdAt: new Date(now.getTime() - 89 * DAY),
+        },
+      ]);
+    expect(await deleteExpiredRows(getDb(), now)).toMatchObject({ importPulls: 1 });
+    expect((await getDb().select().from(importPulls)).map((p) => p.rowCount)).toEqual([7]);
   });
 
   it("deletes accounts never confirmed after 7 days, with their quotes, and keeps the rest (5.6, decision 1)", async () => {

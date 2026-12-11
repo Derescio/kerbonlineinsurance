@@ -114,6 +114,19 @@ export function getCronSecret(source: Record<string, string | undefined> = proce
   return secret;
 }
 
+// The 6.13 import endpoint's pipeline key hashes (decision 1): comma-separated lowercase hex SHA-256
+// of the plain key, two during a swap. Pasting into Vercel can add spaces, newlines or capitals, so
+// each entry is trimmed and lower-cased; anything else that isn't a hash is dropped. Unset gives []
+// and the endpoint then refuses every request: it fails closed rather than throwing.
+export function getPipelineKeyHashes(
+  source: Record<string, string | undefined> = process.env,
+): string[] {
+  return (source.IMPORTS_PIPELINE_KEY_HASHES ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => /^[0-9a-f]{64}$/.test(entry));
+}
+
 // Cloudflare R2 (4.10): one private bucket and one scoped token per environment. Read on use, like
 // getCronSecret, so only uploads need them. The message names variables, never their values.
 export class R2ConfigError extends Error {

@@ -76,6 +76,8 @@ import { Route as ApiStaffImportsTemplateRouteImport } from './routes/api/staff/
 import { Route as MediaRFileIdThumbRouteImport } from './routes/media/r.$fileId.thumb'
 import { Route as StaffStaffReferralsReferenceProductRouteImport } from './routes/_staff/staff/referrals.$reference.$product'
 import { Route as StaffStaffReferralsChangeIdRouteImport } from './routes/_staff/staff/referrals.change.$id'
+import { Route as ApiDataV1ImportsDatasetRouteImport } from './routes/api/data/v1/imports/$dataset'
+import { Route as ApiDataV1ImportsWithdrawalsRouteImport } from './routes/api/data/v1/imports/withdrawals'
 import { Route as ApiPoliciesReferenceDocumentsKindRouteImport } from './routes/api/policies.$reference.documents.$kind'
 
 const AuthRoute = AuthRouteImport.update({
@@ -422,6 +424,17 @@ const StaffStaffReferralsChangeIdRoute =
     path: '/staff/referrals/change/$id',
     getParentRoute: () => StaffRoute,
   } as any)
+const ApiDataV1ImportsDatasetRoute = ApiDataV1ImportsDatasetRouteImport.update({
+  id: '/api/data/v1/imports/$dataset',
+  path: '/api/data/v1/imports/$dataset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDataV1ImportsWithdrawalsRoute =
+  ApiDataV1ImportsWithdrawalsRouteImport.update({
+    id: '/api/data/v1/imports/withdrawals',
+    path: '/api/data/v1/imports/withdrawals',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPoliciesReferenceDocumentsKindRoute =
   ApiPoliciesReferenceDocumentsKindRouteImport.update({
     id: '/api/policies/$reference/documents/$kind',
@@ -493,6 +506,8 @@ export interface FileRoutesByFullPath {
   '/account/claims/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
   '/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
+  '/api/data/v1/imports/$dataset': typeof ApiDataV1ImportsDatasetRoute
+  '/api/data/v1/imports/withdrawals': typeof ApiDataV1ImportsWithdrawalsRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesByTo {
@@ -558,6 +573,8 @@ export interface FileRoutesByTo {
   '/account/claims/$reference': typeof AccountClaimsReferenceIndexRoute
   '/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
   '/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
+  '/api/data/v1/imports/$dataset': typeof ApiDataV1ImportsDatasetRoute
+  '/api/data/v1/imports/withdrawals': typeof ApiDataV1ImportsWithdrawalsRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesById {
@@ -629,6 +646,8 @@ export interface FileRoutesById {
   '/account_/claims_/$reference/': typeof AccountClaimsReferenceIndexRoute
   '/_staff/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
   '/_staff/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
+  '/api/data/v1/imports/$dataset': typeof ApiDataV1ImportsDatasetRoute
+  '/api/data/v1/imports/withdrawals': typeof ApiDataV1ImportsWithdrawalsRoute
   '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRouteTypes {
@@ -697,6 +716,8 @@ export interface FileRouteTypes {
     | '/account/claims/$reference/'
     | '/staff/referrals/$reference/$product'
     | '/staff/referrals/change/$id'
+    | '/api/data/v1/imports/$dataset'
+    | '/api/data/v1/imports/withdrawals'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -762,6 +783,8 @@ export interface FileRouteTypes {
     | '/account/claims/$reference'
     | '/staff/referrals/$reference/$product'
     | '/staff/referrals/change/$id'
+    | '/api/data/v1/imports/$dataset'
+    | '/api/data/v1/imports/withdrawals'
     | '/api/policies/$reference/documents/$kind'
   id:
     | '__root__'
@@ -832,6 +855,8 @@ export interface FileRouteTypes {
     | '/account_/claims_/$reference/'
     | '/_staff/staff/referrals/$reference/$product'
     | '/_staff/staff/referrals/change/$id'
+    | '/api/data/v1/imports/$dataset'
+    | '/api/data/v1/imports/withdrawals'
     | '/api/policies/$reference/documents/$kind'
   fileRoutesById: FileRoutesById
 }
@@ -872,6 +897,8 @@ export interface RootRouteChildren {
   AccountPoliciesReferenceReviewRoute: typeof AccountPoliciesReferenceReviewRoute
   ApiStaffImportsTemplateRoute: typeof ApiStaffImportsTemplateRoute
   AccountClaimsReferenceIndexRoute: typeof AccountClaimsReferenceIndexRoute
+  ApiDataV1ImportsDatasetRoute: typeof ApiDataV1ImportsDatasetRoute
+  ApiDataV1ImportsWithdrawalsRoute: typeof ApiDataV1ImportsWithdrawalsRoute
   ApiPoliciesReferenceDocumentsKindRoute: typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 
@@ -1346,6 +1373,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StaffStaffReferralsChangeIdRouteImport
       parentRoute: typeof StaffRoute
     }
+    '/api/data/v1/imports/$dataset': {
+      id: '/api/data/v1/imports/$dataset'
+      path: '/api/data/v1/imports/$dataset'
+      fullPath: '/api/data/v1/imports/$dataset'
+      preLoaderRoute: typeof ApiDataV1ImportsDatasetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/data/v1/imports/withdrawals': {
+      id: '/api/data/v1/imports/withdrawals'
+      path: '/api/data/v1/imports/withdrawals'
+      fullPath: '/api/data/v1/imports/withdrawals'
+      preLoaderRoute: typeof ApiDataV1ImportsWithdrawalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/policies/$reference/documents/$kind': {
       id: '/api/policies/$reference/documents/$kind'
       path: '/api/policies/$reference/documents/$kind'
@@ -1509,6 +1550,8 @@ const rootRouteChildren: RootRouteChildren = {
   AccountPoliciesReferenceReviewRoute: AccountPoliciesReferenceReviewRoute,
   ApiStaffImportsTemplateRoute: ApiStaffImportsTemplateRoute,
   AccountClaimsReferenceIndexRoute: AccountClaimsReferenceIndexRoute,
+  ApiDataV1ImportsDatasetRoute: ApiDataV1ImportsDatasetRoute,
+  ApiDataV1ImportsWithdrawalsRoute: ApiDataV1ImportsWithdrawalsRoute,
   ApiPoliciesReferenceDocumentsKindRoute:
     ApiPoliciesReferenceDocumentsKindRoute,
 }

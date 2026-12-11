@@ -19,6 +19,7 @@
     "db:backfill-approvals": "node scripts/backfill-approvals.ts",
     "db:reset-dev": "node scripts/reset-dev.ts",
     "db:check-app-role": "node scripts/check-app-role.ts",
+    "pipeline-key": "node scripts/pipeline-key.ts",
     "auth:make-admin": "node scripts/make-admin.ts",
     "auth:reset-two-factor": "node scripts/reset-two-factor.ts",
     "jobs:run": "node scripts/jobs.ts run",

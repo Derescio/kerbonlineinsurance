@@ -606,6 +606,9 @@ const modules = import.meta.glob(
     "!./change-referral-rows.ts",
     // The imports.check job's store and reject helpers, and starting the job (6.12)
     "!./import-rows.ts",
+    // The 6.13 import endpoint's page reads, collected_at stamp and pull log: no actor, the
+    // pipeline key gates the route (src/server/imports/pipeline-endpoint.ts)
+    "!./import-pull-rows.ts",
   ],
   {
     eager: true,

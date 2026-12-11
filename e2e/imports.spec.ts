@@ -9,10 +9,13 @@ import { confirmEmailInDatabase, databaseUrl, deactivateStaff, makeStaffAdmin } 
 // on two-factor where the staff area sends it (6.8's recipe); /staff lands it on Imports. It
 // downloads the workbook template, fills its three sheets for last month, uploads it and sees three
 // ready lines waiting for the pipeline; uploads a CSV with a bad campaign and sees the problem;
-// then withdraws the marketing spend line. axe on the list (390, 768, 1440 px) and the open dialog.
-// The uploader is deactivated at the end. Needs E2E_DATABASE_URL and migration 0038 on `dev`.
+// pulls the marketing spend rows through the 6.13 endpoint (with E2E_PIPELINE_KEY) and sees the
+// line collected; then withdraws every line. axe on the list (390, 768, 1440 px) and the open
+// dialog. The uploader is deactivated at the end. Needs E2E_DATABASE_URL and migrations 0038 and
+// 0039 on `dev`; the pull is skipped without E2E_PIPELINE_KEY.
 
 const PASSWORD = "kerb e2e password 2026";
+const pipelineKey = process.env.E2E_PIPELINE_KEY;
 
 // The config's Vercel headers go on every request, the upload's PUT to R2 included, and the
 // bucket's CORS allows only content-type. Locally there's no Vercel to skip, so send none (as
@@ -139,7 +142,8 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
       .addRow([month.firstDay, campaign, "", 1000, 990, 400, 50, 2, 1500]);
     const filled = Buffer.from(await book.xlsx.writeBuffer());
 
-    // 3. Upload it
+    // 3. Upload it (the pull later asks for rows from 10 minutes before, which covers clock drift)
+    const since = new Date(Date.now() - 10 * 60_000).toISOString();
     await page.getByRole("button", { name: "Upload file" }).click();
     const dialog = page.getByRole("dialog", { name: "Upload a file" });
     await dialog.getByLabel("Month").selectOption(month.period);
@@ -165,7 +169,37 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
       await expectNoSeriousAxeViolations(page);
     }
 
-    // 4. A CSV with a bad campaign is rejected with its problem
+    // 4. The pipeline pulls the marketing spend rows through the 6.13 endpoint, following `next`,
+    // and the line then reads as collected
+    if (pipelineKey) {
+      const served: Record<string, unknown>[] = [];
+      let next: string | null = `/api/data/v1/imports/marketing_spend?since=${since}`;
+      while (next) {
+        const response = await page.request.get(next, {
+          headers: { authorization: `Bearer ${pipelineKey}` },
+        });
+        expect(response.status()).toBe(200);
+        const body = (await response.json()) as {
+          rows: Record<string, unknown>[];
+          next: string | null;
+        };
+        served.push(...body.rows);
+        next = body.next;
+      }
+      const ours = served.filter((row) => row.campaign === campaign);
+      expect(ours.map((row) => row.week)).toEqual(month.mondays);
+      expect(new Set(ours.map((row) => row._period))).toEqual(new Set([month.period]));
+      await page.reload();
+      await expect(group.getByRole("cell", { name: /^Collected / })).toHaveCount(1);
+      await expect(group.getByText("Waiting for the pipeline")).toHaveCount(2);
+    } else {
+      test.info().annotations.push({
+        type: "skip",
+        description: "E2E_PIPELINE_KEY isn't set, so the endpoint pull was skipped",
+      });
+    }
+
+    // 5. A CSV with a bad campaign is rejected with its problem
     await page.getByRole("button", { name: "Upload file" }).click();
     await dialog.getByLabel("File").setInputFiles({
       name: `email-${stamp}.csv`,
@@ -186,7 +220,7 @@ test("a data uploader imports a month from the template, sees a bad CSV's proble
     await expect(dialog.getByText("campaign must use only a–z, 0–9, - and _")).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).last().click();
 
-    // 5. Withdraw every line, so nothing this run stored is left for the pipeline on `dev`
+    // 6. Withdraw every line, so nothing this run stored is left for the pipeline on `dev`
     for (const name of ["Marketing spend", "Comparison site fees", "Email campaigns"]) {
       await group
         .getByRole("button", { name: new RegExp(`^Actions for ${name}, ${month.label}`) })

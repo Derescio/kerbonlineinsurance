@@ -320,3 +320,15 @@ describe("matchHeaders", () => {
     });
   });
 });
+
+describe("the 6.13 endpoint's rules for the registry", () => {
+  it("has no column starting with an underscore (the endpoint's own fields do)", () => {
+    for (const spec of Object.values(DATASETS)) {
+      expect(spec.columns.filter((c) => c.startsWith("_"))).toEqual([]);
+    }
+  });
+
+  it("has no dataset called withdrawals (that path is the withdrawals feed)", () => {
+    expect(Object.keys(DATASETS)).not.toContain("withdrawals");
+  });
+});
