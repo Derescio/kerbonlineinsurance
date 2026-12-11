@@ -40,6 +40,10 @@ const RATING_SOURCES_2026 = RATING_SOURCES.filter((s) => s.effectiveFrom < "2027
 const DAY = 24 * 60 * 60 * 1000;
 // The fixture's dates hold on 11 Nov 2026; the saved quote's validity runs from this
 const SAVED_AT = new Date("2026-11-11T12:00:00Z");
+// The reads compare validity with the clock, so it's held inside the 30 days the saved quotes are
+// valid for. Unpinned, they all read as expired from 11 Dec 2026, 12:00 UTC. Only Date is faked:
+// timers and the database client run as normal.
+const READ_AT = new Date("2026-11-20T12:00:00Z");
 
 async function golf(): Promise<Journey> {
   const journey = completeJourney();
@@ -94,10 +98,15 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.useRealTimers();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(READ_AT);
   await truncateExcept(REFERENCE_TABLES);
   clearReferenceCaches();
 });
-afterAll(closeDb);
+afterAll(async () => {
+  vi.useRealTimers();
+  await closeDb();
+});
 
 describe("listMyQuotes", () => {
   it("lists only the signed-in customer's quotes, newest first", async () => {
@@ -564,6 +573,8 @@ describe("a decided referral on the saved quotes (6.11, decision 14)", () => {
   });
 
   it("a handler-declined quote is listed as declined with its reason and history", async () => {
+    // reviewedOn is stamped by Postgres's clock, which the pinned Date can't reach
+    vi.useRealTimers();
     const r = await savedReferral({ product: "home" });
     await decide(await staffActor(), r.itemId, "decline");
     const [card] = await listMyQuotes(await ownerOf(r.customerId), {});
