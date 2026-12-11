@@ -1,5 +1,5 @@
 import type { CatalogueRecord } from "#/server/data/reference";
-import type { CoverLevel } from "#/server/db/schema/values";
+import type { AcquisitionChannel, CoverLevel } from "#/server/db/schema/values";
 import { UK_POSTCODE_AREAS } from "#/server/reference/postcode-areas";
 
 import {
@@ -12,6 +12,7 @@ import {
   registration,
   type SeedBuilder,
 } from "./builders.ts";
+import { CONVERSION, drawAcquisition, MAX_BUY_CHANCE } from "./acquisition.ts";
 import type { Staff } from "./cast.ts";
 import { AREA_WEIGHTS, FIRST_NAMES, LAST_NAMES, REVIEW_TEXTS, STREET_NAMES } from "./names.ts";
 import { type Rng, SEED_TO } from "./random.ts";
@@ -58,7 +59,8 @@ export function buildCrowd(b: SeedBuilder, root: Rng, staff: Staff) {
   const lists = { areas, cars, fastCars, occupations, trades, businessAddons };
 
   for (let i = 0; i < b.ctx.crowdSize; i++) {
-    crowdCustomer(b, root.fork(`crowd:${i}`), i, staff, lists);
+    // The channel draws read their own stream (6.14), so names, cars and dates keep theirs
+    crowdCustomer(b, root.fork(`crowd:${i}`), root.fork(`channel:${i}`), i, staff, lists);
   }
 }
 
@@ -71,7 +73,14 @@ interface Lists {
   businessAddons: readonly string[];
 }
 
-function crowdCustomer(b: SeedBuilder, rng: Rng, i: number, staff: Staff, lists: Lists) {
+function crowdCustomer(
+  b: SeedBuilder,
+  rng: Rng,
+  channels: Rng,
+  i: number,
+  staff: Staff,
+  lists: Lists,
+) {
   // A few fixed indexes keep a closure or two in any crowd of 20 or more, stable as it grows
   const closes = i % 200 === 13 ? "closed" : i % 100 === 7 ? "cancelled" : null;
 
@@ -111,7 +120,13 @@ function crowdCustomer(b: SeedBuilder, rng: Rng, i: number, staff: Staff, lists:
 
   if (closes === "closed") {
     // One bought car policy, no claims, then a closure that has run (4.7)
-    const quote = b.quote(rng, customer, addDays(signedUp, 0.01), [carSpec(rng, person, lists)]);
+    const quote = b.quote(
+      rng,
+      customer,
+      addDays(signedUp, 0.01),
+      [carSpec(rng, person, lists)],
+      drawAcquisition(channels, "car", false),
+    );
     if (quote.items.every((x) => x.row.outcome === "quoted")) {
       b.accept(rng, quote, new Date(quote.at.getTime() + 2 * HOUR), "annual");
     }
@@ -130,12 +145,15 @@ function crowdCustomer(b: SeedBuilder, rng: Rng, i: number, staff: Staff, lists:
     n === 0 ? addDays(signedUp, 0.005) : rng.dateBetween(signedUp, SEED_TO),
   ).sort((x, y) => x.getTime() - y.getTime());
 
-  for (const at of times) {
+  for (const [n, at] of times.entries()) {
     if (rng.chance(0.12)) {
-      b.quote(rng, customer, at, null);
+      b.quote(rng, customer, at, null, drawAcquisition(channels, "car", n > 0));
       continue;
     }
-    const quote = b.quote(rng, customer, at, specsFor(rng, person, lists));
+    const specs = specsFor(rng, person, lists);
+    // A car-and-home quote uses car's mix (decision 14)
+    const product = specs.some((s) => s.product === "car") ? "car" : specs[0]!.product;
+    const quote = b.quote(rng, customer, at, specs, drawAcquisition(channels, product, n > 0));
     journey(b, rng, quote, staff);
   }
 
@@ -159,7 +177,12 @@ function journey(b: SeedBuilder, rng: Rng, quote: QuoteHandle, staff: Staff) {
   }
   if (quote.items.length === 0 || quote.items.some((x) => x.row.outcome !== "quoted")) return;
 
-  const buyChance = quote.items.length >= 2 ? 0.4 : 0.25;
+  // Comparison sites convert least, direct and email best (6.14, decision 15)
+  const buyChance = Math.min(
+    MAX_BUY_CHANCE,
+    (quote.items.length >= 2 ? 0.4 : 0.25) *
+      CONVERSION[quote.row.acquisitionChannel as AcquisitionChannel],
+  );
   const acceptAt = new Date(
     Math.max(pricedAt.getTime(), quote.row.updatedAt!.getTime()) + rng.int(1, 72) * HOUR,
   );

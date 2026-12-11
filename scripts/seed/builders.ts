@@ -1,3 +1,4 @@
+import { DIRECT, type Acquisition } from "#/features/quote/acquisition";
 import { statusFor } from "#/features/quote/occupation";
 import { formatPounds } from "#/features/rating/money";
 import { priceQuote, quoteTotals, type PricedItem } from "#/features/rating/price-quote";
@@ -259,7 +260,7 @@ export class SeedBuilder {
     at: Date,
     userId: string,
     entity: { type: string; id: string } | null,
-    properties: Record<string, string | number> = {},
+    properties: Record<string, string | number | null> = {},
     rng: Rng,
   ) {
     this.plan.events.push({
@@ -301,6 +302,8 @@ export class SeedBuilder {
     customer: CustomerHandle,
     at: Date,
     specs: readonly ItemSpec[] | null,
+    /** Where the visit came from (6.14); the cast's demo quotes are direct */
+    acquisition: Acquisition = DIRECT,
   ): QuoteHandle {
     const id = uuidv7At(at, rng);
     const row: SeedPlan["quotes"][number] = {
@@ -315,13 +318,29 @@ export class SeedBuilder {
       iptPence: 0,
       totalPence: 0,
       validUntil: addDays(at, 30),
-      acquisitionChannel: "direct",
+      acquisitionChannel: acquisition.channel,
+      acquisitionPlatform: acquisition.platform,
+      acquisitionCampaign: acquisition.campaign,
       createdAt: at,
       updatedAt: at,
     };
     this.plan.quotes.push(row);
     const handle: QuoteHandle = { id, customer, at, items: [], row };
-    this.event("quote.started", at, customer.user.id, { type: "quote", id }, {}, rng);
+    // The live event's properties (6.14, decision 17); a draft with no items counts as car
+    this.event(
+      "quote.started",
+      at,
+      customer.user.id,
+      { type: "quote", id },
+      {
+        product: specs?.[0]?.product ?? "car",
+        district: customer.postcode.split(" ")[0]!,
+        channel: acquisition.channel,
+        platform: acquisition.platform,
+        campaign: acquisition.campaign,
+      },
+      rng,
+    );
     if (!specs) return handle;
 
     const pricedAt = addMinutes(at, rng.int(3, 15));

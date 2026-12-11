@@ -6,6 +6,8 @@ import { expandCatalogue } from "#/server/reference/catalogue/expand";
 import { CATALOGUE_SOURCES } from "#/server/reference/catalogue/index";
 import { RATING_SOURCES } from "#/server/reference/rating/index";
 
+import { acquisitionInput } from "#/features/quote/acquisition";
+
 import { generateSeed } from "./generate.ts";
 import { SEED_FROM, SEED_TO } from "./random.ts";
 import type { SeedContext, SeedPlan } from "./types.ts";
@@ -293,5 +295,90 @@ describe("generateSeed", () => {
       }
       expect(homeChips).toBeGreaterThan(0);
     });
+  });
+});
+
+// 6.14: where each synthetic quote came from, with shares and conversion by channel
+describe("acquisition channels (6.14)", () => {
+  const full = generateSeed(context(2000));
+  const firstOf = new Map<string, string>();
+  for (const q of [...full.quotes].sort(
+    (x, y) => x.createdAt!.getTime() - y.createdAt!.getTime(),
+  )) {
+    if (!firstOf.has(q.customerId)) firstOf.set(q.customerId, q.id!);
+  }
+  const productsOf = new Map<string, string[]>();
+  for (const item of full.quoteItems) {
+    productsOf.set(item.quoteId, [...(productsOf.get(item.quoteId) ?? []), item.product]);
+  }
+  const share = (quotes: typeof full.quotes, channel: string) =>
+    (100 * quotes.filter((q) => q.acquisitionChannel === channel).length) / quotes.length;
+
+  it("every quote has an acquisition the database accepts", () => {
+    for (const q of full.quotes) {
+      const acquisition = {
+        channel: q.acquisitionChannel,
+        platform: q.acquisitionPlatform ?? null,
+        campaign: q.acquisitionCampaign ?? null,
+      };
+      expect(acquisitionInput.safeParse(acquisition).success, JSON.stringify(acquisition)).toBe(
+        true,
+      );
+    }
+  });
+
+  it("channel shares land near the config", () => {
+    const newCar = full.quotes.filter(
+      (q) => firstOf.get(q.customerId) === q.id && productsOf.get(q.id!)?.[0] === "car",
+    );
+    expect(share(newCar, "comparison_site")).toBeGreaterThan(50);
+    expect(share(newCar, "comparison_site")).toBeLessThan(60);
+    expect(share(newCar, "email")).toBe(0);
+    const existing = full.quotes.filter((q) => firstOf.get(q.customerId) !== q.id);
+    expect(share(existing, "email")).toBeGreaterThan(40);
+    expect(share(existing, "email")).toBeLessThan(50);
+    const business = full.quotes.filter((q) => productsOf.get(q.id!)?.[0] === "business");
+    expect(share(business, "comparison_site")).toBe(0);
+  });
+
+  it("comparison sites convert least and email or direct best", () => {
+    const bought = new Set(full.policies.map((p) => p.quoteId));
+    const rate = (channel: string) => {
+      const priced = full.quotes.filter(
+        (q) => q.acquisitionChannel === channel && productsOf.has(q.id!),
+      );
+      return priced.filter((q) => bought.has(q.id!)).length / priced.length;
+    };
+    const rates = Object.fromEntries(
+      [
+        "comparison_site",
+        "paid_search",
+        "paid_social",
+        "affiliate",
+        "email",
+        "organic",
+        "direct",
+      ].map((c) => [c, rate(c)]),
+    );
+    const others = Object.entries(rates).filter(([c]) => c !== "comparison_site");
+    for (const [channel, r] of others) expect(r, channel).toBeGreaterThan(rates.comparison_site!);
+    const best = Math.max(...Object.values(rates));
+    expect(Math.max(rates.email!, rates.direct!)).toBe(best);
+  });
+
+  it("quote.started carries the quote's acquisition", () => {
+    const byId = new Map(full.quotes.map((q) => [q.id, q]));
+    const starts = full.events.filter((e) => e.name === "quote.started");
+    expect(starts.length).toBe(full.quotes.length);
+    for (const e of starts.slice(0, 500)) {
+      const q = byId.get(e.entityId!)!;
+      expect(e.properties).toMatchObject({
+        channel: q.acquisitionChannel,
+        platform: q.acquisitionPlatform ?? null,
+        campaign: q.acquisitionCampaign ?? null,
+        district: q.postcode.split(" ")[0],
+      });
+      expect(["car", "home", "business"]).toContain((e.properties as { product: string }).product);
+    }
   });
 });
