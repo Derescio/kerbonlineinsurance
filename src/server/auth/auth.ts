@@ -19,6 +19,7 @@ import { queueEmail } from "#/server/jobs/email";
 import { runJob } from "#/server/jobs/runner";
 import { getAuthEnv, type AuthEnv } from "#/server/env";
 import { saveBundleQuoteFor, saveCarQuoteFor, saveHomeQuoteFor } from "#/server/quote/save";
+import { acquisitionInput, DIRECT } from "#/features/quote/acquisition";
 
 import { logSafeError } from "./errors";
 import { breachedPasswordCheck } from "./breached-password";
@@ -236,9 +237,10 @@ export function createAuth(deps: AuthDeps) {
             const quote = (
               ctx?.body as
                 | {
-                    quote?:
+                    quote?: { acquisition?: unknown } & (
                       | { product?: "car" | "home"; journey?: unknown }
-                      | { product: "bundle"; car?: unknown; home?: unknown };
+                      | { product: "bundle"; car?: unknown; home?: unknown }
+                    );
                   }
                 | undefined
             )?.quote;
@@ -248,12 +250,21 @@ export function createAuth(deps: AuthDeps) {
                 try {
                   const subject = await rateLimitSubject(null, headers, secret);
                   await limit(`quote.save:${subject}`, QUOTE_SAVE_RULE);
+                  // Where the visit came from (6.14): missing is direct (a tab from before the
+                  // release); a tampered one saves nothing, like a bad journey
+                  const sent = acquisitionInput.optional().safeParse(quote.acquisition);
+                  if (!sent.success) throw new Error("sign-up quote: invalid acquisition");
+                  const acquisition = sent.data ?? DIRECT;
                   await withTx(db, async (tx): Promise<unknown> =>
                     quote.product === "bundle"
-                      ? saveBundleQuoteFor(tx, user.id, { car: quote.car, home: quote.home })
+                      ? saveBundleQuoteFor(tx, user.id, {
+                          car: quote.car,
+                          home: quote.home,
+                          acquisition,
+                        })
                       : quote.product === "home"
-                        ? saveHomeQuoteFor(tx, user.id, { journey: quote.journey })
-                        : saveCarQuoteFor(tx, user.id, { journey: quote.journey }),
+                        ? saveHomeQuoteFor(tx, user.id, { journey: quote.journey, acquisition })
+                        : saveCarQuoteFor(tx, user.id, { journey: quote.journey, acquisition }),
                   );
                 } catch (error) {
                   console.error("[auth] sign-up quote save error:", logSafeError(error));

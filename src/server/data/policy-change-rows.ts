@@ -1,3 +1,4 @@
+import type { Acquisition } from "#/features/quote/acquisition";
 import { and, asc, desc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 
 import type { CancellationChange } from "#/features/policy-changes/request";
@@ -56,7 +57,8 @@ interface StoredBase {
     version: number;
   };
   ratingVersionId: string;
-  quote: { paymentPlan: string | null; bundleDiscountPence: number };
+  /** acquisition: where the visit that bought it came from (6.14), which a renewal copies */
+  quote: { paymentPlan: string | null; bundleDiscountPence: number; acquisition: Acquisition };
   customer: { firstName: string; email: string; addressLine1: string };
   /** Named drivers as the dialogs and audit see them */
   driverRelationships: Map<string, string | null>;
@@ -131,7 +133,13 @@ export async function loadPolicyForChange(
     .from(quoteItems)
     .where(eq(quoteItems.id, policy.quoteItemId));
   const [quote] = await tx
-    .select({ paymentPlan: quotes.paymentPlan, bundleDiscountPence: quotes.bundleDiscountPence })
+    .select({
+      paymentPlan: quotes.paymentPlan,
+      bundleDiscountPence: quotes.bundleDiscountPence,
+      channel: quotes.acquisitionChannel,
+      platform: quotes.acquisitionPlatform,
+      campaign: quotes.acquisitionCampaign,
+    })
     .from(quotes)
     .where(eq(quotes.id, policy.quoteId));
   const [customer] = await tx
@@ -199,6 +207,12 @@ export async function loadPolicyForChange(
     quote: {
       paymentPlan: quote!.paymentPlan,
       bundleDiscountPence: quote!.bundleDiscountPence ?? 0,
+      // The table's checks hold these to the closed sets
+      acquisition: {
+        channel: quote!.channel,
+        platform: quote!.platform,
+        campaign: quote!.campaign,
+      } as Acquisition,
     },
     customer: {
       firstName: customer!.firstName,

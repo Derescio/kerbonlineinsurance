@@ -128,6 +128,24 @@ describe("offerRenewal", () => {
     );
   });
 
+  it("a renewal quote copies the renewed policy's acquisition (6.14)", async () => {
+    const { policy } = await boughtCarPolicy();
+    await getDb()
+      .update(quotes)
+      .set({
+        acquisitionChannel: "affiliate",
+        acquisitionPlatform: "awin",
+        acquisitionCampaign: "cashback-car",
+      })
+      .where(eq(quotes.id, policy.quoteId));
+    await offer(policy.id);
+    expect((await renewalQuote(policy.id))!.quote).toMatchObject({
+      acquisitionChannel: "affiliate",
+      acquisitionPlatform: "awin",
+      acquisitionCampaign: "cashback-car",
+    });
+  });
+
   it("doesn't offer twice", async () => {
     const { policy } = await boughtCarPolicy();
     await offer(policy.id);

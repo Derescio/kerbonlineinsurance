@@ -32,6 +32,7 @@ import { priceQuery } from "./price-query";
 import type { BuyableProductId } from "./products";
 import { propertyTypeLabel } from "./schemas/home-steps";
 import { saveBundleQuoteFn, saveHomeQuoteFn, saveQuoteFn } from "./server";
+import { visitAcquisition } from "./visit";
 import { StepHeading } from "./step-kit";
 import type { QuoteStep } from "./search";
 import type { DriverStep } from "./steps";
@@ -280,6 +281,7 @@ export function BuyGate({
             home: journeyToSave(journey),
             registrationConfirmed,
             ...(reuseQuoteId && { reuseQuoteId }),
+            acquisition: visitAcquisition(),
           },
           idempotencyKey: handlers.current.idempotencyKey,
         },
@@ -316,6 +318,7 @@ export function BuyGate({
           journey: journeyToSave(current),
           ...(product === "car" && { registrationConfirmed }),
           ...(reuseQuoteId && { reuseQuoteId }),
+          acquisition: visitAcquisition(),
         },
         idempotencyKey: handlers.current.idempotencyKey,
       },

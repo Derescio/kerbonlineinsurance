@@ -1,3 +1,4 @@
+import { DIRECT } from "#/features/quote/acquisition";
 import { eq } from "drizzle-orm";
 
 import { priceQuote, type QuoteItemRequest } from "#/features/rating/price-quote";
@@ -192,6 +193,7 @@ export async function savedQuote(
     }
   }
   const saved = await saveQuote(getDb(), {
+    acquisition: DIRECT,
     customerId: owner,
     postcode: "LS6 2AB",
     priced,

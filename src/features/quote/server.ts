@@ -1,3 +1,4 @@
+import type { Acquisition } from "./acquisition";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders, setResponseHeader } from "@tanstack/react-start/server";
@@ -68,7 +69,13 @@ export const priceHome = createServerFn({ method: "POST" })
 
 export interface SaveQuoteEnvelope {
   /** reuseQuoteId: the gate saved these answers before; registrationConfirmed: car's second-car step (6.1c) */
-  input: { journey: unknown; registrationConfirmed?: boolean; reuseQuoteId?: string };
+  input: {
+    journey: unknown;
+    registrationConfirmed?: boolean;
+    reuseQuoteId?: string;
+    /** Where the visit came from (6.14) */
+    acquisition?: Acquisition;
+  };
   idempotencyKey: string;
 }
 
@@ -94,7 +101,13 @@ export const saveHomeQuoteFn = createServerFn({ method: "POST" })
   });
 
 export interface SaveBundleEnvelope {
-  input: { car: unknown; home: unknown; registrationConfirmed?: boolean; reuseQuoteId?: string };
+  input: {
+    car: unknown;
+    home: unknown;
+    registrationConfirmed?: boolean;
+    reuseQuoteId?: string;
+    acquisition?: Acquisition;
+  };
   idempotencyKey: string;
 }
 

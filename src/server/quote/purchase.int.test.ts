@@ -1,3 +1,4 @@
+import { DIRECT } from "#/features/quote/acquisition";
 import { and, eq, sql } from "drizzle-orm";
 import {
   afterAll,
@@ -538,6 +539,7 @@ async function savedBundle(): Promise<{ actor: Actor; quoteId: string; customerI
     ),
   );
   const saved = await saveQuote(getDb(), {
+    acquisition: DIRECT,
     customerId: customer.id,
     postcode: "LS6 2AB",
     priced,
@@ -646,6 +648,7 @@ describe("purchase: a home saved under v1 (5.7c)", () => {
       },
     ]);
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced,
