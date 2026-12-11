@@ -223,6 +223,8 @@ async function writeRenewalQuote(
     priced,
     items,
     bundlePolicyId,
+    // A renewal keeps the channel of the visit that bought the policy (6.14, decision 11)
+    acquisition: first.quote.acquisition,
     now,
   });
   await markRenewalQuote(tx, saved.quoteId, {

@@ -85,11 +85,48 @@ describe("sign-up with a quote (5.6, decision 1)", () => {
     const user = await userByEmail();
     expect(user).toBeDefined();
     // The probe (Step 1): Better Auth keeps the extra body field, so the hook reads ctx.body.quote
-    expect(saveCarQuoteFor).toHaveBeenCalledWith(expect.anything(), user!.id, { journey });
+    expect(saveCarQuoteFor).toHaveBeenCalledWith(expect.anything(), user!.id, {
+      journey,
+      acquisition: { channel: "direct", platform: null, campaign: null },
+    });
     const rows = await getDb().select().from(customers);
     expect(rows).toEqual([expect.objectContaining({ userId: user!.id, lastName: "Morgan" })]);
     const saved = await getDb().select().from(quotes);
     expect(saved).toEqual([expect.objectContaining({ customerId: rows[0]!.id, status: "priced" })]);
+  });
+
+  it("a sign-up quote stores its acquisition (6.14)", async () => {
+    const acquisition = { channel: "paid_search", platform: "bing", campaign: null };
+    const response = await post(makeAuth(), "/sign-up/email", {
+      name: "Maya Patel",
+      email: EMAIL,
+      password: PASSWORD,
+      acceptTerms: true,
+      callbackURL: "/email-confirmed",
+      quote: { journey: await golf(), acquisition },
+    });
+    expect(response.status).toBe(200);
+    const [saved] = await getDb().select().from(quotes);
+    expect(saved).toMatchObject({
+      acquisitionChannel: "paid_search",
+      acquisitionPlatform: "bing",
+      acquisitionCampaign: null,
+    });
+  });
+
+  it("a sign-up quote with an invalid acquisition saves nothing and logs", async () => {
+    const response = await post(makeAuth(), "/sign-up/email", {
+      name: "Maya Patel",
+      email: EMAIL,
+      password: PASSWORD,
+      acceptTerms: true,
+      callbackURL: "/email-confirmed",
+      quote: { journey: await golf(), acquisition: { channel: "tv" } },
+    });
+    expect(response.status).toBe(200);
+    expect(await userByEmail()).toBeDefined();
+    expect(await getDb().select().from(quotes)).toEqual([]);
+    expect(errorLog).toHaveBeenCalled();
   });
 
   it("attaches nothing to an existing confirmed account", async () => {

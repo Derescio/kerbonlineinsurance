@@ -8,6 +8,7 @@ import { beginJourney, markStartRecorded, type FromCustomer } from "./journey-st
 import { postcodeDistrict } from "./postcode";
 import type { BuyableProductId } from "./products";
 import { startQuote } from "./server";
+import { visitAcquisition } from "./visit";
 
 // The Stepper lives in the journey frame now (5.4b, decision 4)
 export { JOURNEY_STEPS } from "./frame";
@@ -48,6 +49,7 @@ export function JourneyShell({
         district: postcodeDistrict(postcode),
         journeyId: journey.journeyId,
         anonymousId: anonymousId(),
+        acquisition: visitAcquisition(),
       },
     })
       .then(() => markStartRecorded(product))

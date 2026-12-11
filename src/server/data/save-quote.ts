@@ -2,6 +2,7 @@ import { getRandomValues, randomInt } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 
+import type { Acquisition } from "#/features/quote/acquisition";
 import type { PricedQuote } from "#/features/rating/price-quote";
 import { getDb, type Db } from "#/server/db/client";
 import {
@@ -74,6 +75,8 @@ export interface SaveQuoteInput {
   items: readonly SaveItem[];
   /** The policy that earned a one-item saving (6.1b). Null for a same-quote bundle. */
   bundlePolicyId?: string | null;
+  /** Where the visit came from (6.14); a renewal copies the renewed policy's */
+  acquisition: Acquisition;
   now?: Date;
 }
 
@@ -96,6 +99,7 @@ export async function saveQuote(
       newId,
       items: input.items,
       bundlePolicyId: input.bundlePolicyId ?? null,
+      acquisition: input.acquisition,
     });
     try {
       const write = async (tx: Tx) => {

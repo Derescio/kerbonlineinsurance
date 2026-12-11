@@ -10,7 +10,7 @@ export const databaseUrl = process.env.E2E_DATABASE_URL ?? "";
 // Only ever touches an address a spec just made, so a mis-set E2E_DATABASE_URL can't confirm
 // anyone else
 const OWN_EMAIL =
-  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate|staffadmin|staffnew|auditadmin|staffclaims|handler|referred|underwriter|existing|changereview|changeunderwriter|importer)-\d+@resend\.dev$/;
+  /^delivered\+e2e-(close|buy|home|bundle|add|settings|change|cancel|renew|claims|reviews|moderate|staffadmin|staffnew|auditadmin|staffclaims|handler|referred|underwriter|existing|changereview|changeunderwriter|importer|acquisition)-\d+@resend\.dev$/;
 
 export async function confirmEmailInDatabase(email: string): Promise<void> {
   if (!OWN_EMAIL.test(email)) {
@@ -324,6 +324,56 @@ export async function backdateClaim(email: string, claimReference: string): Prom
       [claimReference, email, Math.floor(Date.now() / 1000) - 1_700_000_000],
     );
     expect(result.rowCount, "the claim must be the new account's").toBe(1);
+  } finally {
+    await client.end();
+  }
+}
+
+/** The channel, platform and campaign on the quotes of an account the spec made (6.14) */
+export async function quoteAcquisitions(
+  email: string,
+): Promise<{ channel: string; platform: string | null; campaign: string | null }[]> {
+  if (!OWN_EMAIL.test(email)) {
+    throw new Error(`Refusing to read ${email}'s quotes: not an address a spec created`);
+  }
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query<{
+      channel: string;
+      platform: string | null;
+      campaign: string | null;
+    }>(
+      `select q.acquisition_channel as channel, q.acquisition_platform as platform,
+              q.acquisition_campaign as campaign
+         from quotes q
+         join customers c on c.id = q.customer_id
+         join users u on u.id = c.user_id
+        where u.email = $1`,
+      [email],
+    );
+    return result.rows;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * The properties of a journey's quote.started event (6.14). A journey id is random and made by the
+ * spec's own browser, so reading one can't reach anyone else's.
+ */
+export async function quoteStartedProperties(
+  journeyId: string,
+): Promise<Record<string, unknown> | null> {
+  if (!/^[0-9a-f-]{36}$/.test(journeyId)) throw new Error("Not a journey id");
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query<{ properties: Record<string, unknown> }>(
+      "select properties from events where name = 'quote.started' and entity_id = $1",
+      [journeyId],
+    );
+    return result.rows[0]?.properties ?? null;
   } finally {
     await client.end();
   }

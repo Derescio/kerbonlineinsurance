@@ -1,3 +1,4 @@
+import { DIRECT } from "#/features/quote/acquisition";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -148,6 +149,7 @@ describe("saveQuote", () => {
       { product: "home", inputs: homeInputs(), coverLevel: "comprehensive", addons: [] },
     ]);
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -254,6 +256,7 @@ describe("saveQuote", () => {
       { occurredOn: "2025-01-02", type: "fire", amountPence: 0, status: "open", fault: null },
     ];
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -297,6 +300,7 @@ describe("saveQuote", () => {
       { product: "car", inputs: tesla, coverLevel: "comprehensive", addons: [] },
     ]);
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -335,6 +339,7 @@ describe("saveQuote", () => {
     bad.vehicle.doors = 9;
     await expect(
       saveQuote(getDb(), {
+        acquisition: DIRECT,
         customerId: customer.id,
         postcode: "LS6 2AB",
         priced: quote,
@@ -353,6 +358,7 @@ describe("saveQuote", () => {
       { product: "car", inputs: carInputs(), coverLevel: "comprehensive", addons: [] },
     ]);
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -410,6 +416,7 @@ describe("saveQuote", () => {
       ...["First", "Second", "Third"].map((firstName) => ({ ...details.drivers[0]!, firstName })),
     );
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -437,7 +444,13 @@ describe("saveQuote", () => {
         addons: [],
       },
     ]);
-    const input = { customerId: customer.id, postcode: "LS6 2AB", priced: quote, now: NOW };
+    const input = {
+      customerId: customer.id,
+      postcode: "LS6 2AB",
+      priced: quote,
+      now: NOW,
+      acquisition: DIRECT,
+    };
     // No named driver saved for the one priced
     await expect(saveQuote(getDb(), { ...input, items: [save(carDetails(0))] })).rejects.toThrow(
       "don't match what was priced",
@@ -459,6 +472,7 @@ describe("saveQuote", () => {
     const saved = await saveQuote(
       getDb(),
       {
+        acquisition: DIRECT,
         customerId: customer.id,
         postcode: "LS6 2AB",
         priced: quote,
@@ -481,6 +495,7 @@ describe("saveQuote", () => {
       saveQuote(
         getDb(),
         {
+          acquisition: DIRECT,
           customerId: customer.id,
           postcode: "LS6 2AB",
           priced: quote,
@@ -506,6 +521,7 @@ describe("saveQuote", () => {
     await expect(
       withTx(getDb(), async (tx) => {
         await saveQuote(tx, {
+          acquisition: DIRECT,
           customerId: customer.id,
           postcode: "LS6 2AB",
           priced: quote,
@@ -531,6 +547,7 @@ describe("saveQuote", () => {
       const result = await saveQuote(
         tx,
         {
+          acquisition: DIRECT,
           customerId: customer.id,
           postcode: "LS6 2AB",
           priced: quote,

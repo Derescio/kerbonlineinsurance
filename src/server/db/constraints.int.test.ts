@@ -1837,6 +1837,70 @@ describe("Postgres integrity rules", () => {
     });
   });
 
+  describe("acquisition channel (6.14)", () => {
+    const acq = (
+      acquisitionChannel: string,
+      acquisitionPlatform: string | null = null,
+      acquisitionCampaign: string | null = null,
+    ) => ({ acquisitionChannel, acquisitionPlatform, acquisitionCampaign }) as never;
+
+    it("a quote needs a known acquisition channel", async () => {
+      await expectRefused(makeQuote({ acquisitionChannel: null } as never), NOT_NULL);
+      await expectRefused(makeQuote(acq("tv")), CHECK, "quotes_acquisition_channel_check");
+      await makeQuote(acq("organic"));
+    });
+
+    it("a quote saved by code from before 0040 is direct (the app during a deploy)", async () => {
+      const { quote } = await makeQuote({ acquisitionChannel: undefined } as never);
+      expect(quote.acquisitionChannel).toBe("direct");
+    });
+
+    it("a quote's platform must belong to its paid channel", async () => {
+      await makeQuote(acq("paid_social", "meta", "car-young-drivers"));
+      await makeQuote(acq("affiliate", "other"));
+      await expectRefused(
+        makeQuote(acq("paid_search", "meta")),
+        CHECK,
+        "quotes_acquisition_platform_check",
+      );
+      await expectRefused(
+        makeQuote(acq("paid_search", null)),
+        CHECK,
+        "quotes_acquisition_platform_check",
+      );
+      await expectRefused(
+        makeQuote(acq("organic", "google")),
+        CHECK,
+        "quotes_acquisition_platform_check",
+      );
+    });
+
+    it("a quote's campaign is a slug, a comparison site's is its key, and organic or direct have none", async () => {
+      await makeQuote(acq("comparison_site", null, "gocompare"));
+      await makeQuote(acq("email", null, "monthly-newsletter"));
+      await expectRefused(
+        makeQuote(acq("email", null, "Summer Sale")),
+        CHECK,
+        "quotes_acquisition_campaign_check",
+      );
+      await expectRefused(
+        makeQuote(acq("comparison_site", null, "acme")),
+        CHECK,
+        "quotes_acquisition_campaign_check",
+      );
+      await expectRefused(
+        makeQuote(acq("comparison_site")),
+        CHECK,
+        "quotes_acquisition_campaign_check",
+      );
+      await expectRefused(
+        makeQuote(acq("direct", null, "spring")),
+        CHECK,
+        "quotes_acquisition_campaign_check",
+      );
+    });
+  });
+
   describe("staff (decision 18)", () => {
     it("refuses a customer's user as a claim handler or underwriting decider", async () => {
       const customer = await makeCustomer();

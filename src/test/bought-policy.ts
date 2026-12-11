@@ -1,3 +1,4 @@
+import { DIRECT } from "#/features/quote/acquisition";
 import { and, eq } from "drizzle-orm";
 import { vi } from "vite-plus/test";
 
@@ -117,6 +118,7 @@ export async function boughtBundle(plan: "annual" | "monthly" = "monthly"): Prom
     ),
   );
   const saved = await saveQuote(getDb(), {
+    acquisition: DIRECT,
     customerId: customer.id,
     postcode: "LS6 2AB",
     priced,
@@ -215,6 +217,7 @@ export async function boughtHomePolicy({
     { product: "home", inputs, tables, coverLevel: "comprehensive", addons: [] },
   ]);
   const saved = await saveQuote(getDb(), {
+    acquisition: DIRECT,
     customerId: customer.id,
     postcode: "LS6 2AB",
     priced,

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { acquisitionInput, DIRECT, type Acquisition } from "#/features/quote/acquisition";
 import { samePerson } from "#/features/quote/bundle";
 import { usableCover } from "#/features/quote/cover";
 import type { HomeStep } from "#/features/quote/home-steps";
@@ -62,8 +63,15 @@ export type HeldStop =
 export const saveExtras = {
   registrationConfirmed: z.boolean().optional(),
   reuseQuoteId: z.string().uuid().optional(),
+  // Where the visit came from (6.14): refused if invalid, direct if missing (a tab from before the
+  // release)
+  acquisition: acquisitionInput.optional(),
 };
-type SaveExtras = { registrationConfirmed?: boolean; reuseQuoteId?: string };
+type SaveExtras = {
+  registrationConfirmed?: boolean;
+  reuseQuoteId?: string;
+  acquisition?: Acquisition;
+};
 
 function carFacts(details: CarDetails, journey: Journey, confirmed: boolean): ItemFacts {
   const v = details.vehicle;
@@ -180,6 +188,7 @@ export async function saveCarQuoteFor(
   if (reused) return { status: "saved", ...reused, outcome: item.outcome };
   const pricedFor = await pricedForCustomer(tx, customerId, "car", priced, tables, today);
   const saved = await saveQuote(tx, {
+    acquisition: input.acquisition ?? DIRECT,
     customerId,
     postcode,
     priced: pricedFor.priced,
@@ -223,7 +232,7 @@ export type SaveHomeResult =
 export async function saveHomeQuoteFor(
   tx: Tx,
   userId: string,
-  input: { journey: unknown; now?: Date; reuseQuoteId?: string },
+  input: { journey: unknown; now?: Date; reuseQuoteId?: string; acquisition?: Acquisition },
 ): Promise<SaveHomeResult> {
   const now = input.now ?? new Date();
   const cover = parseJourney(input.journey)?.cover ?? DEFAULT_COVER;
@@ -268,6 +277,7 @@ export async function saveHomeQuoteFor(
   if (reused) return { status: "saved", ...reused, outcome: item.outcome };
   const pricedFor = await pricedForCustomer(tx, customerId, "home", priced, tables, today);
   const saved = await saveQuote(tx, {
+    acquisition: input.acquisition ?? DIRECT,
     customerId,
     postcode,
     priced: pricedFor.priced,
@@ -285,7 +295,11 @@ export async function saveHomeQuoteFor(
 }
 
 export const saveHomeQuote: DataWrite<SaveHomeResult> = defineWrite(
-  z.object({ journey: z.unknown(), reuseQuoteId: saveExtras.reuseQuoteId }),
+  z.object({
+    journey: z.unknown(),
+    reuseQuoteId: saveExtras.reuseQuoteId,
+    acquisition: saveExtras.acquisition,
+  }),
   {
     limit: { action: "quote.save", rule: QUOTE_SAVE_RULE },
     idempotent: { action: "quote.save" },
@@ -399,6 +413,7 @@ export async function saveBundleQuoteFor(
   if (reused) return { status: "saved", ...reused };
   const startDate = startDateBounds(car.today).fallback;
   const saved = await saveQuote(tx, {
+    acquisition: input.acquisition ?? DIRECT,
     customerId,
     postcode,
     priced,

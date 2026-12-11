@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { HomeSteps } from "#/features/quote/HomeSteps";
 import { JourneyShell } from "#/features/quote/JourneyShell";
-import { homeSearch } from "#/features/quote/search";
+import { homeSearch, startHref } from "#/features/quote/search";
 import { seedFromAccount } from "#/features/quote/journey-store";
 import { checkPostcode, getQuoteCustomerFn } from "#/features/quote/server";
 
@@ -14,12 +14,13 @@ export const Route = createFileRoute("/_quote/quote/home")({
   // The loader carries the signed-in customer's details (6.1c), so the page is never stored
   headers: () => ({ "Cache-Control": "private, no-store" }),
   validateSearch: homeSearch,
-  beforeLoad: ({ search }) => {
-    if (!search.postcode) throw redirect({ to: "/quote", search: { type: "home" } });
+  // Redirects keep the visit's UTM tags and click ids (6.14): they're server 302s
+  beforeLoad: ({ search, location }) => {
+    if (!search.postcode) throw redirect({ href: startHref({ type: "home" }, location.searchStr) });
   },
   loaderDeps: ({ search }) => ({ postcode: search.postcode }),
   staleTime: Infinity,
-  loader: async ({ deps: { postcode } }) => {
+  loader: async ({ deps: { postcode }, location }) => {
     if (!postcode) return { customer: null };
     // The signed-in customer's details seed a new journey (6.1c, decision 13); a guest has none
     const [{ result }, account] = await Promise.all([
@@ -27,7 +28,9 @@ export const Route = createFileRoute("/_quote/quote/home")({
       getQuoteCustomerFn().catch(() => null),
     ]);
     if (result === "not_found") {
-      throw redirect({ to: "/quote", search: { type: "home", postcode, error: "postcode" } });
+      throw redirect({
+        href: startHref({ type: "home", postcode, error: "postcode" }, location.searchStr),
+      });
     }
     if (!account) return { customer: null };
     const { postcode: _home, ...customer } = seedFromAccount(account);

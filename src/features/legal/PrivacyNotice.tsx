@@ -75,6 +75,13 @@ export function PrivacyNotice() {
             <a href="/cookies">cookies page</a>.
           </li>
           <li>
+            <strong>Your quotes.</strong> We keep the answers you give us and the price we worked
+            out, to quote you and sell you a policy. We note the kind of site that sent you to us
+            (for example a comparison site or an advert), not the address. Our lawful basis is
+            contract, and for where you came from, legitimate interests: knowing which advertising
+            works.
+          </li>
+          <li>
             <strong>Emails.</strong> We send the emails your account needs, like confirming your
             address, resetting a password or telling you about closing your account. Resend sends
             them for us, so it sees your address and the message. If you email
