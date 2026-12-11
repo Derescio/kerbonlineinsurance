@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 
 import { createServer, createServerModuleRunner } from "vite-plus";
 
+import { auditKeysSourceProblem } from "./audit-keys-source.ts";
 import { databaseHost } from "./database-host.ts";
 import { failureLine } from "./reset-two-factor-core.ts";
 
@@ -12,7 +13,14 @@ import { failureLine } from "./reset-two-factor-core.ts";
 // through Vite's module runner so the `#/` imports resolve. Prints row ids, anchor names and
 // reasons, never a hash or any row's content. Exits 1 on any problem.
 
+// What the shell set, before .env.local fills the gaps: a shell DATABASE_URL needs shell audit keys
+const shellEnv = { ...process.env };
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+const keysProblem = auditKeysSourceProblem(shellEnv, process.env);
+if (keysProblem) {
+  console.error(keysProblem);
+  process.exit(1);
+}
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -61,6 +69,10 @@ try {
     console.error(`Chain broken at row ${chain.rowId}: ${chain.reason}.`);
     code = 1;
   } else {
+    // Recorded incidents the chain sets aside (src/server/audit/known-breaks.ts)
+    for (const k of chain.known) {
+      console.log(`Known exception, row ${k.id} (${k.action}): ${k.reason}`);
+    }
     const checked = await anchors.verifyAgainstAnchors(db, store.getObjectStore());
     if (checked.ok) {
       const earlier = checked.otherChains

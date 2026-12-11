@@ -88,6 +88,7 @@ describe("audit()", () => {
       rows: 20,
       lastId: last.id,
       lastHash: last.hash,
+      known: [],
     });
   });
 
@@ -156,7 +157,76 @@ describe("verifyAuditChain", () => {
   }
 
   it("is ok on an empty table", async () => {
-    expect(await verifyOwner()).toEqual({ ok: true, rows: 0, lastId: null, lastHash: null });
+    expect(await verifyOwner()).toEqual({
+      ok: true,
+      rows: 0,
+      lastId: null,
+      lastHash: null,
+      known: [],
+    });
+  });
+
+  // A row written with another branch's key under the same version (prod's row 4, 11 Dec 2026)
+  describe("known breaks", () => {
+    const otherV1 = parseKeys(`v1:${k2}`, "v1");
+    async function withForeignRow() {
+      await write();
+      await write();
+      await write(entry({ action: "staff.added" }), otherV1);
+      await write();
+      const all = await rows();
+      const foreign = all[2]!;
+      return {
+        ids: all.map((r) => r.id),
+        known: {
+          id: foreign.id,
+          action: "staff.added",
+          createdAt: foreign.createdAt.toISOString(),
+          reason: "signed with another key",
+        },
+      };
+    }
+
+    it("a listed row signed with another key is set aside, and the rows after it still verify", async () => {
+      const { ids, known } = await withForeignRow();
+      expect(await verifyOwner()).toEqual({ ok: false, rowId: ids[2], reason: "hash_mismatch" });
+      expect(await verifyAuditChain(getOwnerDb().$client, v1, { knownBreaks: [known] })).toEqual({
+        ok: true,
+        rows: 4,
+        lastId: ids[3],
+        lastHash: expect.any(String),
+        known: [known],
+      });
+    });
+
+    it("a listed row must match its id, action and time", async () => {
+      const { ids, known } = await withForeignRow();
+      for (const wrong of [
+        { ...known, id: ids[1]! },
+        { ...known, action: "claim.viewed" },
+        { ...known, createdAt: "2026-12-11T19:32:31.577Z" },
+      ]) {
+        expect(
+          await verifyAuditChain(getOwnerDb().$client, v1, { knownBreaks: [wrong] }),
+        ).toMatchObject({ ok: false, rowId: ids[2], reason: "hash_mismatch" });
+      }
+    });
+
+    it("a listed row's link is still checked, and a row after it can't be edited", async () => {
+      const { ids, known } = await withForeignRow();
+      await tamper("update audit_log set reason = 'edited' where id = $1", [ids[3]]);
+      expect(await verifyAuditChain(getOwnerDb().$client, v1, { knownBreaks: [known] })).toEqual({
+        ok: false,
+        rowId: ids[3],
+        reason: "hash_mismatch",
+      });
+      await tamper("delete from audit_log where id = $1", [ids[1]]);
+      expect(await verifyAuditChain(getOwnerDb().$client, v1, { knownBreaks: [known] })).toEqual({
+        ok: false,
+        rowId: ids[2],
+        reason: "broken_link",
+      });
+    });
   });
 
   it("is ok on a clean chain", async () => {

@@ -7,6 +7,7 @@
 // the middle. Deleting the newest rows, or rolling the whole database back, leaves a valid chain.
 // The daily anchor in R2 (anchor.ts, 4.11) closes that gap: verifyAgainstAnchors checks it.
 import { computeHash, type AuditKeys, type AuditValue, type ChainRow } from "./chain.ts";
+import { KNOWN_BREAKS, type KnownBreak } from "./known-breaks.ts";
 
 // A pg Pool or Client satisfies this; app code passes getDb().$client
 export interface Queryable {
@@ -14,7 +15,14 @@ export interface Queryable {
 }
 
 export type VerifyResult =
-  | { ok: true; rows: number; lastId: number | null; lastHash: string | null }
+  | {
+      ok: true;
+      rows: number;
+      lastId: number | null;
+      lastHash: string | null;
+      /** Listed rows whose signature was set aside (known-breaks.ts) */
+      known: KnownBreak[];
+    }
   | {
       ok: false;
       rowId: number;
@@ -41,9 +49,11 @@ interface DbRow {
 export async function verifyAuditChain(
   db: Queryable,
   keys: Pick<AuditKeys, "keys">,
-  options: { batchSize?: number } = {},
+  options: { batchSize?: number; knownBreaks?: readonly KnownBreak[] } = {},
 ): Promise<VerifyResult> {
   const batchSize = options.batchSize ?? 500;
+  const knownBreaks = options.knownBreaks ?? KNOWN_BREAKS;
+  const known: KnownBreak[] = [];
   let afterId = 0;
   let count = 0;
   let lastId: number | null = null;
@@ -84,7 +94,14 @@ export async function verifyAuditChain(
         ipHash: r.ip_hash,
       };
       if (computeHash(chainRow, key) !== r.hash) {
-        return { ok: false, rowId, reason: "hash_mismatch" };
+        const listed = knownBreaks.find(
+          (k) =>
+            k.id === rowId &&
+            k.action === r.action &&
+            k.createdAt === new Date(r.created_at).toISOString(),
+        );
+        if (!listed) return { ok: false, rowId, reason: "hash_mismatch" };
+        known.push(listed);
       }
       lastId = rowId;
       lastHash = r.hash;
@@ -92,5 +109,5 @@ export async function verifyAuditChain(
     }
     afterId = lastId!;
   }
-  return { ok: true, rows: count, lastId, lastHash };
+  return { ok: true, rows: count, lastId, lastHash, known };
 }
