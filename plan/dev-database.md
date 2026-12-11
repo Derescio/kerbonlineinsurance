@@ -172,3 +172,17 @@ Vercel Cron only calls Production, so on dev the two crons are run by hand:
 - **Emails:** left queued, never sent or marked done, and counted ("Emails waiting: N"), since `dev` is full of seeded addresses and a waiting email (a staging sign-up's, say) mustn't be lost. `SEND_EMAILS=1` sends them through Resend for real.
 - **Looking at jobs:** the `jobs` table in the Neon console or Drizzle Studio. A `failed` job shows its `run_after` and `last_error`, and a `dead` one stays for 30 days.
 - **The audit chain:** `vp run audit:verify` checks the chain and every anchor in `kerb-dev`, and prints `Chain OK: N rows. Anchors OK: M.`. Anchors are locked for 365 days by the bucket rule, so they outlive a database rebuild (B). After a rebuild, `audit:verify` sets the old anchors aside ("N from an earlier chain"): each anchor records its chain's first hash, and a rebuilt database starts a new chain.
+
+---
+
+## F. Marketing files (6.14)
+
+The spend, comparison-site and email files that agree with `dev`'s quotes, for testing 6.12's imports and 6.13's endpoint.
+
+1. After a rebuild (B), run `vp run marketing:files`.
+   - It prints `Database: <host>`. **Check it's the `dev` host.** Like the seed, it refuses any other.
+   - It reads only the seed's window, so staging's own quotes never change the files. The same `dev` always gives the same files.
+   - The files go to the git-ignored `marketing-files/`: one workbook per month (`kerb-marketing-2025-11.xlsx` to `kerb-marketing-2026-10.xlsx`, each with all three sheets) and the same months as one CSV per dataset (`csv/<dataset>-YYYY-MM.csv`).
+2. At `/staff/imports` (an admin or data uploader), choose the file, then **set Month to the month in the file's name**: `kerb-marketing-2026-01.xlsx` is January 2026. The dialog starts on last month, and a file for another month is rejected row by row ("Week 2026-01-05 isn't in November 2026"), with nothing stored.
+3. For a CSV, also pick its dataset: the start of its name (`comparison_site_fees-2026-02.csv` is Comparison site fees).
+4. Each sheet comes back as a `Ready` batch with its row count. Before a rebuild with 6.14's seed, every quote is `direct`, so only the email sheet has rows.
