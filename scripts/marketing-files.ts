@@ -46,8 +46,8 @@ try {
   const schema = await runner.import<typeof import("../src/server/db/schema/index.ts")>(
     "/src/server/db/schema/index.ts",
   );
-  const read = await runner.import<typeof import("../src/server/data/marketing-facts.ts")>(
-    "/src/server/data/marketing-facts.ts",
+  const read = await runner.import<typeof import("../src/server/data/marketing-fact-rows.ts")>(
+    "/src/server/data/marketing-fact-rows.ts",
   );
   const generate = await runner.import<typeof import("./marketing/generate.ts")>(
     "/scripts/marketing/generate.ts",

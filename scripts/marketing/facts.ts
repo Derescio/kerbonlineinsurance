@@ -1,5 +1,5 @@
 import type { Acquisition } from "#/features/quote/acquisition";
-import type { MarketingFacts, PolicyFact, QuoteFact } from "#/server/data/marketing-facts";
+import type { MarketingFacts, PolicyFact, QuoteFact } from "#/server/data/marketing-fact-rows";
 import type { Product } from "#/server/db/schema/values";
 
 import type { SeedPlan } from "../seed/types.ts";

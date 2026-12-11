@@ -6,7 +6,7 @@ import { quotes } from "#/server/db/schema";
 import { truncateAll } from "#/test/db";
 import { makePolicy, makeQuote } from "#/test/factories";
 
-import { readMarketingFacts } from "./marketing-facts";
+import { readMarketingFacts } from "./marketing-fact-rows";
 
 // What `vp run marketing:files` reads from `dev` (6.14, decision 19): the window's quotes with
 // their channel and products, and the policies bought from them.

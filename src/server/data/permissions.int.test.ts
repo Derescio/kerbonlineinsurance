@@ -609,6 +609,9 @@ const modules = import.meta.glob(
     // The 6.13 import endpoint's page reads, collected_at stamp and pull log: no actor, the
     // pipeline key gates the route (src/server/imports/pipeline-endpoint.ts)
     "!./import-pull-rows.ts",
+    // What `vp run marketing:files` reads (6.14): no actor, a local script behind the seed's host
+    // guard (scripts/marketing-files.ts)
+    "!./marketing-fact-rows.ts",
   ],
   {
     eager: true,
