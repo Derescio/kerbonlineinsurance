@@ -145,6 +145,22 @@ describe("sortVisit", () => {
     );
   });
 
+  it("a key an object inherits is no alias, medium or platform (checkpoint review)", () => {
+    for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      for (const result of [
+        sort(`?utm_source=${key}`),
+        sort(`?utm_medium=${key}`),
+        sort(`?utm_source=${key}&utm_medium=cpc`),
+      ]) {
+        expect(acquisitionInput.safeParse(result).success, `${key} ${JSON.stringify(result)}`).toBe(
+          true,
+        );
+      }
+      expect(sort(`?utm_source=${key}`)).toEqual(DIRECT);
+      expect(sort(`?utm_source=${key}&utm_medium=cpc`)).toEqual(a("paid_search", "other"));
+    }
+  });
+
   it("organic and direct never keep a campaign", () => {
     expect(sort("?utm_campaign=spring", "https://www.google.com/")).toEqual(a("organic"));
     expect(sort("?utm_campaign=spring")).toEqual(DIRECT);

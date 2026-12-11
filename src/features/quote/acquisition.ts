@@ -31,7 +31,8 @@ export const DIRECT: Acquisition = Object.freeze({
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 type PaidChannel = keyof typeof PLATFORMS_BY_CHANNEL;
-const isPaid = (channel: string): channel is PaidChannel => channel in PLATFORMS_BY_CHANNEL;
+const isPaid = (channel: string): channel is PaidChannel =>
+  Object.hasOwn(PLATFORMS_BY_CHANNEL, channel);
 
 export const COMPARISON_SITE_HOSTS: Readonly<Record<ComparisonSite, string>> = {
   comparethemarket: "comparethemarket.com",
@@ -95,6 +96,10 @@ const PLATFORM_ALIASES: Readonly<Record<string, string>> = {
 
 const clean = (value: string | null) => value?.trim().toLowerCase() ?? "";
 
+/** A table's own entry only: `constructor` or `__proto__` in a link must not find Object's */
+const lookup = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined =>
+  Object.hasOwn(table, key) ? table[key] : undefined;
+
 function referrerHost(referrer: string): string | null {
   if (!referrer) return null;
   try {
@@ -114,7 +119,7 @@ function siteOfHost(host: string): ComparisonSite | null {
 }
 
 function platformFor(channel: PaidChannel, source: string): AdPlatform {
-  const name = PLATFORM_ALIASES[source] ?? source;
+  const name = lookup(PLATFORM_ALIASES, source) ?? source;
   const own: readonly string[] = PLATFORMS_BY_CHANNEL[channel];
   return own.includes(name) ? (name as AdPlatform) : "other";
 }
@@ -146,11 +151,11 @@ export function sortVisit(input: {
   });
 
   // 1. A comparison site named as the source
-  const sourceSite = SITE_ALIASES[source];
+  const sourceSite = lookup(SITE_ALIASES, source);
   if (sourceSite) return comparison(sourceSite);
 
   // 2. A known medium
-  const byMedium = MEDIUMS[medium];
+  const byMedium = lookup(MEDIUMS, medium);
   if (byMedium === "comparison_site") {
     if (refSite) return comparison(refSite);
   } else if (byMedium) {
