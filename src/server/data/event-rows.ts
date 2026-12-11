@@ -1,5 +1,6 @@
 import { getDb, type Db } from "#/server/db/client";
 import { events } from "#/server/db/schema";
+import type { Acquisition } from "#/features/quote/acquisition";
 import type { BuyableProductId } from "#/features/quote/products";
 
 // The events table's writes (engineering.md §13: server-side funnel milestones). Plain functions,
@@ -13,6 +14,7 @@ export async function insertQuoteStarted(
     district: string;
     journeyId: string;
     anonymousId: string | null;
+    acquisition: Acquisition;
   },
   db: Db = getDb(),
 ): Promise<boolean> {
@@ -23,7 +25,13 @@ export async function insertQuoteStarted(
       anonymousId: row.anonymousId,
       entityType: "quote_journey",
       entityId: row.journeyId,
-      properties: { product: row.product, district: row.district },
+      properties: {
+        product: row.product,
+        district: row.district,
+        channel: row.acquisition.channel,
+        platform: row.acquisition.platform,
+        campaign: row.acquisition.campaign,
+      },
     })
     .onConflictDoNothing()
     .returning({ id: events.id });

@@ -231,6 +231,8 @@ describe("JourneyShell", () => {
         district: "E8",
         journeyId: readJourney("car")!.journeyId,
         anonymousId: null,
+        // Nothing captured in a test: the visit is direct (6.14)
+        acquisition: { channel: "direct", platform: null, campaign: null },
       },
     });
     await first.screen.unmount();

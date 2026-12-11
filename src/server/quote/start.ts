@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { acquisitionInput, DIRECT } from "#/features/quote/acquisition";
 import { insertQuoteStarted } from "#/server/data/event-rows";
 import { limit, rateLimitSubject } from "#/server/db/rate-limit";
 
@@ -16,6 +17,8 @@ export const startQuoteInput = z.strictObject({
   journeyId: z.uuid(),
   // PostHog's distinct id, only when the visitor accepted cookies
   anonymousId: z.string().min(1).max(200).nullable(),
+  // Where the visit came from (6.14); a tab from before the release sends none, so direct
+  acquisition: acquisitionInput.optional(),
 });
 
 export type StartQuoteInput = z.infer<typeof startQuoteInput>;
@@ -33,5 +36,6 @@ export async function recordQuoteStart(
   if (!parsed.success) return { recorded: false };
   const subject = await rateLimitSubject(null, headers, secret);
   await limit(`quote.started:${subject}`, QUOTE_START_RULE);
-  return { recorded: await insertQuoteStarted(parsed.data) };
+  const { acquisition = DIRECT, ...start } = parsed.data;
+  return { recorded: await insertQuoteStarted({ ...start, acquisition }) };
 }
