@@ -1,3 +1,4 @@
+import { DIRECT } from "#/features/quote/acquisition";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -27,6 +28,9 @@ import { makeCustomer } from "#/test/factories";
 import type { CarDetails, HomeDetails, SaveItem } from "./quote-rows";
 import { saveQuote } from "./save-quote";
 import { makeQuote } from "#/test/factories";
+
+// Without the 2027 rates (6.3e): a test here deploys its own car v2 in force today
+const RATING_SOURCES_2026 = RATING_SOURCES.filter((s) => s.effectiveFrom < "2027-01-01");
 
 // saveQuote() (5.4, spec decision 2): built and tested here, called by 5.6 after sign-in. One
 // transaction writes the quote, its items, options, add-ons, factor lines, detail rows and first
@@ -122,7 +126,7 @@ describe("saveQuote", () => {
     await truncateAll();
     clearReferenceCaches();
     await upsertReferenceData(getOwnerDb(), {
-      rating: structuredClone(RATING_SOURCES),
+      rating: structuredClone(RATING_SOURCES_2026),
       catalogue: structuredClone(CATALOGUE_SOURCES),
     });
   });
@@ -145,6 +149,7 @@ describe("saveQuote", () => {
       { product: "home", inputs: homeInputs(), coverLevel: "comprehensive", addons: [] },
     ]);
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -251,6 +256,7 @@ describe("saveQuote", () => {
       { occurredOn: "2025-01-02", type: "fire", amountPence: 0, status: "open", fault: null },
     ];
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -294,6 +300,7 @@ describe("saveQuote", () => {
       { product: "car", inputs: tesla, coverLevel: "comprehensive", addons: [] },
     ]);
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -332,6 +339,7 @@ describe("saveQuote", () => {
     bad.vehicle.doors = 9;
     await expect(
       saveQuote(getDb(), {
+        acquisition: DIRECT,
         customerId: customer.id,
         postcode: "LS6 2AB",
         priced: quote,
@@ -350,6 +358,7 @@ describe("saveQuote", () => {
       { product: "car", inputs: carInputs(), coverLevel: "comprehensive", addons: [] },
     ]);
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -369,7 +378,7 @@ describe("saveQuote", () => {
     };
     clearReferenceCaches();
     await upsertReferenceData(getOwnerDb(), {
-      rating: [...structuredClone(RATING_SOURCES), v2],
+      rating: [...structuredClone(RATING_SOURCES_2026), v2],
       catalogue: structuredClone(CATALOGUE_SOURCES),
     });
     expect((await getActiveRatingTables("car")).id).not.toBe(v1);
@@ -386,7 +395,9 @@ describe("saveQuote", () => {
     expect(option!.annualPremiumPence).toBe(quote.items[0]!.selected!.premiumPence);
     const [row] = await getDb().select().from(quotes).where(eq(quotes.id, saved.quoteId));
     expect(row!.totalPence).toBe(quote.totalPence);
-    expect(await getDb().select().from(ratingVersions)).toHaveLength(RATING_SOURCES.length + 1);
+    expect(await getDb().select().from(ratingVersions)).toHaveLength(
+      RATING_SOURCES_2026.length + 1,
+    );
   });
 
   it("keeps named drivers in the order entered, so 'named driver n' finds the right row", async () => {
@@ -405,6 +416,7 @@ describe("saveQuote", () => {
       ...["First", "Second", "Third"].map((firstName) => ({ ...details.drivers[0]!, firstName })),
     );
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced: quote,
@@ -432,7 +444,13 @@ describe("saveQuote", () => {
         addons: [],
       },
     ]);
-    const input = { customerId: customer.id, postcode: "LS6 2AB", priced: quote, now: NOW };
+    const input = {
+      customerId: customer.id,
+      postcode: "LS6 2AB",
+      priced: quote,
+      now: NOW,
+      acquisition: DIRECT,
+    };
     // No named driver saved for the one priced
     await expect(saveQuote(getDb(), { ...input, items: [save(carDetails(0))] })).rejects.toThrow(
       "don't match what was priced",
@@ -454,6 +472,7 @@ describe("saveQuote", () => {
     const saved = await saveQuote(
       getDb(),
       {
+        acquisition: DIRECT,
         customerId: customer.id,
         postcode: "LS6 2AB",
         priced: quote,
@@ -476,6 +495,7 @@ describe("saveQuote", () => {
       saveQuote(
         getDb(),
         {
+          acquisition: DIRECT,
           customerId: customer.id,
           postcode: "LS6 2AB",
           priced: quote,
@@ -501,6 +521,7 @@ describe("saveQuote", () => {
     await expect(
       withTx(getDb(), async (tx) => {
         await saveQuote(tx, {
+          acquisition: DIRECT,
           customerId: customer.id,
           postcode: "LS6 2AB",
           priced: quote,
@@ -526,6 +547,7 @@ describe("saveQuote", () => {
       const result = await saveQuote(
         tx,
         {
+          acquisition: DIRECT,
           customerId: customer.id,
           postcode: "LS6 2AB",
           priced: quote,

@@ -2,8 +2,9 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 
 import { DriverSteps } from "#/features/quote/DriverSteps";
 import { JourneyShell } from "#/features/quote/JourneyShell";
-import { carSearch } from "#/features/quote/search";
-import { checkPostcode } from "#/features/quote/server";
+import { carSearch, startHref } from "#/features/quote/search";
+import { seedFromAccount } from "#/features/quote/journey-store";
+import { checkPostcode, getQuoteCustomerFn } from "#/features/quote/server";
 import { VehicleStep } from "#/features/quote/VehicleStep";
 
 // /quote/car: the car journey. No valid postcode in the link goes back to the start with car picked
@@ -11,20 +12,30 @@ import { VehicleStep } from "#/features/quote/VehicleStep";
 // it alone and never goes stale, so moving between the vehicle views doesn't check again (5.2,
 // call 15; plan P4). Only a definite "doesn't exist" goes back to /quote.
 export const Route = createFileRoute("/_quote/quote/car")({
+  // The loader carries the signed-in customer's details (6.1c), so the page is never stored
+  headers: () => ({ "Cache-Control": "private, no-store" }),
   validateSearch: carSearch,
-  beforeLoad: ({ search }) => {
-    if (!search.postcode) throw redirect({ to: "/quote", search: { type: "car" } });
+  // Redirects keep the visit's UTM tags and click ids (6.14): they're server 302s
+  beforeLoad: ({ search, location }) => {
+    if (!search.postcode) throw redirect({ href: startHref({ type: "car" }, location.searchStr) });
   },
   loaderDeps: ({ search }) => ({ postcode: search.postcode }),
   staleTime: Infinity,
-  loader: async ({ deps: { postcode } }) => {
-    if (!postcode) return;
-    const { result } = await checkPostcode({ data: { postcode } }).catch(() => ({
-      result: "unavailable" as const,
-    }));
+  loader: async ({ deps: { postcode }, location }) => {
+    if (!postcode) return { customer: null };
+    // The signed-in customer's details seed a new journey (6.1c, decision 13); a guest has none
+    const [{ result }, account] = await Promise.all([
+      checkPostcode({ data: { postcode } }).catch(() => ({ result: "unavailable" as const })),
+      getQuoteCustomerFn().catch(() => null),
+    ]);
     if (result === "not_found") {
-      throw redirect({ to: "/quote", search: { type: "car", postcode, error: "postcode" } });
+      throw redirect({
+        href: startHref({ type: "car", postcode, error: "postcode" }, location.searchStr),
+      });
     }
+    if (!account) return { customer: null };
+    const { postcode: _home, ...customer } = seedFromAccount(account);
+    return { customer };
   },
   head: () => ({ meta: [{ title: "Car quote · Kerb" }] }),
   component: CarQuotePage,
@@ -32,18 +43,20 @@ export const Route = createFileRoute("/_quote/quote/car")({
 
 function CarQuotePage() {
   const { postcode, vehicle, step, after } = Route.useSearch();
+  const { customer } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   if (!postcode) return null;
 
   // The driver steps and the holding quote view (5.3, call 5); no answer goes in the URL
   if (step) {
     return (
-      <JourneyShell product="car" postcode={postcode}>
+      <JourneyShell product="car" postcode={postcode} customer={customer}>
         <noscript>
           <p className="quote-noscript">The quote steps need JavaScript turned on.</p>
         </noscript>
         <DriverSteps
           step={step}
+          customer={customer}
           after={after}
           onStep={(next, opts) =>
             void navigate({
@@ -74,7 +87,7 @@ function CarQuotePage() {
   }
 
   return (
-    <JourneyShell product="car" postcode={postcode}>
+    <JourneyShell product="car" postcode={postcode} customer={customer}>
       <noscript>
         <p className="quote-noscript">The car step needs JavaScript turned on.</p>
       </noscript>

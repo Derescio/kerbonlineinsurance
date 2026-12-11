@@ -40,6 +40,57 @@ describe("recordQuoteStart", () => {
     });
   });
 
+  // 6.14: the visit's acquisition, sorted in the browser
+  it("stores the channel on quote.started", async () => {
+    const acquisition = {
+      channel: "paid_social",
+      platform: "tiktok",
+      campaign: "car-young-drivers",
+    } as const;
+    await recordQuoteStart({ ...input, acquisition }, from(IP), SECRET);
+    expect((await rows())[0]?.properties).toEqual({
+      product: "car",
+      district: "E8",
+      channel: "paid_social",
+      platform: "tiktok",
+      campaign: "car-young-drivers",
+    });
+  });
+
+  it("a start without acquisition is direct", async () => {
+    await recordQuoteStart(input, from(IP), SECRET);
+    expect((await rows())[0]?.properties).toEqual({
+      product: "car",
+      district: "E8",
+      channel: "direct",
+      platform: null,
+      campaign: null,
+    });
+  });
+
+  it("refuses a channel outside the list and writes nothing", async () => {
+    for (const acquisition of [
+      { channel: "tv", platform: null, campaign: null },
+      { channel: "organic", platform: "google", campaign: null },
+      { channel: "direct", platform: null, campaign: null, referrer: "https://x.example/" },
+    ]) {
+      await expect(recordQuoteStart({ ...input, acquisition }, from(IP), SECRET)).resolves.toEqual({
+        recorded: false,
+      });
+    }
+    expect(await rows()).toEqual([]);
+  });
+
+  it("stores no URL or referrer", async () => {
+    await recordQuoteStart(
+      { ...input, acquisition: { channel: "paid_search", platform: "google", campaign: null } },
+      from(IP),
+      SECRET,
+    );
+    const stored = JSON.stringify(await rows());
+    expect(stored).not.toMatch(/http|utm_|gclid/);
+  });
+
   it("stores no anonymous id without consent", async () => {
     await recordQuoteStart({ ...input, anonymousId: null }, from(IP), SECRET);
     expect((await rows())[0]?.anonymousId).toBeNull();

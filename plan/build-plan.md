@@ -62,19 +62,30 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 
 ## 6. Account and claims · `s6-account-claims` · [phase](phases/06-account-claims/phase.md)
 
-- [ ] 6.1 **Dashboard**, and the public header shows "My account" when signed in
-- [ ] 6.2 **Policy detail**, with downloadable documents (certificate of insurance, policy schedule)
-- [ ] 6.3 **Settings**: address, drivers, 2FA on/off, sign out everywhere, recent activity; `policy_versions` history
-- [ ] 6.4 **Claims overview + incident step**
-- [ ] 6.5 **Damage + review + submit**: damage photos and claim documents (PDF)
-- [ ] 6.6 **Claim tracker** (shows `claim_events` written by staff in 6.10), settlement card, messages, notification bell
-- [ ] 6.7 **Reviews: write**: review UI designed in Figma; uses the `reviews` table from 4.2; up to 3 photos; "Leave a review" card on the dashboard for policyholders
-- [ ] 6.8 **Admin area**: review moderation queue (approve / reject) + `/admin/users` role assignment (claims handler, admin, data uploader) and staff deactivation (audited) + `/admin/audit` viewer with chain check
-- [ ] 6.9 **Reviews: public**: `/reviews` page (average, filters) + latest reviews in the landing trust section; `/media/r/:fileId` photo route
-- [ ] 6.10 **Staff claims console**: designed in Figma first; `/staff/claims` queue + claim detail (photos, documents, notes); status changes write `claim_events`; staff views of claims and files audited; claim → approval Playwright journey
-- [ ] 6.11 **Staff referral queue**: designed in Figma first; `/staff/referrals` for quote items the eligibility rules referred; approve (with optional loading) or decline, audited; referral → approval → purchase Playwright journey
-- [ ] 6.12 **Staff spreadsheet imports**: `data_uploader` role, `/staff/imports`, `.xlsx` templates checked on upload, withdraw and supersede
-- [ ] 6.13 **Import endpoint for ADF**: read-only paged JSON API with a pipeline key; ADF hooks up in 9.3
+- [x] 6.1 **Dashboard**: the account shell and Overview, and the public header shows "My account" when signed in
+- [x] 6.1b **Add another product later**: "Add home / Add car insurance" for products the customer doesn't hold, with 8% off the new policy while they hold another
+- [x] 6.1c **Existing customers quoting again**: no cover sold twice (refused at save, checkout and purchase), clearer saved-quote cards, a way back into a quote with details prefilled, and a plainer referred screen
+- [x] 6.2 **Policy detail**, with downloadable documents (certificate of insurance, policy schedule)
+- [x] 6.3 **Account settings**: personal details and mobile, 2FA on/off, sign out everywhere, recent activity
+- [x] 6.3b **Policy changes**: car address, add or remove a driver, cover and excess; re-priced with the difference settled in Stripe; `policy_versions` history
+- [x] 6.3c **Change car + home policy changes**: Change car by demo plate or from the catalogue; a home's cover, contents and security; re-priced and settled like 6.3b; snapshot v2
+- [x] 6.3d **Cancel policy**: cooling-off and pro-rata refunds
+- [x] 6.3e **Renewal**: next year priced 30 days out, Review renewal, auto-renew
+- [x] 6.4 **Claims overview + incident step**
+- [x] 6.5 **Damage + review + submit**: damage photos and claim documents (PDF)
+- [x] 6.6 **Claim tracker** (shows `claim_events` written by staff in 6.10), settlement card, messages, notification bell
+- [x] 6.7 **Reviews: write**: review UI designed in Figma; uses the `reviews` table from 4.2; up to 3 photos; "Leave a review" card on the dashboard for policyholders
+- [x] 6.7b **Review title ideas**: chips under the title, matched to the stars and tags, that fill it with a tap
+- [x] 6.8 **Admin console and review moderation**: the console layout + review moderation queue (approve / reject)
+- [x] 6.8b **Admin users**: `/admin/users` role assignment (claims handler, admin; data uploader joins in 6.12) and staff deactivation (audited)
+- [x] 6.8c **Audit viewer**: `/admin/audit` viewer with chain check
+- [x] 6.9 **Reviews: public**: `/reviews` page (average, filters) + latest reviews in the landing trust section; `/media/r/:fileId` photo route
+- [x] 6.10 **Staff claims console**: designed in Figma first; `/staff/claims` queue + claim detail (photos, documents, notes); status changes write `claim_events`; staff views of claims and files audited; claim → approval Playwright journey
+- [x] 6.11 **Staff referral queue**: designed in Figma first; `/staff/referrals` for quote items the eligibility rules referred; approve (with optional loading) or decline, audited; referral → approval → purchase Playwright journey
+- [x] 6.11b **Referred policy changes**: split from 6.11; a referred policy change waits in the referral queue, the handler approves (with optional loading) or declines, and the customer confirms and pays
+- [x] 6.12 **Staff spreadsheet imports**: `data_uploader` role, `/staff/imports`, CSV or `.xlsx` (one sheet per dataset: marketing spend, comparison-site fees, email campaigns) checked on upload, withdraw and supersede
+- [x] 6.13 **Import endpoint for ADF**: read-only paged JSON API with a pipeline key; ADF hooks up in 9.3
+- [x] 6.14 **Acquisition channel and matching marketing files**: every quote records its channel and campaign (seeded for synthetic quotes); a script writes spend files that agree with `dev`'s quotes
 
 ## 7. Kerbie · `s7-kerbie` · [phase](phases/07-kerbie/phase.md)
 

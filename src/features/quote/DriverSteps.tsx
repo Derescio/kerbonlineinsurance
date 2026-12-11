@@ -18,6 +18,7 @@ import {
   setVehicle,
   type CoverChoice,
   type Journey,
+  type FromCustomer,
 } from "./journey-store";
 import { LicenceStep } from "./LicenceStep";
 import { NamedDriversStep } from "./NamedDriversStep";
@@ -79,12 +80,15 @@ export interface HomeMove {
 
 export function DriverSteps({
   step,
+  customer = null,
   after,
   onStep,
   onRestart,
   onOtherProduct,
 }: {
   step: QuoteStep;
+  /** A signed-in customer's details, which seed the other product's new journey (6.1c) */
+  customer?: FromCustomer | null;
   /** The gate's `after` from the URL (5.6) */
   after?: "retrieve";
   onStep: Move;
@@ -172,7 +176,7 @@ export function DriverSteps({
     onStep(s === "car" ? undefined : s, { replace: true });
   }
 
-  /** Save and exit, and "Sign in to send this for review": the gate, then Your saved quotes */
+  /** Save and exit, and "Sign in to send for review": the gate, then Your saved quotes */
   const saveAndExit = () => onStep("buy", { after: "retrieve" });
 
   /** "Change car or postcode": the car is forgotten, the answers stay (5.4b, call 6) */
@@ -260,6 +264,7 @@ export function DriverSteps({
           aside={coverAside}
           onBack={() => onStep("quote")}
           onContinue={() => onStep("add-home")}
+          onContinueWithSaving={() => onStep("buy")}
           onSaveAndExit={saveAndExit}
           onCover={saveCover}
           onNotQuoted={() => onStep("quote", { replace: true })}
@@ -276,7 +281,7 @@ export function DriverSteps({
             // Bundled with this car; a home already answered goes straight to Choose cover. The
             // car's cover is kept in the tab: Continue with nothing changed doesn't write it
             setCover("car", readJourney("car")?.cover ?? DEFAULT_COVER);
-            beginJourney("home", postcode);
+            beginJourney("home", postcode, undefined, undefined, customer);
             markBundle(journey.journeyId);
             // Home's About you is car's main driver, employment included (5.7c): the home steps
             // open at Property (decision 3)

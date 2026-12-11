@@ -45,6 +45,8 @@ const vehicleSchema = z.object({
   doors: z.number().int(),
   /** The demo plate that found it, if one did */
   demoPlate: z.string().optional(),
+  /** Typed on the gate's second-car step (6.1c, decision 4), normalised: a different car */
+  registration: z.string().optional(),
 });
 
 export type VehicleChoice = z.infer<typeof vehicleSchema>;
@@ -191,6 +193,17 @@ export type SavedQuote = z.infer<typeof savedSchema>;
 /** On the home journey: bought with this car journey's quote (5.7b, decision 1) */
 const bundleSchema = z.object({ carJourneyId: z.string().min(1) });
 
+/** Filled from the customer record when the Overview starts this product (6.1b, decision 2) */
+const fromCustomerSchema = z.object({
+  firstName: z.string(),
+  lastName: z.string(),
+  dateOfBirth: z.string(),
+  addressLine1: z.string(),
+  addressLine2: z.string().optional(),
+  town: z.string(),
+});
+export type FromCustomer = z.infer<typeof fromCustomerSchema>;
+
 /** Read one at a time: a part that fails is dropped alone (call 15) */
 const partSchemas = {
   vehicle: vehicleSchema,
@@ -206,6 +219,7 @@ const partSchemas = {
   cover: coverSchema,
   saved: savedSchema,
   bundle: bundleSchema,
+  fromCustomer: fromCustomerSchema,
 };
 
 const baseSchema = z.object({
@@ -245,6 +259,8 @@ export type Journey = z.infer<typeof baseSchema> & {
   saved?: SavedQuote;
   /** Home only: the car journey this home is bundled with (5.7b) */
   bundle?: z.infer<typeof bundleSchema>;
+  /** The customer record this journey was started from (6.1b). Employment is not on it. */
+  fromCustomer?: FromCustomer;
 };
 
 function stable(value: unknown): unknown {
@@ -353,6 +369,8 @@ export function beginJourney(
   postcode: string,
   now: Date = new Date(),
   storage: JourneyStorage | null = sessionStore(),
+  /** A signed-in customer's details, for a new journey only (6.1c, decision 13) */
+  fromCustomer?: FromCustomer | null,
 ): Journey {
   const stored = readJourney(product, storage);
   const journey: Journey = stored
@@ -363,9 +381,67 @@ export function beginJourney(
         postcode,
         startedAt: now.toISOString(),
         startRecorded: false,
+        ...(fromCustomer && { fromCustomer }),
       };
   writeJourney(product, journey, storage);
   return journey;
+}
+
+/**
+ * A fresh journey for the product the Overview is adding (6.1b, decision 2). Replaces that
+ * product's journey in the tab. The other product's journey is left alone.
+ */
+export function startFromAccount(
+  product: BuyableProductId,
+  customer: FromCustomer & { postcode: string },
+  now: Date = new Date(),
+  storage: JourneyStorage | null = sessionStore(),
+): Journey {
+  const { postcode, ...fromCustomer } = customer;
+  const journey: Journey = {
+    version: 1,
+    journeyId: crypto.randomUUID(),
+    postcode,
+    startedAt: now.toISOString(),
+    startRecorded: false,
+    fromCustomer,
+  };
+  writeJourney(product, journey, storage);
+  return journey;
+}
+
+/**
+ * "Get a new quote" and "Get a quote" (6.1c, decisions 10 to 12): both products' journeys replaced
+ * with new ones seeded from the account, so no old quote's answers or saved key carry on
+ */
+export function startFresh(
+  customer: FromCustomer & { postcode: string },
+  now: Date = new Date(),
+  storage: JourneyStorage | null = sessionStore(),
+): void {
+  startFromAccount("car", customer, now, storage);
+  startFromAccount("home", customer, now, storage);
+}
+
+/** The account's customer record as a journey's seed (6.1b's mapping) */
+export function seedFromAccount(customer: {
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  addressLine1: string;
+  addressLine2: string | null;
+  town: string;
+  postcode: string;
+}): FromCustomer & { postcode: string } {
+  return {
+    firstName: customer.firstName,
+    lastName: customer.lastName,
+    dateOfBirth: customer.dateOfBirth,
+    addressLine1: customer.addressLine1,
+    addressLine2: customer.addressLine2 ?? undefined,
+    town: customer.town,
+    postcode: customer.postcode,
+  };
 }
 
 export function markStartRecorded(
@@ -385,6 +461,17 @@ export function setVehicle(
   if (!stored) return;
   const { vehicle: _old, ...rest } = stored;
   writeJourney("car", vehicle ? { ...rest, vehicle } : rest, storage);
+}
+
+/** The plate typed on the gate's second-car step (6.1c, decision 4), already normalised */
+export function setRegistration(
+  registration: string,
+  storage: JourneyStorage | null = sessionStore(),
+): void {
+  const stored = readJourney("car", storage);
+  if (stored?.vehicle) {
+    writeJourney("car", { ...stored, vehicle: { ...stored.vehicle, registration } }, storage);
+  }
 }
 
 export function setLastPlate(plate: string, storage: JourneyStorage | null = sessionStore()): void {

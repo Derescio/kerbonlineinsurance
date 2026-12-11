@@ -5,6 +5,11 @@ export const ACCOUNT_CLOSING = "Your account is closing, so you can’t buy a po
 export const ALREADY_BOUGHT = "You’ve already bought this quote.";
 export const QUOTE_EXPIRED = "This quote has expired. Get a new quote to see today’s price.";
 export const NOT_BUYABLE = "This quote can’t be bought online.";
+/** Cover the customer already holds (6.1c, decision 5); the refund matches on this start */
+export const ALREADY_COVERED_PREFIX = "You already have cover for this";
+export function alreadyCovered(product: "car" | "home", reference: string): string {
+  return `${ALREADY_COVERED_PREFIX} ${product} (${reference}).`;
+}
 export const START_DATE_RANGE = "Choose a start date from today up to 30 days ahead.";
 
 /** Under Stripe's form while Kerb is in test mode (5.6b, decision 10) */

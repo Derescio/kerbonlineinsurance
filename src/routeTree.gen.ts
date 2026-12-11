@@ -14,6 +14,7 @@ import { Route as QuoteRouteImport } from './routes/_quote'
 import { Route as SiteRouteImport } from './routes/_site'
 import { Route as StaffRouteImport } from './routes/_staff'
 import { Route as AccountRouteImport } from './routes/account'
+import { Route as SignedInRouteImport } from './routes/signed-in'
 import { Route as SystemRouteImport } from './routes/system'
 import { Route as AuthAccountDeletedRouteImport } from './routes/_auth/account-deleted'
 import { Route as AuthEmailConfirmedRouteImport } from './routes/_auth/email-confirmed'
@@ -24,12 +25,18 @@ import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as SiteIndexRouteImport } from './routes/_site/index'
 import { Route as SiteCookiesRouteImport } from './routes/_site/cookies'
 import { Route as SitePrivacyRouteImport } from './routes/_site/privacy'
-import { Route as StaffStaffRouteImport } from './routes/_staff/staff'
+import { Route as SiteReviewsRouteImport } from './routes/_site/reviews'
+import { Route as StaffAdminRouteImport } from './routes/_staff/admin'
 import { Route as AccountBillingRouteImport } from './routes/account_.billing'
+import { Route as AccountClaimsRouteImport } from './routes/account_.claims'
 import { Route as AccountCloseRouteImport } from './routes/account_.close'
+import { Route as AccountDocumentsRouteImport } from './routes/account_.documents'
+import { Route as AccountPoliciesRouteImport } from './routes/account_.policies'
+import { Route as AccountSettingsRouteImport } from './routes/account_.settings'
 import { Route as AccountTwoFactorRouteImport } from './routes/account_.two-factor'
 import { Route as ApiCatalogueRouteImport } from './routes/api/catalogue'
 import { Route as ApiOccupationsRouteImport } from './routes/api/occupations'
+import { Route as ApiSessionHintRouteImport } from './routes/api/session-hint'
 import { Route as ApiStreamTestRouteImport } from './routes/api/stream-test'
 import { Route as DevUploadsRouteImport } from './routes/dev.uploads'
 import { Route as AuthLoginTwoFactorRouteImport } from './routes/_auth/login_.two-factor'
@@ -38,13 +45,40 @@ import { Route as QuoteQuoteCarRouteImport } from './routes/_quote/quote.car'
 import { Route as QuoteQuoteComingSoonRouteImport } from './routes/_quote/quote.coming-soon'
 import { Route as QuoteQuoteHomeRouteImport } from './routes/_quote/quote.home'
 import { Route as QuoteQuoteRetrieveRouteImport } from './routes/_quote/quote.retrieve'
+import { Route as StaffAdminIndexRouteImport } from './routes/_staff/admin/index'
+import { Route as StaffAdminAuditRouteImport } from './routes/_staff/admin/audit'
+import { Route as StaffAdminReviewsRouteImport } from './routes/_staff/admin/reviews'
+import { Route as StaffAdminUsersRouteImport } from './routes/_staff/admin/users'
+import { Route as StaffStaffIndexRouteImport } from './routes/_staff/staff/index'
+import { Route as StaffStaffImportsRouteImport } from './routes/_staff/staff/imports'
+import { Route as AccountClaimsNewRouteImport } from './routes/account_.claims_.new'
+import { Route as AccountPoliciesReferenceRouteImport } from './routes/account_.policies_.$reference'
+import { Route as AccountSettingsSecurityRouteImport } from './routes/account_.settings_.security'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDailyRouteImport } from './routes/api/cron/daily'
 import { Route as ApiCronJobsRouteImport } from './routes/api/cron/jobs'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
+import { Route as MediaRFileIdRouteImport } from './routes/media/r.$fileId'
 import { Route as QuoteQuoteCoveredQuoteIdRouteImport } from './routes/_quote/quote.covered.$quoteId'
 import { Route as QuoteQuotePayQuoteIdRouteImport } from './routes/_quote/quote.pay.$quoteId'
+import { Route as StaffStaffClaimsIndexRouteImport } from './routes/_staff/staff/claims.index'
+import { Route as StaffStaffClaimsReferenceRouteImport } from './routes/_staff/staff/claims.$reference'
+import { Route as StaffStaffReferralsIndexRouteImport } from './routes/_staff/staff/referrals.index'
+import { Route as AccountClaimsReferenceIndexRouteImport } from './routes/account_.claims_.$reference.index'
+import { Route as AccountClaimsReferenceDocumentsRouteImport } from './routes/account_.claims_.$reference.documents'
+import { Route as AccountClaimsReferenceIncidentRouteImport } from './routes/account_.claims_.$reference.incident'
+import { Route as AccountClaimsReferenceReviewRouteImport } from './routes/account_.claims_.$reference.review'
+import { Route as AccountClaimsReferenceSubmittedRouteImport } from './routes/account_.claims_.$reference.submitted'
+import { Route as AccountClaimsReferenceWhatHappenedRouteImport } from './routes/account_.claims_.$reference.what-happened'
+import { Route as AccountPoliciesReferenceReviewRouteImport } from './routes/account_.policies_.$reference_.review'
+import { Route as ApiStaffImportsTemplateRouteImport } from './routes/api/staff/imports/template'
+import { Route as MediaRFileIdThumbRouteImport } from './routes/media/r.$fileId.thumb'
+import { Route as StaffStaffReferralsReferenceProductRouteImport } from './routes/_staff/staff/referrals.$reference.$product'
+import { Route as StaffStaffReferralsChangeIdRouteImport } from './routes/_staff/staff/referrals.change.$id'
+import { Route as ApiDataV1ImportsDatasetRouteImport } from './routes/api/data/v1/imports/$dataset'
+import { Route as ApiDataV1ImportsWithdrawalsRouteImport } from './routes/api/data/v1/imports/withdrawals'
+import { Route as ApiPoliciesReferenceDocumentsKindRouteImport } from './routes/api/policies.$reference.documents.$kind'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/_auth',
@@ -65,6 +99,11 @@ const StaffRoute = StaffRouteImport.update({
 const AccountRoute = AccountRouteImport.update({
   id: '/account',
   path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignedInRoute = SignedInRouteImport.update({
+  id: '/signed-in',
+  path: '/signed-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SystemRoute = SystemRouteImport.update({
@@ -117,9 +156,14 @@ const SitePrivacyRoute = SitePrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => SiteRoute,
 } as any)
-const StaffStaffRoute = StaffStaffRouteImport.update({
-  id: '/staff',
-  path: '/staff',
+const SiteReviewsRoute = SiteReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => SiteRoute,
+} as any)
+const StaffAdminRoute = StaffAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => StaffRoute,
 } as any)
 const AccountBillingRoute = AccountBillingRouteImport.update({
@@ -127,9 +171,29 @@ const AccountBillingRoute = AccountBillingRouteImport.update({
   path: '/account/billing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountClaimsRoute = AccountClaimsRouteImport.update({
+  id: '/account_/claims',
+  path: '/account/claims',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountCloseRoute = AccountCloseRouteImport.update({
   id: '/account_/close',
   path: '/account/close',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountDocumentsRoute = AccountDocumentsRouteImport.update({
+  id: '/account_/documents',
+  path: '/account/documents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountPoliciesRoute = AccountPoliciesRouteImport.update({
+  id: '/account_/policies',
+  path: '/account/policies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountSettingsRoute = AccountSettingsRouteImport.update({
+  id: '/account_/settings',
+  path: '/account/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountTwoFactorRoute = AccountTwoFactorRouteImport.update({
@@ -145,6 +209,11 @@ const ApiCatalogueRoute = ApiCatalogueRouteImport.update({
 const ApiOccupationsRoute = ApiOccupationsRouteImport.update({
   id: '/api/occupations',
   path: '/api/occupations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSessionHintRoute = ApiSessionHintRouteImport.update({
+  id: '/api/session-hint',
+  path: '/api/session-hint',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiStreamTestRoute = ApiStreamTestRouteImport.update({
@@ -187,6 +256,52 @@ const QuoteQuoteRetrieveRoute = QuoteQuoteRetrieveRouteImport.update({
   path: '/quote/retrieve',
   getParentRoute: () => QuoteRoute,
 } as any)
+const StaffAdminIndexRoute = StaffAdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => StaffAdminRoute,
+} as any)
+const StaffAdminAuditRoute = StaffAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => StaffAdminRoute,
+} as any)
+const StaffAdminReviewsRoute = StaffAdminReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => StaffAdminRoute,
+} as any)
+const StaffAdminUsersRoute = StaffAdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => StaffAdminRoute,
+} as any)
+const StaffStaffIndexRoute = StaffStaffIndexRouteImport.update({
+  id: '/staff/',
+  path: '/staff/',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffStaffImportsRoute = StaffStaffImportsRouteImport.update({
+  id: '/staff/imports',
+  path: '/staff/imports',
+  getParentRoute: () => StaffRoute,
+} as any)
+const AccountClaimsNewRoute = AccountClaimsNewRouteImport.update({
+  id: '/account_/claims_/new',
+  path: '/account/claims/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountPoliciesReferenceRoute =
+  AccountPoliciesReferenceRouteImport.update({
+    id: '/account_/policies_/$reference',
+    path: '/account/policies/$reference',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountSettingsSecurityRoute = AccountSettingsSecurityRouteImport.update({
+  id: '/account_/settings_/security',
+  path: '/account/settings/security',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -212,6 +327,11 @@ const ApiWebhooksStripeRoute = ApiWebhooksStripeRouteImport.update({
   path: '/api/webhooks/stripe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MediaRFileIdRoute = MediaRFileIdRouteImport.update({
+  id: '/media/r/$fileId',
+  path: '/media/r/$fileId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuoteQuoteCoveredQuoteIdRoute =
   QuoteQuoteCoveredQuoteIdRouteImport.update({
     id: '/quote/covered/$quoteId',
@@ -223,10 +343,109 @@ const QuoteQuotePayQuoteIdRoute = QuoteQuotePayQuoteIdRouteImport.update({
   path: '/quote/pay/$quoteId',
   getParentRoute: () => QuoteRoute,
 } as any)
+const StaffStaffClaimsIndexRoute = StaffStaffClaimsIndexRouteImport.update({
+  id: '/staff/claims/',
+  path: '/staff/claims/',
+  getParentRoute: () => StaffRoute,
+} as any)
+const StaffStaffClaimsReferenceRoute =
+  StaffStaffClaimsReferenceRouteImport.update({
+    id: '/staff/claims/$reference',
+    path: '/staff/claims/$reference',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffStaffReferralsIndexRoute =
+  StaffStaffReferralsIndexRouteImport.update({
+    id: '/staff/referrals/',
+    path: '/staff/referrals/',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const AccountClaimsReferenceIndexRoute =
+  AccountClaimsReferenceIndexRouteImport.update({
+    id: '/account_/claims_/$reference/',
+    path: '/account/claims/$reference/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountClaimsReferenceDocumentsRoute =
+  AccountClaimsReferenceDocumentsRouteImport.update({
+    id: '/account_/claims_/$reference/documents',
+    path: '/account/claims/$reference/documents',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountClaimsReferenceIncidentRoute =
+  AccountClaimsReferenceIncidentRouteImport.update({
+    id: '/account_/claims_/$reference/incident',
+    path: '/account/claims/$reference/incident',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountClaimsReferenceReviewRoute =
+  AccountClaimsReferenceReviewRouteImport.update({
+    id: '/account_/claims_/$reference/review',
+    path: '/account/claims/$reference/review',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountClaimsReferenceSubmittedRoute =
+  AccountClaimsReferenceSubmittedRouteImport.update({
+    id: '/account_/claims_/$reference/submitted',
+    path: '/account/claims/$reference/submitted',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountClaimsReferenceWhatHappenedRoute =
+  AccountClaimsReferenceWhatHappenedRouteImport.update({
+    id: '/account_/claims_/$reference/what-happened',
+    path: '/account/claims/$reference/what-happened',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const AccountPoliciesReferenceReviewRoute =
+  AccountPoliciesReferenceReviewRouteImport.update({
+    id: '/account_/policies_/$reference_/review',
+    path: '/account/policies/$reference/review',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiStaffImportsTemplateRoute = ApiStaffImportsTemplateRouteImport.update({
+  id: '/api/staff/imports/template',
+  path: '/api/staff/imports/template',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MediaRFileIdThumbRoute = MediaRFileIdThumbRouteImport.update({
+  id: '/thumb',
+  path: '/thumb',
+  getParentRoute: () => MediaRFileIdRoute,
+} as any)
+const StaffStaffReferralsReferenceProductRoute =
+  StaffStaffReferralsReferenceProductRouteImport.update({
+    id: '/staff/referrals/$reference/$product',
+    path: '/staff/referrals/$reference/$product',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const StaffStaffReferralsChangeIdRoute =
+  StaffStaffReferralsChangeIdRouteImport.update({
+    id: '/staff/referrals/change/$id',
+    path: '/staff/referrals/change/$id',
+    getParentRoute: () => StaffRoute,
+  } as any)
+const ApiDataV1ImportsDatasetRoute = ApiDataV1ImportsDatasetRouteImport.update({
+  id: '/api/data/v1/imports/$dataset',
+  path: '/api/data/v1/imports/$dataset',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDataV1ImportsWithdrawalsRoute =
+  ApiDataV1ImportsWithdrawalsRouteImport.update({
+    id: '/api/data/v1/imports/withdrawals',
+    path: '/api/data/v1/imports/withdrawals',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPoliciesReferenceDocumentsKindRoute =
+  ApiPoliciesReferenceDocumentsKindRouteImport.update({
+    id: '/api/policies/$reference/documents/$kind',
+    path: '/api/policies/$reference/documents/$kind',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof SiteIndexRoute
   '/account': typeof AccountRoute
+  '/signed-in': typeof SignedInRoute
   '/system': typeof SystemRoute
   '/account-deleted': typeof AuthAccountDeletedRoute
   '/email-confirmed': typeof AuthEmailConfirmedRoute
@@ -236,12 +455,18 @@ export interface FileRoutesByFullPath {
   '/signup': typeof AuthSignupRoute
   '/cookies': typeof SiteCookiesRoute
   '/privacy': typeof SitePrivacyRoute
-  '/staff': typeof StaffStaffRoute
+  '/reviews': typeof SiteReviewsRoute
+  '/admin': typeof StaffAdminRouteWithChildren
   '/account/billing': typeof AccountBillingRoute
+  '/account/claims': typeof AccountClaimsRoute
   '/account/close': typeof AccountCloseRoute
+  '/account/documents': typeof AccountDocumentsRoute
+  '/account/policies': typeof AccountPoliciesRoute
+  '/account/settings': typeof AccountSettingsRoute
   '/account/two-factor': typeof AccountTwoFactorRoute
   '/api/catalogue': typeof ApiCatalogueRoute
   '/api/occupations': typeof ApiOccupationsRoute
+  '/api/session-hint': typeof ApiSessionHintRoute
   '/api/stream-test': typeof ApiStreamTestRoute
   '/dev/uploads': typeof DevUploadsRoute
   '/login/two-factor': typeof AuthLoginTwoFactorRoute
@@ -249,18 +474,46 @@ export interface FileRoutesByFullPath {
   '/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/admin/audit': typeof StaffAdminAuditRoute
+  '/admin/reviews': typeof StaffAdminReviewsRoute
+  '/admin/users': typeof StaffAdminUsersRoute
+  '/staff/imports': typeof StaffStaffImportsRoute
+  '/account/claims/new': typeof AccountClaimsNewRoute
+  '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
+  '/account/settings/security': typeof AccountSettingsSecurityRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily': typeof ApiCronDailyRoute
   '/api/cron/jobs': typeof ApiCronJobsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/quote/': typeof QuoteQuoteIndexRoute
+  '/admin/': typeof StaffAdminIndexRoute
+  '/staff/': typeof StaffStaffIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
+  '/staff/claims/$reference': typeof StaffStaffClaimsReferenceRoute
+  '/account/claims/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
+  '/account/claims/$reference/incident': typeof AccountClaimsReferenceIncidentRoute
+  '/account/claims/$reference/review': typeof AccountClaimsReferenceReviewRoute
+  '/account/claims/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
+  '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
+  '/account/policies/$reference/review': typeof AccountPoliciesReferenceReviewRoute
+  '/api/staff/imports/template': typeof ApiStaffImportsTemplateRoute
+  '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
+  '/staff/claims/': typeof StaffStaffClaimsIndexRoute
+  '/staff/referrals/': typeof StaffStaffReferralsIndexRoute
+  '/account/claims/$reference/': typeof AccountClaimsReferenceIndexRoute
+  '/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
+  '/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
+  '/api/data/v1/imports/$dataset': typeof ApiDataV1ImportsDatasetRoute
+  '/api/data/v1/imports/withdrawals': typeof ApiDataV1ImportsWithdrawalsRoute
+  '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesByTo {
   '/': typeof SiteIndexRoute
   '/account': typeof AccountRoute
+  '/signed-in': typeof SignedInRoute
   '/system': typeof SystemRoute
   '/account-deleted': typeof AuthAccountDeletedRoute
   '/email-confirmed': typeof AuthEmailConfirmedRoute
@@ -270,12 +523,17 @@ export interface FileRoutesByTo {
   '/signup': typeof AuthSignupRoute
   '/cookies': typeof SiteCookiesRoute
   '/privacy': typeof SitePrivacyRoute
-  '/staff': typeof StaffStaffRoute
+  '/reviews': typeof SiteReviewsRoute
   '/account/billing': typeof AccountBillingRoute
+  '/account/claims': typeof AccountClaimsRoute
   '/account/close': typeof AccountCloseRoute
+  '/account/documents': typeof AccountDocumentsRoute
+  '/account/policies': typeof AccountPoliciesRoute
+  '/account/settings': typeof AccountSettingsRoute
   '/account/two-factor': typeof AccountTwoFactorRoute
   '/api/catalogue': typeof ApiCatalogueRoute
   '/api/occupations': typeof ApiOccupationsRoute
+  '/api/session-hint': typeof ApiSessionHintRoute
   '/api/stream-test': typeof ApiStreamTestRoute
   '/dev/uploads': typeof DevUploadsRoute
   '/login/two-factor': typeof AuthLoginTwoFactorRoute
@@ -283,14 +541,41 @@ export interface FileRoutesByTo {
   '/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/quote/home': typeof QuoteQuoteHomeRoute
   '/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/admin/audit': typeof StaffAdminAuditRoute
+  '/admin/reviews': typeof StaffAdminReviewsRoute
+  '/admin/users': typeof StaffAdminUsersRoute
+  '/staff/imports': typeof StaffStaffImportsRoute
+  '/account/claims/new': typeof AccountClaimsNewRoute
+  '/account/policies/$reference': typeof AccountPoliciesReferenceRoute
+  '/account/settings/security': typeof AccountSettingsSecurityRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily': typeof ApiCronDailyRoute
   '/api/cron/jobs': typeof ApiCronJobsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/quote': typeof QuoteQuoteIndexRoute
+  '/admin': typeof StaffAdminIndexRoute
+  '/staff': typeof StaffStaffIndexRoute
   '/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
+  '/staff/claims/$reference': typeof StaffStaffClaimsReferenceRoute
+  '/account/claims/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
+  '/account/claims/$reference/incident': typeof AccountClaimsReferenceIncidentRoute
+  '/account/claims/$reference/review': typeof AccountClaimsReferenceReviewRoute
+  '/account/claims/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
+  '/account/claims/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
+  '/account/policies/$reference/review': typeof AccountPoliciesReferenceReviewRoute
+  '/api/staff/imports/template': typeof ApiStaffImportsTemplateRoute
+  '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
+  '/staff/claims': typeof StaffStaffClaimsIndexRoute
+  '/staff/referrals': typeof StaffStaffReferralsIndexRoute
+  '/account/claims/$reference': typeof AccountClaimsReferenceIndexRoute
+  '/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
+  '/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
+  '/api/data/v1/imports/$dataset': typeof ApiDataV1ImportsDatasetRoute
+  '/api/data/v1/imports/withdrawals': typeof ApiDataV1ImportsWithdrawalsRoute
+  '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -299,6 +584,7 @@ export interface FileRoutesById {
   '/_site': typeof SiteRouteWithChildren
   '/_staff': typeof StaffRouteWithChildren
   '/account': typeof AccountRoute
+  '/signed-in': typeof SignedInRoute
   '/system': typeof SystemRoute
   '/_auth/account-deleted': typeof AuthAccountDeletedRoute
   '/_auth/email-confirmed': typeof AuthEmailConfirmedRoute
@@ -308,12 +594,18 @@ export interface FileRoutesById {
   '/_auth/signup': typeof AuthSignupRoute
   '/_site/cookies': typeof SiteCookiesRoute
   '/_site/privacy': typeof SitePrivacyRoute
-  '/_staff/staff': typeof StaffStaffRoute
+  '/_site/reviews': typeof SiteReviewsRoute
+  '/_staff/admin': typeof StaffAdminRouteWithChildren
   '/account_/billing': typeof AccountBillingRoute
+  '/account_/claims': typeof AccountClaimsRoute
   '/account_/close': typeof AccountCloseRoute
+  '/account_/documents': typeof AccountDocumentsRoute
+  '/account_/policies': typeof AccountPoliciesRoute
+  '/account_/settings': typeof AccountSettingsRoute
   '/account_/two-factor': typeof AccountTwoFactorRoute
   '/api/catalogue': typeof ApiCatalogueRoute
   '/api/occupations': typeof ApiOccupationsRoute
+  '/api/session-hint': typeof ApiSessionHintRoute
   '/api/stream-test': typeof ApiStreamTestRoute
   '/dev/uploads': typeof DevUploadsRoute
   '/_site/': typeof SiteIndexRoute
@@ -322,20 +614,48 @@ export interface FileRoutesById {
   '/_quote/quote/coming-soon': typeof QuoteQuoteComingSoonRoute
   '/_quote/quote/home': typeof QuoteQuoteHomeRoute
   '/_quote/quote/retrieve': typeof QuoteQuoteRetrieveRoute
+  '/_staff/admin/audit': typeof StaffAdminAuditRoute
+  '/_staff/admin/reviews': typeof StaffAdminReviewsRoute
+  '/_staff/admin/users': typeof StaffAdminUsersRoute
+  '/_staff/staff/imports': typeof StaffStaffImportsRoute
+  '/account_/claims_/new': typeof AccountClaimsNewRoute
+  '/account_/policies_/$reference': typeof AccountPoliciesReferenceRoute
+  '/account_/settings_/security': typeof AccountSettingsSecurityRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily': typeof ApiCronDailyRoute
   '/api/cron/jobs': typeof ApiCronJobsRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
+  '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
   '/_quote/quote/': typeof QuoteQuoteIndexRoute
+  '/_staff/admin/': typeof StaffAdminIndexRoute
+  '/_staff/staff/': typeof StaffStaffIndexRoute
   '/_quote/quote/covered/$quoteId': typeof QuoteQuoteCoveredQuoteIdRoute
   '/_quote/quote/pay/$quoteId': typeof QuoteQuotePayQuoteIdRoute
+  '/_staff/staff/claims/$reference': typeof StaffStaffClaimsReferenceRoute
+  '/account_/claims_/$reference/documents': typeof AccountClaimsReferenceDocumentsRoute
+  '/account_/claims_/$reference/incident': typeof AccountClaimsReferenceIncidentRoute
+  '/account_/claims_/$reference/review': typeof AccountClaimsReferenceReviewRoute
+  '/account_/claims_/$reference/submitted': typeof AccountClaimsReferenceSubmittedRoute
+  '/account_/claims_/$reference/what-happened': typeof AccountClaimsReferenceWhatHappenedRoute
+  '/account_/policies_/$reference_/review': typeof AccountPoliciesReferenceReviewRoute
+  '/api/staff/imports/template': typeof ApiStaffImportsTemplateRoute
+  '/media/r/$fileId/thumb': typeof MediaRFileIdThumbRoute
+  '/_staff/staff/claims/': typeof StaffStaffClaimsIndexRoute
+  '/_staff/staff/referrals/': typeof StaffStaffReferralsIndexRoute
+  '/account_/claims_/$reference/': typeof AccountClaimsReferenceIndexRoute
+  '/_staff/staff/referrals/$reference/$product': typeof StaffStaffReferralsReferenceProductRoute
+  '/_staff/staff/referrals/change/$id': typeof StaffStaffReferralsChangeIdRoute
+  '/api/data/v1/imports/$dataset': typeof ApiDataV1ImportsDatasetRoute
+  '/api/data/v1/imports/withdrawals': typeof ApiDataV1ImportsWithdrawalsRoute
+  '/api/policies/$reference/documents/$kind': typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/account'
+    | '/signed-in'
     | '/system'
     | '/account-deleted'
     | '/email-confirmed'
@@ -345,12 +665,18 @@ export interface FileRouteTypes {
     | '/signup'
     | '/cookies'
     | '/privacy'
-    | '/staff'
+    | '/reviews'
+    | '/admin'
     | '/account/billing'
+    | '/account/claims'
     | '/account/close'
+    | '/account/documents'
+    | '/account/policies'
+    | '/account/settings'
     | '/account/two-factor'
     | '/api/catalogue'
     | '/api/occupations'
+    | '/api/session-hint'
     | '/api/stream-test'
     | '/dev/uploads'
     | '/login/two-factor'
@@ -358,18 +684,46 @@ export interface FileRouteTypes {
     | '/quote/coming-soon'
     | '/quote/home'
     | '/quote/retrieve'
+    | '/admin/audit'
+    | '/admin/reviews'
+    | '/admin/users'
+    | '/staff/imports'
+    | '/account/claims/new'
+    | '/account/policies/$reference'
+    | '/account/settings/security'
     | '/api/auth/$'
     | '/api/cron/daily'
     | '/api/cron/jobs'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/media/r/$fileId'
     | '/quote/'
+    | '/admin/'
+    | '/staff/'
     | '/quote/covered/$quoteId'
     | '/quote/pay/$quoteId'
+    | '/staff/claims/$reference'
+    | '/account/claims/$reference/documents'
+    | '/account/claims/$reference/incident'
+    | '/account/claims/$reference/review'
+    | '/account/claims/$reference/submitted'
+    | '/account/claims/$reference/what-happened'
+    | '/account/policies/$reference/review'
+    | '/api/staff/imports/template'
+    | '/media/r/$fileId/thumb'
+    | '/staff/claims/'
+    | '/staff/referrals/'
+    | '/account/claims/$reference/'
+    | '/staff/referrals/$reference/$product'
+    | '/staff/referrals/change/$id'
+    | '/api/data/v1/imports/$dataset'
+    | '/api/data/v1/imports/withdrawals'
+    | '/api/policies/$reference/documents/$kind'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/account'
+    | '/signed-in'
     | '/system'
     | '/account-deleted'
     | '/email-confirmed'
@@ -379,12 +733,17 @@ export interface FileRouteTypes {
     | '/signup'
     | '/cookies'
     | '/privacy'
-    | '/staff'
+    | '/reviews'
     | '/account/billing'
+    | '/account/claims'
     | '/account/close'
+    | '/account/documents'
+    | '/account/policies'
+    | '/account/settings'
     | '/account/two-factor'
     | '/api/catalogue'
     | '/api/occupations'
+    | '/api/session-hint'
     | '/api/stream-test'
     | '/dev/uploads'
     | '/login/two-factor'
@@ -392,14 +751,41 @@ export interface FileRouteTypes {
     | '/quote/coming-soon'
     | '/quote/home'
     | '/quote/retrieve'
+    | '/admin/audit'
+    | '/admin/reviews'
+    | '/admin/users'
+    | '/staff/imports'
+    | '/account/claims/new'
+    | '/account/policies/$reference'
+    | '/account/settings/security'
     | '/api/auth/$'
     | '/api/cron/daily'
     | '/api/cron/jobs'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/media/r/$fileId'
     | '/quote'
+    | '/admin'
+    | '/staff'
     | '/quote/covered/$quoteId'
     | '/quote/pay/$quoteId'
+    | '/staff/claims/$reference'
+    | '/account/claims/$reference/documents'
+    | '/account/claims/$reference/incident'
+    | '/account/claims/$reference/review'
+    | '/account/claims/$reference/submitted'
+    | '/account/claims/$reference/what-happened'
+    | '/account/policies/$reference/review'
+    | '/api/staff/imports/template'
+    | '/media/r/$fileId/thumb'
+    | '/staff/claims'
+    | '/staff/referrals'
+    | '/account/claims/$reference'
+    | '/staff/referrals/$reference/$product'
+    | '/staff/referrals/change/$id'
+    | '/api/data/v1/imports/$dataset'
+    | '/api/data/v1/imports/withdrawals'
+    | '/api/policies/$reference/documents/$kind'
   id:
     | '__root__'
     | '/_auth'
@@ -407,6 +793,7 @@ export interface FileRouteTypes {
     | '/_site'
     | '/_staff'
     | '/account'
+    | '/signed-in'
     | '/system'
     | '/_auth/account-deleted'
     | '/_auth/email-confirmed'
@@ -416,12 +803,18 @@ export interface FileRouteTypes {
     | '/_auth/signup'
     | '/_site/cookies'
     | '/_site/privacy'
-    | '/_staff/staff'
+    | '/_site/reviews'
+    | '/_staff/admin'
     | '/account_/billing'
+    | '/account_/claims'
     | '/account_/close'
+    | '/account_/documents'
+    | '/account_/policies'
+    | '/account_/settings'
     | '/account_/two-factor'
     | '/api/catalogue'
     | '/api/occupations'
+    | '/api/session-hint'
     | '/api/stream-test'
     | '/dev/uploads'
     | '/_site/'
@@ -430,14 +823,41 @@ export interface FileRouteTypes {
     | '/_quote/quote/coming-soon'
     | '/_quote/quote/home'
     | '/_quote/quote/retrieve'
+    | '/_staff/admin/audit'
+    | '/_staff/admin/reviews'
+    | '/_staff/admin/users'
+    | '/_staff/staff/imports'
+    | '/account_/claims_/new'
+    | '/account_/policies_/$reference'
+    | '/account_/settings_/security'
     | '/api/auth/$'
     | '/api/cron/daily'
     | '/api/cron/jobs'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
+    | '/media/r/$fileId'
     | '/_quote/quote/'
+    | '/_staff/admin/'
+    | '/_staff/staff/'
     | '/_quote/quote/covered/$quoteId'
     | '/_quote/quote/pay/$quoteId'
+    | '/_staff/staff/claims/$reference'
+    | '/account_/claims_/$reference/documents'
+    | '/account_/claims_/$reference/incident'
+    | '/account_/claims_/$reference/review'
+    | '/account_/claims_/$reference/submitted'
+    | '/account_/claims_/$reference/what-happened'
+    | '/account_/policies_/$reference_/review'
+    | '/api/staff/imports/template'
+    | '/media/r/$fileId/thumb'
+    | '/_staff/staff/claims/'
+    | '/_staff/staff/referrals/'
+    | '/account_/claims_/$reference/'
+    | '/_staff/staff/referrals/$reference/$product'
+    | '/_staff/staff/referrals/change/$id'
+    | '/api/data/v1/imports/$dataset'
+    | '/api/data/v1/imports/withdrawals'
+    | '/api/policies/$reference/documents/$kind'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -446,19 +866,40 @@ export interface RootRouteChildren {
   SiteRoute: typeof SiteRouteWithChildren
   StaffRoute: typeof StaffRouteWithChildren
   AccountRoute: typeof AccountRoute
+  SignedInRoute: typeof SignedInRoute
   SystemRoute: typeof SystemRoute
   AccountBillingRoute: typeof AccountBillingRoute
+  AccountClaimsRoute: typeof AccountClaimsRoute
   AccountCloseRoute: typeof AccountCloseRoute
+  AccountDocumentsRoute: typeof AccountDocumentsRoute
+  AccountPoliciesRoute: typeof AccountPoliciesRoute
+  AccountSettingsRoute: typeof AccountSettingsRoute
   AccountTwoFactorRoute: typeof AccountTwoFactorRoute
   ApiCatalogueRoute: typeof ApiCatalogueRoute
   ApiOccupationsRoute: typeof ApiOccupationsRoute
+  ApiSessionHintRoute: typeof ApiSessionHintRoute
   ApiStreamTestRoute: typeof ApiStreamTestRoute
   DevUploadsRoute: typeof DevUploadsRoute
+  AccountClaimsNewRoute: typeof AccountClaimsNewRoute
+  AccountPoliciesReferenceRoute: typeof AccountPoliciesReferenceRoute
+  AccountSettingsSecurityRoute: typeof AccountSettingsSecurityRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDailyRoute: typeof ApiCronDailyRoute
   ApiCronJobsRoute: typeof ApiCronJobsRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
   ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
+  MediaRFileIdRoute: typeof MediaRFileIdRouteWithChildren
+  AccountClaimsReferenceDocumentsRoute: typeof AccountClaimsReferenceDocumentsRoute
+  AccountClaimsReferenceIncidentRoute: typeof AccountClaimsReferenceIncidentRoute
+  AccountClaimsReferenceReviewRoute: typeof AccountClaimsReferenceReviewRoute
+  AccountClaimsReferenceSubmittedRoute: typeof AccountClaimsReferenceSubmittedRoute
+  AccountClaimsReferenceWhatHappenedRoute: typeof AccountClaimsReferenceWhatHappenedRoute
+  AccountPoliciesReferenceReviewRoute: typeof AccountPoliciesReferenceReviewRoute
+  ApiStaffImportsTemplateRoute: typeof ApiStaffImportsTemplateRoute
+  AccountClaimsReferenceIndexRoute: typeof AccountClaimsReferenceIndexRoute
+  ApiDataV1ImportsDatasetRoute: typeof ApiDataV1ImportsDatasetRoute
+  ApiDataV1ImportsWithdrawalsRoute: typeof ApiDataV1ImportsWithdrawalsRoute
+  ApiPoliciesReferenceDocumentsKindRoute: typeof ApiPoliciesReferenceDocumentsKindRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -496,6 +937,13 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/account'
       preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signed-in': {
+      id: '/signed-in'
+      path: '/signed-in'
+      fullPath: '/signed-in'
+      preLoaderRoute: typeof SignedInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/system': {
@@ -568,11 +1016,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitePrivacyRouteImport
       parentRoute: typeof SiteRoute
     }
-    '/_staff/staff': {
-      id: '/_staff/staff'
-      path: '/staff'
-      fullPath: '/staff'
-      preLoaderRoute: typeof StaffStaffRouteImport
+    '/_site/reviews': {
+      id: '/_site/reviews'
+      path: '/reviews'
+      fullPath: '/reviews'
+      preLoaderRoute: typeof SiteReviewsRouteImport
+      parentRoute: typeof SiteRoute
+    }
+    '/_staff/admin': {
+      id: '/_staff/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof StaffAdminRouteImport
       parentRoute: typeof StaffRoute
     }
     '/account_/billing': {
@@ -582,11 +1037,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountBillingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account_/claims': {
+      id: '/account_/claims'
+      path: '/account/claims'
+      fullPath: '/account/claims'
+      preLoaderRoute: typeof AccountClaimsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account_/close': {
       id: '/account_/close'
       path: '/account/close'
       fullPath: '/account/close'
       preLoaderRoute: typeof AccountCloseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/documents': {
+      id: '/account_/documents'
+      path: '/account/documents'
+      fullPath: '/account/documents'
+      preLoaderRoute: typeof AccountDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/policies': {
+      id: '/account_/policies'
+      path: '/account/policies'
+      fullPath: '/account/policies'
+      preLoaderRoute: typeof AccountPoliciesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/settings': {
+      id: '/account_/settings'
+      path: '/account/settings'
+      fullPath: '/account/settings'
+      preLoaderRoute: typeof AccountSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account_/two-factor': {
@@ -608,6 +1091,13 @@ declare module '@tanstack/react-router' {
       path: '/api/occupations'
       fullPath: '/api/occupations'
       preLoaderRoute: typeof ApiOccupationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/session-hint': {
+      id: '/api/session-hint'
+      path: '/api/session-hint'
+      fullPath: '/api/session-hint'
+      preLoaderRoute: typeof ApiSessionHintRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/stream-test': {
@@ -666,6 +1156,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuoteQuoteRetrieveRouteImport
       parentRoute: typeof QuoteRoute
     }
+    '/_staff/admin/': {
+      id: '/_staff/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof StaffAdminIndexRouteImport
+      parentRoute: typeof StaffAdminRoute
+    }
+    '/_staff/admin/audit': {
+      id: '/_staff/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof StaffAdminAuditRouteImport
+      parentRoute: typeof StaffAdminRoute
+    }
+    '/_staff/admin/reviews': {
+      id: '/_staff/admin/reviews'
+      path: '/reviews'
+      fullPath: '/admin/reviews'
+      preLoaderRoute: typeof StaffAdminReviewsRouteImport
+      parentRoute: typeof StaffAdminRoute
+    }
+    '/_staff/admin/users': {
+      id: '/_staff/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof StaffAdminUsersRouteImport
+      parentRoute: typeof StaffAdminRoute
+    }
+    '/_staff/staff/': {
+      id: '/_staff/staff/'
+      path: '/staff'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof StaffStaffIndexRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/_staff/staff/imports': {
+      id: '/_staff/staff/imports'
+      path: '/staff/imports'
+      fullPath: '/staff/imports'
+      preLoaderRoute: typeof StaffStaffImportsRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/account_/claims_/new': {
+      id: '/account_/claims_/new'
+      path: '/account/claims/new'
+      fullPath: '/account/claims/new'
+      preLoaderRoute: typeof AccountClaimsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/policies_/$reference': {
+      id: '/account_/policies_/$reference'
+      path: '/account/policies/$reference'
+      fullPath: '/account/policies/$reference'
+      preLoaderRoute: typeof AccountPoliciesReferenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/settings_/security': {
+      id: '/account_/settings_/security'
+      path: '/account/settings/security'
+      fullPath: '/account/settings/security'
+      preLoaderRoute: typeof AccountSettingsSecurityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -701,6 +1254,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksStripeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/media/r/$fileId': {
+      id: '/media/r/$fileId'
+      path: '/media/r/$fileId'
+      fullPath: '/media/r/$fileId'
+      preLoaderRoute: typeof MediaRFileIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_quote/quote/covered/$quoteId': {
       id: '/_quote/quote/covered/$quoteId'
       path: '/quote/covered/$quoteId'
@@ -714,6 +1274,125 @@ declare module '@tanstack/react-router' {
       fullPath: '/quote/pay/$quoteId'
       preLoaderRoute: typeof QuoteQuotePayQuoteIdRouteImport
       parentRoute: typeof QuoteRoute
+    }
+    '/_staff/staff/claims/': {
+      id: '/_staff/staff/claims/'
+      path: '/staff/claims'
+      fullPath: '/staff/claims/'
+      preLoaderRoute: typeof StaffStaffClaimsIndexRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/_staff/staff/claims/$reference': {
+      id: '/_staff/staff/claims/$reference'
+      path: '/staff/claims/$reference'
+      fullPath: '/staff/claims/$reference'
+      preLoaderRoute: typeof StaffStaffClaimsReferenceRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/_staff/staff/referrals/': {
+      id: '/_staff/staff/referrals/'
+      path: '/staff/referrals'
+      fullPath: '/staff/referrals/'
+      preLoaderRoute: typeof StaffStaffReferralsIndexRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/account_/claims_/$reference/': {
+      id: '/account_/claims_/$reference/'
+      path: '/account/claims/$reference'
+      fullPath: '/account/claims/$reference/'
+      preLoaderRoute: typeof AccountClaimsReferenceIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/claims_/$reference/documents': {
+      id: '/account_/claims_/$reference/documents'
+      path: '/account/claims/$reference/documents'
+      fullPath: '/account/claims/$reference/documents'
+      preLoaderRoute: typeof AccountClaimsReferenceDocumentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/claims_/$reference/incident': {
+      id: '/account_/claims_/$reference/incident'
+      path: '/account/claims/$reference/incident'
+      fullPath: '/account/claims/$reference/incident'
+      preLoaderRoute: typeof AccountClaimsReferenceIncidentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/claims_/$reference/review': {
+      id: '/account_/claims_/$reference/review'
+      path: '/account/claims/$reference/review'
+      fullPath: '/account/claims/$reference/review'
+      preLoaderRoute: typeof AccountClaimsReferenceReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/claims_/$reference/submitted': {
+      id: '/account_/claims_/$reference/submitted'
+      path: '/account/claims/$reference/submitted'
+      fullPath: '/account/claims/$reference/submitted'
+      preLoaderRoute: typeof AccountClaimsReferenceSubmittedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/claims_/$reference/what-happened': {
+      id: '/account_/claims_/$reference/what-happened'
+      path: '/account/claims/$reference/what-happened'
+      fullPath: '/account/claims/$reference/what-happened'
+      preLoaderRoute: typeof AccountClaimsReferenceWhatHappenedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account_/policies_/$reference_/review': {
+      id: '/account_/policies_/$reference_/review'
+      path: '/account/policies/$reference/review'
+      fullPath: '/account/policies/$reference/review'
+      preLoaderRoute: typeof AccountPoliciesReferenceReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/staff/imports/template': {
+      id: '/api/staff/imports/template'
+      path: '/api/staff/imports/template'
+      fullPath: '/api/staff/imports/template'
+      preLoaderRoute: typeof ApiStaffImportsTemplateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/media/r/$fileId/thumb': {
+      id: '/media/r/$fileId/thumb'
+      path: '/thumb'
+      fullPath: '/media/r/$fileId/thumb'
+      preLoaderRoute: typeof MediaRFileIdThumbRouteImport
+      parentRoute: typeof MediaRFileIdRoute
+    }
+    '/_staff/staff/referrals/$reference/$product': {
+      id: '/_staff/staff/referrals/$reference/$product'
+      path: '/staff/referrals/$reference/$product'
+      fullPath: '/staff/referrals/$reference/$product'
+      preLoaderRoute: typeof StaffStaffReferralsReferenceProductRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/_staff/staff/referrals/change/$id': {
+      id: '/_staff/staff/referrals/change/$id'
+      path: '/staff/referrals/change/$id'
+      fullPath: '/staff/referrals/change/$id'
+      preLoaderRoute: typeof StaffStaffReferralsChangeIdRouteImport
+      parentRoute: typeof StaffRoute
+    }
+    '/api/data/v1/imports/$dataset': {
+      id: '/api/data/v1/imports/$dataset'
+      path: '/api/data/v1/imports/$dataset'
+      fullPath: '/api/data/v1/imports/$dataset'
+      preLoaderRoute: typeof ApiDataV1ImportsDatasetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/data/v1/imports/withdrawals': {
+      id: '/api/data/v1/imports/withdrawals'
+      path: '/api/data/v1/imports/withdrawals'
+      fullPath: '/api/data/v1/imports/withdrawals'
+      preLoaderRoute: typeof ApiDataV1ImportsWithdrawalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/policies/$reference/documents/$kind': {
+      id: '/api/policies/$reference/documents/$kind'
+      path: '/api/policies/$reference/documents/$kind'
+      fullPath: '/api/policies/$reference/documents/$kind'
+      preLoaderRoute: typeof ApiPoliciesReferenceDocumentsKindRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -765,26 +1444,73 @@ const QuoteRouteWithChildren = QuoteRoute._addFileChildren(QuoteRouteChildren)
 interface SiteRouteChildren {
   SiteCookiesRoute: typeof SiteCookiesRoute
   SitePrivacyRoute: typeof SitePrivacyRoute
+  SiteReviewsRoute: typeof SiteReviewsRoute
   SiteIndexRoute: typeof SiteIndexRoute
 }
 
 const SiteRouteChildren: SiteRouteChildren = {
   SiteCookiesRoute: SiteCookiesRoute,
   SitePrivacyRoute: SitePrivacyRoute,
+  SiteReviewsRoute: SiteReviewsRoute,
   SiteIndexRoute: SiteIndexRoute,
 }
 
 const SiteRouteWithChildren = SiteRoute._addFileChildren(SiteRouteChildren)
 
+interface StaffAdminRouteChildren {
+  StaffAdminAuditRoute: typeof StaffAdminAuditRoute
+  StaffAdminReviewsRoute: typeof StaffAdminReviewsRoute
+  StaffAdminUsersRoute: typeof StaffAdminUsersRoute
+  StaffAdminIndexRoute: typeof StaffAdminIndexRoute
+}
+
+const StaffAdminRouteChildren: StaffAdminRouteChildren = {
+  StaffAdminAuditRoute: StaffAdminAuditRoute,
+  StaffAdminReviewsRoute: StaffAdminReviewsRoute,
+  StaffAdminUsersRoute: StaffAdminUsersRoute,
+  StaffAdminIndexRoute: StaffAdminIndexRoute,
+}
+
+const StaffAdminRouteWithChildren = StaffAdminRoute._addFileChildren(
+  StaffAdminRouteChildren,
+)
+
 interface StaffRouteChildren {
-  StaffStaffRoute: typeof StaffStaffRoute
+  StaffAdminRoute: typeof StaffAdminRouteWithChildren
+  StaffStaffImportsRoute: typeof StaffStaffImportsRoute
+  StaffStaffIndexRoute: typeof StaffStaffIndexRoute
+  StaffStaffClaimsReferenceRoute: typeof StaffStaffClaimsReferenceRoute
+  StaffStaffClaimsIndexRoute: typeof StaffStaffClaimsIndexRoute
+  StaffStaffReferralsIndexRoute: typeof StaffStaffReferralsIndexRoute
+  StaffStaffReferralsReferenceProductRoute: typeof StaffStaffReferralsReferenceProductRoute
+  StaffStaffReferralsChangeIdRoute: typeof StaffStaffReferralsChangeIdRoute
 }
 
 const StaffRouteChildren: StaffRouteChildren = {
-  StaffStaffRoute: StaffStaffRoute,
+  StaffAdminRoute: StaffAdminRouteWithChildren,
+  StaffStaffImportsRoute: StaffStaffImportsRoute,
+  StaffStaffIndexRoute: StaffStaffIndexRoute,
+  StaffStaffClaimsReferenceRoute: StaffStaffClaimsReferenceRoute,
+  StaffStaffClaimsIndexRoute: StaffStaffClaimsIndexRoute,
+  StaffStaffReferralsIndexRoute: StaffStaffReferralsIndexRoute,
+  StaffStaffReferralsReferenceProductRoute:
+    StaffStaffReferralsReferenceProductRoute,
+  StaffStaffReferralsChangeIdRoute: StaffStaffReferralsChangeIdRoute,
 }
 
 const StaffRouteWithChildren = StaffRoute._addFileChildren(StaffRouteChildren)
+
+interface MediaRFileIdRouteChildren {
+  MediaRFileIdThumbRoute: typeof MediaRFileIdThumbRoute
+}
+
+const MediaRFileIdRouteChildren: MediaRFileIdRouteChildren = {
+  MediaRFileIdThumbRoute: MediaRFileIdThumbRoute,
+}
+
+const MediaRFileIdRouteWithChildren = MediaRFileIdRoute._addFileChildren(
+  MediaRFileIdRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
@@ -792,19 +1518,42 @@ const rootRouteChildren: RootRouteChildren = {
   SiteRoute: SiteRouteWithChildren,
   StaffRoute: StaffRouteWithChildren,
   AccountRoute: AccountRoute,
+  SignedInRoute: SignedInRoute,
   SystemRoute: SystemRoute,
   AccountBillingRoute: AccountBillingRoute,
+  AccountClaimsRoute: AccountClaimsRoute,
   AccountCloseRoute: AccountCloseRoute,
+  AccountDocumentsRoute: AccountDocumentsRoute,
+  AccountPoliciesRoute: AccountPoliciesRoute,
+  AccountSettingsRoute: AccountSettingsRoute,
   AccountTwoFactorRoute: AccountTwoFactorRoute,
   ApiCatalogueRoute: ApiCatalogueRoute,
   ApiOccupationsRoute: ApiOccupationsRoute,
+  ApiSessionHintRoute: ApiSessionHintRoute,
   ApiStreamTestRoute: ApiStreamTestRoute,
   DevUploadsRoute: DevUploadsRoute,
+  AccountClaimsNewRoute: AccountClaimsNewRoute,
+  AccountPoliciesReferenceRoute: AccountPoliciesReferenceRoute,
+  AccountSettingsSecurityRoute: AccountSettingsSecurityRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDailyRoute: ApiCronDailyRoute,
   ApiCronJobsRoute: ApiCronJobsRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
   ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
+  MediaRFileIdRoute: MediaRFileIdRouteWithChildren,
+  AccountClaimsReferenceDocumentsRoute: AccountClaimsReferenceDocumentsRoute,
+  AccountClaimsReferenceIncidentRoute: AccountClaimsReferenceIncidentRoute,
+  AccountClaimsReferenceReviewRoute: AccountClaimsReferenceReviewRoute,
+  AccountClaimsReferenceSubmittedRoute: AccountClaimsReferenceSubmittedRoute,
+  AccountClaimsReferenceWhatHappenedRoute:
+    AccountClaimsReferenceWhatHappenedRoute,
+  AccountPoliciesReferenceReviewRoute: AccountPoliciesReferenceReviewRoute,
+  ApiStaffImportsTemplateRoute: ApiStaffImportsTemplateRoute,
+  AccountClaimsReferenceIndexRoute: AccountClaimsReferenceIndexRoute,
+  ApiDataV1ImportsDatasetRoute: ApiDataV1ImportsDatasetRoute,
+  ApiDataV1ImportsWithdrawalsRoute: ApiDataV1ImportsWithdrawalsRoute,
+  ApiPoliciesReferenceDocumentsKindRoute:
+    ApiPoliciesReferenceDocumentsKindRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

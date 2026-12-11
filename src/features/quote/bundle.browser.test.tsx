@@ -15,6 +15,8 @@ import { completeHomeJourney, completeJourney } from "./journey-fixtures";
 import { DEFAULT_COVER, journeyKey, readJourney, type Journey } from "./journey-store";
 import { formatPounds } from "#/features/rating/money";
 import type { HomeQuoteStep } from "./search";
+import { getSessionUser } from "#/features/auth/session";
+
 import { priceCar, priceHome } from "./server";
 
 // Home's Choose cover in a bundle (5.7b, decisions 3 and 4): screen 22's panel with the car
@@ -118,6 +120,23 @@ describe("home's Choose cover in a bundle (5.7b, decision 4)", () => {
     expect(page.getByRole("button", { name: "Add car insurance" }).elements()).toHaveLength(0);
   });
 
+  it("says Continue to pay to a customer who's already signed in", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({
+      id: "u1",
+      name: "Damion Wilson",
+      email: "damion@example.com",
+      emailVerified: true,
+    });
+    try {
+      store();
+      await withQuery(<Harness />);
+      await expect.element(page.getByRole("button", { name: "Continue to pay" })).toBeVisible();
+      expect(page.getByRole("button", { name: "Continue to sign in" }).elements()).toHaveLength(0);
+    } finally {
+      vi.mocked(getSessionUser).mockResolvedValue(null);
+    }
+  });
+
   it("sets one way of paying for both", async () => {
     store();
     await withQuery(<Harness />);
@@ -208,7 +227,7 @@ describe("home's outcomes in a bundle (5.7b, decision 5)", () => {
     store();
     homePrice.mockResolvedValue({ status: "referred", namedDriver: null });
     await withQuery(<Harness initial="quote" />);
-    await page.getByRole("button", { name: /send this for review/i }).click();
+    await page.getByRole("button", { name: /send for review/i }).click();
     expect(readJourney("home")?.bundle).toBeUndefined();
     expect(moves.at(-1)).toBe("buy");
   });

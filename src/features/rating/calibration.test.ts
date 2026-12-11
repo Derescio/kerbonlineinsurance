@@ -14,10 +14,13 @@ import type { RatingInputs } from "./types";
 // product's tables, never by editing v1 (spec decision 12).
 
 const catalogue = expandCatalogue(CATALOGUE_SOURCES);
-/** The version a new quote is priced with (home v2 from 5.7c) */
+/**
+ * The version a new quote is priced with in 2026 (home v2 from 5.7c): the targets are 2026 market
+ * prices, so the 2027 rates (6.3e) are left out
+ */
 const sourceFor = (product: Product) =>
-  RATING_SOURCES.filter((s) => s.product === product).reduce((a, b) =>
-    b.version > a.version ? b : a,
+  RATING_SOURCES.filter((s) => s.product === product && s.effectiveFrom < "2027-01-01").reduce(
+    (a, b) => (b.version > a.version ? b : a),
   );
 
 interface PersonCar {

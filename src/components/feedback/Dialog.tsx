@@ -7,6 +7,8 @@ export interface DialogProps {
   open: boolean;
   /** Called on Escape, scrim click or the close button. Omit to make it non-dismissable. */
   onClose?: () => void;
+  /** The close button's accessible name; "Close" unless set. */
+  closeLabel?: string;
   /** Names the dialog. */
   title: ReactNode;
   /** Describes the dialog; read when it opens. */
@@ -31,6 +33,7 @@ export interface DialogProps {
 export function Dialog({
   open,
   onClose,
+  closeLabel = "Close",
   title,
   description,
   actions,
@@ -41,6 +44,7 @@ export function Dialog({
   children,
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closedByOwner = useRef(false);
   const id = useId();
   const sheet = presentation === "sheet";
 
@@ -48,7 +52,10 @@ export function Dialog({
     const dialog = ref.current;
     if (!dialog || contained) return;
     if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (!open && dialog.open) {
+      closedByOwner.current = true;
+      dialog.close();
+    }
   }, [open, contained]);
 
   const panel = (
@@ -66,7 +73,7 @@ export function Dialog({
       {onClose && !sheet ? (
         <IconButton
           icon="x"
-          label="Close"
+          label={closeLabel}
           size="sm"
           className="kb-dialog__close"
           onClick={onClose}
@@ -108,6 +115,13 @@ export function Dialog({
       }}
       // The browser can still close it (e.g. a second Escape). Keep it in step with `open`.
       onClose={() => {
+        // The close event comes a task after close(). When `open` asked for it, it's already
+        // handled, even if `open` has since turned true again (6.3: closed on submit, reopened
+        // with the server's error)
+        if (closedByOwner.current) {
+          closedByOwner.current = false;
+          return;
+        }
         if (!open) return;
         if (onClose) onClose();
         else ref.current?.showModal();

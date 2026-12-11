@@ -7,6 +7,8 @@ const EXTENSIONS = {
   "image/webp": "webp",
   "image/jpeg": "jpg",
   "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "text/csv": "csv",
 } as const satisfies Record<FileMime, string>;
 
 export function extensionFor(mime: FileMime): (typeof EXTENSIONS)[FileMime] {

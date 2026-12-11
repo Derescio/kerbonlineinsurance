@@ -18,14 +18,12 @@ export const retrieveQuoteLink: SiteLink = {
   href: "/quote/retrieve",
 };
 export const loginLink: SiteLink = { label: "Log in", href: "/login" };
-export const notificationsLink: SiteLink = {
-  label: "Notifications",
-  href: "/account/notifications",
-};
+/** The header's "My account" menu when signed in (6.1, decision 8); Log out is an action beside it */
+export const accountMenuLinks: SiteLink[] = [{ label: "Overview", href: "/account" }];
 
 // In the footer and the landing's quick actions (3.3), so the two can't drift apart
 export const accountLink: SiteLink = { label: "Go to your account", href: "/account" };
-export const makeClaimLink: SiteLink = { label: "Make a claim", href: "/claims/new" };
+export const makeClaimLink: SiteLink = { label: "Make a claim", href: "/account/claims/new" };
 export const trackClaimLink: SiteLink = { label: "Track a claim", href: "/claims/track" };
 export const documentsLink: SiteLink = { label: "Documents", href: "/account/documents" };
 export const paymentsLink: SiteLink = { label: "Payments", href: "/account/payments" };
@@ -35,8 +33,8 @@ export const cookiesLink: SiteLink = { label: "Cookies", href: "/cookies" };
 
 /** Header nav, and the mobile menu. */
 export const mainNav: SiteLink[] = [
-  { label: "Policy", href: "/account/policy" },
-  { label: "Claims", href: "/claims" },
+  { label: "Policy", href: "/account/policies" },
+  { label: "Claims", href: "/account/claims" },
   { label: "Documents", href: "/account/documents" },
   { label: "Help", href: "/help" },
 ];

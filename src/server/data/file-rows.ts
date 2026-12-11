@@ -1,11 +1,15 @@
-import { and, asc, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { getDb, type Db } from "#/server/db/client";
 
 export type { Db };
-import { claims, files, reviews } from "#/server/db/schema";
+import { claims, files, importUploads, reviews } from "#/server/db/schema";
 import type { Tx } from "#/server/db/tx";
-import type { FileStatus } from "#/server/db/schema/values";
+import type { FileMime, FileStatus } from "#/server/db/schema/values";
+import { LINK_SECONDS } from "#/server/uploads/limits";
+import { getObjectStore } from "#/server/uploads/store";
+
+import type { FileLink } from "./files";
 
 // The upload row helpers behind the account hooks (4.7, filled in by 4.10) and the daily cleanup.
 // Plain functions, not defineRead: their callers already know who is asking, so the permission
@@ -14,6 +18,9 @@ import type { FileStatus } from "#/server/db/schema/values";
 
 /** How long an upload may stay unconfirmed before the cleanup takes it */
 export const PENDING_HOURS = 24;
+
+/** A rejected staff import's original is kept this long for download, then purged (6.12, decision 32) */
+export const REJECTED_IMPORT_DAYS = 30;
 
 /** The app's database, for the cleanup's entry points (the cron route can't reach db/client) */
 export function uploadsDb(): Db {
@@ -68,9 +75,13 @@ export interface PurgeCandidate {
   thumbKey: string | null;
 }
 
-/** Files whose objects should leave R2: stale uploads, and rejected or deleted files not yet purged */
+/**
+ * Files whose objects should leave R2: stale uploads, rejected or deleted files not yet purged, and
+ * a rejected staff import's original 30 days after its check (its file row stays ready till then)
+ */
 export async function filesToPurge(db: Db, now: Date, max: number): Promise<PurgeCandidate[]> {
   const staleBefore = new Date(now.getTime() - PENDING_HOURS * 60 * 60 * 1000);
+  const importBefore = new Date(now.getTime() - REJECTED_IMPORT_DAYS * 24 * 60 * 60 * 1000);
   const rows = await db
     .select({
       id: files.id,
@@ -85,6 +96,22 @@ export async function filesToPurge(db: Db, now: Date, max: number): Promise<Purg
         or(
           and(eq(files.status, "pending"), lt(files.createdAt, staleBefore)),
           inArray(files.status, ["rejected", "deleted"]),
+          and(
+            eq(files.kind, "data_import"),
+            eq(files.status, "ready"),
+            exists(
+              db
+                .select({ one: sql`1` })
+                .from(importUploads)
+                .where(
+                  and(
+                    eq(importUploads.fileId, files.id),
+                    eq(importUploads.status, "rejected"),
+                    lt(importUploads.checkedAt, importBefore),
+                  ),
+                ),
+            ),
+          ),
         ),
       ),
     )
@@ -93,7 +120,7 @@ export async function filesToPurge(db: Db, now: Date, max: number): Promise<Purg
   return rows.map((row) => ({ ...row, status: row.status as FileStatus }));
 }
 
-/** Records that these files' objects are gone; a stale upload becomes `deleted` */
+/** Records that these files' objects are gone; a stale upload or a purged import becomes `deleted` */
 export async function markPurged(
   db: Db | Tx,
   which: { ids?: string[]; objectKeys?: string[] },
@@ -105,7 +132,8 @@ export async function markPurged(
     .update(files)
     .set({
       purgedAt: sql`now()`,
-      status: sql`case when ${files.status} = 'pending' then 'deleted' else ${files.status} end`,
+      // A stale upload, or a rejected import's kept original (6.12), is gone for good
+      status: sql`case when ${files.status} = 'pending' or (${files.kind} = 'data_import' and ${files.status} = 'ready') then 'deleted' else ${files.status} end`,
     })
     .where(
       and(
@@ -116,4 +144,21 @@ export async function markPurged(
         ),
       ),
     );
+}
+
+/** A file's presigned links, for a caller that has already checked who may open it */
+export async function linkFor(file: {
+  id: string;
+  objectKey: string;
+  thumbKey: string | null;
+  mime: string;
+}): Promise<FileLink> {
+  const store = getObjectStore();
+  return {
+    fileId: file.id,
+    url: await store.presignGet(file.objectKey),
+    thumbUrl: file.thumbKey ? await store.presignGet(file.thumbKey) : null,
+    mime: file.mime as FileMime,
+    expiresInSeconds: LINK_SECONDS,
+  };
 }

@@ -1,3 +1,4 @@
+import { DIRECT } from "#/features/quote/acquisition";
 import { and, eq, sql } from "drizzle-orm";
 import {
   afterAll,
@@ -37,6 +38,7 @@ import {
   jobs,
   payments,
   policies,
+  policyVersions,
   quoteItemAddons,
   quoteItemOptions,
   quoteItems,
@@ -537,6 +539,7 @@ async function savedBundle(): Promise<{ actor: Actor; quoteId: string; customerI
     ),
   );
   const saved = await saveQuote(getDb(), {
+    acquisition: DIRECT,
     customerId: customer.id,
     postcode: "LS6 2AB",
     priced,
@@ -568,6 +571,27 @@ describe("purchase: a bundle", () => {
     expect(new Set(rows.map((p) => p.reference)).size).toBe(2);
     // One payment covers the quote; one audit row per policy; one email
     expect(await rowCounts()).toMatchObject({ payments: 1, audit: 2, jobs: 1 });
+  });
+
+  it("writes version 1 of each policy, as sold (6.3b)", async () => {
+    const { actor, quoteId } = await savedBundle();
+    expect((await buy(actor, quoteId, { plan: "monthly" })).status).toBe("bought");
+    const rows = await getDb().select().from(policies);
+    const versions = await getDb().select().from(policyVersions);
+    expect(versions).toHaveLength(2);
+    const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, quoteId));
+    for (const policy of rows) {
+      const version = versions.find((v) => v.policyId === policy.id)!;
+      expect(version).toMatchObject({ version: 1, policyChangeId: null });
+      const snapshot = version.snapshot as {
+        annualPremiumPence: number;
+        money: { quoteTotalPence: number; instalmentPence: number | null; savingPence: number };
+      };
+      expect(snapshot.annualPremiumPence).toBe(policy.annualPremiumPence);
+      expect(snapshot.money.quoteTotalPence).toBe(quote!.totalPence);
+      expect(snapshot.money.instalmentPence).toBe(monthlyPayment(quote!.totalPence, 0.1));
+      expect(snapshot.money.savingPence).toBeGreaterThan(0);
+    }
   });
 
   it("gives each policy its premium after its share of the saving, from one start date (5.7b)", async () => {
@@ -624,6 +648,7 @@ describe("purchase: a home saved under v1 (5.7c)", () => {
       },
     ]);
     const saved = await saveQuote(getDb(), {
+      acquisition: DIRECT,
       customerId: customer.id,
       postcode: "LS6 2AB",
       priced,
@@ -639,11 +664,12 @@ describe("purchase: a home saved under v1 (5.7c)", () => {
 
 describe("monthlyPaymentFor (5.7b)", () => {
   it("refuses items whose versions have different monthly rates", async () => {
-    // Home v3 with another credit charge, not yet in force, so the active versions don't move
+    // Home v4 (after the real 2027 v3) with another credit charge, not yet in force, so the
+    // active versions don't move
     const homeV1 = RATING_SOURCES.find((src) => src.product === "home")!;
     const v2 = {
       ...structuredClone(homeV1),
-      version: 3,
+      version: 4,
       effectiveFrom: "2099-01-01",
       notes: "test v2",
       parameters: { ...homeV1.parameters, monthly_credit_charge_rate: 0.12 },
@@ -656,7 +682,7 @@ describe("monthlyPaymentFor (5.7b)", () => {
     const [homeV2] = await getDb()
       .select({ id: ratingVersions.id })
       .from(ratingVersions)
-      .where(and(eq(ratingVersions.product, "home"), eq(ratingVersions.version, 3)));
+      .where(and(eq(ratingVersions.product, "home"), eq(ratingVersions.version, 4)));
     const car = (await getActiveRatingTables("car")).id;
 
     await expect(monthlyPaymentFor(getDb(), [car, homeV2!.id], 100_000)).rejects.toThrow(

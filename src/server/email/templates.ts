@@ -222,6 +222,37 @@ export function policyConfirmedEmail(p: PolicyConfirmedParams): EmailContent {
   };
 }
 
+// A policy change the customer made (6.3b, decision 16): what changed, the new price, and a link to
+// the policy page, where the certificate and schedule are rebuilt from the changed policy.
+export interface PolicyChangedParams {
+  name: string;
+  policyReference: string;
+  summary: string;
+  /** What changed, for the subject ("cover changed to Plus"); missing on a job queued before it */
+  headline?: string;
+  priceLine: string;
+  url: string;
+}
+
+export function policyChangedEmail(p: PolicyChangedParams): EmailContent {
+  const hello = `Hi ${firstName(p.name)},`;
+  const lines = [`We've changed your policy ${p.policyReference}.`, p.summary, p.priceLine];
+  const after = "Your updated certificate and schedule are on your policy page.";
+  return {
+    // What changed goes in the subject, so a mail app doesn't stack every change in one thread
+    subject: p.headline
+      ? `Your Kerb policy ${p.policyReference}: ${p.headline}`
+      : `Your Kerb policy ${p.policyReference} has changed`,
+    html: layout({
+      heading: "Your policy has changed",
+      body: `${escapeHtml(hello)} ${lines.map(escapeHtml).join("<br><br>")}`,
+      link: { cta: "See my policy", url: p.url },
+      after,
+    }),
+    text: `${hello}\n\n${lines.join("\n\n")}\n\nSee your policy:\n${p.url}\n\n${after}\n\n${DEMO_LINE}\n`,
+  };
+}
+
 // A payment Kerb couldn't honour (5.6b, decision 6): the purchase didn't go through, so the money
 // went back. `reason` says why in plain words; nothing to act on, so the link is the account.
 export interface PaymentRefundedParams {
@@ -324,5 +355,358 @@ export function policyCancelledUnpaidEmail({
       after,
     }),
     text: `${hello}\n\n${line}\n\nSee your payments:\n${url}\n\n${after}\n\n${DEMO_LINE}\n`,
+  };
+}
+
+// Cancelling a policy (6.3d, decision 12). `endsOn` is the last day of cover, as the customer chose
+// it ("19 May 2027"); `refundLine` is the refund's sentence, empty when there's none.
+export interface CancellationParams {
+  name: string;
+  policyReference: string;
+  endsOn: string;
+  refundLine: string;
+  url: string;
+}
+
+function policyEmail(
+  name: string,
+  subject: string,
+  lines: string[],
+  url: string,
+  after: string,
+): EmailContent {
+  const hello = `Hi ${firstName(name)},`;
+  const shown = lines.filter(Boolean);
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${shown.map(escapeHtml).join("<br><br>")}`,
+      link: { cta: "See my policy", url },
+      after,
+    }),
+    text: `${hello}\n\n${shown.join("\n\n")}\n\nSee your policy:\n${url}\n\n${after}\n\n${DEMO_LINE}\n`,
+  };
+}
+
+/** A cancellation confirmed for a later day: it can still be undone until then */
+export function cancellationScheduledEmail(p: CancellationParams): EmailContent {
+  return policyEmail(
+    p.name,
+    `Your policy will end on ${p.endsOn}`,
+    [`Your policy ${p.policyReference} will end at the end of ${p.endsOn}.`, p.refundLine],
+    p.url,
+    "Changed your mind? Choose Keep my policy on your policy page before then.",
+  );
+}
+
+/** A scheduled cancellation undone with Keep my policy */
+export function cancellationWithdrawnEmail(p: {
+  name: string;
+  policyReference: string;
+  url: string;
+}): EmailContent {
+  return policyEmail(
+    p.name,
+    "Your policy will carry on",
+    [`You’ve kept your policy ${p.policyReference}, so your cover carries on as before.`],
+    p.url,
+    "Nothing has changed with your payments.",
+  );
+}
+
+/** The cancellation applied: the cover is over */
+export function policyCancelledEmail(p: CancellationParams): EmailContent {
+  return policyEmail(
+    p.name,
+    "Your policy has ended",
+    [
+      `Your policy ${p.policyReference} has ended. Your last day of cover was ${p.endsOn}.`,
+      p.refundLine ? `${p.refundLine} It can take 5–10 working days to reach your card.` : "",
+    ],
+    p.url,
+    "You won’t be charged again for this policy.",
+  );
+}
+
+// --- Renewal (6.3e, decision 11) ---------------------------------------------------------------
+
+/** Next year's price, 30 days before the policy ends */
+export function renewalOfferedEmail(p: {
+  name: string;
+  thing: string;
+  policyReference: string;
+  thisYear: string;
+  nextYear: string;
+  reasonLine: string;
+  paymentLine: string;
+  url: string;
+}): EmailContent {
+  return policyEmail(
+    p.name,
+    `Your renewal price for ${p.thing}`,
+    [
+      `Here’s next year’s price for your policy ${p.policyReference}: ${p.nextYear}, compared with ${p.thisYear} this year.`,
+      p.reasonLine,
+      p.paymentLine,
+    ],
+    p.url,
+    "You can change your estimated mileage or choose not to renew on your policy page.",
+  );
+}
+
+/** The renewal was paid: next year's policy is in place */
+export function renewalConfirmedEmail(p: {
+  name: string;
+  thing: string;
+  policyReference: string;
+  startsOn: string;
+  amount: string;
+  url: string;
+  /** "no" for a home alone: it has a schedule and no certificate */
+  hasCertificate?: string;
+}): EmailContent {
+  return policyEmail(
+    p.name,
+    `Your cover continues from ${p.startsOn}`,
+    [
+      `We’ve renewed your cover for ${p.thing}. Your new policy is ${p.policyReference}.`,
+      `${p.amount}.`,
+    ],
+    p.url,
+    p.hasCertificate === "no"
+      ? "Your new schedule is on your policy page."
+      : "Your new certificate and schedule are on your policy page.",
+  );
+}
+
+/** The renewal couldn't be charged: pay before the cover ends */
+export function renewalPaymentNeededEmail(p: {
+  name: string;
+  thing: string;
+  endsOn: string;
+  url: string;
+}): EmailContent {
+  return policyEmail(
+    p.name,
+    "We couldn’t take your renewal payment",
+    [
+      `We couldn’t take the payment to renew your cover for ${p.thing}.`,
+      `Choose Pay to renew on your policy page before the end of ${p.endsOn}, or your cover will end then.`,
+    ],
+    p.url,
+    "If you don’t want to renew, you don’t need to do anything.",
+  );
+}
+
+// A handler moved a claim on (6.10, decision 25): the reference and the new status, with a link.
+// No decline reason, amounts or message text: those stay behind sign-in.
+/** Every referred item on the quote is decided and at least one can be bought (6.11) */
+export function referralApprovedEmail({
+  name,
+  quoteReference,
+  items,
+  total,
+  validUntil,
+  url,
+}: {
+  name: string;
+  quoteReference: string;
+  items: string;
+  total: string;
+  validUntil: string;
+  url: string;
+}): EmailContent {
+  const subject = `Your quote ${quoteReference} is ready`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = `Good news: we’ve checked your quote and can offer you cover. It’s ${total} a year and valid until ${validUntil}.`;
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}<br><br>${escapeHtml(items).replaceAll("\n", "<br>")}`,
+      link: { cta: "Continue your quote", url },
+      after: "Sign in to check the details and buy it before it expires.",
+    }),
+    text: `${hello}
+
+${line}
+
+${items}
+
+Continue your quote: ${url}
+`,
+  };
+}
+
+/** A handler approved a referred policy change: the customer confirms it (6.11b, decision 13) */
+export function policyChangeApprovedEmail({
+  name,
+  policyReference,
+  change,
+  confirmBy,
+  url,
+}: {
+  name: string;
+  policyReference: string;
+  change: string;
+  confirmBy: string;
+  url: string;
+}): EmailContent {
+  const subject = `Your change to ${policyReference} is approved`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = `Good news: we’ve checked your change and can make it: ${change}. Confirm it by ${confirmBy} to see the price and pay any difference.`;
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}`,
+      link: { cta: "Confirm your change", url },
+      after: "Nothing changes on your policy until you confirm.",
+    }),
+    text: `${hello}
+
+${line}
+
+Confirm your change: ${url}
+`,
+  };
+}
+
+/** A handler declined a referred policy change (6.11b, decision 13); no figure, only the reason */
+export function policyChangeDeclinedEmail({
+  name,
+  policyReference,
+  change,
+  reason,
+  url,
+}: {
+  name: string;
+  policyReference: string;
+  change: string;
+  reason: string;
+  url: string;
+}): EmailContent {
+  const subject = `An update on your change to ${policyReference}`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = `Sorry, we can’t make this change: ${change}. ${reason}.`;
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}`,
+      link: { cta: "View your policy", url },
+      after: "Your policy carries on as it is.",
+    }),
+    text: `${hello}
+
+${line}
+
+View your policy: ${url}
+`,
+  };
+}
+
+/** Every referred item on the quote is decided and none can be bought (6.11) */
+export function referralDeclinedEmail({
+  name,
+  quoteReference,
+  items,
+  url,
+}: {
+  name: string;
+  quoteReference: string;
+  items: string;
+  url: string;
+}): EmailContent {
+  const subject = `An update on your quote ${quoteReference}`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = "We’ve checked your quote, and we’re sorry, we can’t offer you cover this time.";
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}<br><br>${escapeHtml(items).replaceAll("\n", "<br>")}`,
+      link: { cta: "See your saved quotes", url },
+      after: "Your saved quotes show what we decided.",
+    }),
+    text: `${hello}
+
+${line}
+
+${items}
+
+See your saved quotes: ${url}
+`,
+  };
+}
+
+export function claimUpdatedEmail({
+  name,
+  reference,
+  status,
+  url,
+}: {
+  name: string;
+  reference: string;
+  status: string;
+  url: string;
+}): EmailContent {
+  const subject = `Your claim ${reference} has an update`;
+  const hello = `Hi ${firstName(name)},`;
+  const line =
+    status === "reopened"
+      ? `We’ve reopened your claim ${reference}, and it’s being assessed again.`
+      : status === "paid"
+        ? `Your claim ${reference} is paid.`
+        : `Your claim ${reference} is now ${status}.`;
+  const next = "Sign in to see the details and any messages from your claims handler.";
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}`,
+      link: { cta: "View your claim", url },
+      after: next,
+    }),
+    text: `${hello}
+
+${line} ${next}
+
+View your claim:
+${url}
+
+${DEMO_LINE}
+`,
+  };
+}
+
+// A customer submitted a claim (6.5, decision 8): the reference and what happens next, nothing
+// from the claim itself beyond the policy's line.
+export function claimReceivedEmail({
+  name,
+  reference,
+  policyLine,
+  url,
+}: {
+  name: string;
+  reference: string;
+  policyLine: string;
+  url: string;
+}): EmailContent {
+  const subject = `We’ve received your claim ${reference}`;
+  const hello = `Hi ${firstName(name)},`;
+  const line = `We’ve received your claim ${reference} on ${policyLine}.`;
+  const next =
+    "An assessor normally reviews it within 1–2 working days. We’ll email you at each step.";
+  return {
+    subject,
+    html: layout({
+      heading: subject,
+      body: `${escapeHtml(hello)} ${escapeHtml(line)}`,
+      link: { cta: "View your claims", url },
+      after: next,
+    }),
+    text: `${hello}\n\n${line} ${next}\n\nView your claims:\n${url}\n\n${DEMO_LINE}\n`,
   };
 }

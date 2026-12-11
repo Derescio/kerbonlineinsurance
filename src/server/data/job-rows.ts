@@ -10,6 +10,7 @@ import {
   jobs,
   rateLimits,
   staffMembers,
+  importPulls,
   stripeEvents,
   users,
 } from "#/server/db/schema";
@@ -146,6 +147,7 @@ export interface ExpiredRows {
   deadJobs: number;
   unconfirmedUsers: number;
   stripeEvents: number;
+  importPulls: number;
 }
 
 /**
@@ -155,11 +157,12 @@ export interface ExpiredRows {
  * customer and quotes by cascade. Staff are never touched; nor is a user with a closure row, whose
  * RESTRICT would fail the whole statement (an unconfirmed account can't sign in to make one).
  * Stripe event ids go after 30 days (5.6b, decision 13): Stripe retries for 3 days at most.
+ * The import endpoint's pull log goes after 90 days (6.13, decision 17).
  */
 export async function deleteExpiredRows(db: Db, now: Date): Promise<ExpiredRows> {
   const before = (days: number) => new Date(now.getTime() - days * DAY_MS);
   const ids = { id: jobs.id };
-  const [keys, windows, done, dead, unconfirmed, events] = await Promise.all([
+  const [keys, windows, done, dead, unconfirmed, events, pulls] = await Promise.all([
     db
       .delete(idempotencyKeys)
       .where(lt(idempotencyKeys.expiresAt, now))
@@ -191,6 +194,10 @@ export async function deleteExpiredRows(db: Db, now: Date): Promise<ExpiredRows>
       .delete(stripeEvents)
       .where(lt(stripeEvents.receivedAt, before(30)))
       .returning({ id: stripeEvents.eventId }),
+    db
+      .delete(importPulls)
+      .where(lt(importPulls.createdAt, before(90)))
+      .returning({ id: importPulls.id }),
   ]);
   return {
     idempotencyKeys: keys.length,
@@ -199,5 +206,28 @@ export async function deleteExpiredRows(db: Db, now: Date): Promise<ExpiredRows>
     deadJobs: dead.length,
     unconfirmedUsers: unconfirmed.length,
     stripeEvents: events.length,
+    importPulls: pulls.length,
   };
+}
+
+/** Whether a job with this key was queued (and not yet cleared away by housekeeping) */
+export async function hasJob(db: Db | Tx, idempotencyKey: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(eq(jobs.idempotencyKey, idempotencyKey))
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
+ * Runs a queued email straight after a protected write commits, with the app's database and deps
+ * (6.5's submit). Imported lazily: the runner imports this module.
+ */
+export async function runEmailSoon(id: number): Promise<void> {
+  const [{ runSoon }, { jobDeps }] = await Promise.all([
+    import("#/server/jobs/email"),
+    import("#/server/jobs/deps"),
+  ]);
+  runSoon(getDb(), id, jobDeps());
 }

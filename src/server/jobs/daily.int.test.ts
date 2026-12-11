@@ -11,6 +11,7 @@ import {
   customers,
   files,
   idempotencyKeys,
+  importPulls,
   jobs,
   quotes,
   rateLimits,
@@ -70,21 +71,25 @@ afterEach(() => {
 });
 
 describe("queueDailyJobs", () => {
-  it("queues the five daily jobs once per day, in order", async () => {
+  it("queues the seven daily jobs once per day, in order", async () => {
+    // 6.3d: the daily jobs run scheduled cancellations after lapsed cancellations; 6.3e renewals
+    // right after them, so a policy cancelled today is out of the way first
     expect(DAILY_JOBS).toEqual([
       "account.closures",
       "payments.lapsed_cancellations",
+      "policies.scheduled_cancellations",
+      "policies.renewals",
       "uploads.cleanup",
       "housekeeping.expired_rows",
       "audit.anchor",
     ]);
-    expect(await queueDailyJobs(getDb(), now)).toBe(5);
+    expect(await queueDailyJobs(getDb(), now)).toBe(7);
     expect(await queueDailyJobs(getDb(), new Date(now.getTime() + 60_000))).toBe(0);
     expect((await allJobs()).map((j) => [j.type, j.idempotencyKey])).toEqual(
       DAILY_JOBS.map((type) => [type, `${type}:2026-11-09`]),
     );
-    expect(await queueDailyJobs(getDb(), new Date(now.getTime() + DAY))).toBe(5);
-    expect(await allJobs()).toHaveLength(10);
+    expect(await queueDailyJobs(getDb(), new Date(now.getTime() + DAY))).toBe(7);
+    expect(await allJobs()).toHaveLength(14);
   });
 });
 
@@ -224,6 +229,27 @@ describe("housekeeping.expired_rows", () => {
       ]);
     expect(await deleteExpiredRows(getDb(), now)).toMatchObject({ stripeEvents: 1 });
     expect((await getDb().select().from(stripeEvents)).map((e) => e.eventId)).toEqual(["evt_new"]);
+  });
+
+  it("deletes import endpoint pulls after 90 days and keeps newer ones (6.13, decision 17)", async () => {
+    await getDb()
+      .insert(importPulls)
+      .values([
+        {
+          route: "withdrawals",
+          rowCount: 0,
+          status: 200,
+          createdAt: new Date(now.getTime() - 91 * DAY),
+        },
+        {
+          route: "withdrawals",
+          rowCount: 7,
+          status: 200,
+          createdAt: new Date(now.getTime() - 89 * DAY),
+        },
+      ]);
+    expect(await deleteExpiredRows(getDb(), now)).toMatchObject({ importPulls: 1 });
+    expect((await getDb().select().from(importPulls)).map((p) => p.rowCount)).toEqual([7]);
   });
 
   it("deletes accounts never confirmed after 7 days, with their quotes, and keeps the rest (5.6, decision 1)", async () => {

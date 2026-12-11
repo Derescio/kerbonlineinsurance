@@ -21,6 +21,18 @@ describe("PrivacyNotice", () => {
       .toHaveAttribute("href", `mailto:${PRIVACY_EMAIL}`);
   });
 
+  it("says a quote notes the kind of site that sent you, not the address (6.14)", async () => {
+    await render(<PrivacyNotice />);
+    await expect
+      .element(
+        page.getByText(
+          "We note the kind of site that sent you to us (for example a comparison site or an advert), not the address.",
+          { exact: false },
+        ),
+      )
+      .toBeVisible();
+  });
+
   it("names every processor and where", async () => {
     await render(<PrivacyNotice />);
     for (const name of ["Vercel", "Neon", "Resend", "PostHog", "Google", "Cloudflare"]) {

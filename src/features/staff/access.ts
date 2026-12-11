@@ -21,6 +21,26 @@ export function staffAccessFor(actor: Actor | null): StaffAccess {
   return "staff";
 }
 
+type Landing = "/staff/claims" | "/staff" | "/account";
+
+/**
+ * Where a sign-in with nowhere particular to go lands (6.10, decision 1): the claims queue for
+ * handlers and admins; /staff, which opens the first tool they can use, for other staff such as a
+ * data uploader (6.12, decision 3); the account for everyone else
+ */
+export function landingFor(actor: Actor | null): Landing {
+  const permissions = actor?.staff?.permissions;
+  if (!permissions || permissions.size === 0) return "/account";
+  return permissions.has("claims.read_all") ? "/staff/claims" : "/staff";
+}
+
+export const getLandingFn = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Landing> => {
+    const { getActor } = await import("#/server/auth/actor");
+    return landingFor(await getActor(getRequestHeaders()));
+  },
+);
+
 export const getStaffAccess = createServerFn({ method: "GET" }).handler(
   async (): Promise<StaffAccess> => {
     const { getActor } = await import("#/server/auth/actor");

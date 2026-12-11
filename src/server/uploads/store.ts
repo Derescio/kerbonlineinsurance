@@ -18,6 +18,8 @@ export interface ObjectStore {
   delete(key: string): Promise<void>;
   /** A small object written by the server itself, e.g. the daily audit anchor (4.11) */
   putObject(key: string, body: string, contentType: string): Promise<void>;
+  /** A whole object as a stream, e.g. a published review's photo (6.9); null when missing */
+  getStream(key: string): Promise<{ body: ReadableStream<Uint8Array>; size: number | null } | null>;
   /** A whole object as text; null when there is no such object */
   getText(key: string): Promise<string | null>;
   /** Every key under a prefix */

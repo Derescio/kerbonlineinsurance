@@ -1,0 +1,1 @@
+CREATE INDEX "quote_items_outcome_created_at_id_idx" ON "quote_items" USING btree ("outcome","created_at","id");

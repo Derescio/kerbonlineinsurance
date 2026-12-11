@@ -95,7 +95,7 @@ async function started(actor: Actor, quoteId: string, plan: "annual" | "monthly"
     ctx,
     { stripe, testClocks: false, now: NOW },
   );
-  if (!result.ok) throw new Error("checkout not started");
+  if (!result.ok || result.data.status !== "ready") throw new Error("checkout not started");
   const [row] = await getDb()
     .select()
     .from(checkoutSessions)
@@ -691,6 +691,48 @@ describe("fulfilCheckout: refunding what can't be honoured", () => {
       payment_intent: ids.paymentIntentId,
     });
     await expectRefunded(row.id);
+  });
+
+  it("purchase after payment refunds already covered", async () => {
+    const first = await pricedCarQuote();
+    const user = first.actor.userId;
+    const saved = await withTx(getDb(), async (tx) =>
+      saveCarQuoteFor(tx, user, { journey: await golf(), now: NOW }),
+    );
+    if (saved.status !== "saved") throw new Error(`not saved: ${saved.status}`);
+    const row = await started(first.actor, saved.quoteId);
+    paidAnnual(row.stripeSessionId, row.amountPence);
+    // The same car bought in another tab while this checkout was open
+    await withTx(getDb(), (tx) =>
+      purchase(tx, {
+        userId: user,
+        customerId: first.actor.customerId!,
+        quoteId: first.quoteId,
+        plan: "annual",
+        startsOn: STARTS_ON,
+        detailsConfirmedAt: NOW,
+        coverAcknowledgedAt: NOW,
+        card: { brand: "Visa", last4: "4242" },
+        stripe: { paymentIntentId: "pi_test_other" },
+        auditActor: null,
+        now: NOW,
+      }),
+    );
+    const before = await countPolicies();
+
+    await expect(fulfilCheckout(row.stripeSessionId, opts())).resolves.toMatchObject({
+      status: "refunded",
+    });
+    expect(await countPolicies()).toBe(before);
+    expect((await rowOf(row.id)).status).toBe("refunded");
+    expect(stripe.calls["refunds.create"]).toHaveLength(1);
+    const emails = await refundEmails();
+    expect(emails).toHaveLength(1);
+    expect((emails[0]!.payload as { params: Record<string, string> }).params.reason).toBe(
+      "You already had cover for this, so we’ve refunded you.",
+    );
+    const [audit] = await refundAudits();
+    expect(JSON.stringify(audit)).toContain("already_covered");
   });
 
   it("refunds a customer whose account is closing", async () => {

@@ -212,6 +212,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       "effective_from",
       "effective_to",
       "notes",
+      "price_change_reason",
       "content_hash",
       "created_at",
       "updated_at",
@@ -334,6 +335,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "postcode_district",
         "subtotal_pence",
         "bundle_discount_pence",
+        "bundle_policy_id",
         "fees_pence",
         "ipt_pence",
         "total_pence",
@@ -341,6 +343,9 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "details_confirmed_at",
         "cover_acknowledged_at",
         "valid_until",
+        "acquisition_channel",
+        "acquisition_platform",
+        "acquisition_campaign",
         "created_at",
         "updated_at",
       ),
@@ -363,6 +368,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       "selected_option_id",
       "voluntary_excess_pence",
       "start_date",
+      "renewal_of_policy_id",
       "created_at",
       "updated_at",
     ),
@@ -409,8 +415,9 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
     copied: true,
     columns: keep("id", "quote_item_id", "factor", "input_value", "multiplier", "created_at"),
   },
+  // 6.11b: a decision is on a quote item or on a referred policy change, never both
   underwriting_decisions: {
-    grain: "one underwriting decision on a quote item",
+    grain: "one underwriting decision on a quote item or a policy change",
     primaryKey: ["id"],
     changeColumn: "id",
     kind: "append-only",
@@ -421,6 +428,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       ...keep(
         "id",
         "quote_item_id",
+        "policy_change_id",
         "outcome",
         "reason_code",
         "loading_percent",
@@ -594,9 +602,106 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       "version",
       "cancelled_at",
       "lapsed_at",
+      // 6.11b: the newest live approval's loading; what it covers is in policy_approvals
+      "loading_percent",
       "created_at",
       "updated_at",
     ),
+  },
+  // Policy changes (6.3b, decision 10). After purchase, the quote's detail rows (drivers, the
+  // vehicle's overnight location, the selected option and add-ons, the customer's address and the
+  // quote's postcode) hold the policy's current details; its prices stay as quoted. "As sold" is a
+  // policy's policy_versions version 1. 6.3c adds the car (the whole vehicles row, on a change of
+  // car) and the home's contents and security (properties) to what a change rewrites in place.
+  // 6.3d adds the cancellation kind and its scheduled and withdrawn statuses; its reason code and
+  // end day reach Phase 9 through the applied cancellation's policy_versions snapshot.
+  policy_changes: {
+    grain: "one change to a policy that reached a price, applied or not",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: true,
+    columns: {
+      ...keep(
+        "id",
+        "policy_id",
+        "customer_id",
+        "kind",
+        "from_version",
+        "to_version",
+        "old_annual_pence",
+        "new_annual_pence",
+        "price_before_pence",
+        "price_after_pence",
+        "outcome",
+        "reason_code",
+        "settlement",
+        "amount_pence",
+        "status",
+        "failure_reason",
+        "approved_change_id",
+        "applied_at",
+        "created_at",
+        "updated_at",
+      ),
+      // What the customer typed, which can include a new driver's name and date of birth
+      request: "drop",
+      // Stripe's ids link to the person's payment records, as stripe_customer_id does
+      stripe_session_id: "drop",
+      stripe_payment_intent_id: "drop",
+      stripe_refund_id: "drop",
+    },
+  },
+  // 6.11b (decision 14): what an underwriter accepted on a policy, one rule on one subject up to a
+  // figure. Inserted, then only goes live and is cleared (the 0037 guard trigger).
+  policy_approvals: {
+    grain: "one referral rule an underwriter accepted on a policy",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: true,
+    columns: {
+      ...keep(
+        "id",
+        "policy_id",
+        "reason_code",
+        "subject",
+        "driver_id",
+        "approved_figure",
+        "loading_percent",
+        "underwriting_decision_id",
+        "source_change_id",
+        "live_from",
+        "cleared_at",
+        "cleared_by_change_id",
+        "created_at",
+        "updated_at",
+      ),
+      // A car's registration, which identifies the vehicle and so the person
+      subject_key: "drop",
+    },
+  },
+  policy_versions: {
+    grain: "one version of a policy: as sold, then one per applied change",
+    primaryKey: ["id"],
+    changeColumn: "created_at",
+    kind: "append-only",
+    copied: true,
+    columns: {
+      ...keep(
+        "id",
+        "policy_id",
+        "version",
+        "effective_from",
+        "policy_change_id",
+        "snapshot",
+        "created_at",
+      ),
+      // Names, dates of birth, the address and (from v2) the plate, kept apart so the snapshot
+      // can be copied. From snapshot version 2 (6.3c) a snapshot has `vehicle` and `property`; a
+      // home's v1 `postcodeDistrict` is the customer's, v2's the insured home's.
+      personal: "drop",
+    },
   },
   // Stripe checkout (5.6b): ids and the customer's answers, no personal data
   checkout_sessions: {
@@ -679,6 +784,9 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "other_vehicle_involved",
         "rear_ended",
         "injuries",
+        "someone_else_responsible",
+        "home_uninhabitable",
+        "emergency_repairs_done",
         "police_attended",
         "claimed_amount_pence",
         "assigned_handler_id",
@@ -705,6 +813,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "visibility",
         "from_status",
         "to_status",
+        "reason",
         "actor_user_id",
         "created_at",
       ),
@@ -784,14 +893,18 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "policy_id",
         "customer_id",
         "rating",
+        // Which part of Kerb the review is about (6.7): a fixed list, no free text
+        "tags",
         "status",
         "published_at",
+        // Codes from reviewRejectReasons (6.8), no free text; and when staff decided
+        "moderation_reason",
+        "moderated_at",
         "created_at",
         "updated_at",
       ),
       title: "drop",
       body: "drop",
-      moderation_reason: "drop",
     },
   },
   notifications: {
@@ -819,7 +932,8 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
 
   // --- Uploads (4.10) ---
   files: {
-    grain: "one uploaded file's metadata (4.10): a claim photo or document, or a review photo",
+    grain:
+      "one uploaded file's metadata (4.10): a claim photo or document, a review photo, or a staff import (6.12)",
     primaryKey: ["id"],
     changeColumn: "updated_at",
     kind: "mutable",
@@ -954,5 +1068,81 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       ),
       payload: "drop",
     },
+  },
+  // Staff spreadsheet imports (6.12). Business data, not copied: the 6.13 endpoint serves the rows
+  // of ready batches and the withdrawn and superseded batch ids, not the analytics views.
+  import_uploads: {
+    grain: "one file a data uploader uploaded for a month, and how its check went (6.12)",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: false,
+    columns: {
+      ...keep(
+        "id",
+        "file_id",
+        "period",
+        "format",
+        "dataset",
+        "status",
+        "errors",
+        "error_total",
+        "checked_at",
+        "created_at",
+        "updated_at",
+      ),
+      uploaded_by: "drop",
+      // As the uploader's computer named it, which can name a person
+      file_name: "drop",
+    },
+  },
+  import_batches: {
+    grain: "one dataset's month from an accepted import file (6.12)",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: false,
+    columns: {
+      ...keep(
+        "id",
+        "upload_id",
+        "dataset",
+        "period",
+        "sheet",
+        "status",
+        "row_count",
+        "superseded_by",
+        "withdrawn_at",
+        "collected_at",
+        "created_at",
+        "updated_at",
+      ),
+      withdrawn_by: "drop",
+    },
+  },
+  import_rows: {
+    grain: "one checked row of an import batch, column names as keys (6.12)",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "append-only",
+    copied: false,
+    columns: keep("id", "batch_id", "row_number", "data", "updated_at"),
+  },
+  import_pulls: {
+    grain: "one request to the 6.13 import endpoint past the pipeline key (90 days, then deleted)",
+    primaryKey: ["id"],
+    changeColumn: "created_at",
+    kind: "append-only",
+    copied: false,
+    columns: keep(
+      "id",
+      "route",
+      "dataset",
+      "since",
+      "cursor_at",
+      "row_count",
+      "status",
+      "created_at",
+    ),
   },
 };

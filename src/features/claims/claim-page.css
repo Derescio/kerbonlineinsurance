@@ -1,0 +1,363 @@
+/* The Claims centre's sent claims as links (6.6; Figma 304:9402) */
+.claims__link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  text-decoration: none;
+}
+.claims__link-row:hover {
+  background: var(--bg-surface-hover);
+}
+.claims__link-row:focus-visible {
+  outline: 2px solid var(--fg-brand);
+  outline-offset: 2px;
+}
+.claims__link-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.claims__link-ref {
+  font: 500 14px/20px var(--font-mono);
+}
+.claims__link-policy {
+  font: 400 15px/22px var(--font-body);
+  overflow-wrap: anywhere;
+}
+.claims__link-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+/* A sent claim's page (6.6; Figma 304:4975–304:5035) */
+.claim__back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  color: var(--fg-brand);
+  font: 600 14px/20px var(--font-body);
+}
+.claim__badge {
+  align-self: flex-start;
+}
+.claim__small {
+  color: var(--fg-2);
+  font: 400 13px/18px var(--font-body);
+}
+.claim__when {
+  color: var(--fg-brand);
+  font: 600 14px/20px var(--font-body);
+}
+
+/* Main on the left, progress and settlement on the right; progress first on a phone */
+.claim__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-areas: "main aside";
+  gap: var(--space-4);
+  align-items: start;
+}
+.claim__main,
+.claim__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.claim__main {
+  grid-area: main;
+}
+.claim__aside {
+  grid-area: aside;
+}
+@media (max-width: 1023px) {
+  .claim__grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "aside" "main";
+  }
+}
+
+.claim__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claim__card-title {
+  font: 600 18px/26px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+}
+.claim__link-button {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-brand);
+  font: 600 14px/20px var(--font-body);
+  cursor: pointer;
+}
+.claim__link-button:focus-visible {
+  outline: 2px solid var(--fg-brand);
+  outline-offset: 2px;
+}
+.claim__toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+/* The tracker: a mark per stage on a connecting line */
+.claim__stages {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim__stage {
+  position: relative;
+  display: flex;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
+}
+.claim__stage:last-child {
+  padding-bottom: 0;
+}
+.claim__stage:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 24px;
+  bottom: 2px;
+  left: 11px;
+  width: 2px;
+  background: var(--border-1);
+}
+.claim__stage--done:not(:last-child)::before {
+  background: var(--success-border);
+}
+.claim__stage-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-2);
+  border-radius: 50%;
+  background: var(--bg-surface);
+}
+.claim__stage--done .claim__stage-mark {
+  border-color: var(--fg-brand);
+  background: var(--fg-brand);
+  color: var(--fg-on-primary);
+}
+.claim__stage--current .claim__stage-mark {
+  border-color: var(--fg-brand);
+  box-shadow: inset 0 0 0 4px var(--bg-surface);
+  background: var(--fg-brand);
+}
+.claim__stage-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: 400 14px/20px var(--font-body);
+}
+.claim__stage-text strong {
+  color: var(--fg-1);
+  font-weight: 600;
+}
+.claim__stage--todo .claim__stage-text strong {
+  color: var(--fg-2);
+}
+.claim__stage-meta {
+  color: var(--fg-2);
+  font-size: 13px;
+  line-height: 18px;
+}
+.claim__now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--fg-brand);
+  font: 500 14px/20px var(--font-body);
+}
+
+/* Activity */
+.claim__activity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim__activity li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.claim__activity-text {
+  color: var(--fg-1);
+  font: 600 14px/20px var(--font-body);
+  overflow-wrap: anywhere;
+}
+.claim__activity-when {
+  color: var(--fg-2);
+  font: 400 13px/18px var(--font-body);
+}
+
+/* Settlement */
+.claim__payout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.claim__payout-amount {
+  color: var(--fg-1);
+  font: 700 32px/40px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+}
+
+/* Messages (Figma 304:4987, 304:5555–304:5903) */
+.claim__thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim__thread > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.claim__thread-day {
+  color: var(--fg-2);
+  font: 500 12px/16px var(--font-body);
+}
+.claim__bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  max-width: min(75%, 440px);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+}
+.claim__bubble--staff {
+  align-self: flex-start;
+  background: var(--bg-sunken);
+}
+.claim__bubble--mine {
+  align-self: flex-end;
+  background: var(--success-bg);
+}
+.claim__bubble--sending {
+  opacity: 0.6;
+}
+.claim__bubble-from {
+  color: var(--fg-1);
+  font: 600 13px/18px var(--font-body);
+}
+.claim__bubble-body {
+  color: var(--fg-1);
+  font: 400 15px/22px var(--font-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.claim__bubble-time {
+  color: var(--fg-2);
+  font: 400 12px/16px var(--font-body);
+}
+.claim__bubble-error {
+  color: var(--danger);
+  font: 500 13px/18px var(--font-body);
+}
+@media (max-width: 560px) {
+  .claim__bubble {
+    max-width: 90%;
+  }
+}
+.claim__composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claim__send {
+  align-self: flex-start;
+}
+.claim__closed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font: 400 15px/22px var(--font-body);
+}
+
+/* Photos and documents after submit */
+.claim__files-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claim__files-title {
+  margin: 0;
+  color: var(--fg-2);
+  font: 500 14px/20px var(--font-body);
+}
+.claim__add {
+  align-self: flex-start;
+}
+/* Inside the tile (it clips), along its foot */
+.claims__tile-caption {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  font: 500 12px/16px var(--font-body);
+  text-align: right;
+}
+
+/* Details */
+.claim__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font: 400 15px/22px var(--font-body);
+}
+.claim__details[hidden] {
+  display: none;
+}
+.claim__details-where {
+  display: flex;
+  flex-direction: column;
+}
+.claim__details-type {
+  font-weight: 600;
+}
+.claim__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claim__chips li {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-pill);
+  font: 500 13px/18px var(--font-body);
+}

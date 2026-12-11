@@ -16,13 +16,14 @@ import { licenceOptions } from "./schemas/driver-steps";
 import { HelpCard, JourneyPage, StepNav } from "./page-kit";
 import { StepHeading } from "./step-kit";
 import type { DriverStep } from "./steps";
+import { ukDateFormat } from "#/lib/uk-date";
 
 // The "Your quote" view (5.3, call 17), as Revamp R09 "Your quote is ready" (5.4b, call 10): the
 // price from 5.4 with the pay choice, or screen 19 or 20 when the quote is referred or declined
 // for a reason that isn't a named driver (5.5, decisions 9 and 10), above "Your details at a glance", one short line per step
 // (plan P3), each with an Edit button back to that step.
 
-const longDate = new Intl.DateTimeFormat("en-GB", {
+const longDate = ukDateFormat({
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -93,7 +94,7 @@ export function QuoteHolding({
   onCover: (cover: CoverChoice) => void;
   /**
    * The gate and the save, then Your saved quotes (5.6): "Save and exit" on a quoted price
-   * (decision 13) and screen 19's "Sign in to send this for review" (decision 11)
+   * (decision 13) and screen 19's "Sign in to send for review" (decision 11)
    */
   onSaveAndExit: () => void;
   /** The "Your car" card (5.4b, call 6); the help card's line changes with the view */
@@ -142,7 +143,9 @@ export function QuoteHolding({
         {stopper
           ? "You can review your driver details or contact us to talk through the next steps."
           : outcome
-            ? "Need to correct something or ask a question? Check your answers, or contact us."
+            ? `Need to correct something or ask a question? ${
+                outcome === "referred" ? "Change" : "Check"
+              } your answers, or contact us.`
             : "Keep your vehicle documents and driving licence nearby as you complete your details."}
       </HelpCard>
     </>

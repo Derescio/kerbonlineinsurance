@@ -1,3 +1,4 @@
+import { writeVersion } from "#/server/data/policy-version-rows";
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
@@ -9,8 +10,13 @@ import {
   customers,
   drivers,
   files,
+  importBatches,
+  importRows,
+  importUploads,
   payments,
   policies,
+  policyChanges,
+  policyVersions,
   properties,
   quoteItemAddons,
   quoteItemOptions,
@@ -24,7 +30,13 @@ import {
   users,
   vehicles,
 } from "#/server/db/schema";
-import type { FileKind, FileMime, Product, StaffRole } from "#/server/db/schema/values";
+import {
+  XLSX_MIME,
+  type FileKind,
+  type FileMime,
+  type Product,
+  type StaffRole,
+} from "#/server/db/schema/values";
 import { objectKey, thumbKey } from "#/server/uploads/keys";
 
 // Test factories (4.2): each inserts one valid row, and its parents when they aren't given, with
@@ -183,6 +195,7 @@ export async function makeQuote({
       status: "priced",
       postcode: "SW1A 1AA",
       validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      acquisitionChannel: "direct",
       ...overrides,
       customerId,
     })
@@ -278,7 +291,20 @@ export async function makePolicy(overrides: Insert<typeof policies> = {}) {
       product,
     })
     .returning();
+  // Every policy has its version 1 from purchase (6.3b), so a made one does too
+  await writeVersion(getDb(), policy!.id, 1, null, policy!.createdAt);
   return policy!;
+}
+
+/**
+ * Rewrites a made policy's version 1 from its rows as they are now, for a test that sets up the
+ * quote, drivers or payments after makePolicy (purchase writes version 1 last, 6.3b)
+ */
+export async function rewriteVersionOne(policyId: string): Promise<void> {
+  const db = getDb();
+  const [policy] = await db.select().from(policies).where(eq(policies.id, policyId));
+  await db.delete(policyVersions).where(eq(policyVersions.policyId, policyId));
+  await writeVersion(db, policyId, 1, null, policy!.createdAt);
 }
 
 /** An annual payment for a quote (a new priced quote unless `quoteId` is given). */
@@ -344,6 +370,14 @@ export async function makeClaim({ status = "received", ...overrides }: Insert<ty
 /** A car quote item referred to a handler, with the automatic underwriting decision that referred it. */
 export async function makeReferral({ customerId }: { customerId?: string } = {}) {
   const { quote, items } = await makeQuote({ customerId });
+  // A car of its own: the factory's policies are all "AB19 CDE", which would make the referral
+  // cover the customer already holds (6.11b, decision 18)
+  await getDb()
+    .update(vehicles)
+    .set({
+      registration: `RF${randomUUID().slice(0, 2).toUpperCase()} ${randomUUID().slice(0, 3).toUpperCase()}`,
+    })
+    .where(eq(vehicles.quoteItemId, items[0]!.item.id));
   const [item] = await getDb()
     .update(quoteItems)
     .set({ outcome: "referred", reasonCode: "high_vehicle_value" })
@@ -356,6 +390,36 @@ export async function makeReferral({ customerId }: { customerId?: string } = {})
     decidedBy: null,
   });
   return { quote, item: item! };
+}
+
+/** A policy change sent for review (6.11b): a cover change, with the rater's decision */
+export async function makeChangeReferral({ customerId }: { customerId?: string } = {}) {
+  const policy = await makePolicy(customerId ? { customerId } : {});
+  const [change] = await getDb()
+    .insert(policyChanges)
+    .values({
+      policyId: policy.id,
+      customerId: policy.customerId,
+      kind: "cover",
+      request: { kind: "cover", coverLevel: "plus", addons: [], voluntaryExcessPence: 0 },
+      fromVersion: policy.version,
+      oldAnnualPence: policy.annualPremiumPence,
+      newAnnualPence: policy.annualPremiumPence,
+      priceBeforePence: 0,
+      priceAfterPence: 0,
+      outcome: "referred",
+      reasonCode: "premium_above_max",
+      settlement: "none",
+      amountPence: 0,
+      status: "referred",
+    })
+    .returning();
+  await getDb().insert(underwritingDecisions).values({
+    policyChangeId: change!.id,
+    outcome: "referred",
+    reasonCode: "premium_above_max",
+  });
+  return { policy, change: change! };
 }
 
 /** A pending review of a policy (a new policy unless `policyId` is given). */
@@ -393,9 +457,17 @@ export async function makeFile(overrides: Insert<typeof files> = {}) {
   const kind = (overrides.kind ??
     (overrides.reviewId ? "review_photo" : "claim_photo")) as FileKind;
   const mime = (overrides.mime ??
-    (kind === "claim_document" ? "application/pdf" : "image/webp")) as FileMime;
+    (kind === "claim_document"
+      ? "application/pdf"
+      : kind === "data_import"
+        ? XLSX_MIME
+        : "image/webp")) as FileMime;
   let { claimId, reviewId, ownerUserId } = overrides;
-  if (!claimId && !reviewId) claimId = (await makeClaim()).id;
+  // A staff import has no parent (6.12): owned by a data uploader unless told otherwise
+  if (kind === "data_import" && ownerUserId === undefined) {
+    ownerUserId = (await makeStaff({ roles: ["data_uploader"] })).userId;
+  }
+  if (!claimId && !reviewId && kind !== "data_import") claimId = (await makeClaim()).id;
   if (ownerUserId === undefined) {
     const parent = claimId
       ? db.select({ customerId: claims.customerId }).from(claims).where(eq(claims.id, claimId))
@@ -412,7 +484,7 @@ export async function makeFile(overrides: Insert<typeof files> = {}) {
   }
   const id = overrides.id ?? randomUUID();
   const status = overrides.status ?? "ready";
-  const image = mime !== "application/pdf";
+  const image = mime.startsWith("image/");
   const [file] = await db
     .insert(files)
     .values({
@@ -433,4 +505,71 @@ export async function makeFile(overrides: Insert<typeof files> = {}) {
     })
     .returning();
   return file!;
+}
+
+/**
+ * A staff import upload (6.12): a checking workbook for November 2026 unless told otherwise, with
+ * its data_import file and uploader made when not given
+ */
+export async function makeImportUpload(overrides: Insert<typeof importUploads> = {}) {
+  const uploadedBy = overrides.uploadedBy ?? (await makeStaff({ roles: ["data_uploader"] })).userId;
+  const fileId =
+    overrides.fileId ?? (await makeFile({ kind: "data_import", ownerUserId: uploadedBy })).id;
+  const status = overrides.status ?? "checking";
+  const [upload] = await getDb()
+    .insert(importUploads)
+    .values({
+      fileName: "kerb-marketing-2026-11.xlsx",
+      period: "2026-11",
+      format: "xlsx",
+      checkedAt: status === "checking" ? null : new Date(),
+      ...(status === "rejected" ? { errors: [], errorTotal: 0 } : {}),
+      ...overrides,
+      status,
+      uploadedBy,
+      fileId,
+    })
+    .returning();
+  return upload!;
+}
+
+/** A ready batch of marketing spend for its upload's month, the upload accepted, unless told otherwise */
+export async function makeImportBatch(overrides: Insert<typeof importBatches> = {}) {
+  const period = overrides.period ?? "2026-11";
+  const uploadId =
+    overrides.uploadId ?? (await makeImportUpload({ status: "accepted", period })).id;
+  const [batch] = await getDb()
+    .insert(importBatches)
+    .values({
+      dataset: "marketing_spend",
+      sheet: overrides.sheet === undefined ? (overrides.dataset ?? "marketing_spend") : null,
+      rowCount: 1,
+      ...overrides,
+      period,
+      uploadId,
+    })
+    .returning();
+  return batch!;
+}
+
+/**
+ * Rows 2…count+1 of a batch in one statement, so they share one `updated_at` as the 6.12 store's
+ * do, unless `updatedAt` gives each its own (6.13's paging tests)
+ */
+export async function makeImportRows(
+  batchId: string,
+  count: number,
+  options: { updatedAt?: (index: number) => Date } = {},
+) {
+  return getDb()
+    .insert(importRows)
+    .values(
+      Array.from({ length: count }, (_, index) => ({
+        batchId,
+        rowNumber: index + 2,
+        data: { week: "2026-11-02", campaign: `campaign_${index + 1}`, spend_pence: index },
+        ...(options.updatedAt ? { updatedAt: options.updatedAt(index) } : {}),
+      })),
+    )
+    .returning();
 }

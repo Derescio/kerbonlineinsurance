@@ -32,6 +32,8 @@ describe("checkoutParams", () => {
     expect(p.line_items?.[0]?.price_data?.recurring).toBeUndefined();
     expect(p.metadata).toMatchObject({ kerb_env: "local", quote_id: "q_1" });
     expect(p.payment_intent_data?.metadata?.kerb_env).toBe("local");
+    // The card is kept for the renewal (6.3e, decision 2)
+    expect(p.payment_intent_data?.setup_future_usage).toBe("off_session");
     expect(p.return_url).toBe(
       "https://kerb.test/quote/covered/q_1?session_id={CHECKOUT_SESSION_ID}",
     );

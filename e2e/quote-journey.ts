@@ -103,12 +103,30 @@ export async function completeCarJourney(page: Page): Promise<Record<string, unk
  */
 export async function withCompleteJourney(
   page: Page,
-  { declined = false }: { declined?: boolean } = {},
+  {
+    declined = false,
+    car: chosen,
+  }: {
+    declined?: boolean;
+    /** Another catalogue car (6.11's referral uses a group-47 Mercedes-AMG) */
+    car?: {
+      make: string;
+      model: string;
+      year: number;
+      variant: string;
+      fuelType: string;
+      doors: number;
+    };
+  } = {},
 ): Promise<void> {
   const { cars } = (await (await page.request.get("/api/catalogue")).json()) as {
     cars: CatalogueCar[];
   };
-  const v = declined ? { ...journey.vehicle, ...tesla } : journey.vehicle;
+  const v = chosen
+    ? { ...journey.vehicle, ...chosen }
+    : declined
+      ? { ...journey.vehicle, ...tesla }
+      : journey.vehicle;
   const car = cars.find(
     (c) => c.make === v.make && c.model === v.model && c.year === v.year && c.variant === v.variant,
   );

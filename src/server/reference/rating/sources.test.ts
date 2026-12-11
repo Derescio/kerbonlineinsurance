@@ -34,12 +34,14 @@ describe("the 5.3 status keys", () => {
 });
 
 describe("RATING_SOURCES v1", () => {
-  it("has version 1 of car, home and business, then home v2", () => {
+  it("has version 1 of car, home and business, then home v2, then the 2027 car v2 and home v3", () => {
     expect(RATING_SOURCES.map((s) => [s.product, s.version])).toEqual([
       ["car", 1],
       ["home", 1],
       ["business", 1],
       ["home", 2],
+      ["car", 2],
+      ["home", 3],
     ]);
   });
 

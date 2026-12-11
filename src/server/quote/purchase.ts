@@ -1,9 +1,11 @@
 import {
   ACCOUNT_CLOSING,
   ALREADY_BOUGHT,
+  alreadyCovered,
   NOT_BUYABLE,
   QUOTE_EXPIRED,
 } from "#/features/quote/pay-copy";
+import { todayIso } from "#/features/quote/schemas/dates";
 import { paymentSchedule, policyEndDate } from "#/features/quote/policy-terms";
 import { formatPounds } from "#/features/rating/money";
 import { audit } from "#/server/audit/audit";
@@ -11,6 +13,7 @@ import type { Actor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { authUrls } from "#/server/auth/origins";
 import { getAccountState, lockUser } from "#/server/data/account";
+import { heldCover, type ItemFacts } from "#/server/data/held-cover-rows";
 import {
   acceptQuote,
   hasExpired,
@@ -24,6 +27,8 @@ import {
   type LockedCustomer,
   type PurchaseItem,
 } from "#/server/data/pay-quote";
+import { carryApprovals } from "#/server/data/referral-rows";
+import { writeVersion } from "#/server/data/policy-version-rows";
 import type { Tx } from "#/server/db/tx";
 import { getAuthEnv } from "#/server/env";
 import { queueEmail } from "#/server/jobs/email";
@@ -101,7 +106,23 @@ export async function checkQuote(
   }
   const items = await purchaseItems(tx, quote.id);
   if (items.length === 0) return { ok: false, message: NOT_BUYABLE };
+  // Cover already held (6.1c, decision 5): bought since the quote was saved, or saved before 6.1c
+  const held = await heldCover(
+    tx,
+    customer.id,
+    items.flatMap(itemFacts),
+    todayIso(input.now),
+    "purchase",
+  );
+  const match = held.find((m) => m !== null);
+  if (match) return { ok: false, message: alreadyCovered(match.product, match.policyReference) };
   return { ok: true, customer, quote, items };
+}
+
+function itemFacts(item: PurchaseItem): ItemFacts[] {
+  if (item.car) return [{ product: "car", ...item.car }];
+  if (item.home) return [{ product: "home", ...item.home }];
+  return [];
 }
 
 const DATE = new Intl.DateTimeFormat("en-GB", {
@@ -134,45 +155,62 @@ function carLine(items: PurchaseItem[]): string {
   return car.registration ? `${name} · ${car.registration}` : name;
 }
 
+export interface WritePurchaseInput {
+  customerId: string;
+  quote: { id: string; totalPence: number };
+  items: PurchaseItem[];
+  plan: "annual" | "monthly";
+  startsOn: string;
+  card: { brand: string; last4: string };
+  stripe: PurchaseInput["stripe"];
+  now: Date;
+  detailsConfirmedAt: Date;
+  coverAcknowledgedAt: Date;
+  /** A renewal's items: each item's id → the policy it renews (6.3e) */
+  renewalOf?: Map<string, string>;
+}
+
 /**
- * Buys the quote inside `tx`. A refusal writes nothing; the caller sends the queued email
- * (`jobId`) after the commit, as 5.6 did.
+ * Steps 3 to 6b of a purchase, shared with a renewal's (6.3e): a bundle when there's more than one
+ * item, a policy per item, the payments from the saved total, the accepted quote and each policy's
+ * version 1. The terms were agreed when the cover box was ticked (or, for a renewal, when it was
+ * consented to), so terms_accepted_at is coverAcknowledgedAt.
  */
-export async function purchase(tx: Tx, input: PurchaseInput): Promise<PurchaseResult> {
-  const { now } = input;
-
-  // 1 and 2. The user, customer and quote, locked and checked
-  const checked = await checkQuote(tx, input);
-  if (!checked.ok) return { status: "refused", message: checked.message };
-  const { customer, quote, items } = checked;
-
-  // 3 and 4. A bundle first when there's more than one item, then a policy per item
-  const bundleId = items.length > 1 ? await insertBundle(tx, customer.id, quote.id) : null;
+export async function writePurchase(
+  tx: Tx,
+  input: WritePurchaseInput,
+): Promise<{
+  bought: { id: string; reference: string; product: string; quoteItemId: string }[];
+  endsOn: string;
+  amountPence: number;
+  monthly: number;
+}> {
+  const { quote, items, now } = input;
+  const bundleId = items.length > 1 ? await insertBundle(tx, input.customerId, quote.id) : null;
   const endsOn = policyEndDate(input.startsOn);
-  const bought: { id: string; reference: string }[] = [];
+  const bought: { id: string; reference: string; product: string; quoteItemId: string }[] = [];
   for (const item of items) {
-    bought.push(
-      await insertPolicy(tx, {
-        customerId: customer.id,
-        quoteId: quote.id,
-        quoteItemId: item.id,
-        bundleId,
-        product: item.product,
-        coverLevel: item.coverLevel,
-        startsOn: input.startsOn,
-        endsOn,
-        annualPremiumPence: item.annualPremiumPence,
-        compulsoryExcessPence: item.compulsoryExcessPence,
-        voluntaryExcessPence: item.voluntaryExcessPence,
-        // The terms were agreed when the cover box was ticked
-        termsAcceptedAt: input.coverAcknowledgedAt,
-      }),
-    );
+    const policy = await insertPolicy(tx, {
+      customerId: input.customerId,
+      quoteId: quote.id,
+      quoteItemId: item.id,
+      bundleId,
+      renewalOfPolicyId: input.renewalOf?.get(item.id) ?? null,
+      product: item.product,
+      coverLevel: item.coverLevel,
+      startsOn: input.startsOn,
+      endsOn,
+      annualPremiumPence: item.annualPremiumPence,
+      compulsoryExcessPence: item.compulsoryExcessPence,
+      voluntaryExcessPence: item.voluntaryExcessPence,
+      termsAcceptedAt: input.coverAcknowledgedAt,
+    });
+    bought.push({ ...policy, product: item.product, quoteItemId: item.id });
   }
 
-  // 5. The payments, from the saved total; the credit charge is the items' versions' (one rate,
-  // checked). A monthly plan's due dates are Stripe's billing dates when given. Only
-  // the first payment has an invoice and payment intent yet; every monthly row has the subscription.
+  // The payments, from the saved total; the credit charge is the items' versions' (one rate,
+  // checked). A monthly plan's due dates are Stripe's billing dates when given. Only the first
+  // payment has an invoice and payment intent yet; every monthly row has the subscription.
   const monthly = await monthlyPaymentFor(
     tx,
     items.map((i) => i.ratingVersionId),
@@ -188,7 +226,7 @@ export async function purchase(tx: Tx, input: PurchaseInput): Promise<PurchaseRe
     schedule.map((row, i) => {
       const first = row.instalmentNumber === 1;
       return {
-        customerId: customer.id,
+        customerId: input.customerId,
         quoteId: quote.id,
         plan: input.plan,
         instalmentNumber: row.instalmentNumber,
@@ -205,7 +243,7 @@ export async function purchase(tx: Tx, input: PurchaseInput): Promise<PurchaseRe
     }),
   );
 
-  // 6. The quote accepted, and each item starting on the chosen date (decision 8)
+  // The quote accepted, and each item starting on the chosen date (decision 8)
   await acceptQuote(tx, quote.id, {
     plan: input.plan,
     startsOn: input.startsOn,
@@ -213,8 +251,51 @@ export async function purchase(tx: Tx, input: PurchaseInput): Promise<PurchaseRe
     coverAcknowledgedAt: input.coverAcknowledgedAt,
   });
 
+  // What an underwriter accepted carries onto each policy, before version 1 records its loading
+  // (6.11b, decisions 16 and 16b)
+  for (const policy of bought) {
+    await carryApprovals(tx, {
+      policyId: policy.id,
+      quoteItemId: policy.quoteItemId,
+      renewalOfPolicyId: input.renewalOf?.get(policy.quoteItemId) ?? null,
+      now,
+    });
+  }
+
+  // Version 1 of each policy, as sold (6.3b, decision 9): its money needs the payments and the
+  // accepted plan, so it comes after both
+  for (const policy of bought) await writeVersion(tx, policy.id, 1, null, now);
+
+  return { bought, endsOn, amountPence: schedule[0]!.amountPence, monthly };
+}
+
+/**
+ * Buys the quote inside `tx`. A refusal writes nothing; the caller sends the queued email
+ * (`jobId`) after the commit, as 5.6 did.
+ */
+export async function purchase(tx: Tx, input: PurchaseInput): Promise<PurchaseResult> {
+  const { now } = input;
+
+  // 1 and 2. The user, customer and quote, locked and checked
+  const checked = await checkQuote(tx, input);
+  if (!checked.ok) return { status: "refused", message: checked.message };
+  const { customer, quote, items } = checked;
+
+  // 3 to 6b. The bundle, policies, payments, accepted quote and versions
+  const { bought, endsOn, amountPence, monthly } = await writePurchase(tx, {
+    customerId: customer.id,
+    quote,
+    items,
+    plan: input.plan,
+    startsOn: input.startsOn,
+    card: input.card,
+    stripe: input.stripe,
+    now,
+    detailsConfirmedAt: input.detailsConfirmedAt,
+    coverAcknowledgedAt: input.coverAcknowledgedAt,
+  });
+
   // 7. An audit row per policy: the quote, plan and amount taken today, never the card
-  const amountPence = schedule[0]!.amountPence;
   for (const policy of bought) {
     await audit(tx, {
       actor: input.auditActor,

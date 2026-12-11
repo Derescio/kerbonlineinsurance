@@ -114,6 +114,18 @@ describe("carDetailsFromJourney", () => {
     expect(carDetailsFromJourney(journey, car, FIXTURE_TODAY).priorClaims).toEqual([]);
   });
 
+  it("stores the typed registration before a demo plate (6.1c)", () => {
+    const journey = completeJourney();
+    journey.vehicle = { ...journey.vehicle!, demoPlate: "VW21 GQL", registration: "KR23PZX" };
+    expect(carDetailsFromJourney(journey, car, FIXTURE_TODAY).vehicle.registration).toBe("KR23PZX");
+  });
+
+  it("ignores a typed registration that isn't a plate", () => {
+    const journey = completeJourney();
+    journey.vehicle = { ...journey.vehicle!, registration: "x!" };
+    expect(carDetailsFromJourney(journey, car, FIXTURE_TODAY).vehicle.registration).toBeNull();
+  });
+
   it("keeps the demo plate that found the car as its registration", () => {
     const journey = completeJourney();
     journey.vehicle = { ...journey.vehicle!, demoPlate: "VW21 GQL" };

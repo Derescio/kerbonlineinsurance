@@ -22,20 +22,120 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "An account was deleted by its owner",
     "entityType": "user",
   },
+  "audit.verified": {
+    "description": "An admin checked the audit log hadn't been tampered with",
+    "entityType": "audit_log",
+  },
+  "claim.assigned": {
+    "description": "A claim was assigned to a staff member, or returned to the queue",
+    "entityType": "claim",
+  },
+  "claim.note_added": {
+    "description": "A staff member added an internal note to a claim",
+    "entityType": "claim",
+  },
+  "claim.paid": {
+    "description": "A staff member marked a claim's payout as paid",
+    "entityType": "claim",
+  },
+  "claim.replied": {
+    "description": "A staff member replied to a customer on a claim",
+    "entityType": "claim",
+  },
+  "claim.settlement_recorded": {
+    "description": "A staff member recorded a claim's settlement",
+    "entityType": "claim",
+  },
+  "claim.settlement_updated": {
+    "description": "A staff member corrected a claim's settlement",
+    "entityType": "claim",
+  },
+  "claim.status_changed": {
+    "description": "A staff member moved a claim to a new status",
+    "entityType": "claim",
+  },
+  "claim.submitted": {
+    "description": "A customer submitted a claim",
+    "entityType": "claim",
+  },
   "claim.viewed": {
     "description": "A staff member opened a claim",
     "entityType": "claim",
+  },
+  "customer.phone_changed": {
+    "description": "A customer added, changed or removed their mobile number",
+    "entityType": "customer",
   },
   "file.viewed": {
     "description": "A staff member opened a claim file",
     "entityType": "file",
   },
+  "import.accepted": {
+    "description": "An uploaded marketing data file passed its checks and was stored",
+    "entityType": "import_upload",
+  },
+  "import.rejected": {
+    "description": "An uploaded marketing data file failed its checks; nothing was stored",
+    "entityType": "import_upload",
+  },
+  "import.uploaded": {
+    "description": "A staff member uploaded a marketing data file for checking",
+    "entityType": "import_upload",
+  },
+  "import.withdrawn": {
+    "description": "A staff member withdrew a month of imported marketing data",
+    "entityType": "import_batch",
+  },
   "payment.refunded": {
     "description": "A checkout's payment was refunded because it couldn't be honoured",
     "entityType": "checkout_session",
   },
+  "policy.address_changed": {
+    "description": "A customer changed where their car is kept",
+    "entityType": "policy",
+  },
+  "policy.cancellation_scheduled": {
+    "description": "A customer chose a day for their policy to end",
+    "entityType": "policy",
+  },
+  "policy.cancellation_withdrawn": {
+    "description": "A customer kept a policy they had scheduled to end",
+    "entityType": "policy",
+  },
+  "policy.cancelled": {
+    "description": "A customer's cancellation was applied and their cover ended",
+    "entityType": "policy",
+  },
   "policy.cancelled_unpaid": {
     "description": "A policy was cancelled because its payments couldn't be taken",
+    "entityType": "policy",
+  },
+  "policy.car_changed": {
+    "description": "A customer changed the car their policy insures",
+    "entityType": "policy",
+  },
+  "policy.change_referred": {
+    "description": "A customer sent a change the rules referred for an underwriter's review",
+    "entityType": "policy",
+  },
+  "policy.change_withdrawn": {
+    "description": "A change waiting for review was withdrawn, by the customer or by a later change",
+    "entityType": "policy",
+  },
+  "policy.contents_changed": {
+    "description": "A customer changed their home's contents value or valuables",
+    "entityType": "policy",
+  },
+  "policy.cover_changed": {
+    "description": "A customer changed their cover level, add-ons or voluntary excess",
+    "entityType": "policy",
+  },
+  "policy.driver_added": {
+    "description": "A customer added a named driver",
+    "entityType": "policy",
+  },
+  "policy.driver_removed": {
+    "description": "A customer removed a named driver",
     "entityType": "policy",
   },
   "policy.lapsed": {
@@ -46,13 +146,61 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A customer bought a policy",
     "entityType": "policy",
   },
+  "policy.renewal_lapsed": {
+    "description": "A policy ended without a renewal: the customer opted out, or it wasn't paid",
+    "entityType": "policy",
+  },
+  "policy.renewal_offered": {
+    "description": "Next year's price was worked out and sent to the customer",
+    "entityType": "policy",
+  },
+  "policy.renewal_updated": {
+    "description": "A customer changed their renewal's mileage or auto-renew choice",
+    "entityType": "policy",
+  },
+  "policy.renewed": {
+    "description": "A policy was renewed: on the new policy, what it renews; on the old, what renewed it",
+    "entityType": "policy",
+  },
   "policy.resumed": {
     "description": "A lapsed policy's cover resumed once the payment owed went through",
     "entityType": "policy",
   },
+  "policy.security_changed": {
+    "description": "A customer changed their home's locks or alarms",
+    "entityType": "policy",
+  },
+  "referral.approved": {
+    "description": "A staff member approved a referred quote item",
+    "entityType": "quote_item",
+  },
+  "referral.change_approved": {
+    "description": "A staff member approved a referred policy change",
+    "entityType": "policy_change",
+  },
+  "referral.change_declined": {
+    "description": "A staff member declined a referred policy change",
+    "entityType": "policy_change",
+  },
+  "referral.change_viewed": {
+    "description": "A staff member opened a referred policy change",
+    "entityType": "policy_change",
+  },
+  "referral.declined": {
+    "description": "A staff member declined a referred quote item",
+    "entityType": "quote_item",
+  },
   "referral.viewed": {
     "description": "A staff member opened a referral",
     "entityType": "quote_item",
+  },
+  "review.published": {
+    "description": "A staff member published a review",
+    "entityType": "review",
+  },
+  "review.rejected": {
+    "description": "A staff member rejected a review, or took a published one down",
+    "entityType": "review",
   },
   "sessions.revoked_all": {
     "description": "Signed out everywhere",
@@ -60,6 +208,18 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
   },
   "staff.added": {
     "description": "Someone was made staff",
+    "entityType": "user",
+  },
+  "staff.deactivated": {
+    "description": "An admin deactivated a staff member, ending their sessions",
+    "entityType": "user",
+  },
+  "staff.reactivated": {
+    "description": "An admin reactivated a deactivated staff member",
+    "entityType": "user",
+  },
+  "staff.roles_changed": {
+    "description": "An admin added or removed a staff member's roles",
     "entityType": "user",
   },
   "two_factor.disabled": {

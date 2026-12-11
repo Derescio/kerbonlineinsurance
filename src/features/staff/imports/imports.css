@@ -1,0 +1,349 @@
+/* The imports page (6.12; frames 393:20587 to 393:27720), in the console's layout from 6.8 */
+
+.imports {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 1120px;
+}
+.imports__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.imports__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  line-height: 1.1;
+}
+.imports__intro {
+  margin: var(--space-2) 0 0;
+  color: var(--fg-2);
+}
+.imports__head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.imports__filters,
+.imports__empty {
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+}
+.imports__filters .kb-field {
+  max-width: 264px;
+}
+.imports__empty {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+.imports__empty p {
+  margin: 0;
+}
+.imports__empty-title {
+  font-weight: 600;
+}
+
+.imports__table-wrap {
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+}
+.imports__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.imports__table thead th {
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-1);
+  font-size: var(--text-body-s);
+  font-weight: 600;
+  text-align: left;
+}
+.imports__upload > * {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border-1);
+  background: var(--bg-sunken);
+  font-weight: 400;
+  text-align: left;
+}
+/* The cell stays a table cell (a flex cell drops out of the columns); its contents wrap */
+.imports__upload-what-inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+}
+.imports__month {
+  font-weight: 600;
+}
+.imports__upload-who {
+  color: var(--fg-2);
+}
+.imports__upload-status {
+  text-align: right !important;
+}
+.imports__rejected {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.imports__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-brand);
+  font: 600 var(--text-body-s) / 1.4 var(--font-body);
+  cursor: pointer;
+}
+.imports__link:hover {
+  text-decoration: underline;
+}
+.imports__link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+.imports__checking {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.imports__line td {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border-1);
+  vertical-align: middle;
+}
+.imports__line-what {
+  display: grid;
+}
+.imports__dataset {
+  font-weight: 600;
+}
+.imports__key {
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+.imports__line-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* The icon stays beside its words; the words wrap under themselves */
+.imports__collection {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.imports__collection .kb-icon {
+  flex: none;
+  margin-top: 3px;
+}
+.imports__line-status > span:not(.kb-badge),
+.imports__collection {
+  color: var(--fg-2);
+}
+.imports__actions {
+  width: 1%;
+  text-align: right;
+}
+.imports__more {
+  min-width: 40px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.imports__paging {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* The upload dialog */
+.import-upload__form {
+  display: grid;
+  gap: var(--space-4);
+}
+.import-upload__input {
+  width: 100%;
+  padding: var(--space-2) 0;
+  font: inherit;
+}
+.import-upload__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.import-upload__checking {
+  display: grid;
+  gap: var(--space-3);
+}
+.import-upload__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-weight: 600;
+}
+.import-upload__hint {
+  margin: 0;
+  color: var(--fg-2);
+}
+.import-upload__spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: import-spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .import-upload__spinner {
+    animation: none;
+  }
+}
+@keyframes import-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.import-upload__warning-title {
+  margin: 0;
+  font-weight: 600;
+}
+.import-upload__replaces,
+.import-upload__imported {
+  margin: var(--space-1) 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+/* Problems: a table, a card each on a phone */
+.import-problems {
+  display: grid;
+  gap: var(--space-3);
+}
+.import-problems__scroll {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+}
+.import-problems__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-body-s);
+}
+.import-problems__table th {
+  position: sticky;
+  top: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-sunken);
+  font-weight: 600;
+  text-align: left;
+}
+.import-problems__table td {
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border-1);
+  vertical-align: top;
+}
+.import-problems__code {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+.import-problems__more {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+@media (max-width: 767px) {
+  .imports__head-actions {
+    width: 100%;
+  }
+  .imports__filters .kb-field {
+    max-width: none;
+  }
+  .imports__table-wrap {
+    background: transparent;
+    box-shadow: none;
+  }
+  .imports__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .imports__table,
+  .imports__group,
+  .imports__upload,
+  .imports__line {
+    display: grid;
+  }
+  .imports__table {
+    gap: var(--space-3);
+  }
+  .imports__group {
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-1);
+    overflow: hidden;
+  }
+  .imports__upload > *,
+  .imports__line td {
+    display: block;
+    padding: var(--space-1) var(--space-4);
+    border: 0;
+  }
+  .imports__upload {
+    padding: var(--space-3) 0;
+    background: var(--bg-sunken);
+  }
+  .imports__upload > * {
+    background: none;
+  }
+  .imports__upload-status {
+    text-align: left !important;
+  }
+  .imports__line {
+    position: relative;
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border-1);
+  }
+  .imports__actions {
+    position: absolute;
+    top: var(--space-2);
+    right: 0;
+    width: auto;
+  }
+  .import-problems__table thead {
+    display: none;
+  }
+  .import-problems__table,
+  .import-problems__table tbody,
+  .import-problems__table tr,
+  .import-problems__table td {
+    display: block;
+  }
+  .import-problems__table tr {
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--border-1);
+  }
+  .import-problems__table td {
+    padding: 0;
+    border: 0;
+  }
+}

@@ -41,7 +41,13 @@ export function checkoutParams(input: CheckoutInput): Stripe.Checkout.SessionCre
     metadata: { ...tags, quote_id: input.quoteId },
     ...(monthly
       ? { subscription_data: { metadata: { ...tags, quote_id: input.quoteId } } }
-      : { payment_intent_data: { metadata: { ...tags, quote_id: input.quoteId } } }),
+      : {
+          payment_intent_data: {
+            metadata: { ...tags, quote_id: input.quoteId },
+            // Kept on the Stripe customer, so next year's renewal can be taken (6.3e, decision 2)
+            setup_future_usage: "off_session" as const,
+          },
+        }),
     return_url: `${input.baseUrl}/quote/covered/${input.quoteId}?session_id={CHECKOUT_SESSION_ID}`,
   };
 }

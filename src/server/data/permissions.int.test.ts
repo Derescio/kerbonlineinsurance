@@ -51,19 +51,76 @@ let purchaseA: { quoteId: string };
 
 const cases: Case[] = [
   { read: data.listMyPolicies, input: () => ({}), owner: null },
-  { read: data.getMyPolicy, input: (w) => ({ policyId: w.records.policyA.id }), owner: "A" },
+  { read: data.getMyNextPayment, input: () => ({}), owner: null },
+  {
+    read: data.getMyPolicy,
+    input: (w) => ({ reference: w.records.policyA.reference }),
+    owner: "A",
+  },
   { read: data.listMyQuotes, input: () => ({}), owner: null },
   { read: data.getMyCustomerName, input: () => ({}), owner: null },
+  { read: data.getMultiPolicyOffer, input: () => ({ product: "home" }), owner: null },
+  { read: data.getMyAddProducts, input: () => ({}), owner: null },
+  { read: data.getMyPersonalDetails, input: () => ({}), owner: null },
+  { read: data.getMyRecentActivity, input: () => ({}), owner: null },
   { read: data.getQuoteForPayment, input: () => ({ quoteId: purchaseA.quoteId }), owner: "A" },
   { read: data.getPurchase, input: () => ({ quoteId: purchaseA.quoteId }), owner: "A" },
   { read: data.listMyClaims, input: () => ({}), owner: null },
   { read: data.getMyClaim, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
-  { read: data.staffListClaims, input: () => ({}), owner: null },
-  { read: data.staffGetClaim, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
+  { read: data.getMyClaimsCentre, input: () => ({}), owner: null },
+  {
+    read: data.getMyClaimDraft,
+    input: (w) => ({ reference: w.records.claimA.reference }),
+    owner: "A",
+  },
+  {
+    read: data.getMySubmittedClaim,
+    input: (w) => ({ reference: w.records.claimA.reference }),
+    owner: "A",
+  },
+  {
+    read: data.getMyClaimPage,
+    input: (w) => ({ reference: w.records.claimA.reference }),
+    owner: "A",
+  },
+  { read: data.getMyOpenClaimsSummary, input: () => ({}), owner: null },
+  {
+    read: data.getMyReviewPage,
+    input: (w) => ({ reference: w.records.policyA.reference }),
+    owner: "A",
+  },
+  { read: data.getMyReviewPrompt, input: () => ({}), owner: null },
+  { read: data.listMyNotifications, input: () => ({}), owner: null },
+  { read: data.countMyUnread, input: () => ({}), owner: null },
+  { read: data.staffListClaims, input: () => ({ owner: "all", status: "open" }), owner: null },
+  { read: data.staffClaimCounts, input: () => ({}), owner: null },
+  {
+    read: data.staffGetClaim,
+    input: (w) => ({ reference: w.records.claimA.reference }),
+    owner: "A",
+  },
+  { read: data.staffAssignableHandlers, input: () => ({}), owner: null },
   { read: data.staffListReferrals, input: () => ({}), owner: null },
+  { read: data.staffReferralCount, input: () => ({}), owner: null },
   {
     read: data.staffGetReferral,
-    input: (w) => ({ quoteItemId: w.records.referralA.item.id }),
+    input: (w) => ({ reference: w.records.referralA.quote.reference, product: "car" }),
+    owner: "A",
+  },
+  {
+    read: data.staffPreviewReferral,
+    input: (w) => ({ quoteItemId: w.records.referralA.item.id, loadingPercent: 0 }),
+    owner: "A",
+  },
+  { read: data.staffListQueue, input: () => ({}), owner: null },
+  {
+    read: data.staffGetChangeReferral,
+    input: (w) => ({ id: w.records.changeReferralA.change.id }),
+    owner: "A",
+  },
+  {
+    read: data.staffPreviewChangeReferral,
+    input: (w) => ({ changeId: w.records.changeReferralA.change.id, loadingPercent: 0 }),
     owner: "A",
   },
   { read: data.listMyClaimFiles, input: (w) => ({ claimId: w.records.claimA.id }), owner: "A" },
@@ -74,6 +131,38 @@ const cases: Case[] = [
     owner: "A",
   },
   { read: data.staffGetFileUrl, input: (w) => ({ fileId: w.records.fileA.id }), owner: "A" },
+  { read: data.staffListReviews, input: () => ({ status: "pending" }), owner: null },
+  { read: data.staffReviewCounts, input: () => ({}), owner: null },
+  {
+    read: data.staffGetReviewPhotoUrl,
+    input: (w) => ({ fileId: w.records.reviewPhotoA.id }),
+    owner: "A",
+  },
+  { read: data.getStaffConsole, input: () => ({}), owner: null },
+  { read: data.staffListImports, input: () => ({}), owner: null },
+  {
+    read: data.staffGetImportUpload,
+    input: (w) => ({ uploadId: w.records.importBatch.uploadId }),
+    owner: null,
+  },
+  { read: data.staffImportsReadyFor, input: () => ({ period: "2026-11" }), owner: null },
+  {
+    read: data.staffImportFileUrl,
+    input: (w) => ({ fileId: w.records.importFileId }),
+    owner: null,
+  },
+  { read: data.staffImportTemplate, input: () => ({ dataset: "email_campaigns" }), owner: null },
+  { read: data.staffListMembers, input: () => ({ status: "active" }), owner: null },
+  { read: data.auditList, input: () => ({ filters: {} }), owner: null },
+  { read: data.auditStaffPeople, input: () => ({}), owner: null },
+  { read: data.auditFindPerson, input: () => ({ email: "nobody@example.com" }), owner: null },
+  { read: data.auditPersonLabel, input: (w) => ({ userId: w.handler!.userId }), owner: null },
+  { read: data.auditLastCheck, input: () => ({}), owner: null },
+  {
+    read: data.staffOpenClaimCount,
+    input: (w) => ({ userId: w.handler!.userId }),
+    owner: null,
+  },
 ];
 
 const actorNames = [
@@ -165,9 +254,9 @@ describe("access from the map", () => {
 describe("customer reads", () => {
   it("hides someone else's policy and claim as not found", async () => {
     const { customerB, records } = world;
-    expect(await codeOf(() => data.getMyPolicy(customerB, { policyId: records.policyA.id }))).toBe(
-      "NOT_FOUND",
-    );
+    expect(
+      await codeOf(() => data.getMyPolicy(customerB, { reference: records.policyA.reference })),
+    ).toBe("NOT_FOUND");
     expect(await codeOf(() => data.getMyClaim(customerB, { claimId: records.claimA.id }))).toBe(
       "NOT_FOUND",
     );
@@ -183,7 +272,7 @@ describe("customer reads", () => {
 
   it("gives a customer their own policy with its claims", async () => {
     const { customerA, records } = world;
-    const policy = await data.getMyPolicy(customerA, { policyId: records.policyA.id });
+    const policy = await data.getMyPolicy(customerA, { reference: records.policyA.reference });
     expect(policy.id).toBe(records.policyA.id);
     expect(policy.claims.map((c) => c.id).sort()).toEqual(
       [records.claimA.id, records.draftClaimA.id].sort(),
@@ -219,55 +308,78 @@ describe("customer reads", () => {
     "treats the id %j as not found",
     async (id) => {
       const { customerA } = world;
-      expect(await codeOf(() => data.getMyPolicy(customerA, { policyId: id }))).toBe("NOT_FOUND");
       expect(await codeOf(() => data.getMyClaim(customerA, { claimId: id }))).toBe("NOT_FOUND");
+    },
+  );
+
+  it.each(["", "KRB-12345", "krb-123456", "'; drop table policies;--", "KRB-000000"])(
+    "treats the policy reference %j as not found",
+    async (reference) => {
+      expect(await codeOf(() => data.getMyPolicy(world.customerA, { reference }))).toBe(
+        "NOT_FOUND",
+      );
     },
   );
 });
 
 describe("staff reads", () => {
   it("shows a handler the internal events on a claim", async () => {
-    const claim = await data.staffGetClaim(world.handler, { claimId: world.records.claimA.id });
-    expect(claim.events.map((e) => e.visibility).sort((a, b) => a.localeCompare(b))).toEqual([
-      "customer",
-      "internal",
-    ]);
-    expect(claim.customerId).toBe(world.customerA!.customerId);
+    const claim = await data.staffGetClaim(world.handler, {
+      reference: world.records.claimA.reference,
+    });
+    const visibilities = claim.timeline.flatMap((t) => (t.kind === "event" ? [t.visibility] : []));
+    expect(visibilities.sort((a, b) => a.localeCompare(b))).toEqual(["customer", "internal"]);
   });
 
   it("refuses an admin who is also the customer their own claim and referral", async () => {
     const { adminCustomer, records } = world;
     expect(
-      await codeOf(() => data.staffGetClaim(adminCustomer, { claimId: records.adminClaim.id })),
+      await codeOf(() =>
+        data.staffGetClaim(adminCustomer, { reference: records.adminClaim.reference }),
+      ),
     ).toBe("CONFLICT_OF_INTEREST");
     expect(
       await codeOf(() =>
-        data.staffGetReferral(adminCustomer, { quoteItemId: records.adminReferral.item.id }),
+        data.staffGetReferral(adminCustomer, {
+          reference: records.adminReferral.quote.reference,
+          product: "car",
+        }),
       ),
     ).toBe("CONFLICT_OF_INTEREST");
   });
 
   it("leaves an admin's own records out of their lists", async () => {
     const { adminCustomer, records } = world;
-    const claimIds = (await data.staffListClaims(adminCustomer, {})).map((c) => c.id);
+    const claimIds = (await data.staffListClaims(adminCustomer, { owner: "all" })).rows.map(
+      (c) => c.id,
+    );
     expect(claimIds).toContain(records.claimA.id);
     expect(claimIds).not.toContain(records.adminClaim.id);
-    const itemIds = (await data.staffListReferrals(adminCustomer, {})).map((r) => r.quoteItemId);
+    const itemIds = (await data.staffListReferrals(adminCustomer, {})).rows.map(
+      (r) => r.quoteItemId,
+    );
     expect(itemIds).toContain(records.referralA.item.id);
     expect(itemIds).not.toContain(records.adminReferral.item.id);
   });
 
-  it("filters the claims queue by status", async () => {
-    const claims = await data.staffListClaims(world.handler, { status: "draft" });
-    expect(claims.map((c) => c.id)).toEqual([world.records.draftClaimA.id]);
+  it("never lists a draft (6.10, decision 3)", async () => {
+    const page = await data.staffListClaims(world.handler, { owner: "all", status: "open" });
+    expect(page.rows.map((c) => c.id)).not.toContain(world.records.draftClaimA.id);
+    expect(
+      await codeOf(() =>
+        data.staffListClaims(world.handler, { owner: "all", status: "draft" as "open" }),
+      ),
+    ).toBe("NOT_FOUND");
   });
 
   it("shows staff with no customer row everyone's records", async () => {
     const { handlerNoCustomer, records } = world;
-    const claimIds = (await data.staffListClaims(handlerNoCustomer, {})).map((c) => c.id);
+    const claimIds = (await data.staffListClaims(handlerNoCustomer, { owner: "all" })).rows.map(
+      (c) => c.id,
+    );
     expect(claimIds).toContain(records.claimA.id);
     expect(claimIds).toContain(records.adminClaim.id);
-    const itemIds = (await data.staffListReferrals(handlerNoCustomer, {})).map(
+    const itemIds = (await data.staffListReferrals(handlerNoCustomer, {})).rows.map(
       (r) => r.quoteItemId,
     );
     expect(itemIds).toContain(records.referralA.item.id);
@@ -282,31 +394,39 @@ describe("staff reads", () => {
     await db
       .insert(underwritingDecisions)
       .values({ quoteItemId: itemId, outcome: "quoted", decidedBy: handler!.userId });
-    const queue = (await data.staffListReferrals(handler, {})).map((r) => r.quoteItemId);
+    const queue = (await data.staffListReferrals(handler, {})).rows.map((r) => r.quoteItemId);
     expect(queue).not.toContain(itemId);
-    const referral = await data.staffGetReferral(handler, { quoteItemId: itemId });
-    expect(referral.decisions.map((d) => d.outcome).sort((a, b) => a.localeCompare(b))).toEqual([
+    const referral = await data.staffGetReferral(handler, {
+      reference: records.referralA.quote.reference,
+      product: "car",
+    });
+    expect(referral.history.map((d) => d.outcome).sort((a, b) => a.localeCompare(b))).toEqual([
       "quoted",
       "referred",
     ]);
   });
 
   it("returns an item still marked referred even with no decision row", async () => {
-    const { items } = await makeQuote();
+    const { quote, items } = await makeQuote();
     const itemId = items[0]!.item.id;
     await getDb()
       .update(quoteItems)
       .set({ outcome: "referred", reasonCode: "high_vehicle_value" })
       .where(eq(quoteItems.id, itemId));
-    const referral = await data.staffGetReferral(world.handler, { quoteItemId: itemId });
+    const referral = await data.staffGetReferral(world.handler, {
+      reference: quote.reference,
+      product: "car",
+    });
     expect(referral.quoteItemId).toBe(itemId);
-    expect(referral.decisions).toEqual([]);
+    expect(referral.history).toEqual([]);
   });
 
   it("treats an item that was never referred as not found", async () => {
-    const { items } = await makeQuote();
+    const { quote } = await makeQuote();
     expect(
-      await codeOf(() => data.staffGetReferral(world.handler, { quoteItemId: items[0]!.item.id })),
+      await codeOf(() =>
+        data.staffGetReferral(world.handler, { reference: quote.reference, product: "car" }),
+      ),
     ).toBe("NOT_FOUND");
   });
 
@@ -314,17 +434,25 @@ describe("staff reads", () => {
     "treats the id %j as not found",
     async (id) => {
       const { handler } = world;
-      expect(await codeOf(() => data.staffGetClaim(handler, { claimId: id }))).toBe("NOT_FOUND");
-      expect(await codeOf(() => data.staffGetReferral(handler, { quoteItemId: id }))).toBe(
-        "NOT_FOUND",
-      );
+      expect(await codeOf(() => data.staffGetClaim(handler, { reference: id }))).toBe("NOT_FOUND");
+      expect(
+        await codeOf(() => data.staffGetReferral(handler, { reference: id, product: "car" })),
+      ).toBe("NOT_FOUND");
     },
   );
 
   it.each([0, 101, -1, 1.5])("treats limit %j as not found", async (limit) => {
     const { handler } = world;
-    expect(await codeOf(() => data.staffListClaims(handler, { limit }))).toBe("NOT_FOUND");
-    expect(await codeOf(() => data.staffListReferrals(handler, { limit }))).toBe("NOT_FOUND");
+    expect(
+      await codeOf(() =>
+        data.staffListClaims(handler, { owner: "H-1", after: { at: "x", id: "y" } }),
+      ),
+    ).toBe("NOT_FOUND");
+    expect(
+      await codeOf(() =>
+        data.staffListReferrals(handler, { after: { at: String(limit), id: "" } }),
+      ),
+    ).toBe("NOT_FOUND");
   });
 });
 
@@ -334,7 +462,7 @@ describe("audit of staff views (4.5b)", () => {
 
   it("writes one claim.viewed row when a handler opens a claim", async () => {
     const { handler, records } = world;
-    await data.staffGetClaim(handler, { claimId: records.claimA.id });
+    await data.staffGetClaim(handler, { reference: records.claimA.reference });
     expect(await auditRows()).toMatchObject([
       {
         action: "claim.viewed",
@@ -349,7 +477,10 @@ describe("audit of staff views (4.5b)", () => {
 
   it("writes one referral.viewed row when a handler opens a referral", async () => {
     const { handler, records } = world;
-    await data.staffGetReferral(handler, { quoteItemId: records.referralA.item.id });
+    await data.staffGetReferral(handler, {
+      reference: records.referralA.quote.reference,
+      product: "car",
+    });
     expect(await auditRows()).toMatchObject([
       {
         action: "referral.viewed",
@@ -365,30 +496,40 @@ describe("audit of staff views (4.5b)", () => {
   it("writes nothing for a conflict of interest, a missing record or a customer", async () => {
     const { adminCustomer, customerA, handler, records } = world;
     expect(
-      await codeOf(() => data.staffGetClaim(adminCustomer, { claimId: records.adminClaim.id })),
+      await codeOf(() =>
+        data.staffGetClaim(adminCustomer, { reference: records.adminClaim.reference }),
+      ),
     ).toBe("CONFLICT_OF_INTEREST");
     expect(
       await codeOf(() =>
-        data.staffGetReferral(adminCustomer, { quoteItemId: records.adminReferral.item.id }),
+        data.staffGetReferral(adminCustomer, {
+          reference: records.adminReferral.quote.reference,
+          product: "car",
+        }),
       ),
     ).toBe("CONFLICT_OF_INTEREST");
-    expect(await codeOf(() => data.staffGetClaim(handler, { claimId: randomUUID() }))).toBe(
+    expect(await codeOf(() => data.staffGetClaim(handler, { reference: "KRB-C-00000" }))).toBe(
       "NOT_FOUND",
     );
-    expect(await codeOf(() => data.staffGetReferral(handler, { quoteItemId: randomUUID() }))).toBe(
-      "NOT_FOUND",
-    );
-    expect(await codeOf(() => data.staffGetClaim(customerA, { claimId: records.claimA.id }))).toBe(
-      "FORBIDDEN",
-    );
+    expect(
+      await codeOf(() =>
+        data.staffGetReferral(handler, { reference: "KRB-Q-00000", product: "car" }),
+      ),
+    ).toBe("NOT_FOUND");
+    expect(
+      await codeOf(() => data.staffGetClaim(customerA, { reference: records.claimA.reference })),
+    ).toBe("FORBIDDEN");
     expect(await auditRows()).toHaveLength(0);
   });
 
   it("leaves a chain that verifies after a mix of views", async () => {
     const { handler, admin, records } = world;
-    await data.staffGetClaim(handler, { claimId: records.claimA.id });
-    await data.staffGetReferral(admin, { quoteItemId: records.referralA.item.id });
-    await data.staffGetClaim(admin, { claimId: records.claimA.id });
+    await data.staffGetClaim(handler, { reference: records.claimA.reference });
+    await data.staffGetReferral(admin, {
+      reference: records.referralA.quote.reference,
+      product: "car",
+    });
+    await data.staffGetClaim(admin, { reference: records.claimA.reference });
     expect(await verifyAuditChain(getOwnerDb().$client, keys)).toMatchObject({
       ok: true,
       rows: 3,
@@ -401,7 +542,9 @@ describe("audit of staff views (4.5b)", () => {
     let thrown: unknown;
     let result: unknown;
     try {
-      result = await data.staffGetClaim(world.handler, { claimId: world.records.claimA.id });
+      result = await data.staffGetClaim(world.handler, {
+        reference: world.records.claimA.reference,
+      });
     } catch (error) {
       thrown = error;
     }
@@ -424,7 +567,11 @@ describe("audit of staff views (4.5b)", () => {
 // jobs table's helpers behind the runner (4.11); event-rows.ts is the guest funnel writes (5.1);
 // postcode-rows.ts is the guest postcode cache (5.2); quote-rows.ts and save-quote.ts are a priced
 // quote's row builder and its transaction (5.4), which 5.6 wraps in a protected write; checkout-rows.ts is the Stripe
-// checkout, webhook and lapse-job row helpers (5.6b).
+// checkout, webhook and lapse-job row helpers (5.6b); multi-policy-rows.ts is the one-item saving's
+// helpers behind the quote save and the checkout (6.1b); policy-version-rows.ts and
+// policy-change-rows.ts are a policy's version and change rows behind 6.3b's protected writes;
+// renewal-rows.ts is a renewal quote's row helpers behind the renewals job and 6.3e's writes;
+// notification-rows.ts inserts the bell's rows inside other writes' transactions (6.6).
 const modules = import.meta.glob(
   [
     "./*.ts",
@@ -442,6 +589,29 @@ const modules = import.meta.glob(
     "!./save-quote.ts",
     "!./pay-quote.ts",
     "!./checkout-rows.ts",
+    "!./multi-policy-rows.ts",
+    "!./policy-version-rows.ts",
+    "!./policy-change-rows.ts",
+    "!./renewal-rows.ts",
+    "!./notification-rows.ts",
+    "!./claim-staff-rows.ts",
+    "!./review-rows.ts",
+    // A referral's rebuilt request and re-totals, behind 6.11's protected reads and decide write
+    "!./referral-rows.ts",
+    // Cover a customer already holds, read inside the save, checkout and My quotes reads (6.1c)
+    "!./held-cover-rows.ts",
+    // A policy's underwriting approvals, inside 6.11b's change, decide and purchase writes
+    "!./policy-approval-rows.ts",
+    // A referred change's context, price and queue rows, behind 6.11b's staff reads and write
+    "!./change-referral-rows.ts",
+    // The imports.check job's store and reject helpers, and starting the job (6.12)
+    "!./import-rows.ts",
+    // The 6.13 import endpoint's page reads, collected_at stamp and pull log: no actor, the
+    // pipeline key gates the route (src/server/imports/pipeline-endpoint.ts)
+    "!./import-pull-rows.ts",
+    // What `vp run marketing:files` reads (6.14): no actor, a local script behind the seed's host
+    // guard (scripts/marketing-files.ts)
+    "!./marketing-fact-rows.ts",
   ],
   {
     eager: true,

@@ -1,0 +1,217 @@
+/* The staff console (6.8; Figma "Ops · Admin" 184:3886, 338:11040, 338:14345) */
+
+.staff {
+  min-height: 100vh;
+  background: var(--bg-sunken);
+  color: var(--fg-1);
+}
+
+.staff-side {
+  display: none;
+}
+
+.staff-brand {
+  display: inline-flex;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+.staff-brand:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Phone and tablet: a top bar with Menu */
+.staff-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--green-950);
+}
+
+.staff-top__menu {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-inverse);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--fg-inverse);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.staff-top__menu:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.staff-sheet {
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  max-height: 100dvh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-6);
+  border: 0;
+  background: var(--green-950);
+  color: var(--fg-inverse);
+}
+.staff-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.staff-sheet::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+.staff-sheet__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+}
+.staff-sheet .staff-person {
+  margin-top: auto;
+}
+
+/* The nav and the person, on the dark green */
+.staff-nav ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff-nav__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--fg-inverse-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+.staff-nav__link:hover {
+  color: var(--fg-inverse);
+  background: rgb(255 255 255 / 6%);
+}
+.staff-nav__link[aria-current="page"] {
+  color: var(--fg-inverse);
+  background: rgb(255 255 255 / 10%);
+}
+.staff-nav__link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.staff-nav__label {
+  flex: 1;
+}
+.staff-nav__count {
+  min-width: 28px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--amber-100);
+  color: var(--amber-700);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-align: center;
+}
+
+.staff-person {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--fg-inverse);
+}
+.staff-person__who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.staff-person__initials {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.staff-person__text {
+  display: grid;
+}
+.staff-person__name {
+  font-size: var(--text-body-s);
+  font-weight: 600;
+}
+.staff-person__role {
+  color: var(--fg-inverse-2);
+  font-size: var(--text-caption);
+}
+.staff-person__logout {
+  justify-self: start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-inverse);
+  font: inherit;
+  font-size: var(--text-body-s);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.staff-person__logout:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.staff-main {
+  padding: var(--space-6) var(--space-4) var(--space-12);
+}
+.staff-main:focus {
+  outline: none;
+}
+.staff-main__date {
+  margin: 0 0 var(--space-2);
+  color: var(--fg-2);
+  font-size: var(--text-body-s);
+}
+
+/* Desktop: the sidebar */
+@media (min-width: 1024px) {
+  .staff {
+    display: grid;
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+  .staff-top {
+    display: none;
+  }
+  .staff-side {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    height: 100vh;
+    padding: var(--space-6) var(--space-3) var(--space-5);
+    background: var(--green-950);
+  }
+  .staff-side .staff-brand {
+    margin-left: var(--space-3);
+  }
+  .staff-side .staff-person {
+    margin-top: auto;
+    padding: 0 var(--space-2);
+  }
+  .staff-main {
+    padding: var(--space-8) var(--space-12) var(--space-16);
+  }
+}

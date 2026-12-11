@@ -1,4 +1,5 @@
 import { anchorHandler } from "#/server/audit/anchor";
+import { importsCheckHandler } from "#/server/imports/job";
 import { retryInvoiceHandler } from "#/server/payments/charge";
 
 import {
@@ -6,6 +7,8 @@ import {
   closuresHandler,
   housekeepingHandler,
   lapsedCancellationsHandler,
+  renewalsHandler,
+  scheduledCancellationsHandler,
 } from "./daily";
 import { emailHandler } from "./email";
 import type { Handlers } from "./runner";
@@ -18,8 +21,11 @@ export const HANDLERS: Handlers = {
   "email.send": emailHandler,
   "account.closures": closuresHandler,
   "payments.lapsed_cancellations": lapsedCancellationsHandler,
+  "policies.scheduled_cancellations": scheduledCancellationsHandler,
+  "policies.renewals": renewalsHandler,
   "payments.retry_invoice": retryInvoiceHandler,
   "uploads.cleanup": cleanupHandler,
   "housekeeping.expired_rows": housekeepingHandler,
   "audit.anchor": anchorHandler,
+  "imports.check": importsCheckHandler,
 };

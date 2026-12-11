@@ -10,6 +10,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -18,6 +19,7 @@ import { createdAt, id, lastFour, oneOf, pence, updatedAt } from "./columns";
 import { policies } from "./policies";
 import { staffMembers } from "./staff";
 import {
+  CLAIM_DECLINE_REASONS,
   claimEventTypes,
   claimEventVisibilities,
   claimStatuses,
@@ -46,6 +48,10 @@ export const claims = pgTable(
     otherVehicleInvolved: boolean().notNull().default(false),
     rearEnded: boolean().notNull().default(false),
     injuries: boolean().notNull().default(false),
+    // Home's chips (6.4, decision 2). Which product's chips a claim may set is the server's check
+    someoneElseResponsible: boolean().notNull().default(false),
+    homeUninhabitable: boolean().notNull().default(false),
+    emergencyRepairsDone: boolean().notNull().default(false),
     policeAttended: boolean().notNull().default(false),
     policeReference: text(),
     claimedAmountPence: integer(),
@@ -75,9 +81,17 @@ export const claims = pgTable(
       foreignColumns: [policies.id, policies.customerId],
     }).onDelete("restrict"),
     index().on(t.policyId),
+    // One draft per policy (6.4, decision 4)
+    uniqueIndex("claims_one_draft_per_policy")
+      .on(t.policyId)
+      .where(sql`${t.status} = 'draft'`),
     index().on(t.customerId),
+    // "My claims, newest first" in one index scan (6.1, from 4.5)
+    index().on(t.customerId, t.createdAt),
     index().on(t.assignedHandlerId),
     index().on(t.status),
+    // The staff queue, filtered by status and sorted by when the claim was sent (6.10, decision 5)
+    index("claims_status_submitted_at_id_index").on(t.status, t.submittedAt, t.id),
     index().on(t.createdAt),
     index().on(t.updatedAt),
   ],
@@ -98,6 +112,8 @@ export const claimEvents = pgTable(
     fromStatus: text(),
     toStatus: text(),
     note: text(),
+    // Why a handler declined (6.10, decision 12): only on the change to `declined`
+    reason: text(),
     actorUserId: text().references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
@@ -109,6 +125,10 @@ export const claimEvents = pgTable(
     check(
       "claim_events_status_changed_check",
       sql`${t.type} <> 'status_changed' or ${t.toStatus} is not null`,
+    ),
+    check(
+      "claim_events_reason_check",
+      sql`${t.reason} is null or (${t.type} = 'status_changed' and ${t.toStatus} = 'declined' and ${oneOf(t.reason, CLAIM_DECLINE_REASONS)})`,
     ),
     index().on(t.claimId),
     index().on(t.actorUserId),

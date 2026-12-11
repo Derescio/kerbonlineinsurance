@@ -49,6 +49,21 @@ export class MemoryObjectStore implements ObjectStore {
     this.put(key, new TextEncoder().encode(body), contentType);
   }
 
+  async getStream(key: string) {
+    const object = this.objects.get(key);
+    if (!object) return null;
+    const bytes = object.bytes.slice();
+    return {
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      }),
+      size: bytes.length,
+    };
+  }
+
   async getText(key: string): Promise<string | null> {
     const object = this.objects.get(key);
     return object ? new TextDecoder().decode(object.bytes) : null;

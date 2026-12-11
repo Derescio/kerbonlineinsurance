@@ -4,11 +4,14 @@ import type { StaffRole } from "#/server/db/schema/values";
 export const PERMISSIONS = [
   "claims.read_all",
   "claims.update",
+  "claims.assign",
   "referrals.read",
   "referrals.decide",
   "reviews.moderate",
   "staff.manage",
   "audit.read",
+  // Staff spreadsheet imports (6.12)
+  "data.upload",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -17,14 +20,17 @@ export type Permission = (typeof PERMISSIONS)[number];
 // admin is listed in full, not as "everything", so a permission added later is never granted to admins unchosen.
 export const ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>> = {
   claims_handler: ["claims.read_all", "claims.update", "referrals.read", "referrals.decide"],
+  data_uploader: ["data.upload"],
   admin: [
     "claims.read_all",
     "claims.update",
+    "claims.assign",
     "referrals.read",
     "referrals.decide",
     "reviews.moderate",
     "staff.manage",
     "audit.read",
+    "data.upload",
   ],
 };
 

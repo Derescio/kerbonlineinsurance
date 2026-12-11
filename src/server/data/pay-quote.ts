@@ -93,6 +93,7 @@ export async function lockQuote(tx: Tx, quoteId: string, customerId: string) {
       status: quotes.status,
       validUntil: quotes.validUntil,
       totalPence: quotes.totalPence,
+      bundlePolicyId: quotes.bundlePolicyId,
     })
     .from(quotes)
     .where(and(eq(quotes.id, quoteId), eq(quotes.customerId, customerId)))
@@ -109,7 +110,14 @@ export interface PurchaseItem {
   compulsoryExcessPence: number;
   /** The selected option plus the selected add-ons, after its share of a bundle's saving, before IPT */
   annualPremiumPence: number;
-  car: { make: string; model: string; variant: string; registration: string | null } | null;
+  car: {
+    make: string;
+    model: string;
+    variant: string;
+    year: number;
+    registration: string | null;
+    catalogueVariantId: string | null;
+  } | null;
   /** The insured address's first line, for a home item (5.7) */
   home: { addressLine1: string; postcode: string } | null;
 }
@@ -129,13 +137,29 @@ export async function purchaseItems(tx: Tx, quoteId: string): Promise<PurchaseIt
         columns: { coverLevel: true, compulsoryExcessPence: true, annualPremiumPence: true },
       },
       addons: { columns: { annualPricePence: true, selected: true } },
-      vehicle: { columns: { make: true, model: true, variant: true, registration: true } },
+      vehicle: {
+        columns: {
+          make: true,
+          model: true,
+          variant: true,
+          year: true,
+          registration: true,
+          catalogueVariantId: true,
+        },
+      },
       property: { columns: { addressLine1: true, postcode: true } },
     },
   });
   const priced = rows.flatMap((row) =>
     row.selectedOption ? [{ ...row, option: row.selectedOption }] : [],
   );
+  const quote =
+    priced.length === 1
+      ? await tx.query.quotes.findFirst({
+          columns: { bundlePolicyId: true, bundleDiscountPence: true },
+          where: eq(quotes.id, quoteId),
+        })
+      : null;
   const shares =
     priced.length > 1
       ? splitBundleDiscount(
@@ -147,7 +171,9 @@ export async function purchaseItems(tx: Tx, quoteId: string): Promise<PurchaseIt
             "bundle_discount_rate",
           ),
         )
-      : new Map<string, number>();
+      : quote?.bundlePolicyId
+        ? new Map<string, number>([[priced[0]!.product, quote.bundleDiscountPence]])
+        : new Map<string, number>();
   return priced.map(({ selectedOption: _option, option, addons, vehicle, property, ...item }) => ({
     ...item,
     coverLevel: option.coverLevel,

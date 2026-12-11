@@ -49,6 +49,27 @@ beforeEach(async () => {
   calls = new Map();
 });
 
+describe("the asOf test day (6.3e)", () => {
+  it("a job whose payload has asOf runs with that day's 03:00 as now, even on a retry", async () => {
+    const seen: Date[] = [];
+    const id = (await enqueue(db(), {
+      type: "uploads.cleanup",
+      payload: { asOf: "2027-02-11" },
+      idempotencyKey: "as-of",
+      runAfter: start,
+    }))!;
+    await runDueJobs(db(), deps, start, {
+      handlers: {
+        "uploads.cleanup": async (_job, { now }) => {
+          seen.push(now);
+        },
+      } as Handlers,
+    });
+    expect(seen).toEqual([new Date("2027-02-11T03:00:00Z")]);
+    expect((await row(id)).status).toBe("done");
+  });
+});
+
 describe("runDueJobs", () => {
   it("retries a failing job at 6, 12, 24 and 48 hours and marks it dead after 5 attempts", async () => {
     const handlers: Handlers = { "uploads.cleanup": failing };

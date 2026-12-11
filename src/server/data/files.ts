@@ -6,7 +6,7 @@ import { audit } from "#/server/audit/audit";
 import { assertNoConflict, type Actor } from "#/server/auth/actor";
 import { AuthzError, logSafeError } from "#/server/auth/errors";
 import type { Db } from "#/server/db/client";
-import { claims, files, reviews } from "#/server/db/schema";
+import { claimEvents, claims, files, reviews } from "#/server/db/schema";
 import { withTx, type Tx } from "#/server/db/tx";
 import {
   fileKinds,
@@ -26,6 +26,7 @@ import { detectType, MAGIC_BYTES } from "#/server/uploads/magic";
 import { getObjectStore } from "#/server/uploads/store";
 
 import { defineRead, defineWrite, rejected } from "./define";
+import { linkFor } from "./file-rows";
 
 // Uploads (4.10). The browser asks createUpload for a signed link, PUTs the file straight to R2,
 // then calls confirmUpload, which reads the object's first bytes. Ownership goes through the
@@ -103,6 +104,8 @@ export const createUpload = defineWrite(
       }
     }
     if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+    // Staff imports have their own writes (imports.ts, 6.12)
+    if (rule.parent === "none") throw new AuthzError("NOT_FOUND");
 
     const parent = await lockParent(tx, input.kind, input.parentId, actor.customerId);
     if (!parent) throw new AuthzError("NOT_FOUND");
@@ -185,9 +188,22 @@ const keysOf = (file: { objectKey: string; thumbKey: string | null }) =>
 
 export const confirmUpload = defineWrite(fileInput, {}, async (actor, { fileId }, tx) => {
   const file = await lockOwnFile(tx, actor, fileId);
+  // A staff import is confirmed by confirmImportUpload (6.12), which writes its upload row
+  if (file.kind === "data_import") throw new AuthzError("NOT_FOUND");
   // A repeat, or a file the cleanup already took: say where it stands, never revive it
   if (file.status !== "pending") {
     return { fileId, status: file.status as FileStatus, message: null } satisfies UploadResult;
+  }
+  // A review photo goes live only on a pending review: once staff have decided, a photo confirmed
+  // late would be one they never saw (6.8, final review). The row lock waits for a decision in
+  // flight, which also locks the review.
+  if (file.reviewId) {
+    const [review] = await tx
+      .select({ status: reviews.status })
+      .from(reviews)
+      .where(eq(reviews.id, file.reviewId))
+      .for("update");
+    if (review?.status !== "pending") return rejected(UPLOAD_COPY.reviewClosed);
   }
 
   const store = getObjectStore();
@@ -215,6 +231,23 @@ export const confirmUpload = defineWrite(fileInput, {}, async (actor, { fileId }
     .update(files)
     .set({ status: "ready", confirmedAt: sql`now()` })
     .where(eq(files.id, fileId));
+  // Evidence added after submit goes on the claim's timeline (6.6, decision 6); a draft's files
+  // are part of the submission
+  if (file.claimId) {
+    const [claim] = await tx
+      .select({ status: claims.status })
+      .from(claims)
+      .where(eq(claims.id, file.claimId));
+    if (claim && claim.status !== "draft") {
+      await tx.insert(claimEvents).values({
+        claimId: file.claimId,
+        type: "file_added",
+        visibility: "customer",
+        note: file.kind === "claim_document" ? "document" : "photo",
+        actorUserId: actor.userId,
+      });
+    }
+  }
   return { fileId, status: "ready", message: null } satisfies UploadResult;
 });
 
@@ -269,6 +302,8 @@ export interface FileView {
   width: number | null;
   height: number | null;
   createdAt: Date;
+  /** When it became ready; the claim page's "Added {day}" (6.6, decision 6) */
+  confirmedAt: Date | null;
 }
 
 export interface FileLink {
@@ -288,6 +323,7 @@ const viewColumns = {
   width: files.width,
   height: files.height,
   createdAt: files.createdAt,
+  confirmedAt: files.confirmedAt,
   thumbKey: files.thumbKey,
 };
 
@@ -304,22 +340,6 @@ function toView({ thumbKey: _thumbKey, ...row }: ViewRow): FileView {
     kind: row.kind as FileKind,
     status: row.status as FileStatus,
     mime: row.mime as FileMime,
-  };
-}
-
-async function linkFor(file: {
-  id: string;
-  objectKey: string;
-  thumbKey: string | null;
-  mime: string;
-}): Promise<FileLink> {
-  const store = getObjectStore();
-  return {
-    fileId: file.id,
-    url: await store.presignGet(file.objectKey),
-    thumbUrl: file.thumbKey ? await store.presignGet(file.thumbKey) : null,
-    mime: file.mime as FileMime,
-    expiresInSeconds: LINK_SECONDS,
   };
 }
 
@@ -387,7 +407,8 @@ export const staffListClaimFiles = defineRead(
     const [claim] = await db
       .select({ id: claims.id, customerId: claims.customerId })
       .from(claims)
-      .where(eq(claims.reference, reference));
+      // Drafts never reach staff (6.10, decision 3)
+      .where(and(eq(claims.reference, reference), ne(claims.status, "draft")));
     if (!claim) throw new AuthzError("NOT_FOUND");
     assertNoConflict(actor, claim.customerId);
     const rows = await claimFiles(db, claim.id);
@@ -418,6 +439,7 @@ export const staffGetFileUrl = defineRead(
             eq(files.id, fileId),
             eq(files.status, "ready"),
             inArray(files.kind, [...CLAIM_KINDS]),
+            ne(claims.status, "draft"),
           ),
         );
       if (!file) throw new AuthzError("NOT_FOUND");

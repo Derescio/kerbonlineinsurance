@@ -26,6 +26,7 @@ import {
   getRatingTables,
   ReferenceDataConflict,
   upsertReferenceData,
+  versionInForce,
 } from "./reference";
 
 const owner = () => getOwnerDb();
@@ -65,23 +66,34 @@ describe("reference data", () => {
   afterAll(closeDb);
 
   describe("upsertReferenceData", () => {
-    it("inserts v1 of each product, then home v2 as home's active version, with every row", async () => {
-      const result = await upsertReferenceData(owner(), sources());
+    it("inserts v1 of each product, home v2 as home's active version and the 2027 rates as scheduled, with every row", async () => {
+      const result = await upsertReferenceData(owner(), sources(), { today: "2026-11-29" });
 
       expect(result.versions).toEqual([
         { product: "car", version: 1, action: "inserted" },
         { product: "home", version: 1, action: "inserted" },
         { product: "business", version: 1, action: "inserted" },
         { product: "home", version: 2, action: "inserted" },
+        { product: "car", version: 2, action: "inserted" },
+        { product: "home", version: 3, action: "inserted" },
       ]);
       const versions = await owner().select().from(ratingVersions);
       expect(versions).toHaveLength(RATING_SOURCES.length);
+      const statuses = Object.fromEntries(
+        versions.map((v) => [`${v.product} v${v.version}`, v.status]),
+      );
+      expect(statuses).toEqual({
+        "car v1": "active",
+        "car v2": "scheduled",
+        "home v1": "retired",
+        "home v2": "active",
+        "home v3": "scheduled",
+        "business v1": "active",
+      });
       for (const version of versions) {
-        const retired = version.product === "home" && version.version === 1;
-        expect(version.status).toBe(retired ? "retired" : "active");
         expect(version.contentHash).toMatch(/^[0-9a-f]{64}$/);
       }
-      expect(await getActiveRatingVersion(getDb(), "home")).toMatchObject({ version: 2 });
+      expect(await versionInForce(getDb(), "home", "2026-11-29")).toMatchObject({ version: 2 });
       const total = (pick: (s: RatingSource) => unknown[]) =>
         RATING_SOURCES.reduce((n, s) => n + pick(s).length, 0);
       expect(await count(ratingParameters)).toBe(
@@ -183,22 +195,82 @@ describe("reference data", () => {
       expect(restored.catalogue).toEqual({ inserted: 0, updated: 6, deactivated: 0 });
     });
 
-    it("activating v2 retires v1", async () => {
-      await upsertReferenceData(owner(), sources());
-      const v2 = { ...clone(RATING_SOURCES[0]!), version: 2, effectiveFrom: "2026-12-01" };
+    it("a new version in force on the day retires the ones before it", async () => {
+      await upsertReferenceData(owner(), sources(), { today: "2026-11-29" });
+      const v3 = { ...clone(RATING_SOURCES[0]!), version: 3, effectiveFrom: "2027-06-01" };
 
-      const result = await upsertReferenceData(owner(), sources([...RATING_SOURCES, v2]));
+      const result = await upsertReferenceData(owner(), sources([...RATING_SOURCES, v3]), {
+        today: "2027-06-01",
+      });
 
-      expect(result.versions).toContainEqual({ product: "car", version: 2, action: "inserted" });
+      expect(result.versions).toContainEqual({ product: "car", version: 3, action: "inserted" });
       const car = await owner()
         .select()
         .from(ratingVersions)
         .where(eq(ratingVersions.product, "car"))
         .orderBy(ratingVersions.version);
       expect(car.map((v) => [v.version, v.status, v.effectiveTo])).toEqual([
-        [1, "retired", "2026-12-01"],
-        [2, "active", null],
+        [1, "retired", "2027-01-01"],
+        [2, "retired", "2027-06-01"],
+        [3, "active", null],
       ]);
+    });
+
+    describe("by date (6.3e, decision 15)", () => {
+      const carVersions = async () =>
+        (
+          await owner()
+            .select()
+            .from(ratingVersions)
+            .where(eq(ratingVersions.product, "car"))
+            .orderBy(ratingVersions.version)
+        ).map((v) => [v.version, v.status, v.effectiveTo]);
+
+      it("upserting car v2 effective 2027-01-01 on 2026-11-29 leaves v1 active and v2 scheduled", async () => {
+        await upsertReferenceData(owner(), sources(), { today: "2026-11-29" });
+        expect(await carVersions()).toEqual([
+          [1, "active", "2027-01-01"],
+          [2, "scheduled", null],
+        ]);
+      });
+
+      it("a later run on 2027-01-01 makes v2 active and v1 retired", async () => {
+        await upsertReferenceData(owner(), sources(), { today: "2026-11-29" });
+        await upsertReferenceData(owner(), sources(), { today: "2027-01-01" });
+        expect(await carVersions()).toEqual([
+          [1, "retired", "2027-01-01"],
+          [2, "active", null],
+        ]);
+      });
+
+      it("versionInForce picks by date, whatever the statuses say", async () => {
+        await upsertReferenceData(owner(), sources(), { today: "2026-11-29" });
+        expect(await versionInForce(getDb(), "car", "2026-12-31")).toMatchObject({ version: 1 });
+        expect(await versionInForce(getDb(), "car", "2027-01-01")).toMatchObject({
+          version: 2,
+          priceChangeReason: "repair costs have risen",
+        });
+        expect(await versionInForce(getDb(), "home", "2027-01-01")).toMatchObject({
+          version: 3,
+          priceChangeReason: "rebuilding costs have risen",
+        });
+        expect(await versionInForce(getDb(), "car", "2026-10-01")).toBeNull();
+      });
+
+      it("2027's car base rate is 6% up and home's rates 4% up, the rest unchanged", () => {
+        const car = RATING_SOURCES.find((s) => s.product === "car" && s.version === 2)!;
+        const carV1 = RATING_SOURCES.find((s) => s.product === "car" && s.version === 1)!;
+        expect(car.parameters.base_rate_pence).toBe(48_760);
+        expect({ ...car.parameters, base_rate_pence: 0 }).toEqual({
+          ...carV1.parameters,
+          base_rate_pence: 0,
+        });
+        const home = RATING_SOURCES.find((s) => s.product === "home" && s.version === 3)!;
+        expect(home.parameters.buildings_rate_pence).toBe(78);
+        expect(home.parameters.contents_rate_pence).toBe(197.6);
+        expect(car.effectiveFrom).toBe("2027-01-01");
+        expect(home.effectiveFrom).toBe("2027-01-01");
+      });
     });
 
     it("survives two runs at once", async () => {
@@ -235,25 +307,26 @@ describe("reference data", () => {
       const next = sources();
       next.catalogue[0]!.generations[1]!.variants[0]!.insuranceGroup = 4;
       next.rating[1]!.factors[0]!.multiplier = 9;
-      const v2 = { ...clone(RATING_SOURCES[0]!), version: 2, effectiveFrom: "2026-12-01" };
-      next.rating.push(v2);
+      const v3 = { ...clone(RATING_SOURCES[0]!), version: 3, effectiveFrom: "2027-06-01" };
+      next.rating.push(v3);
 
       await expect(upsertReferenceData(owner(), next)).rejects.toThrow(ReferenceDataConflict);
       expect(await catalogueRows()).toEqual(before);
       expect(await count(ratingVersions)).toBe(RATING_SOURCES.length);
     });
 
-    it("refuses a new version that doesn't start after the active one, writing nothing", async () => {
+    it("refuses a new version that doesn't start after the latest one, writing nothing", async () => {
       await upsertReferenceData(owner(), sources());
-      const v2 = { ...clone(RATING_SOURCES[0]!), version: 2 };
+      // After the active v1 but before the scheduled v2 (6.3e)
+      const v3 = { ...clone(RATING_SOURCES[0]!), version: 3, effectiveFrom: "2026-12-01" };
 
-      // Listed with v1, the sources themselves are out of order
-      await expect(upsertReferenceData(owner(), sources([...RATING_SOURCES, v2]))).rejects.toThrow(
-        "car v2: effectiveFrom 2026-11-01 must be after v1's 2026-11-01",
+      // Listed with v1 and v2, the sources themselves are out of order
+      await expect(upsertReferenceData(owner(), sources([...RATING_SOURCES, v3]))).rejects.toThrow(
+        "car v3: effectiveFrom 2026-12-01 must be after v2's 2027-01-01",
       );
-      // Listed alone, it's checked against the deployed active version
-      await expect(upsertReferenceData(owner(), sources([v2]))).rejects.toThrow(
-        "car v2: effectiveFrom 2026-11-01 must be after the active v1's 2026-11-01",
+      // Listed alone, it's checked against the latest deployed version, scheduled ones included
+      await expect(upsertReferenceData(owner(), sources([v3]))).rejects.toThrow(
+        "car v3: effectiveFrom 2026-12-01 must be after the deployed v2's 2027-01-01",
       );
       expect(await count(ratingVersions)).toBe(RATING_SOURCES.length);
     });

@@ -6,8 +6,15 @@
 @import "./styles/tokens/base.css";
 @import "./styles/components.css";
 @import "./components/site/site.css";
+@import "./components/site/notification-bell.css";
 @import "./features/landing/landing.css";
 @import "./features/auth/auth.css";
+@import "./features/account/account-shell.css";
+@import "./features/account/overview.css";
+@import "./features/account/policy-detail.css";
+@import "./features/account/settings.css";
+@import "./features/claims/claims.css";
+@import "./features/claims/claim-page.css";
 @import "./features/quote/quote.css";
 
 * {

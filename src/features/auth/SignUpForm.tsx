@@ -14,6 +14,7 @@ import { LINK_HOURS, ResendVerificationAlert } from "./ResendVerification";
 import { signUpSchema, type SignUpInput } from "./schemas";
 import { Turnstile } from "./Turnstile";
 import type { Journey } from "#/features/quote/journey-store";
+import { visitAcquisition } from "#/features/quote/visit";
 
 // Create account (Figma 03, 03b) and "Check your inbox" (03c, 4.4b).
 
@@ -24,7 +25,7 @@ type Errors = FieldErrors<SignUpInput> & { robot?: string };
 
 /** What screen 15 adds to the "Check your inbox" panel when the sign-up carried a quote (5.6) */
 export const QUOTE_SAVED_LINE =
-  "Your quote is saved to your new account. Confirm your email, sign in, and you’ll find it under Your saved quotes.";
+  "Your quote is saved to your new account. Confirm your email, sign in, and you’ll find it under My quotes.";
 
 export function SignUpForm({
   title,
@@ -90,7 +91,8 @@ export function SignUpForm({
         callbackURL: "/email-confirmed",
         // Checked again on the server, which records when (decision 5)
         acceptTerms: true,
-        ...(quote && { quote }),
+        // With where the visit came from (6.14)
+        ...(quote && { quote: { ...quote, acquisition: visitAcquisition() } }),
       } as Parameters<typeof authClient.signUp.email>[0],
       { headers: captchaHeaders(token!) },
     );

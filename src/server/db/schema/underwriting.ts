@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { createdAt, id, oneOf, updatedAt } from "./columns";
+import { policyChanges } from "./policies";
 import { quoteItems } from "./quotes";
 import { staffMembers } from "./staff";
 import { products, ratingVersionStatuses, reasonCodes, underwritingOutcomes } from "./values";
@@ -30,6 +31,8 @@ export const ratingVersions = pgTable(
     effectiveFrom: date().notNull(),
     effectiveTo: date(),
     notes: text(),
+    // Why prices moved from the version before, for the renewal reason line (6.3e, decision 15)
+    priceChangeReason: text(),
     // SHA-256 of the version's tables (4.8, call 9): the deploy refuses to change a version whose
     // stored hash differs. Null on the test factories' draft versions.
     contentHash: text(),
@@ -55,15 +58,15 @@ export const ratingVersions = pgTable(
   ],
 );
 
-// Every underwriting decision on a quote item, automatic (decided_by null) or by a handler (6.11).
-// Append-only: the 0002 trigger refuses UPDATE (decision 8). The current outcome is on quote_items.
+// Every underwriting decision on a quote item, automatic (decided_by null) or by a handler (6.11),
+// or on a referred policy change (6.11b): exactly one of the two is set. Append-only: the 0002
+// trigger refuses UPDATE (decision 8). The current outcome is on quote_items / policy_changes.
 export const underwritingDecisions = pgTable(
   "underwriting_decisions",
   {
     id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-    quoteItemId: uuid()
-      .notNull()
-      .references(() => quoteItems.id, { onDelete: "cascade" }),
+    quoteItemId: uuid().references(() => quoteItems.id, { onDelete: "cascade" }),
+    policyChangeId: uuid().references(() => policyChanges.id, { onDelete: "restrict" }),
     outcome: text().notNull(),
     reasonCode: text(),
     // A handler's surcharge on approval, 0–100%
@@ -83,7 +86,12 @@ export const underwritingDecisions = pgTable(
       "underwriting_decisions_loading_percent_check",
       sql`${t.loadingPercent} is null or (${t.outcome} = 'quoted' and ${t.loadingPercent} between 0 and 100)`,
     ),
+    check(
+      "underwriting_decisions_one_subject_check",
+      sql`num_nonnulls(${t.quoteItemId}, ${t.policyChangeId}) = 1`,
+    ),
     index().on(t.quoteItemId),
+    index().on(t.policyChangeId),
     index().on(t.decidedBy),
     index().on(t.createdAt),
   ],

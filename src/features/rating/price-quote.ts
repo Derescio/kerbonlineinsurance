@@ -1,11 +1,12 @@
 import type { CoverLevel, Product, ReasonCode } from "#/server/db/schema/values";
 
 import {
-  businessEligibility,
-  carEligibility,
+  businessHits,
+  carHits,
   coverAreaEligibility,
-  homeEligibility,
+  homeHits,
   type Eligibility,
+  type Hit,
 } from "./eligibility";
 import { ipt } from "./money";
 import { priceOptions, rateBusiness, rateCar, rateHome } from "./rate";
@@ -28,7 +29,35 @@ export type QuoteItemRequest = RatingInputs & {
   coverLevel: CoverLevel;
   /** The add-ons chosen; any not offered to this risk are ignored */
   addons: string[];
+  /** A handler's surcharge on the premium, whole percent 0–100 (6.11, decision 12) */
+  loadingPercent?: number;
+  /** A handler approved the referral: eligibility and the maximum premium are skipped (6.11) */
+  underwriterApproved?: boolean;
+  /** Referral rules a handler accepted on this risk (6.11b, decisions 14 and 15) */
+  approvals?: AcceptedHit[];
 };
+
+/**
+ * A referral rule an underwriter accepted: the same rule on the same driver (null for the car or
+ * the home itself), up to `maxFigure` (null: any figure). Declines are never accepted.
+ */
+export interface AcceptedHit {
+  reason: ReasonCode;
+  driver: "main" | number | null;
+  maxFigure: number | null;
+}
+
+function accepted(hit: Hit, approvals: AcceptedHit[]): boolean {
+  return (
+    hit.outcome === "referred" &&
+    approvals.some(
+      (a) =>
+        a.reason === hit.reason &&
+        a.driver === hit.driver &&
+        (a.maxFigure === null || (hit.figure !== null && hit.figure <= a.maxFigure)),
+    )
+  );
+}
 
 export interface SelectedPrice {
   coverLevel: CoverLevel;
@@ -112,16 +141,28 @@ export interface QuoteTotals {
 /**
  * A quote's money from its quoted items: the car + home bundle, then IPT on each item after its
  * share, each line rounded once. The seed re-totals with it after a referral is decided.
+ *
+ * `singleItemRate` is the multi-policy saving (6.1b): 8% of one item's selected-tier premium
+ * while the customer holds the other product. A quote that already has both products keeps
+ * today's split and ignores it.
  */
-export function quoteTotals(lines: readonly TotalsLine[]): QuoteTotals {
+export function quoteTotals(lines: readonly TotalsLine[], singleItemRate?: number): QuoteTotals {
   const car = lines.find((l) => l.product === "car");
   const home = lines.find((l) => l.product === "home");
   // One rate for a bundle: versions that disagree are a config error, not a choice
   if (car && home && car.bundleRate !== home.bundleRate) {
     throw new Error("priceQuote: bundle_discount_rate differs between car and home");
   }
+  const only = lines.length === 1 ? lines[0] : undefined;
   const shares =
-    car && home ? splitBundleDiscount([car, home], car.bundleRate) : new Map<Product, number>();
+    car && home
+      ? splitBundleDiscount([car, home], car.bundleRate)
+      : only && singleItemRate
+        ? splitBundleDiscount(
+            [{ product: only.product, premiumPence: only.premiumPence }],
+            singleItemRate,
+          )
+        : new Map<Product, number>();
 
   const totals: QuoteTotals = {
     lines: new Map(),
@@ -152,6 +193,56 @@ export function quoteTotals(lines: readonly TotalsLine[]): QuoteTotals {
   return totals;
 }
 
+/**
+ * The multi-policy saving on a one-item quote (6.1b). A quote with two quoted items is
+ * unchanged: that saving is the same-quote split, not this one as well.
+ */
+export function withSingleItemSaving(
+  priced: PricedQuote,
+  rate: number,
+  iptRate: number,
+): PricedQuote {
+  const quoted = priced.items.filter((item) => item.outcome === "quoted" && item.selected);
+  if (quoted.length !== 1) return priced;
+  const item = quoted[0]!;
+  const selected = item.selected!;
+  const totals = quoteTotals(
+    [
+      {
+        product: item.product,
+        premiumPence: selected.premiumPence,
+        addonsPence: selected.addonsPence,
+        iptRate,
+        feePence: selected.feePence,
+        bundleRate: rate,
+      },
+    ],
+    rate,
+  );
+  const line = totals.lines.get(item.product)!;
+  return {
+    ...priced,
+    subtotalPence: totals.subtotalPence,
+    bundleDiscountPence: totals.bundleDiscountPence,
+    feesPence: totals.feesPence,
+    iptPence: totals.iptPence,
+    totalPence: totals.totalPence,
+    items: priced.items.map((current) =>
+      current.product === item.product && current.selected
+        ? {
+            ...current,
+            selected: {
+              ...current.selected,
+              discountPence: line.discountPence,
+              iptPence: line.iptPence,
+              totalPence: line.totalPence,
+            },
+          }
+        : current,
+    ),
+  };
+}
+
 interface Draft {
   request: QuoteItemRequest;
   tables: Tables;
@@ -171,15 +262,22 @@ function rate(t: Tables, r: RatingInputs): Rated {
   }
 }
 
-function eligibility(t: Tables, r: RatingInputs): Eligibility {
+/** Every rule the risk trips (6.11b, decision 9) */
+export function ratingHits(t: Tables, r: RatingInputs): Hit[] {
   switch (r.product) {
     case "car":
-      return carEligibility(t, r.inputs);
+      return carHits(t, r.inputs);
     case "home":
-      return homeEligibility(t, r.inputs);
+      return homeHits(t, r.inputs);
     case "business":
-      return businessEligibility(t, r.inputs);
+      return businessHits(t, r.inputs);
   }
+}
+
+/** The first rule that stands once the accepted ones are set aside; declines always stand */
+function eligibility(t: Tables, r: QuoteItemRequest): Eligibility {
+  const hit = ratingHits(t, r).find((h) => !accepted(h, r.approvals ?? []));
+  return hit ? { outcome: hit.outcome, reason: hit.reason, driver: hit.driver } : null;
 }
 
 /**
@@ -200,6 +298,27 @@ function checkInputs(product: string, value: unknown, path = ""): void {
       );
     }
   }
+}
+
+/**
+ * A handler's loading (6.11, decision 12): one more factor on the unrounded base, so each tier is
+ * still rounded once and the minimum premium applies after it. Add-ons don't carry it.
+ */
+function withLoading(rated: Rated, loadingPercent: number | undefined): Rated {
+  if (loadingPercent === undefined) return rated;
+  if (!Number.isInteger(loadingPercent) || loadingPercent < 0 || loadingPercent > 100) {
+    throw new Error(`priceQuote: loading ${loadingPercent} must be a whole number from 0 to 100`);
+  }
+  if (loadingPercent === 0) return rated;
+  const multiplier = 1 + loadingPercent / 100;
+  return {
+    ...rated,
+    base: rated.base * multiplier,
+    factors: [
+      ...rated.factors,
+      { factor: "underwriter_loading", inputValue: `+${loadingPercent}%`, multiplier },
+    ],
+  };
 }
 
 function draft(request: QuoteItemRequest): Draft {
@@ -233,11 +352,22 @@ function draft(request: QuoteItemRequest): Draft {
     };
   }
 
-  const rated = rate(t, request);
+  const rated = withLoading(rate(t, request), request.loadingPercent);
   const options = priceOptions(t, rated);
   const option = options.find((o) => o.coverLevel === request.coverLevel)!;
-  let result = eligibility(t, request);
-  if (!result && option.annualPremiumPence > t.param("max_premium_pence")) {
+  // A person decided the referral, so only the cover-area decline above still stands
+  let result = request.underwriterApproved ? null : eligibility(t, request);
+  if (
+    !result &&
+    !request.underwriterApproved &&
+    option.annualPremiumPence > t.param("max_premium_pence") &&
+    // An approved premium maximum covers the premium the handler saw, no more (6.11b)
+    !(request.approvals ?? []).some(
+      (a) =>
+        a.reason === "premium_above_max" &&
+        (a.maxFigure === null || option.annualPremiumPence <= a.maxFigure),
+    )
+  ) {
     result = { outcome: "referred", reason: "premium_above_max", driver: null };
   }
   return {

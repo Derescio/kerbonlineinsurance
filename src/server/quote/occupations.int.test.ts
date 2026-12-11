@@ -51,10 +51,11 @@ describe("occupationsResponse", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("sends a 503 when no car version is active", async () => {
+  // Versions are chosen by date (6.3e), so only an unpublished (draft) one is out of force
+  it("sends a 503 when no car version is published", async () => {
     await getOwnerDb()
       .update(ratingVersions)
-      .set({ status: "retired" })
+      .set({ status: "draft" })
       .where(eq(ratingVersions.product, "car"));
     const response = await occupationsResponse();
     expect(response.status).toBe(503);

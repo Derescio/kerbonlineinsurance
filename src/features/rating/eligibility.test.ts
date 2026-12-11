@@ -7,8 +7,10 @@ import { homeV1 } from "#/server/reference/rating/home-v1";
 import {
   businessEligibility,
   carEligibility,
+  carHits,
   coverAreaEligibility,
   homeEligibility,
+  homeHits,
 } from "./eligibility";
 import { Tables } from "./tables";
 import { businessInputs, carInputs, homeInputs } from "./test-tables";
@@ -284,6 +286,43 @@ describe("coverAreaEligibility", () => {
 
   it("quotes a UK area", () => {
     expect(coverAreaEligibility("LS")).toBeNull();
+  });
+});
+
+describe("every hit (6.11b, decision 9)", () => {
+  it("all hits are listed, declines first, each with its figure", () => {
+    const risky = withCar({ insuranceGroup: 47 }, { pastClaims: 3 });
+    expect(carHits(car, risky)).toEqual([
+      { outcome: "referred", reason: "high_insurance_group", driver: null, figure: 47 },
+      { outcome: "referred", reason: "past_claims", driver: null, figure: 3 },
+    ]);
+  });
+
+  it("carEligibility still returns the first hit", () => {
+    const risky = withCar({ insuranceGroup: 47 }, { pastClaims: 3 });
+    expect(carEligibility(car, risky)).toEqual({
+      outcome: "referred",
+      reason: "high_insurance_group",
+      driver: null,
+    });
+  });
+
+  it("lists every driver a driver rule trips", () => {
+    // refer_age_min = 80
+    const old = { age: 81, licenceYears: 50, occupation: "retired", noClaimsYears: 9 };
+    const inputs = carInputs({ namedDrivers: [old, { ...old, age: 84 }] });
+    expect(carHits(car, inputs)).toEqual([
+      { outcome: "referred", reason: "driver_age", driver: 1, figure: 81 },
+      { outcome: "referred", reason: "driver_age", driver: 2, figure: 84 },
+    ]);
+  });
+
+  it("a home's contents carry their value; an old property has no figure", () => {
+    const h = homeInputs({ contentsValuePence: 18_000_000, yearBuilt: 1740 });
+    expect(homeHits(home, h)).toEqual([
+      { outcome: "referred", reason: "high_contents_value", driver: null, figure: 18_000_000 },
+      { outcome: "referred", reason: "old_property", driver: null, figure: null },
+    ]);
   });
 });
 

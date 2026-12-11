@@ -92,6 +92,25 @@ export class R2ObjectStore implements ObjectStore {
     );
   }
 
+  async getStream(key: string) {
+    try {
+      const out = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+      if (!out.Body) return null;
+      return {
+        body: out.Body.transformToWebStream() as ReadableStream<Uint8Array>,
+        size: out.ContentLength ?? null,
+      };
+    } catch (error) {
+      if (
+        error instanceof S3ServiceException &&
+        (error.$metadata.httpStatusCode === 404 || error.name === "NoSuchKey")
+      ) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   async getText(key: string): Promise<string | null> {
     try {
       const out = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));

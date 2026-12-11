@@ -18,11 +18,12 @@ import { QuotePrice, usePrice } from "./QuotePrice";
 import { useSignedIn } from "./restart";
 import { alarmOptions, propertyTypeLabel } from "./schemas/home-steps";
 import { StepHeading } from "./step-kit";
+import { ukDateFormat } from "#/lib/uk-date";
 
 // Your quote on the home journey (5.7, decisions 7 and 8), as car's R09: the price with the pay
 // choice above "Your details at a glance", or screen 03 (referred) or the declined screen.
 
-const longDate = new Intl.DateTimeFormat("en-GB", {
+const longDate = ukDateFormat({
   day: "numeric",
   month: "short",
   year: "numeric",
@@ -105,7 +106,7 @@ export function HomeQuote({
   onInvalid: (step: HomeStep) => void;
   onChooseCover: () => void;
   onCover: (cover: CoverChoice) => void;
-  /** The gate and the save, then Your saved quotes; also screen 03's "Sign in to send this for review" */
+  /** The gate and the save, then Your saved quotes; also screen 03's "Sign in to send for review" */
   onSaveAndExit: () => void;
   /** In a live bundle (5.7b, decision 5): the car, buyable alone when the home can't be bought */
   bundle?: { car: CarOnly | null; onCarOnly: () => void; onSendForReview: () => void };
@@ -135,7 +136,9 @@ export function HomeQuote({
       {homeCard}
       <HelpCard title="Need a hand?">
         {outcome
-          ? "Need to correct something or ask a question? Check your answers, or contact us."
+          ? `Need to correct something or ask a question? ${
+              outcome === "referred" ? "Change" : "Check"
+            } your answers, or contact us.`
           : "Have your property’s details to hand, like when it was built and its rebuild cost."}
       </HelpCard>
     </>

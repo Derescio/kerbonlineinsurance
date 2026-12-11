@@ -617,3 +617,245 @@
     align-self: flex-start;
   }
 }
+
+/* The rating stat (6.9; 356:14459, 356:14485): the first stat, on the accent, the whole tile a link
+   to /reviews. The score and drawn stars sit where the other stats' values sit. */
+.trust__stat--rating {
+  padding: 0;
+  border-left: 0;
+}
+.trust__stat--rating:first-child {
+  padding-left: 0;
+}
+.trust__stat--rating + .trust__stat {
+  border-left: 0;
+}
+.trust__rating {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 6px;
+  padding: 28px var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  text-decoration: none;
+  transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  --review-star: var(--green-900);
+  --review-star-empty: color-mix(in srgb, var(--green-900) 45%, transparent);
+}
+.trust__rating:hover {
+  background: var(--accent-hover);
+}
+.trust__rating:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.trust__rating .trust__value {
+  color: inherit;
+}
+.trust__score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+.trust__rating .trust__caption {
+  color: var(--green-900);
+}
+.trust__nowrap {
+  white-space: nowrap;
+}
+.trust__rating .trust__caption svg {
+  margin-left: 6px;
+  vertical-align: -2px;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.trust__rating:hover .trust__caption svg {
+  transform: translateX(3px);
+}
+
+/* What customers say (6.9): one featured quote on the brand green, the others beside it. The
+   words lead; stars and who said it close each quote. */
+.says {
+  --review-star: var(--green-600);
+  --review-star-empty: var(--border-strong);
+}
+.says__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.says__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+.says__heading {
+  margin: 0;
+  color: var(--fg-1);
+  font: 700 40px/44px var(--font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.says__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-brand);
+  font: 600 16px/24px var(--font-body);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+.says__all svg {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.says__all:hover svg {
+  transform: translateX(3px);
+}
+.says__all:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+.says__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.says__grid:has(> li:nth-child(3)) .says__lead {
+  grid-row: span 2;
+}
+.says__grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.says__quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  padding: var(--space-6);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-lg);
+  background: var(--bg-page);
+}
+.says__quote p,
+.says__quote h3 {
+  margin: 0;
+}
+.says__title {
+  color: var(--fg-1);
+  font: 600 20px/26px var(--font-display);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.says__body {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  color: var(--fg-2);
+  font: 400 16px/24px var(--font-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.says__by {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-1);
+}
+.says__who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-2);
+  color: var(--fg-3);
+  font: 400 14px/20px var(--font-body);
+}
+.says__name {
+  color: var(--fg-1);
+  font-weight: 600;
+}
+
+/* The featured quote: the review's title set large as the quote's headline, on the brand green */
+.says__quote--featured {
+  position: relative;
+  gap: var(--space-5);
+  padding: var(--space-10) var(--space-10) var(--space-8);
+  border-color: transparent;
+  background: var(--bg-inverse);
+  --review-star: var(--accent);
+  --review-star-empty: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.says__quote--featured::before {
+  content: "\201C";
+  display: block;
+  height: 0.5em;
+  margin-bottom: var(--space-2);
+  color: var(--accent);
+  font: 700 96px/1 var(--font-display);
+}
+.says__quote--featured .says__title {
+  max-width: 22ch;
+  color: var(--fg-inverse);
+  font-size: clamp(26px, 2.6vw, 36px);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.says__quote--featured .says__body {
+  max-width: 60ch;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  color: var(--green-100);
+  font-size: 18px;
+  line-height: 28px;
+}
+/* A short quote sits down by its footer; the spare height goes above the quote mark */
+.says__quote--featured::before {
+  margin-top: auto;
+}
+.says__quote--featured .says__by {
+  margin-top: 0;
+  border-top-color: var(--border-inverse);
+}
+.says__quote--featured .says__who {
+  color: var(--green-200);
+}
+.says__quote--featured .says__name {
+  color: var(--fg-inverse);
+}
+
+@media (max-width: 1023.98px) {
+  .says__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .says__grid:has(> li:nth-child(3)) .says__lead {
+    grid-row: auto;
+  }
+}
+@media (max-width: 767.98px) {
+  .says__inner {
+    gap: var(--space-6);
+  }
+  .says__heading {
+    font-size: 30px;
+    line-height: 36px;
+  }
+  .says__quote,
+  .says__quote--featured {
+    padding: var(--space-6);
+  }
+  .says__quote--featured::before {
+    font-size: 72px;
+  }
+}

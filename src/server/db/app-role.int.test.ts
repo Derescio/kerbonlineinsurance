@@ -41,6 +41,15 @@ const EXPECTED_GRANTS: Record<string, readonly Privilege[]> = {
   notifications: ALL,
   payments: ALL,
   policies: ALL,
+  policy_approvals: ALL,
+  // 6.12: import_rows refuse UPDATE and DELETE by trigger, like the other append-only tables
+  import_uploads: ALL,
+  import_batches: ALL,
+  import_rows: ALL,
+  // 6.13: import_pulls refuse UPDATE by trigger; housekeeping deletes them after 90 days
+  import_pulls: ALL,
+  policy_changes: ALL,
+  policy_versions: ALL,
   properties: ALL,
   quote_item_addons: ALL,
   quote_item_factors: ALL,

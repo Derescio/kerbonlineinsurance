@@ -1,0 +1,328 @@
+/* The Overview (6.1; Figma 01 258:3608, 02 258:3635, 03 258:3659) */
+.ovw__date {
+  margin: 0 0 var(--space-1);
+  color: var(--fg-3);
+  font: 400 15px/20px var(--font-body);
+}
+.ovw__stats {
+  display: grid;
+  /* Four cards with Open claims (6.6); two by two on a tablet */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+@media (max-width: 1023px) {
+  .ovw__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Open claims (6.6; Figma 304:9186) */
+.ovw__claim {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.ovw__claim-ref {
+  font: 500 14px/20px var(--font-mono);
+}
+.ovw__claim-new {
+  margin-top: var(--space-2);
+  color: var(--fg-brand);
+  font: 600 14px/20px var(--font-body);
+}
+.ovw__claim-link {
+  margin-top: var(--space-4);
+}
+.ovw__stat p {
+  margin: 0;
+}
+.ovw__stat-label {
+  color: var(--fg-3);
+  font: 500 13px/18px var(--font-body);
+}
+.ovw__stat-value {
+  margin-top: var(--space-3) !important;
+  color: var(--fg-1);
+  font: 700 26px/32px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+  font-variant-numeric: tabular-nums;
+}
+.ovw__stat-value--warning {
+  color: var(--warning);
+}
+.ovw__stat-sub {
+  margin-top: var(--space-2) !important;
+  color: var(--fg-2);
+  font: 400 15px/20px var(--font-body);
+}
+.ovw__stat-link {
+  display: inline-block;
+  margin-top: var(--space-6);
+  color: var(--fg-brand);
+  font: 600 15px/20px var(--font-body);
+  text-decoration: none;
+}
+.ovw__stat-link:hover {
+  text-decoration: underline;
+}
+.ovw__adds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.ovw__add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.ovw__add p {
+  margin: 0;
+}
+.ovw__policies-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.ovw__policies-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.ovw__policies-head .kb-btn {
+  border-radius: var(--radius-md);
+}
+.ovw__title {
+  margin: 0;
+  font: 600 20px/28px var(--font-display);
+  color: var(--fg-1);
+}
+.ovw__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+}
+.ovw__empty p {
+  margin: 0;
+  color: var(--fg-2);
+}
+.ovw__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ovw__bundle-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding-block: var(--space-6) var(--space-3);
+  border-bottom: 1px solid var(--border-1);
+}
+.ovw__bundle-head p {
+  margin: 0;
+}
+.ovw__bundle-icons {
+  display: inline-flex;
+  gap: var(--space-2);
+  color: var(--fg-1);
+}
+.ovw__bundle-title {
+  font: 600 17px/24px var(--font-display);
+  color: var(--fg-1);
+}
+.ovw__bundle-saving {
+  color: var(--fg-brand);
+  font: 400 14px/20px var(--font-body);
+}
+/* Car + home, celebrated (6.1b; Figma 258:3711) */
+.ovw__celebrate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--bg-inverse);
+  color: var(--fg-inverse);
+}
+.ovw__celebrate p,
+.ovw__celebrate h3 {
+  margin: 0;
+}
+.ovw__celebrate-main {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ovw__celebrate-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ovw__celebrate-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-accent);
+  color: var(--fg-on-accent);
+}
+.ovw__overline {
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ovw__celebrate-title {
+  font: 700 44px/48px var(--font-display);
+  letter-spacing: -0.035em;
+}
+.ovw__celebrate-text {
+  color: var(--fg-inverse-2);
+  font: 400 16px/24px var(--font-body);
+}
+.ovw__celebrate-saving {
+  display: flex;
+  flex: 0 0 292px;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-md);
+  background: var(--bg-accent);
+  color: var(--fg-on-accent);
+}
+.ovw__celebrate-amount {
+  font: 800 56px/60px var(--font-display);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.ovw__celebrate-every {
+  font: 400 18px/28px var(--font-body);
+}
+.ovw__celebrate-note {
+  font: 400 14px/20px var(--font-body);
+}
+.ovw__celebrate + .ovw__list {
+  margin-top: var(--space-2);
+}
+.ovw__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-6);
+  padding-block: var(--space-5);
+  border-bottom: 1px solid var(--border-1);
+  color: inherit;
+  text-decoration: none;
+}
+.ovw__row:hover .ovw__row-name {
+  text-decoration: underline;
+}
+.ovw__row:focus-visible {
+  outline: none;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}
+.ovw__row-chevron {
+  color: var(--fg-3);
+}
+.ovw__list > li:last-child > .ovw__row,
+.ovw__list > .ovw__row:last-child {
+  border-bottom: 0;
+}
+.ovw__row p {
+  margin: 0;
+}
+.ovw__row-icon {
+  color: var(--fg-1);
+}
+.ovw__row-name {
+  color: var(--fg-1);
+  font: 600 17px/24px var(--font-display);
+}
+.ovw__row-meta {
+  color: var(--fg-2);
+  font: 400 14px/20px var(--font-body);
+}
+.ovw__row-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  text-align: right;
+}
+@media (max-width: 767px) {
+  .ovw__stats {
+    grid-template-columns: 1fr;
+  }
+  /* "Get a quote" and "My quotes" go under the heading on a phone (6.1c) */
+  .ovw__policies-head {
+    flex-wrap: wrap;
+  }
+  .ovw__policies-actions {
+    justify-content: flex-start;
+  }
+  .ovw__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .ovw__row-status {
+    grid-column: 2;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .ovw__row-chevron {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .ovw__policies-head {
+    flex-wrap: wrap;
+  }
+  .ovw__celebrate {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-4);
+  }
+  .ovw__celebrate-title {
+    font-size: 32px;
+    line-height: 36px;
+  }
+  .ovw__celebrate-saving {
+    flex-basis: auto;
+  }
+}
+
+/* A renewed car or home (6.3e, Damion chose B): its two years under it */
+.ovw__row--year {
+  grid-template-columns: 96px minmax(0, 1fr) auto auto;
+  padding-block: var(--space-4);
+  padding-left: var(--space-10, 40px);
+}
+.ovw__year-label {
+  margin: 0;
+  color: var(--fg-1);
+  font: 600 14px/20px var(--font-body);
+}
+.ovw__row--year:hover .ovw__year-label {
+  text-decoration: underline;
+}
+.ovw__year-ref {
+  font-family: var(--font-mono);
+}
+@media (max-width: 767px) {
+  .ovw__row--year {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-left: 0;
+  }
+  .ovw__row--year .ovw__row-main,
+  .ovw__row--year .ovw__row-status {
+    grid-column: 1;
+  }
+}

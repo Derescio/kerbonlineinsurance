@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   ACCOUNT_CLOSING,
   ALREADY_BOUGHT,
+  ALREADY_COVERED_PREFIX,
   NOT_BUYABLE,
   QUOTE_EXPIRED,
 } from "#/features/quote/pay-copy";
@@ -66,7 +67,7 @@ type Session = Awaited<ReturnType<StripeClient["checkout"]["sessions"]["retrieve
 type PaymentMethodCard = { card?: { brand: string; last4: string } | null };
 
 /** What Stripe took, read from the session before anything is locked */
-interface Paid {
+export interface Paid {
   amountPence: number | null;
   card: { brand: string; last4: string };
   paymentIntentId: string | null;
@@ -90,8 +91,17 @@ const AMOUNT_MISMATCH = {
   code: "amount_mismatch",
   words: "The amount taken didn’t match your quote.",
 };
+// Its message names the product and policy, so it's matched on its start (6.1c, decision 5)
+const ALREADY_COVERED_REASON = {
+  code: "already_covered",
+  words: "You already had cover for this, so we’ve refunded you.",
+};
 const reasonFor = (message: string) =>
-  REFUND_REASONS[message] ?? { code: "refused", words: "We couldn’t complete your purchase." };
+  REFUND_REASONS[message] ??
+  (message.startsWith(ALREADY_COVERED_PREFIX) ? ALREADY_COVERED_REASON : null) ?? {
+    code: "refused",
+    words: "We couldn’t complete your purchase.",
+  };
 
 // Stripe's card brand codes, as the brands write their own names
 const KNOWN_BRANDS: Record<string, string> = {
@@ -112,7 +122,7 @@ const KNOWN_BRANDS: Record<string, string> = {
  * Stripe's "visa" as 5.6 showed it, "Visa"; a brand not listed title-cased word by word
  * ("some_brand" → "Some Brand"); none is "Card"
  */
-function brandName(brand: string | null | undefined): string {
+export function brandName(brand: string | null | undefined): string {
   if (!brand || brand === "unknown") return "Card";
   return (
     KNOWN_BRANDS[brand] ??
@@ -146,7 +156,7 @@ async function cardOf(
  * 2025-03-31 an invoice's payments are a list of invoice payments (`invoice.payments`, only when
  * expanded), each naming its payment intent. The period is the line item's (ruling R14).
  */
-async function firstInvoice(
+export async function firstInvoice(
   stripe: StripeClient,
   invoiceId: string,
 ): Promise<{ paymentIntentId: string | null; periodStart: number | null }> {
@@ -160,7 +170,7 @@ async function firstInvoice(
 }
 
 /** The amount, card and ids Stripe took for the session */
-async function paidFor(stripe: StripeClient, session: Session): Promise<Paid> {
+export async function paidFor(stripe: StripeClient, session: Session): Promise<Paid> {
   if (session.subscription) {
     const subscription =
       typeof session.subscription === "string"

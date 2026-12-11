@@ -4,7 +4,12 @@ import { businessV1 } from "#/server/reference/rating/business-v1";
 import { carV1 } from "#/server/reference/rating/car-v1";
 import { homeV1 } from "#/server/reference/rating/home-v1";
 
-import { priceQuote, splitBundleDiscount, type QuoteItemRequest } from "./price-quote";
+import {
+  priceQuote,
+  splitBundleDiscount,
+  withSingleItemSaving,
+  type QuoteItemRequest,
+} from "./price-quote";
 import {
   businessInputs,
   carInputs,
@@ -185,6 +190,182 @@ describe("priceQuote", () => {
     ).toBe(560_000);
   });
 
+  describe("an underwriter's loading and approval (6.11, decision 12)", () => {
+    const tiers = { essential: 0.8, comprehensive: 1, plus: 1.25 };
+
+    it("a loading multiplies every level's premium, rounded once", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 50_001 }, tiers });
+      const loaded = priceQuote([{ ...carItem(tables), loadingPercent: 20 }]).items[0]!;
+      // round(50001 × 1.2 × tier): 48001, 60001, 75002
+      expect(loaded.options.map((o) => o.annualPremiumPence)).toEqual([48_001, 60_001, 75_002]);
+      expect(loaded.selected!.premiumPence).toBe(60_001);
+    });
+
+    it("the loading is listed as a factor", () => {
+      const loaded = priceQuote([{ ...carItem(carAt(50_000)), loadingPercent: 20 }]).items[0]!;
+      expect(loaded.factors.at(-1)).toEqual({
+        factor: "underwriter_loading",
+        inputValue: "+20%",
+        multiplier: 1.2,
+      });
+      const none = priceQuote([{ ...carItem(carAt(50_000)), loadingPercent: 0 }]).items[0]!;
+      expect(none.factors.some((f) => f.factor === "underwriter_loading")).toBe(false);
+    });
+
+    it("add-ons don't carry the loading", () => {
+      const plain = priceQuote([{ ...carItem(), addons: ["breakdown"] }]).items[0]!;
+      const loaded = priceQuote([{ ...carItem(), addons: ["breakdown"], loadingPercent: 50 }])
+        .items[0]!;
+      expect(loaded.addons).toEqual(plain.addons);
+      expect(loaded.selected!.addonsPence).toBe(plain.selected!.addonsPence);
+    });
+
+    it("the minimum premium still applies after a loading", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 1_000, min_premium_pence: 20_000 } });
+      const loaded = priceQuote([{ ...carItem(tables), loadingPercent: 10 }]).items[0]!;
+      expect(loaded.selected!.premiumPence).toBe(20_000);
+    });
+
+    it("loading outside 0–100 throws", () => {
+      expect(() => priceQuote([{ ...carItem(), loadingPercent: 101 }])).toThrow();
+      expect(() => priceQuote([{ ...carItem(), loadingPercent: -1 }])).toThrow();
+      expect(() => priceQuote([{ ...carItem(), loadingPercent: 2.5 }])).toThrow();
+    });
+
+    it("underwriterApproved quotes a referred risk", () => {
+      const referred = carItem(carV1, carInputs({ pastClaims: 3 }));
+      expect(priceQuote([referred]).items[0]!.outcome).toBe("referred");
+      const approved = priceQuote([{ ...referred, underwriterApproved: true }]).items[0]!;
+      expect(approved).toMatchObject({ outcome: "quoted", reasonCode: null });
+      expect(approved.selected).not.toBeNull();
+    });
+
+    it("underwriterApproved lifts premium_above_max", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 700_000 }, tiers });
+      const approved = priceQuote([{ ...carItem(tables), underwriterApproved: true }]).items[0]!;
+      expect(approved.outcome).toBe("quoted");
+      expect(approved.selected!.premiumPence).toBe(700_000);
+    });
+
+    it("an approval accepts a hit at or below its figure (6.11b)", () => {
+      const a45 = carItem(
+        carV1,
+        carInputs({ vehicle: { ...carInputs().vehicle, insuranceGroup: 47 } }),
+      );
+      expect(priceQuote([a45]).items[0]!.outcome).toBe("referred");
+      const approved = priceQuote([
+        { ...a45, approvals: [{ reason: "high_insurance_group", driver: null, maxFigure: 47 }] },
+      ]).items[0]!;
+      expect(approved).toMatchObject({ outcome: "quoted", reasonCode: null });
+    });
+
+    it("a higher figure refers again (6.11b)", () => {
+      const a45 = carItem(
+        carV1,
+        carInputs({ vehicle: { ...carInputs().vehicle, insuranceGroup: 47 } }),
+      );
+      const item = priceQuote([
+        { ...a45, approvals: [{ reason: "high_insurance_group", driver: null, maxFigure: 45 }] },
+      ]).items[0]!;
+      expect(item).toMatchObject({ outcome: "referred", reasonCode: "high_insurance_group" });
+    });
+
+    it("an approval for another driver doesn't accept (6.11b)", () => {
+      const old = { age: 81, licenceYears: 50, occupation: "retired", noClaimsYears: 9 };
+      const item = carItem(carV1, carInputs({ namedDrivers: [{ ...old, age: 30 }, old] }));
+      const result = priceQuote([
+        { ...item, approvals: [{ reason: "driver_age", driver: 1, maxFigure: 81 }] },
+      ]).items[0]!;
+      expect(result).toMatchObject({ outcome: "referred", reasonCode: "driver_age", driver: 2 });
+    });
+
+    it("an approval accepts only its own rule; the next one still refers (6.11b)", () => {
+      const both = carItem(
+        carV1,
+        carInputs({ vehicle: { ...carInputs().vehicle, insuranceGroup: 47 }, pastClaims: 3 }),
+      );
+      const one = priceQuote([
+        { ...both, approvals: [{ reason: "high_insurance_group", driver: null, maxFigure: 47 }] },
+      ]).items[0]!;
+      expect(one).toMatchObject({ outcome: "referred", reasonCode: "past_claims" });
+      const two = priceQuote([
+        {
+          ...both,
+          approvals: [
+            { reason: "high_insurance_group", driver: null, maxFigure: 47 },
+            { reason: "past_claims", driver: null, maxFigure: 3 },
+          ],
+        },
+      ]).items[0]!;
+      expect(two.outcome).toBe("quoted");
+    });
+
+    it("declines are never accepted (6.11b)", () => {
+      const pricey = carItem(
+        carV1,
+        carInputs({ vehicle: { ...carInputs().vehicle, valuePence: 15_000_000 } }),
+      );
+      const item = priceQuote([
+        {
+          ...pricey,
+          approvals: [{ reason: "vehicle_value_too_high", driver: null, maxFigure: null }],
+        },
+      ]).items[0]!;
+      expect(item).toMatchObject({ outcome: "declined", reasonCode: "vehicle_value_too_high" });
+    });
+
+    it("an approval of premium_above_max lifts the maximum (6.11b)", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 700_000 }, tiers });
+      expect(priceQuote([carItem(tables)]).items[0]!.reasonCode).toBe("premium_above_max");
+      const item = priceQuote([
+        {
+          ...carItem(tables),
+          approvals: [{ reason: "premium_above_max", driver: null, maxFigure: null }],
+        },
+      ]).items[0]!;
+      expect(item.outcome).toBe("quoted");
+    });
+
+    it("an approved premium maximum covers up to its figure, no more (6.11b)", () => {
+      const tables = flatCar({ parameters: { base_rate_pence: 700_000 }, tiers });
+      const at = (maxFigure: number) =>
+        priceQuote([
+          {
+            ...carItem(tables),
+            approvals: [{ reason: "premium_above_max", driver: null, maxFigure }],
+          },
+        ]).items[0]!;
+      expect(at(700_000).outcome).toBe("quoted");
+      expect(at(699_999).reasonCode).toBe("premium_above_max");
+    });
+
+    it("approvals with a loading price with the factor (6.11b)", () => {
+      const a45 = carItem(
+        carV1,
+        carInputs({ vehicle: { ...carInputs().vehicle, insuranceGroup: 47 } }),
+      );
+      const item = priceQuote([
+        {
+          ...a45,
+          loadingPercent: 20,
+          approvals: [{ reason: "high_insurance_group", driver: null, maxFigure: 47 }],
+        },
+      ]).items[0]!;
+      expect(item.outcome).toBe("quoted");
+      expect(item.factors.at(-1)).toMatchObject({ factor: "underwriter_loading", multiplier: 1.2 });
+    });
+
+    it("underwriterApproved never lifts the cover-area decline", () => {
+      const quote = priceQuote([
+        { ...carItem(carV1, carInputs({ postcodeArea: "JE" })), underwriterApproved: true },
+      ]);
+      expect(quote.items[0]).toMatchObject({
+        outcome: "declined",
+        reasonCode: "outside_cover_area",
+      });
+    });
+  });
+
   it("declines a Crown dependency without rating it", () => {
     const quote = priceQuote([carItem(carV1, carInputs({ postcodeArea: "JE" }))]);
     expect(quote.items[0]).toMatchObject({
@@ -271,6 +452,22 @@ describe("priceQuote", () => {
 
   it("refuses two items of one product", () => {
     expect(() => priceQuote([carItem(), carItem()])).toThrow("two car items");
+  });
+
+  it("takes the multi-policy rate off one item and leaves a two-item quote alone (6.1b)", () => {
+    const one = priceQuote([carItem(carAt(60_000))]);
+    const saved = withSingleItemSaving(one, 0.08, 0.12);
+    expect(saved.bundleDiscountPence).toBe(4_800);
+    expect(saved.items[0]!.selected!.discountPence).toBe(4_800);
+    expect(saved.items[0]!.selected!.iptPence).toBe(Math.round((60_000 - 4_800) * 0.12));
+    expect(saved.totalPence).toBe(
+      saved.subtotalPence - saved.bundleDiscountPence + saved.feesPence + saved.iptPence,
+    );
+    // Add-ons stay outside the discount: the subtotal is still the premium plus them
+    expect(saved.subtotalPence).toBe(one.subtotalPence);
+
+    const both = priceQuote([carItem(carAt(60_000)), homeItem(homeAt(10, 12_000))]);
+    expect(withSingleItemSaving(both, 0.5, 0.12)).toBe(both);
   });
 
   it("records the version it priced with", () => {

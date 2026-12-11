@@ -1,0 +1,577 @@
+/* Claims (6.4; Figma Claims – Web 157:13103, 157:13237, 157:13383) */
+.claims {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.claims p {
+  margin: 0;
+}
+.claims__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.claims__eyebrow {
+  color: var(--fg-brand);
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.claims__lede,
+.claims__muted {
+  color: var(--fg-2);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__h2 {
+  margin: 0;
+  color: var(--fg-1);
+  font: 600 20px/28px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+}
+.claims__h3 {
+  margin: 0;
+  color: var(--fg-1);
+  font: 600 16px/24px var(--font-body);
+}
+
+/* The overview: policies and Start on the left, claims in progress on the right */
+.claims__overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.claims__policies {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.claims__policy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+.claims__policy-label {
+  color: var(--fg-inverse-2);
+  font: 500 12px/16px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.claims__policy-cover {
+  color: var(--fg-inverse);
+  font: 600 22px/28px var(--font-display);
+  letter-spacing: var(--tracking-heading);
+}
+.claims__policy-ref {
+  color: var(--fg-inverse-2);
+  font: 400 14px/20px var(--font-body);
+}
+.claims__start {
+  margin-top: var(--space-1);
+}
+.claims__ended {
+  color: var(--fg-2);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.claims__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claims__list > li + li {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-1);
+}
+.claims__draft,
+.claims__open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.claims__row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.claims__row-title {
+  color: var(--fg-1);
+  font: 600 16px/24px var(--font-body);
+}
+.claims__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.claims__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+.claims__facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font: 400 15px/20px var(--font-body);
+}
+.claims__facts dt {
+  color: var(--fg-3);
+}
+.claims__facts dd {
+  margin: 0;
+  color: var(--fg-1);
+  text-align: right;
+}
+.claims__note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--fg-1);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__urgent {
+  font-weight: 600;
+}
+.claims__past {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claims__error {
+  margin-top: var(--space-3) !important;
+  color: var(--danger);
+  font: 500 14px/20px var(--font-body);
+}
+
+@media (max-width: 760px) {
+  .claims__overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The claim steps (Figma 157:13237, 157:13383) */
+.claims__step {
+  max-width: 880px;
+}
+.claims__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.claims__policy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font: 400 15px/22px var(--font-body);
+}
+.claims__pills {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.claims__pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+/* A radio drawn as a Tag: the native input stays for keyboard and screen readers */
+.claims__pill {
+  position: relative;
+  cursor: pointer;
+}
+.claims__pill:has(input:checked),
+.claims__pill:has(input:checked):hover {
+  background: var(--green-900);
+  border-color: var(--green-900);
+  color: #fff;
+}
+.claims__pill:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+.claims__form-actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.claims__pill-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.claims__when {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 320px));
+  gap: var(--space-4);
+}
+.claims__people {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.claims__person {
+  width: 100%;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+.claims__person-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.claims__person-head legend {
+  float: left;
+  padding: 0;
+}
+.claims__person-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.claims__police {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* On a phone the four labels don't fit: only the current step's shows, and the others stay for
+   screen readers, as the Stepper's compact variant does (Damion's manual check, 1 Dec 2026) */
+@media (max-width: 560px) {
+  .claims__steps .kb-step:not(.kb-step--current) .kb-step__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .claims__when,
+  .claims__person-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Step 3, photos and documents (6.5; Figma 293:15424, 293:15144, 293:14205) */
+.claims__upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claims__upload-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.claims__small {
+  color: var(--fg-2);
+  font: 400 13px/18px var(--font-body);
+}
+.claims__dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: var(--space-4);
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-sunken);
+}
+.claims__dropzone--over {
+  border-color: var(--fg-brand);
+  background: var(--bg-brand-subtle);
+}
+.claims__dropzone--off {
+  opacity: 0.7;
+}
+.claims__narrow {
+  display: none;
+}
+
+.claims__photos {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claims__tile {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+.claims__tile-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.claims__tile-action {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  /* 44px to tap, whatever the button's drawn size */
+  min-width: 44px;
+  min-height: 44px;
+}
+.claims__tile-progress {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font: 500 13px/18px var(--font-body);
+}
+.claims__tile--refused {
+  display: flex;
+  align-items: center;
+  padding: var(--space-3);
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+}
+.claims__tile-message {
+  padding-right: var(--space-6);
+  color: var(--danger);
+  font: 500 13px/18px var(--font-body);
+}
+
+.claims__files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claims__file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.claims__file-action {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+.claims__file--refused {
+  border-color: var(--danger-border);
+}
+.claims__file-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-brand-subtle);
+  color: var(--fg-brand);
+}
+.claims__file-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.claims__file-name {
+  overflow-wrap: anywhere;
+  color: var(--fg-1);
+  font: 500 15px/20px var(--font-body);
+}
+.claims__file-meta {
+  color: var(--fg-2);
+  font: 400 13px/18px var(--font-body);
+}
+.claims__file-error {
+  color: var(--danger);
+  font: 500 13px/18px var(--font-body);
+}
+.claims__bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--border-1);
+}
+.claims__bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--fg-brand);
+}
+
+@media (max-width: 900px) {
+  .claims__photos {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .claims__photos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .claims__dropzone {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .claims__dropzone .claims__choose {
+    width: 100%;
+  }
+  .claims__wide {
+    display: none;
+  }
+  .claims__narrow {
+    display: inline;
+  }
+}
+
+/* Step 4, review (6.5; Figma 293:13382) */
+.claims__review {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.claims__review-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.claims__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+.claims__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font: 400 14px/20px var(--font-body);
+}
+.claims__row dt {
+  color: var(--fg-2);
+}
+.claims__row dd {
+  margin: 0;
+  color: var(--fg-1);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.claims__statement {
+  color: var(--fg-1);
+  font: 400 15px/22px var(--font-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.claims__card-link {
+  align-self: flex-start;
+  color: var(--fg-brand);
+  font: 600 14px/20px var(--font-body);
+}
+.claims__plain-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 400 14px/20px var(--font-body);
+}
+.claims__thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.claims__thumb {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  object-fit: cover;
+}
+.claims__file-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-brand);
+  font: 500 14px/20px var(--font-body);
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  .claims__review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The Submitted page (6.5; Figma 293:13845) */
+.claims__submitted {
+  align-items: flex-start;
+}
+.claims__submitted > .claims__review-card {
+  align-self: stretch;
+}
+.claims__success {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--bg-accent);
+  color: var(--fg-on-accent);
+}

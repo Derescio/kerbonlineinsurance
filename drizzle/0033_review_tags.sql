@@ -1,0 +1,2 @@
+ALTER TABLE "reviews" ADD COLUMN "tags" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "reviews" ADD CONSTRAINT "reviews_tags_check" CHECK ("reviews"."tags" <@ array['price', 'buying_online', 'customer_service', 'making_changes', 'claims', 'renewal']::text[]);

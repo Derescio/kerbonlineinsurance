@@ -1,0 +1,3 @@
+ALTER TABLE "claim_events" ADD COLUMN "reason" text;--> statement-breakpoint
+CREATE INDEX "claims_status_submitted_at_id_index" ON "claims" USING btree ("status","submitted_at","id");--> statement-breakpoint
+ALTER TABLE "claim_events" ADD CONSTRAINT "claim_events_reason_check" CHECK ("claim_events"."reason" is null or ("claim_events"."type" = 'status_changed' and "claim_events"."to_status" = 'declined' and "claim_events"."reason" in ('not_covered', 'below_excess', 'outside_cover_dates', 'not_enough_evidence', 'misrepresentation', 'duplicate')));

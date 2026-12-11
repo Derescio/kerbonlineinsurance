@@ -1,9 +1,11 @@
+import { DIRECT, type Acquisition } from "#/features/quote/acquisition";
 import { statusFor } from "#/features/quote/occupation";
+import { formatPounds } from "#/features/rating/money";
 import { priceQuote, quoteTotals, type PricedItem } from "#/features/rating/price-quote";
 import type { PricedAddon, PricedOption, RatingInputs } from "#/features/rating/types";
 import { itemRows, quoteStatus, type ItemDetails } from "#/server/data/quote-rows";
 import type { CatalogueRecord } from "#/server/data/reference";
-import type { CoverLevel, Product } from "#/server/db/schema/values";
+import type { ClaimDeclineReason, CoverLevel, Product, ReviewTag } from "#/server/db/schema/values";
 import { POSTCODE_AREAS_V1 } from "#/server/reference/postcode-areas";
 
 import { type Rng, SEED_TO, uuidv7At } from "./random.ts";
@@ -20,6 +22,27 @@ export const addDays = (d: Date, days: number) => new Date(d.getTime() + days * 
 const addMinutes = (d: Date, minutes: number) => new Date(d.getTime() + minutes * 60_000);
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 const clampToWindow = (d: Date) => (d > SEED_TO ? SEED_TO : d);
+
+// The claim page's words (6.6): a status as the bell's update says it, and why a claim was declined
+const STATUS_WORDS: Record<string, string> = {
+  assessing: "being assessed",
+  approved: "approved",
+  declined: "declined",
+};
+// Each with its reason code (6.10, decision 12); the same four in the same order, so the draws
+// don't move
+const DECLINE_REASONS = [
+  { note: "The damage happened before your cover started.", reason: "outside_cover_dates" },
+  { note: "The policy doesn’t cover wear and tear.", reason: "not_covered" },
+  {
+    note: "The loss is below your excess, so there’s nothing for us to pay.",
+    reason: "below_excess",
+  },
+  {
+    note: "We couldn’t confirm the incident from the evidence provided.",
+    reason: "not_enough_evidence",
+  },
+] as const satisfies readonly { note: string; reason: ClaimDeclineReason }[];
 
 // A home's answers that aren't rated, and its past claims (5.7). They're worked out from the
 // spec, not drawn, so adding them doesn't move any other seeded value.
@@ -237,7 +260,7 @@ export class SeedBuilder {
     at: Date,
     userId: string,
     entity: { type: string; id: string } | null,
-    properties: Record<string, string | number> = {},
+    properties: Record<string, string | number | null> = {},
     rng: Rng,
   ) {
     this.plan.events.push({
@@ -279,6 +302,8 @@ export class SeedBuilder {
     customer: CustomerHandle,
     at: Date,
     specs: readonly ItemSpec[] | null,
+    /** Where the visit came from (6.14); the cast's demo quotes are direct */
+    acquisition: Acquisition = DIRECT,
   ): QuoteHandle {
     const id = uuidv7At(at, rng);
     const row: SeedPlan["quotes"][number] = {
@@ -293,12 +318,29 @@ export class SeedBuilder {
       iptPence: 0,
       totalPence: 0,
       validUntil: addDays(at, 30),
+      acquisitionChannel: acquisition.channel,
+      acquisitionPlatform: acquisition.platform,
+      acquisitionCampaign: acquisition.campaign,
       createdAt: at,
       updatedAt: at,
     };
     this.plan.quotes.push(row);
     const handle: QuoteHandle = { id, customer, at, items: [], row };
-    this.event("quote.started", at, customer.user.id, { type: "quote", id }, {}, rng);
+    // The live event's properties (6.14, decision 17); a draft with no items counts as car
+    this.event(
+      "quote.started",
+      at,
+      customer.user.id,
+      { type: "quote", id },
+      {
+        product: specs?.[0]?.product ?? "car",
+        district: customer.postcode.split(" ")[0]!,
+        channel: acquisition.channel,
+        platform: acquisition.platform,
+        campaign: acquisition.campaign,
+      },
+      rng,
+    );
     if (!specs) return handle;
 
     const pricedAt = addMinutes(at, rng.int(3, 15));
@@ -597,7 +639,8 @@ export class SeedBuilder {
       outcome === "quoted"
         ? "Good news: we can offer you cover."
         : "Sorry, we can't offer cover this time.",
-      "/account",
+      // Where the app's own decision links (6.11, decision 15)
+      "/quote/retrieve",
     );
   }
 
@@ -657,6 +700,35 @@ export class SeedBuilder {
         updatedAt: at,
       };
       this.plan.policies.push(row);
+      // Every 12th car policy priced a cover change it didn't confirm (6.3b). Picked by number,
+      // not the rng, so the rest of the seed is unchanged.
+      if (item.product === "car" && this.policyNumber % 12 === 0) {
+        const newAnnual = Math.round(row.annualPremiumPence * 1.15);
+        const changedAt = new Date(at.getTime() + 2 * 60 * 60 * 1000);
+        this.plan.policyChanges.push({
+          id: uuidv7At(changedAt, rng.fork(`policy-change:${id}`)),
+          policyId: id,
+          customerId: quote.customer.id,
+          kind: "cover",
+          request: {
+            kind: "cover",
+            coverLevel: row.coverLevel === "plus" ? "comprehensive" : "plus",
+            addons: [],
+            voluntaryExcessPence: item.voluntaryExcessPence,
+          },
+          fromVersion: 1,
+          oldAnnualPence: row.annualPremiumPence,
+          newAnnualPence: newAnnual,
+          priceBeforePence: row.annualPremiumPence,
+          priceAfterPence: newAnnual,
+          outcome: "quoted",
+          settlement: plan === "monthly" ? "instalments" : "charge",
+          amountPence: newAnnual - row.annualPremiumPence,
+          status: "abandoned",
+          createdAt: changedAt,
+          updatedAt: changedAt,
+        });
+      }
       this.event(
         "policy.bought",
         at,
@@ -757,10 +829,22 @@ export class SeedBuilder {
             ["theft", 1],
             ["other", 1],
           ] as const)
-        : rng.weighted([
-            ["other", 3],
-            ["theft", 1],
+        : // Home's own types (6.4): water and accidental damage are the commonest home claims
+          rng.weighted([
+            ["escape_of_water", 4],
+            ["accidental_damage", 3],
+            ["theft", 2],
+            ["storm", 2],
+            ["fire", 1],
+            ["other", 1],
           ] as const));
+    // One draft per policy (6.4, decision 4)
+    if (status === "draft") {
+      const existing = this.plan.claims.find(
+        (c) => c.policyId === policy.id && c.status === "draft",
+      );
+      if (existing) return existing;
+    }
     const row: SeedPlan["claims"][number] = {
       id,
       reference: `KRB-C-${this.claimNumber++}`,
@@ -774,7 +858,14 @@ export class SeedBuilder {
     this.plan.claims.push(row);
     if (status === "draft") return row;
 
-    const other = incidentType === "collision" && rng.chance(0.6);
+    const car = policy.product === "car";
+    const other = car && incidentType === "collision" && rng.chance(0.6);
+    // Home's chips (6.4, decision 2)
+    const someoneElse = !car && rng.chance(0.15);
+    const uninhabitable =
+      !car && (incidentType === "escape_of_water" || incidentType === "fire") && rng.chance(0.1);
+    const emergencyRepairs =
+      !car && (incidentType === "escape_of_water" || incidentType === "storm") && rng.chance(0.4);
     const claimed = opts.claimedAmountPence ?? CLAIM_AMOUNTS[incidentType]!(rng);
     Object.assign(row, {
       // Never before cover started
@@ -782,11 +873,15 @@ export class SeedBuilder {
         Math.max(addDays(at, -rng.int(1, 5)).getTime(), policy.startsOn.getTime()),
       ),
       incidentLocation: `${rng.pick(LOCATIONS)}, ${policy.customer.postcode.split(" ")[0]}`,
-      description: opts.description ?? rng.pick(DESCRIPTIONS[incidentType]!),
+      description:
+        opts.description ?? rng.pick((car ? CAR_DESCRIPTIONS : HOME_DESCRIPTIONS)[incidentType]!),
       declarationAcceptedAt: at,
       submittedAt: at,
       otherVehicleInvolved: other,
       rearEnded: other && rng.chance(0.4),
+      someoneElseResponsible: someoneElse,
+      homeUninhabitable: uninhabitable,
+      emergencyRepairsDone: emergencyRepairs,
       claimedAmountPence: claimed,
     });
     this.event(
@@ -807,6 +902,16 @@ export class SeedBuilder {
         createdAt: at,
       });
     }
+    if (someoneElse) {
+      // A neighbour or a tradesperson: no registration for home
+      this.plan.claimThirdParties.push({
+        id: uuidv7At(at, rng),
+        claimId: id,
+        name: rng.pick(["Neighbour at number 12", "Plumbing contractor", "Upstairs flat"]),
+        insurerName: rng.pick(["Harbour Mutual", "Northway Insurance", "Castle Home"]),
+        createdAt: at,
+      });
+    }
 
     const timeline: {
       type: string;
@@ -814,6 +919,7 @@ export class SeedBuilder {
       to?: string;
       visibility: string;
       note?: string;
+      reason?: ClaimDeclineReason;
       actor: string;
       at: Date;
     }[] = [
@@ -832,8 +938,27 @@ export class SeedBuilder {
               ? ["assessing", "declined"]
               : ["assessing", "approved", "settled"];
 
+    // The bell, as the app writes it (6.6, decision 15): received at submit, an update per move,
+    // a new message when the handler first writes, and the payout when it's paid
+    const reference = row.reference;
+    const link = `/account/claims/${reference}`;
+    // Its own stream, so these additions don't move any other seeded value
+    const side = rng.fork(`claim-page:${reference}`);
+    this.notify(
+      side,
+      customerUserId,
+      at,
+      "claim.received",
+      "We’ve received your claim",
+      `Claim ${reference} was submitted.`,
+      link,
+    );
+    const handlerName =
+      this.plan.users.find((u) => u.id === handler.id)?.staff?.displayName ?? "Your claims handler";
+
     let from = "received";
     let version = 1;
+    let paidNotice: SeedPlan["notifications"][number] | null = null;
     for (const to of path) {
       step(to === "assessing" ? 2 : to === "settled" ? 8 : 7);
       if (to === "assessing") {
@@ -852,13 +977,26 @@ export class SeedBuilder {
           actor: handler.id,
           at: addMinutes(t, 30),
         });
-        this.messages(rng, id, customerUserId, handler.id, t);
+        const staffAt = this.messages(rng, id, customerUserId, handler.id, t);
+        this.notify(
+          side,
+          customerUserId,
+          staffAt,
+          "claim.message",
+          "You have a new message",
+          `${handlerName} replied to ${reference}.`,
+          link,
+        );
       } else {
+        // A decline always says why (6.6, decision 4), with its code (6.10)
+        const decline = to === "declined" ? side.pick(DECLINE_REASONS) : undefined;
         timeline.push({
           type: "status_changed",
           from,
           to,
           visibility: "customer",
+          note: decline?.note,
+          reason: decline?.reason,
           actor: handler.id,
           at: t,
         });
@@ -879,15 +1017,18 @@ export class SeedBuilder {
           at: addMinutes(t, 5),
         });
       }
+      // One notification per move, drawn from the main stream as before. Paid's body takes the
+      // payout's figure, filled in once the settlement row exists below
       this.notify(
         rng,
         customerUserId,
         t,
-        "claim.updated",
-        "Your claim has an update",
-        `Your claim is now ${to}.`,
-        `/claims/${id}`,
+        to === "settled" ? "claim.paid" : "claim.updated",
+        to === "settled" ? "Your payout was paid" : "Your claim has an update",
+        `${reference} is now ${STATUS_WORDS[to] ?? to}.`,
+        link,
       );
+      if (to === "settled") paidNotice = this.plan.notifications.at(-1)!;
       from = to;
       version++;
     }
@@ -899,6 +1040,7 @@ export class SeedBuilder {
         fromStatus: e.from ?? null,
         toStatus: e.to ?? null,
         note: e.note ?? null,
+        reason: e.reason ?? null,
         actorUserId: e.actor,
         createdAt: e.at,
       });
@@ -931,12 +1073,22 @@ export class SeedBuilder {
         createdAt: approvedAt,
         updatedAt: paidAt ?? approvedAt,
       });
+      if (paidNotice) {
+        paidNotice.body = `${formatPounds(Math.max(approved - policy.excessPence, 0))} was paid for ${reference}.`;
+      }
     }
     Object.assign(row, { version, updatedAt: t });
     return row;
   }
 
-  private messages(rng: Rng, claimId: string, customerUserId: string, handlerId: string, at: Date) {
+  /** The handler's first message and the customer's reply; returns when the handler wrote */
+  private messages(
+    rng: Rng,
+    claimId: string,
+    customerUserId: string,
+    handlerId: string,
+    at: Date,
+  ): Date {
     const staffAt = clampToWindow(addMinutes(at, 45));
     const replyAt = clampToWindow(addMinutes(at, rng.int(120, 1_440)));
     this.plan.claimMessages.push(
@@ -958,13 +1110,14 @@ export class SeedBuilder {
         createdAt: replyAt,
       },
     );
+    return staffAt;
   }
 
   review(
     rng: Rng,
     policy: PolicyHandle,
     at: Date,
-    text: { rating: number; title: string; body: string },
+    text: { rating: number; title: string; body: string; tags: readonly ReviewTag[] },
     status: "published" | "pending" | "rejected",
   ) {
     this.plan.reviews.push({
@@ -974,9 +1127,11 @@ export class SeedBuilder {
       rating: text.rating,
       title: text.title,
       body: text.body,
+      tags: [...text.tags],
       status,
-      moderationReason: status === "rejected" ? "Contains personal details" : null,
+      moderationReason: status === "rejected" ? "personal_details" : null,
       publishedAt: status === "published" ? addDays(at, 1) : null,
+      moderatedAt: status === "pending" ? null : addDays(at, 1),
       createdAt: at,
       updatedAt: status === "pending" ? at : addDays(at, 1),
     });
@@ -1054,9 +1209,14 @@ const CLAIM_AMOUNTS: Record<string, (rng: Rng) => number> = {
   glass: (rng) => rng.int(9_000, 45_000),
   theft: (rng) => rng.int(50_000, 1_200_000),
   other: (rng) => rng.int(30_000, 400_000),
+  // Home's own (6.4): water damage costs the most, accidental damage the least
+  escape_of_water: (rng) => rng.int(250_000, 1_800_000),
+  fire: (rng) => rng.int(150_000, 1_500_000),
+  storm: (rng) => rng.int(60_000, 600_000),
+  accidental_damage: (rng) => rng.int(15_000, 150_000),
 };
 
-const DESCRIPTIONS: Record<string, string[]> = {
+const CAR_DESCRIPTIONS: Record<string, string[]> = {
   collision: [
     "Another car pulled out of a side road and hit my front wing.",
     "I was stationary at lights when the car behind ran into me.",
@@ -1064,12 +1224,43 @@ const DESCRIPTIONS: Record<string, string[]> = {
   ],
   glass: ["A stone chipped the windscreen on the motorway and the crack has spread."],
   theft: [
-    "Items taken overnight; reported to the police.",
-    "Break-in while we were away; a window was forced.",
+    "The car was taken from outside the house overnight; reported to the police.",
+    "A window was smashed and the sat nav and a bag were taken.",
   ],
   other: [
+    "A branch came down on the bonnet in high winds.",
+    "Keyed along both doors while parked at the station.",
+  ],
+};
+
+const HOME_DESCRIPTIONS: Record<string, string[]> = {
+  escape_of_water: [
     "Water leak from the bathroom upstairs damaged the kitchen ceiling.",
+    "The washing machine hose split and flooded the kitchen floor.",
+    "A pipe burst in the loft during the cold snap and soaked the landing.",
+  ],
+  fire: [
+    "A pan fire in the kitchen damaged the cupboards and the extractor.",
+    "An electrical fault started a fire in the garage.",
+    "Smoke damage through the living room from a faulty heater.",
+  ],
+  theft: [
+    "Items taken overnight; reported to the police.",
+    "Break-in while we were away; a window was forced.",
+    "Bikes taken from the locked shed in the garden.",
+  ],
+  storm: [
     "Storm damage to the fence and some roof tiles.",
+    "High winds brought down the chimney pot onto the porch roof.",
+    "Rain came in through the flat roof over the extension during the storm.",
+  ],
+  accidental_damage: [
+    "Dropped a laptop down the stairs and the screen broke.",
+    "Red wine spilled across the new living room carpet.",
+    "A ladder slipped and cracked the conservatory glass.",
+  ],
+  other: [
+    "Subsidence cracks have appeared above the back door.",
     "Accidental damage to equipment during a job.",
   ],
 };

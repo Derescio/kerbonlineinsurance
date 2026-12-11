@@ -137,6 +137,53 @@ describe("the gate in a bundle (5.7b)", () => {
     expect(invalids).toEqual(["about"]);
   });
 
+  it("a bundle names the held item (6.1c)", async () => {
+    saveBundle.mockResolvedValue(
+      result({ status: "held", product: "home", policyReference: "KRB-100200" }),
+    );
+    await show(gate());
+    await expect
+      .element(page.getByText("You already have cover for this home (KRB-100200)."))
+      .toBeVisible();
+    // A held home is changed on the home's own steps, not the car's (final review)
+    await page.getByRole("button", { name: "Change my answers" }).click();
+    expect(invalids).toEqual(["about"]);
+    expect(carMoves).toEqual([]);
+  });
+
+  it("a bundle's held car goes back to the car step (6.1c)", async () => {
+    saveBundle.mockResolvedValue(
+      result({ status: "held", product: "car", policyReference: "KRB-755706" }),
+    );
+    await show(gate());
+    await page.getByRole("button", { name: "Change my answers" }).click();
+    expect(carMoves).toEqual([undefined]);
+  });
+
+  it("a bundle's second car writes its plate to the car journey and saves again (6.1c)", async () => {
+    saveBundle.mockResolvedValueOnce(
+      result({
+        status: "confirm_car",
+        product: "car",
+        policyReference: "KRB-755706",
+        car: "2021 Volkswagen Golf 1.0 TSI Life 5dr",
+      }),
+    );
+    saveBundle.mockResolvedValueOnce(
+      result({ status: "saved", quoteId: "q-1", reference: "KRB-Q-1" }),
+    );
+    const { router } = await show(gate());
+    await page.getByRole("textbox", { name: "Registration" }).fill("KR23 PZX");
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect.poll(() => router.state.location.pathname).toBe("/quote/pay/q-1");
+    const sent = saveBundle.mock.calls[1]![0] as {
+      data: { input: { car: Journey; registrationConfirmed?: boolean } };
+    };
+    expect(sent.data.input.registrationConfirmed).toBe(true);
+    expect(sent.data.input.car.vehicle?.registration).toBe("KR23PZX");
+    expect(readJourney("car")!.vehicle?.registration).toBe("KR23PZX");
+  });
+
   it("sends a car answer that no longer passes back to the car journey", async () => {
     saveBundle.mockResolvedValue(result({ status: "invalid", product: "car", step: "claims" }));
     await show(gate());

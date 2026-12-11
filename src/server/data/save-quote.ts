@@ -1,7 +1,8 @@
 import { getRandomValues, randomInt } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
+import type { Acquisition } from "#/features/quote/acquisition";
 import type { PricedQuote } from "#/features/rating/price-quote";
 import { getDb, type Db } from "#/server/db/client";
 import {
@@ -28,7 +29,7 @@ import { quoteRows, type SaveItem } from "./quote-rows";
 // idempotency record commit together; each attempt is then a savepoint, so a reference clash
 // rolls back that attempt alone and the next one can run. Given a Db, it opens its own.
 
-const VALID_DAYS = 30;
+export const VALID_DAYS = 30;
 const REFERENCE_TRIES = 5;
 const UNIQUE_VIOLATION = "23505";
 
@@ -72,6 +73,10 @@ export interface SaveQuoteInput {
   priced: PricedQuote;
   /** One per priced item, in the same order */
   items: readonly SaveItem[];
+  /** The policy that earned a one-item saving (6.1b). Null for a same-quote bundle. */
+  bundlePolicyId?: string | null;
+  /** Where the visit came from (6.14); a renewal copies the renewed policy's */
+  acquisition: Acquisition;
   now?: Date;
 }
 
@@ -93,6 +98,8 @@ export async function saveQuote(
       validUntil: new Date(at.getTime() + VALID_DAYS * 86_400_000),
       newId,
       items: input.items,
+      bundlePolicyId: input.bundlePolicyId ?? null,
+      acquisition: input.acquisition,
     });
     try {
       const write = async (tx: Tx) => {
@@ -151,4 +158,31 @@ export async function customerForQuote(
     .from(customers)
     .where(eq(customers.userId, userId));
   return row!.id;
+}
+
+/**
+ * A quote the gate saved before, when it's still this customer's live quote for the same products
+ * (6.1c, decision 2): the gate's reuse path asks the save again, so the held check runs, and gets
+ * this quote back with nothing written. Anything else (bought, expired, another product) is null,
+ * and the save writes a new quote.
+ */
+export async function ownQuote(
+  tx: Tx,
+  customerId: string,
+  quoteId: string,
+  products: readonly ("car" | "home")[],
+  now: Date,
+): Promise<{ quoteId: string; reference: string } | null> {
+  const row = await tx.query.quotes.findFirst({
+    columns: { id: true, reference: true, status: true, validUntil: true },
+    where: and(eq(quotes.id, quoteId), eq(quotes.customerId, customerId)),
+    with: { items: { columns: { product: true } } },
+  });
+  if (!row || (row.status !== "priced" && row.status !== "referred") || row.validUntil <= now) {
+    return null;
+  }
+  const mine = row.items.map((i) => i.product).sort((a, b) => a.localeCompare(b));
+  const wanted = [...products].sort((a, b) => a.localeCompare(b));
+  if (mine.join() !== wanted.join()) return null;
+  return { quoteId: row.id, reference: row.reference };
 }

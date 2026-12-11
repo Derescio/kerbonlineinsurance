@@ -18,7 +18,19 @@ import {
 import { createdAt, id, oneOf, pence, postcodeDistrictSql, updatedAt } from "./columns";
 import { customers } from "./customers";
 import { ratingVersions } from "./underwriting";
-import { paymentPlans, products, quoteStatuses, reasonCodes, underwritingOutcomes } from "./values";
+import {
+  ACQUISITION_CHANNELS,
+  COMPARISON_SITES,
+  PLATFORMS_BY_CHANNEL,
+  paymentPlans,
+  products,
+  quoteStatuses,
+  reasonCodes,
+  underwritingOutcomes,
+} from "./values";
+
+const list = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+const PAID = Object.keys(PLATFORMS_BY_CHANNEL);
 
 // A quote always belongs to a customer (4.2, decision 5): a guest's quote stays in the browser until
 // the sign-in gate (5.6). Its totals reconcile in Postgres (decision 14); the UI never recomputes.
@@ -40,10 +52,20 @@ export const quotes = pgTable(
     iptPence: pence().default(0),
     totalPence: pence().default(0),
     paymentPlan: text(),
+    // The policy of the other product that earned a one-item saving (6.1b, decision 6).
+    // Null for a same-quote bundle and for a quote with no saving. The composite foreign key
+    // to policies (id, customer_id) is in the migration: quotes and policies already reference
+    // each other, so the constraint can't live in this table's definition.
+    bundlePolicyId: uuid(),
     // "I confirm these details are correct", "I understand my cover"
     detailsConfirmedAt: timestamp({ withTimezone: true }),
     coverAcknowledgedAt: timestamp({ withTimezone: true }),
     validUntil: timestamp({ withTimezone: true }).notNull(),
+    // Where the visit came from (6.14): sorted in the browser, never the URL or referrer itself.
+    // The default is for the app still live while a release migrates (its saves don't name it)
+    acquisitionChannel: text().notNull().default("direct"),
+    acquisitionPlatform: text(),
+    acquisitionCampaign: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -65,9 +87,31 @@ export const quotes = pgTable(
       "quotes_total_check",
       sql`${t.totalPence} = ${t.subtotalPence} - ${t.bundleDiscountPence} + ${t.feesPence} + ${t.iptPence}`,
     ),
+    check("quotes_acquisition_channel_check", oneOf(t.acquisitionChannel, ACQUISITION_CHANNELS)),
+    // A paid channel names one of its platforms (or other); the rest have none. Every branch is
+    // null-safe: a check whose expression is null passes
+    check(
+      "quotes_acquisition_platform_check",
+      sql.join(
+        [
+          ...Object.entries(PLATFORMS_BY_CHANNEL).map(
+            ([channel, platforms]) =>
+              sql`(${t.acquisitionChannel} = ${sql.raw(`'${channel}'`)} and ${t.acquisitionPlatform} is not null and ${t.acquisitionPlatform} in (${list([...platforms, "other"])}))`,
+          ),
+          sql`(${t.acquisitionChannel} not in (${list(PAID)}) and ${t.acquisitionPlatform} is null)`,
+        ],
+        sql` or `,
+      ),
+    ),
+    // 6.12's slug; a comparison site's campaign is its key; organic and direct have none
+    check(
+      "quotes_acquisition_campaign_check",
+      sql`(${t.acquisitionCampaign} is null or ${t.acquisitionCampaign} ~ '^[a-z0-9][a-z0-9_-]{0,63}$') and (${t.acquisitionChannel} not in ('organic', 'direct') or ${t.acquisitionCampaign} is null) and (${t.acquisitionChannel} <> 'comparison_site' or (${t.acquisitionCampaign} is not null and ${t.acquisitionCampaign} in (${list(COMPARISON_SITES)})))`,
+    ),
     // Target of payments' composite key
     unique("quotes_id_customer_id_unique").on(t.id, t.customerId),
     index().on(t.customerId),
+    index().on(t.bundlePolicyId),
     index().on(t.status),
     index().on(t.createdAt),
     index().on(t.updatedAt),
@@ -90,6 +134,9 @@ export const quoteItems = pgTable(
     selectedOptionId: uuid(),
     voluntaryExcessPence: pence().default(0),
     startDate: date().notNull(),
+    // The policy this item renews (6.3e, decision 9). The composite foreign key to policies
+    // (id, product) is in migration 0030: quotes and policies already reference each other.
+    renewalOfPolicyId: uuid().unique("quote_items_renewal_of_policy_id_unique"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -122,6 +169,8 @@ export const quoteItems = pgTable(
     index().on(t.ratingVersionId),
     index().on(t.selectedOptionId),
     index().on(t.outcome),
+    // The referral queue (6.11, decision 4): waiting items oldest first, keyset-paged
+    index("quote_items_outcome_created_at_id_idx").on(t.outcome, t.createdAt, t.id),
     index().on(t.updatedAt),
   ],
 );

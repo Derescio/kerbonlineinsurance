@@ -11,7 +11,7 @@ import { GOLF_PRICES } from "./cover-fixtures";
 import { demoAddresses } from "./demo-addresses";
 import { HomeSteps } from "./HomeSteps";
 import { completeHomeJourney } from "./journey-fixtures";
-import { journeyKey, readJourney, type Journey } from "./journey-store";
+import { journeyKey, readJourney, type FromCustomer, type Journey } from "./journey-store";
 import type { HomeQuoteStep } from "./search";
 import { findAddresses, priceHome } from "./server";
 
@@ -42,12 +42,19 @@ const OCCUPATIONS = [
   { key: "teacher", label: "Teacher" },
 ];
 
-function Harness({ initial }: { initial: HomeQuoteStep }) {
+function Harness({
+  initial,
+  customer,
+}: {
+  initial: HomeQuoteStep;
+  customer?: FromCustomer | null;
+}) {
   const [step, setStep] = useState<HomeQuoteStep>(initial);
   return (
     <HomeSteps
       step={step}
       postcode="E8 3RL"
+      customer={customer}
       onStep={(next, opts) => {
         moves.push({ step: next, replace: opts?.replace ?? false });
         setStep(next ?? "about");
@@ -90,6 +97,32 @@ const group = (name: string) => page.getByRole("group", { name, exact: true });
 const box = (name: string) => page.getByRole("textbox", { name, exact: true });
 const select = (name: string) => page.getByRole("combobox", { name, exact: true });
 const button = (name: string) => page.getByRole("button", { name, exact: true });
+
+describe("a signed-in start (6.1c, decision 13)", () => {
+  it("About you is prefilled for a signed-in start", async () => {
+    sessionStorage.clear();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(["occupations"], { occupations: OCCUPATIONS });
+    await renderWithRouter(
+      <QueryClientProvider client={queryClient}>
+        <Harness
+          initial="about"
+          customer={{
+            firstName: "Maya",
+            lastName: "Patel",
+            dateOfBirth: "1990-04-12",
+            addressLine1: "11 Rosebery Gardens",
+            town: "London",
+          }}
+        />
+      </QueryClientProvider>,
+      "/quote/home?postcode=E8+3RL&step=about",
+    );
+    await expect.element(box("First name")).toHaveValue("Maya");
+    await expect.element(box("Last name")).toHaveValue("Patel");
+    expect(readJourney("home")?.fromCustomer?.firstName).toBe("Maya");
+  });
+});
 
 async function fillDate(legend: string, day: string, month: string, year: string, nth = 0) {
   const g = group(legend).nth(nth);
@@ -326,7 +359,7 @@ describe("Your quote (decisions 7 and 8)", () => {
   it("shows screen 03 for a referred quote", async () => {
     price.mockResolvedValue({ status: "referred", namedDriver: null });
     await show("quote", completeHomeJourney());
-    await expect.element(heading()).toHaveTextContent("We need to check a couple of things…");
+    await expect.element(heading()).toHaveTextContent("Your quote needs a quick review");
     await expect
       .element(
         page
@@ -339,7 +372,7 @@ describe("Your quote (decisions 7 and 8)", () => {
   it("asks a guest to sign in to send it for review, and not someone signed in", async () => {
     price.mockResolvedValue({ status: "referred", namedDriver: null });
     await show("quote", completeHomeJourney());
-    await expect.element(button("Sign in to send this for review")).toBeVisible();
+    await expect.element(button("Sign in to send for review")).toBeVisible();
   });
 
   it("offers someone signed in to send it for review", async () => {
@@ -351,8 +384,8 @@ describe("Your quote (decisions 7 and 8)", () => {
       emailVerified: true,
     });
     await show("quote", completeHomeJourney());
-    await expect.element(button("Send this for review")).toBeVisible();
-    await button("Send this for review").click();
+    await expect.element(button("Send for review")).toBeVisible();
+    await button("Send for review").click();
     expect(moves.at(-1)).toEqual({ step: "buy", replace: false });
   });
 

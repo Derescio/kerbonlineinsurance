@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "#/components/actions/Button";
 import { Card } from "#/components/display/Card";
 import { Alert } from "#/components/feedback/Alert";
+import { Input } from "#/components/forms/Input";
 import { LoginForm } from "#/features/auth/LoginForm";
 import { getSessionUser } from "#/features/auth/session";
 import { SignUpForm } from "#/features/auth/SignUpForm";
@@ -19,16 +20,19 @@ import {
   journeyToSave,
   noteCarWithdrawn,
   savedQuoteKey,
+  setRegistration,
   setSaved,
   setVehicle,
   type Journey,
 } from "./journey-store";
 import type { HomeStep } from "./home-steps";
 import { JourneyPage, StepNav } from "./page-kit";
+import { plateError, typedPlate } from "./plate";
 import { priceQuery } from "./price-query";
 import type { BuyableProductId } from "./products";
 import { propertyTypeLabel } from "./schemas/home-steps";
 import { saveBundleQuoteFn, saveHomeQuoteFn, saveQuoteFn } from "./server";
+import { visitAcquisition } from "./visit";
 import { StepHeading } from "./step-kit";
 import type { QuoteStep } from "./search";
 import type { DriverStep } from "./steps";
@@ -37,7 +41,7 @@ import type { DriverStep } from "./steps";
 // frame). A guest signs in or creates an account here, with 4.4's own forms, and the quote stays in
 // the tab meanwhile. A signed-in visitor never sees the gate: the step saves the quote (once per
 // answers, decision 5) and goes on to pay, or to Your saved quotes after Save and exit or a referred
-// quote's "Sign in to send this for review". In a live bundle (5.7b) the home gate saves the car
+// quote's "Sign in to send for review". In a live bundle (5.7b) the home gate saves the car
 // and the home as one quote.
 
 /** The car waiting in a live bundle, and where a car answer the save refuses goes (5.7b) */
@@ -62,6 +66,18 @@ const somethingWrong = () => {
   const outcome = writeOutcome(undefined);
   return outcome.kind === "message" ? outcome.message : "";
 };
+
+/** Cover the customer already holds (6.1c, decisions 3 and 4): the save's two stops */
+type HeldStop =
+  | { status: "held"; product: "car" | "home"; policyReference: string }
+  | { status: "confirm_car"; policyReference: string; car: string };
+
+/** The car journey with the plate typed on the second-car step */
+function withRegistration(journey: Journey, registration: string | null): Journey {
+  return registration && journey.vehicle
+    ? { ...journey, vehicle: { ...journey.vehicle, registration } }
+    : journey;
+}
 
 const whole = (pence: number) => formatPounds(pence).replace(".00", "");
 
@@ -194,6 +210,9 @@ export function BuyGate({
   const { key: idempotencyKey, rotate } = useIdempotencyKey("quote.save");
   const [failure, setFailure] = useState<string | null>(null);
   const [mismatch, setMismatch] = useState(false);
+  const [stop, setStop] = useState<HeldStop | null>(null);
+  // The plate typed on the second-car step, until the journey prop catches up with the tab
+  const [typed, setTyped] = useState<string | null>(null);
   // The server says there's no session after all (one that still owes a code): show the gate
   const [signedOut, setSignedOut] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -219,10 +238,19 @@ export function BuyGate({
   useEffect(() => {
     if (!signedIn || started.current === attempt) return;
     started.current = attempt;
+    // The car being saved: the bundle's, or this one, with any plate typed on the second-car step
+    const carJourney = bundle
+      ? withRegistration(bundle.car, typed)
+      : product === "car"
+        ? withRegistration(journey, typed)
+        : null;
+    const current = bundle || product !== "car" ? journey : carJourney!;
+    // Only the second-car step writes vehicle.registration, so it's always a confirmed plate
+    const registrationConfirmed = Boolean(carJourney?.vehicle?.registration);
     // A bundle's save is keyed on both journeys: the mark doesn't change the home's own key
     const key = bundle
-      ? `${savedQuoteKey(bundle.car)}:${savedQuoteKey(journey)}`
-      : savedQuoteKey(journey);
+      ? `${savedQuoteKey(carJourney!)}:${savedQuoteKey(journey)}`
+      : savedQuoteKey(current);
     const go = (quoteId: string) =>
       void navigate(
         // Back from pay returns to the step before the gate, not to a gate that sends it on again
@@ -231,11 +259,10 @@ export function BuyGate({
           : { to: "/quote/pay/$quoteId", params: { quoteId }, replace: true },
       );
 
-    // One save per answers (decision 5): Back then Buy with nothing changed reuses it
-    if (journey.saved && journey.saved.key === key) {
-      go(journey.saved.quoteId);
-      return;
-    }
+    // One save per answers (decision 5): Back then Buy with nothing changed reuses it, but the
+    // server still checks it against cover already held (6.1c, decision 2)
+    const reuseQuoteId =
+      journey.saved && journey.saved.key === key ? journey.saved.quoteId : undefined;
     const { onInvalid: invalid, onNotQuoted: notQuoted, rotate: newKey } = handlers.current;
     const fail = (thrown: unknown) => {
       const outcome = writeOutcome(thrown);
@@ -249,7 +276,13 @@ export function BuyGate({
     if (bundle) {
       saveBundleQuoteFn({
         data: {
-          input: { car: journeyToSave(bundle.car), home: journeyToSave(journey) },
+          input: {
+            car: journeyToSave(carJourney!),
+            home: journeyToSave(journey),
+            registrationConfirmed,
+            ...(reuseQuoteId && { reuseQuoteId }),
+            acquisition: visitAcquisition(),
+          },
           idempotencyKey: handlers.current.idempotencyKey,
         },
       })
@@ -267,6 +300,7 @@ export function BuyGate({
           }
           if (!mounted.current) return;
           if (data.status === "mismatch") setMismatch(true);
+          else if (data.status === "held" || data.status === "confirm_car") setStop(data);
           else if (data.status === "invalid" && data.product === "car") {
             bundle.onCar(data.step === "car" ? undefined : data.step);
           } else if (data.status === "invalid") invalid(data.step);
@@ -280,7 +314,12 @@ export function BuyGate({
     const saveFn = product === "home" ? saveHomeQuoteFn : saveQuoteFn;
     saveFn({
       data: {
-        input: { journey: journeyToSave(journey) },
+        input: {
+          journey: journeyToSave(current),
+          ...(product === "car" && { registrationConfirmed }),
+          ...(reuseQuoteId && { reuseQuoteId }),
+          acquisition: visitAcquisition(),
+        },
         idempotencyKey: handlers.current.idempotencyKey,
       },
     })
@@ -300,7 +339,9 @@ export function BuyGate({
         }
         // Gone after Back: the next Buy saves again and gets the same answer then
         if (!mounted.current) return;
-        if (data.status === "invalid") {
+        if (data.status === "held" || data.status === "confirm_car") {
+          setStop(data);
+        } else if (data.status === "invalid") {
           if (data.step === "car") {
             setVehicle(null);
             noteCarWithdrawn();
@@ -320,7 +361,22 @@ export function BuyGate({
         if (outcome.rotateKey) newKey();
         if (mounted.current) setFailure(outcome.message);
       });
-  }, [signedIn, attempt, journey, after, navigate, product, bundle]);
+  }, [signedIn, attempt, journey, after, navigate, product, bundle, typed]);
+
+  /** "Change my answers": the journey's first step, the car's in a bundle */
+  const changeAnswers = () => {
+    // A held home is changed on its own steps, even in a bundle; anything else in a bundle on the car's
+    const heldHome = stop?.status === "held" && stop.product === "home";
+    if (bundle && !heldHome) bundle.onCar(undefined);
+    else onInvalid(product === "home" ? "about" : "car");
+  };
+  /** "Carry on": the plate goes on the car journey, and the quote is saved again */
+  const carryOn = (plate: string) => {
+    setRegistration(plate);
+    setTyped(plate);
+    setStop(null);
+    setAttempt((n) => n + 1);
+  };
 
   if (session.isPending) {
     return (
@@ -343,10 +399,17 @@ export function BuyGate({
           />
         }
         aside={
-          <CoverWaiting product={product} journey={journey} prices={prices} car={bundle?.car} />
+          // No price beside cover they already hold, or a car still to be told apart (6.1c)
+          stop ? null : (
+            <CoverWaiting product={product} journey={journey} prices={prices} car={bundle?.car} />
+          )
         }
       >
-        {mismatch ? (
+        {stop?.status === "held" ? (
+          <HeldMessage stop={stop} onChange={changeAnswers} />
+        ) : stop?.status === "confirm_car" ? (
+          <SecondCar stop={stop} onCarryOn={carryOn} onChange={changeAnswers} />
+        ) : mismatch ? (
           <Alert tone="warning" announce>
             <p>{BUNDLE_MISMATCH}</p>
             <Button variant="secondary" size="sm" onClick={() => onInvalid("about")}>
@@ -437,6 +500,96 @@ export function BuyGate({
       </Card>
       <StepNav onBack={onBack} backLabel={backLabel(after)} />
     </JourneyPage>
+  );
+}
+
+/** Cover already held (6.1c, decision 3): there's no way past it */
+function HeldMessage({
+  stop,
+  onChange,
+}: {
+  stop: Extract<HeldStop, { status: "held" }>;
+  onChange: () => void;
+}) {
+  return (
+    <Alert tone="warning" announce>
+      <p>
+        You already have cover for this {stop.product} ({stop.policyReference}).
+      </p>
+      <div className="quote-gate__held-actions">
+        <Link to="/account" className="kb-btn kb-btn--primary kb-btn--sm">
+          Go to my account
+        </Link>
+        <Button variant="secondary" size="sm" onClick={onChange}>
+          Change my answers
+        </Button>
+      </div>
+    </Alert>
+  );
+}
+
+/** The second-car step (6.1c, decision 4): a typed registration says it's a different car */
+function SecondCar({
+  stop,
+  onCarryOn,
+  onChange,
+}: {
+  stop: Extract<HeldStop, { status: "confirm_car" }>;
+  onCarryOn: (plate: string) => void;
+  onChange: () => void;
+}) {
+  const [plate, setPlate] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const input = useRef<HTMLInputElement>(null);
+  // The box gets focus when the step appears, so the question is read with it
+  useEffect(() => {
+    input.current?.focus();
+  }, []);
+  return (
+    <Card padding="lg" as="section" aria-label="A different car" className="quote-gate__second-car">
+      <p role="status">
+        You already insure a {stop.car} ({stop.policyReference}). Is this a different car? Enter its
+        registration to carry on.
+      </p>
+      <form
+        className="quote-gate__second-car-form"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          const typed = typedPlate(plate);
+          if (!typed) {
+            setError(plateError);
+            // Every failed Carry on, not only the first
+            input.current?.focus();
+            return;
+          }
+          onCarryOn(typed);
+        }}
+      >
+        <Input
+          ref={input}
+          label="Registration"
+          variant="plate"
+          placeholder="KR24 BXL"
+          autoComplete="off"
+          spellCheck={false}
+          value={plate}
+          onChange={(event) => {
+            setPlate(event.target.value);
+            setError(undefined);
+          }}
+          error={error}
+        />
+        <div className="quote-gate__held-actions">
+          <Button type="submit" variant="primary" size="sm">
+            Carry on
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onChange}>
+            Change my answers
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }
 

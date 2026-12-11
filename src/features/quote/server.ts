@@ -1,3 +1,4 @@
+import type { Acquisition } from "./acquisition";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders, setResponseHeader } from "@tanstack/react-start/server";
@@ -11,6 +12,7 @@ import type { StartCheckoutResult } from "#/server/quote/checkout";
 import type { FulfilStatus } from "#/server/quote/fulfil";
 import type { PostcodeCheck } from "#/server/quote/postcode";
 import type { CarPriceResult, HomePriceResult } from "#/server/quote/price";
+import type { AccountCustomer } from "#/server/data/multi-policy";
 import type { SaveBundleResult, SaveCarResult, SaveHomeResult } from "#/server/quote/save";
 import type { StartQuoteInput } from "#/server/quote/start";
 
@@ -66,7 +68,14 @@ export const priceHome = createServerFn({ method: "POST" })
   });
 
 export interface SaveQuoteEnvelope {
-  input: { journey: unknown };
+  /** reuseQuoteId: the gate saved these answers before; registrationConfirmed: car's second-car step (6.1c) */
+  input: {
+    journey: unknown;
+    registrationConfirmed?: boolean;
+    reuseQuoteId?: string;
+    /** Where the visit came from (6.14) */
+    acquisition?: Acquisition;
+  };
   idempotencyKey: string;
 }
 
@@ -92,7 +101,13 @@ export const saveHomeQuoteFn = createServerFn({ method: "POST" })
   });
 
 export interface SaveBundleEnvelope {
-  input: { car: unknown; home: unknown };
+  input: {
+    car: unknown;
+    home: unknown;
+    registrationConfirmed?: boolean;
+    reuseQuoteId?: string;
+    acquisition?: Acquisition;
+  };
   idempotencyKey: string;
 }
 
@@ -128,6 +143,25 @@ export const startCheckoutFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }): Promise<WriteResult<StartCheckoutResult>> => {
     const { startCheckout } = await import("#/server/quote/checkout");
     return startCheckout(context.actor, data, { headers: getRequestHeaders() });
+  });
+
+/**
+ * Whether a signed-in customer holds an active policy of the other product (6.1b). A guest,
+ * or a customer who doesn't, gets null. The price itself stays in the cover prices.
+ */
+export const multiPolicyOffer = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .validator((input: { product: "car" | "home" }) => {
+    if (input?.product !== "car" && input?.product !== "home") {
+      throw new Error("multiPolicyOffer: product");
+    }
+    return { product: input.product };
+  })
+  .handler(async ({ context, data }): Promise<{ otherProduct: "car" | "home" } | null> => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    if (!context.actor?.customerId) return null;
+    const { getMultiPolicyOffer } = await import("#/server/data/multi-policy");
+    return getMultiPolicyOffer(context.actor, data);
   });
 
 /** Someone else's quote, or a missing one, is the site's not-found page (5.6, decision 2) */
@@ -180,6 +214,8 @@ export const getPurchaseFn = createServerFn({ method: "GET" })
 export interface SavedQuotes {
   owner: { firstName: string; lastName: string };
   cards: SavedQuoteCard[];
+  /** The account's record, which seeds "Get a new quote" (6.1c) */
+  customer: AccountCustomer | null;
 }
 
 /** Your saved quotes: the customer's own, newest first, and their name for the eyebrow (decision 10) */
@@ -188,10 +224,25 @@ export const listMyQuotesFn = createServerFn({ method: "GET" })
   .handler(async ({ context }): Promise<SavedQuotes> => {
     setResponseHeader("Cache-Control", "private, no-store");
     const { getMyCustomerName, listMyQuotes } = await import("#/server/data/quotes");
-    const [name, cards] = await Promise.all([
+    const { getMyAddProducts } = await import("#/server/data/multi-policy");
+    const [name, cards, add] = await Promise.all([
       getMyCustomerName(context.actor, {}),
       listMyQuotes(context.actor, {}),
+      getMyAddProducts(context.actor, {}),
     ]);
     // No customer row yet means nothing saved; a blank name leaves the overline "Saved quotes"
-    return { owner: name ?? { firstName: "", lastName: "" }, cards };
+    return { owner: name ?? { firstName: "", lastName: "" }, cards, customer: add.customer };
+  });
+
+/**
+ * The signed-in customer's record, which seeds a new journey's About you (6.1c, decision 13);
+ * null for a guest or a user with no customer row yet
+ */
+export const getQuoteCustomerFn = createServerFn({ method: "GET" })
+  .middleware([actorMiddleware])
+  .handler(async ({ context }): Promise<AccountCustomer | null> => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    if (!context.actor?.customerId) return null;
+    const { getMyAddProducts } = await import("#/server/data/multi-policy");
+    return (await getMyAddProducts(context.actor, {})).customer;
   });

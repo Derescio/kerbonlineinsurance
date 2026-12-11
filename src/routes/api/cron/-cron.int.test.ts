@@ -32,9 +32,14 @@ const routes = [
   ["daily", handlersOf(DailyRoute)],
 ] as const;
 
-const call = (handlers: Record<string, Handler>, name: string, authorization?: string) =>
+const call = (
+  handlers: Record<string, Handler>,
+  name: string,
+  authorization?: string,
+  query = "",
+) =>
   handlers.GET!({
-    request: new Request(`http://localhost:3000/api/cron/${name}`, {
+    request: new Request(`http://localhost:3000/api/cron/${name}${query}`, {
       headers: authorization ? { authorization } : {},
     }),
   });
@@ -89,13 +94,53 @@ describe.each(routes)("/api/cron/%s", (name, handlers) => {
 });
 
 describe("/api/cron/daily", () => {
-  it("queues and runs the five daily jobs", async () => {
+  it("queues and runs the seven daily jobs (6.3d adds scheduled cancellations, 6.3e renewals)", async () => {
     const response = await call(handlersOf(DailyRoute), "daily", `Bearer ${SECRET}`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toEqual({ queued: 5, ran: 5, done: 5, failed: 0, dead: 0 });
+    expect(await response.json()).toEqual({ queued: 7, ran: 7, done: 7, failed: 0, dead: 0 });
     const rows = await getDb().select().from(jobs).orderBy(jobs.id);
     expect(rows.map((j) => [j.type, j.status])).toEqual(DAILY_JOBS.map((t) => [t, "done"]));
+  });
+
+  it("with ?asOf and a policy outside production, runs only that policy's renewals that day (6.3e)", async () => {
+    vi.stubEnv("VERCEL_TARGET_ENV", "preview");
+    for (let i = 0; i < 2; i++) {
+      const response = await call(
+        handlersOf(DailyRoute),
+        "daily",
+        `Bearer ${SECRET}`,
+        "?asOf=2027-02-11&policy=KRB-123456",
+      );
+      // Run again on a second call, so a test day can be repeated
+      expect(await response.json()).toMatchObject({ queued: 1, failed: 0 });
+    }
+    const rows = await getDb().select().from(jobs).orderBy(jobs.id);
+    expect(rows.map((j) => j.type)).toEqual(["policies.renewals", "policies.renewals"]);
+    expect(
+      rows.every((j) => j.idempotencyKey.startsWith("policies.renewals:2027-02-11:as-of:")),
+    ).toBe(true);
+    expect(rows.every((j) => j.runAfter.toISOString() === "2027-02-11T03:00:00.000Z")).toBe(true);
+  });
+
+  it("without a policy, ?asOf is ignored and the real day runs (6.3e)", async () => {
+    vi.stubEnv("VERCEL_TARGET_ENV", "preview");
+    await call(handlersOf(DailyRoute), "daily", `Bearer ${SECRET}`, "?asOf=2027-02-11");
+    const rows = await getDb().select().from(jobs).orderBy(jobs.id);
+    expect(rows.some((j) => j.idempotencyKey.includes("2027-02-11"))).toBe(false);
+  });
+
+  it("ignores ?asOf in production (6.3e)", async () => {
+    vi.stubEnv("VERCEL_TARGET_ENV", "production");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await call(
+      handlersOf(DailyRoute),
+      "daily",
+      `Bearer ${SECRET}`,
+      "?asOf=2027-02-11&policy=KRB-123456",
+    );
+    const rows = await getDb().select().from(jobs).orderBy(jobs.id);
+    expect(rows.some((j) => j.idempotencyKey.includes("2027-02-11"))).toBe(false);
   });
 });
 

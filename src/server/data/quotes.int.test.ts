@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { completeHomeJourney, completeJourney } from "#/features/quote/journey-fixtures";
@@ -9,14 +9,17 @@ import { monthlyPayment } from "#/features/rating/money";
 import { resolveActor } from "#/server/auth/actor";
 import { AuthzError } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
-import { quotes } from "#/server/db/schema";
+import { customers, policies, quotes } from "#/server/db/schema";
 import { withTx } from "#/server/db/tx";
 import { saveBundleQuoteFor, saveCarQuoteFor, saveHomeQuoteFor } from "#/server/quote/save";
 import { CATALOGUE_SOURCES } from "#/server/reference/catalogue/index";
 import { RATING_SOURCES } from "#/server/reference/rating/index";
 import { getOwnerDb, REFERENCE_TABLES, truncateAll, truncateExcept } from "#/test/db";
 import { makeCustomer, makeStaff, makeUser } from "#/test/factories";
+import { buy } from "#/test/bought-policy";
 import { makePurchase } from "#/test/purchase";
+import { env } from "#/test/auth";
+import { savedQuote, savedReferral } from "#/test/referred-quote";
 
 import {
   clearReferenceCaches,
@@ -25,6 +28,10 @@ import {
   upsertReferenceData,
 } from "./reference";
 import { getMyCustomerName, getPurchase, getQuoteForPayment, listMyQuotes } from "./quotes";
+import { staffDecideReferral } from "./referrals";
+
+// Without the 2027 rates (6.3e): a test here deploys its own car v2 in force today
+const RATING_SOURCES_2026 = RATING_SOURCES.filter((s) => s.effectiveFrom < "2027-01-01");
 
 // The owner-only reads behind Confirm and pay, You're covered and Your saved quotes (5.6,
 // decisions 6, 9 and 10): each filters by the signed-in customer, and a quote that isn't theirs is
@@ -33,6 +40,10 @@ import { getMyCustomerName, getPurchase, getQuoteForPayment, listMyQuotes } from
 const DAY = 24 * 60 * 60 * 1000;
 // The fixture's dates hold on 11 Nov 2026; the saved quote's validity runs from this
 const SAVED_AT = new Date("2026-11-11T12:00:00Z");
+// The reads compare validity with the clock, so it's held inside the 30 days the saved quotes are
+// valid for. Unpinned, they all read as expired from 11 Dec 2026, 12:00 UTC. Only Date is faked:
+// timers and the database client run as normal.
+const READ_AT = new Date("2026-11-20T12:00:00Z");
 
 async function golf(): Promise<Journey> {
   const journey = completeJourney();
@@ -81,16 +92,21 @@ beforeAll(async () => {
   await truncateAll();
   clearReferenceCaches();
   await upsertReferenceData(getOwnerDb(), {
-    rating: structuredClone(RATING_SOURCES),
+    rating: structuredClone(RATING_SOURCES_2026),
     catalogue: structuredClone(CATALOGUE_SOURCES),
   });
 });
 beforeEach(async () => {
   vi.useRealTimers();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(READ_AT);
   await truncateExcept(REFERENCE_TABLES);
   clearReferenceCaches();
 });
-afterAll(closeDb);
+afterAll(async () => {
+  vi.useRealTimers();
+  await closeDb();
+});
 
 describe("listMyQuotes", () => {
   it("lists only the signed-in customer's quotes, newest first", async () => {
@@ -136,9 +152,10 @@ describe("listMyQuotes", () => {
     expect(await stateNow()).toBe("ready");
     await setQuote({ status: "referred" });
     expect(await stateNow()).toBe("review");
-    // A lapsed validity wins over priced and referred
+    // A referral still waiting stays under review past its validity (6.11, decision 14)
     await setQuote({ validUntil: new Date(Date.now() - DAY) });
-    expect(await stateNow()).toBe("expired");
+    expect(await stateNow()).toBe("review");
+    // A lapsed validity wins over priced
     await setQuote({ status: "priced" });
     expect(await stateNow()).toBe("expired");
     // Accepted is bought even after its validity has gone
@@ -219,6 +236,88 @@ describe("a bundle's reads (5.7b)", () => {
   });
 });
 
+describe("My quotes and cover already held (6.1c, decisions 6, 7 and 9)", () => {
+  // buy() queues the purchase email, which reads the auth env
+  beforeAll(() => {
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  });
+  afterAll(() => vi.unstubAllEnvs());
+
+  function sameHome() {
+    const home = completeHomeJourney();
+    home.homeAbout = {
+      firstName: "Alex",
+      lastName: "Morgan",
+      dateOfBirth: "1991-05-12",
+      status: "employed",
+      occupation: "plumber",
+    };
+    return home;
+  }
+  async function saveBundle(userId: string, now = SAVED_AT) {
+    const saved = await withTx(getDb(), async (tx) =>
+      saveBundleQuoteFor(tx, userId, { car: await golf(), home: sameHome(), now }),
+    );
+    if (saved.status !== "saved") throw new Error(`not saved: ${saved.status}`);
+    return saved;
+  }
+
+  it("an older copy of a bought bundle is covered", async () => {
+    const user = await makeUser();
+    const older = await saveBundle(user.id);
+    const bought = await saveBundle(user.id, new Date(SAVED_AT.getTime() + 60_000));
+    const actor = (await resolveActor(getDb(), user.id))!;
+    await buy(actor, bought.quoteId);
+    const [car] = await getDb()
+      .select({ reference: policies.reference })
+      .from(policies)
+      .where(and(eq(policies.quoteId, bought.quoteId), eq(policies.product, "car")));
+    const [home] = await getDb()
+      .select({ reference: policies.reference })
+      .from(policies)
+      .where(and(eq(policies.quoteId, bought.quoteId), eq(policies.product, "home")));
+
+    const cards = await listMyQuotes(actor, {});
+    expect(cards.map((c) => [c.quoteId, c.state])).toEqual([
+      [older.quoteId, "covered"],
+      [bought.quoteId, "bought"],
+    ]);
+    // Both halves are held, so both policies are named, car first (preview check)
+    expect(cards[0]!.covered).toEqual({ policyReferences: [car!.reference, home!.reference] });
+    expect(cards[1]!.covered).toBeNull();
+  });
+
+  it("cards carry saved and valid days", async () => {
+    const { actor, saved } = await customerWithQuote();
+    const [card] = await listMyQuotes(actor, {});
+    expect(card).toMatchObject({
+      quoteId: saved.quoteId,
+      savedOn: "2026-11-11",
+      validUntilOn: "2026-12-11",
+      covered: null,
+    });
+    await buy(actor, saved.quoteId);
+    const [bought] = await listMyQuotes(actor, {});
+    expect(bought).toMatchObject({ state: "bought", savedOn: "2026-11-11", validUntilOn: null });
+  });
+
+  it("bought quotes come last", async () => {
+    const user = await makeUser();
+    const home = await withTx(getDb(), (tx) =>
+      saveHomeQuoteFor(tx, user.id, { journey: sameHome(), now: SAVED_AT }),
+    );
+    if (home.status !== "saved") throw new Error("home not saved");
+    const car = await saveFor(user.id, undefined, new Date(SAVED_AT.getTime() + 60_000));
+    const actor = (await resolveActor(getDb(), user.id))!;
+    await buy(actor, car.quoteId);
+    const cards = await listMyQuotes(actor, {});
+    expect(cards.map((c) => [c.quoteId, c.state])).toEqual([
+      [home.quoteId, "ready"],
+      [car.quoteId, "bought"],
+    ]);
+  });
+});
+
 describe("getQuoteForPayment", () => {
   it("gives the payer's quote with the monthly payment from the quote's rate", async () => {
     const { actor, saved } = await customerWithQuote();
@@ -288,7 +387,7 @@ describe("getQuoteForPayment", () => {
     };
     clearReferenceCaches();
     await upsertReferenceData(getOwnerDb(), {
-      rating: [...structuredClone(RATING_SOURCES), v2],
+      rating: [...structuredClone(RATING_SOURCES_2026), v2],
       catalogue: structuredClone(CATALOGUE_SOURCES),
     });
     const active = await getActiveRatingTables("car");
@@ -433,5 +532,106 @@ describe("a home quote (5.7, decision 11)", () => {
     const summary = await getQuoteForPayment(actor, { quoteId: saved.quoteId });
     expect(summary).toMatchObject({ policyholder: { firstName: "Priya" } });
     expect(summary.items).toEqual([expect.objectContaining({ product: "home", car: null, home })]);
+  });
+});
+
+describe("a decided referral on the saved quotes (6.11, decision 14)", () => {
+  const ctx = { headers: new Headers() };
+  beforeEach(() => {
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  });
+
+  async function staffActor() {
+    const member = await makeStaff({ roles: ["claims_handler"] });
+    return (await resolveActor(getDb(), member.userId, { twoFactorVerifiedAt: new Date() }))!;
+  }
+  async function ownerOf(customerId: string) {
+    const [row] = await getDb().select().from(customers).where(eq(customers.id, customerId));
+    return (await resolveActor(getDb(), row!.userId))!;
+  }
+  const decide = (
+    actor: Awaited<ReturnType<typeof staffActor>>,
+    quoteItemId: string,
+    decision: "approve" | "decline",
+  ) =>
+    staffDecideReferral(
+      actor,
+      {
+        input:
+          decision === "approve"
+            ? { decision, quoteItemId, loadingPercent: 0 }
+            : { decision, quoteItemId, reasonCode: "high_rebuild_cost" },
+        idempotencyKey: randomUUID(),
+      },
+      ctx,
+    );
+
+  it("a waiting referral never shows expired", async () => {
+    const r = await savedReferral({ product: "car" }, { now: new Date(Date.now() - 40 * DAY) });
+    const [card] = await listMyQuotes(await ownerOf(r.customerId), {});
+    expect(card).toMatchObject({ quoteId: r.quoteId, state: "review", history: null });
+  });
+
+  it("a handler-declined quote is listed as declined with its reason and history", async () => {
+    // reviewedOn is stamped by Postgres's clock, which the pinned Date can't reach
+    vi.useRealTimers();
+    const r = await savedReferral({ product: "home" });
+    await decide(await staffActor(), r.itemId, "decline");
+    const [card] = await listMyQuotes(await ownerOf(r.customerId), {});
+    expect(card).toMatchObject({
+      quoteId: r.quoteId,
+      state: "declined",
+      annualTotalPence: null,
+      history: { referredOn: "2026-12-01", outcome: "declined" },
+    });
+    expect(card!.history!.reviewedOn).toBe(new Date().toISOString().slice(0, 10));
+    expect(card!.items[0]!.declinedReason).toBe(
+      "The rebuild cost is above what we can cover online",
+    );
+  });
+
+  it("an approved referral is ready with its history", async () => {
+    const r = await savedReferral({ product: "car" });
+    await decide(await staffActor(), r.itemId, "approve");
+    const [card] = await listMyQuotes(await ownerOf(r.customerId), {});
+    expect(card).toMatchObject({
+      state: "ready",
+      history: { referredOn: "2026-12-01", outcome: "approved" },
+    });
+    expect(card!.annualTotalPence).toBeGreaterThan(0);
+    expect(card!.items[0]!.declinedReason).toBeNull();
+  });
+
+  it("a bundle with one declined item is ready with the declined item's reason", async () => {
+    const b = await savedQuote([{ product: "car" }, { product: "home" }]);
+    const actor = await staffActor();
+    await decide(actor, b.items.get("car")!, "approve");
+    await decide(actor, b.items.get("home")!, "decline");
+    const [card] = await listMyQuotes(await ownerOf(b.customerId), {});
+    expect(card!.state).toBe("ready");
+    const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, b.quoteId));
+    expect(card!.annualTotalPence).toBe(quote!.totalPence);
+    expect(card!.items.map((i) => [i.product, i.declinedReason])).toEqual([
+      ["car", null],
+      ["home", "The rebuild cost is above what we can cover online"],
+    ]);
+    expect(card!.history).toMatchObject({ outcome: "approved" });
+  });
+
+  it("the pay page leaves a declined item out of a half-declined bundle", async () => {
+    const b = await savedQuote([{ product: "car" }, { product: "home" }]);
+    const actor = await staffActor();
+    await decide(actor, b.items.get("car")!, "approve");
+    await decide(actor, b.items.get("home")!, "decline");
+    const pay = await getQuoteForPayment(await ownerOf(b.customerId), { quoteId: b.quoteId });
+    expect(pay.items.map((i) => i.product)).toEqual(["car"]);
+    const [quote] = await getDb().select().from(quotes).where(eq(quotes.id, b.quoteId));
+    expect(pay.annualTotalPence).toBe(quote!.totalPence);
+  });
+
+  it("business quotes aren't listed", async () => {
+    const r = await savedReferral({ product: "business" });
+    await decide(await staffActor(), r.itemId, "approve");
+    expect(await listMyQuotes(await ownerOf(r.customerId), {})).toEqual([]);
   });
 });

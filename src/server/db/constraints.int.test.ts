@@ -20,8 +20,13 @@ import {
   deletedRows,
   drivers,
   events,
+  importPulls,
+  importRows,
   notifications,
   policies,
+  policyApprovals,
+  policyChanges,
+  policyVersions,
   priorClaims,
   properties,
   quoteItemFactors,
@@ -40,6 +45,9 @@ import { getOwnerDb, TEST_DATABASE_URL, truncateAll } from "#/test/db";
 import {
   makeClaim,
   makeCustomer,
+  makeFile,
+  makeImportBatch,
+  makeImportUpload,
   makePayment,
   makePolicy,
   makeQuote,
@@ -97,6 +105,70 @@ describe("Postgres integrity rules", () => {
       );
     });
 
+    it("refuses a review tag not on the list", async () => {
+      const policy = await makePolicy();
+      await expectRefused(
+        db()
+          .insert(reviews)
+          .values({
+            policyId: policy.id,
+            customerId: policy.customerId,
+            rating: 4,
+            title: "Great",
+            body: "Great",
+            tags: ["speed"] as never,
+          }),
+        CHECK,
+        "reviews_tags_check",
+      );
+    });
+
+    it("refuses a moderation reason not on the list, and takes a code or none", async () => {
+      const policy = await makePolicy();
+      const values = {
+        policyId: policy.id,
+        customerId: policy.customerId,
+        rating: 2,
+        title: "Poor",
+        body: "Poor",
+        status: "rejected",
+      };
+      await expectRefused(
+        db()
+          .insert(reviews)
+          .values({ ...values, moderationReason: "Contains personal details" }),
+        CHECK,
+        "reviews_moderation_reason_check",
+      );
+      await db()
+        .insert(reviews)
+        .values({ ...values, moderationReason: "personal_details" });
+      const other = await makePolicy();
+      await db()
+        .insert(reviews)
+        .values({
+          ...values,
+          policyId: other.id,
+          customerId: other.customerId,
+          moderationReason: null,
+        });
+    });
+
+    it("defaults a review's tags to an empty list", async () => {
+      const policy = await makePolicy();
+      const [row] = await db()
+        .insert(reviews)
+        .values({
+          policyId: policy.id,
+          customerId: policy.customerId,
+          rating: 4,
+          title: "Great",
+          body: "Great",
+        })
+        .returning({ tags: reviews.tags });
+      expect(row!.tags).toEqual([]);
+    });
+
     it("refuses a negative premium", async () => {
       await expectRefused(makePolicy({ annualPremiumPence: -1 }), CHECK, "policies_amounts_check");
     });
@@ -110,8 +182,297 @@ describe("Postgres integrity rules", () => {
       );
     });
 
+    it("refuses a second awaiting_payment change for one policy (6.3b)", async () => {
+      const policy = await makePolicy();
+      const change = {
+        policyId: policy.id,
+        customerId: policy.customerId,
+        kind: "cover",
+        request: {},
+        fromVersion: 1,
+        oldAnnualPence: 50_000,
+        newAnnualPence: 51_000,
+        priceBeforePence: 50_000,
+        priceAfterPence: 51_000,
+        outcome: "quoted",
+        settlement: "charge",
+        amountPence: 100,
+        status: "awaiting_payment",
+      } as const;
+      await db().insert(policyChanges).values(change);
+      await expectRefused(
+        db().insert(policyChanges).values(change),
+        UNIQUE,
+        "policy_changes_one_open_per_policy",
+      );
+    });
+
+    it("policy_changes accepts the 6.3c kinds", async () => {
+      const policy = await makePolicy();
+      for (const kind of ["car_replaced", "home_contents", "home_security"] as const) {
+        await db().insert(policyChanges).values({
+          policyId: policy.id,
+          customerId: policy.customerId,
+          kind,
+          request: {},
+          fromVersion: 1,
+          oldAnnualPence: 50_000,
+          newAnnualPence: 50_000,
+          priceBeforePence: 50_000,
+          priceAfterPence: 50_000,
+          outcome: "quoted",
+          settlement: "none",
+          amountPence: 0,
+          status: "priced",
+        });
+      }
+    });
+
+    it("the kind check accepts cancellation, and the status check accepts scheduled and withdrawn", async () => {
+      const policy = await makePolicy();
+      for (const status of ["scheduled", "withdrawn"] as const) {
+        await db().insert(policyChanges).values({
+          policyId: policy.id,
+          customerId: policy.customerId,
+          kind: "cancellation",
+          request: {},
+          fromVersion: 1,
+          oldAnnualPence: 50_000,
+          newAnnualPence: 50_000,
+          priceBeforePence: 50_000,
+          priceAfterPence: 50_000,
+          outcome: "quoted",
+          settlement: "none",
+          amountPence: 0,
+          status,
+        });
+      }
+    });
+
+    describe("referred policy changes (6.11b)", () => {
+      const referredChange = (policy: { id: string; customerId: string }) =>
+        ({
+          policyId: policy.id,
+          customerId: policy.customerId,
+          kind: "car_replaced",
+          request: {},
+          fromVersion: 1,
+          oldAnnualPence: 50_000,
+          newAnnualPence: 50_000,
+          priceBeforePence: 0,
+          priceAfterPence: 0,
+          outcome: "referred",
+          reasonCode: "vehicle_not_rated",
+          settlement: "none",
+          amountPence: 0,
+          status: "referred",
+        }) as const;
+
+      async function decisionFor(changeId: string) {
+        const [row] = await db()
+          .insert(underwritingDecisions)
+          .values({
+            policyChangeId: changeId,
+            outcome: "referred",
+            reasonCode: "high_insurance_group",
+          })
+          .returning();
+        return row!;
+      }
+
+      it("a decision needs exactly one of quote item and policy change", async () => {
+        const policy = await makePolicy();
+        const [change] = await db()
+          .insert(policyChanges)
+          .values(referredChange(policy))
+          .returning();
+        await decisionFor(change!.id);
+        await expectRefused(
+          db().insert(underwritingDecisions).values({ outcome: "quoted" }),
+          CHECK,
+          "underwriting_decisions_one_subject_check",
+        );
+        const quote = await makeQuote();
+        await expectRefused(
+          db().insert(underwritingDecisions).values({
+            quoteItemId: quote.items[0]!.item.id,
+            policyChangeId: change!.id,
+            outcome: "quoted",
+          }),
+          CHECK,
+          "underwriting_decisions_one_subject_check",
+        );
+      });
+
+      it("a policy holds one waiting change", async () => {
+        const policy = await makePolicy();
+        await db().insert(policyChanges).values(referredChange(policy));
+        await expectRefused(
+          db()
+            .insert(policyChanges)
+            .values({
+              ...referredChange(policy),
+              status: "approved",
+              outcome: "quoted",
+              reasonCode: null,
+            }),
+          UNIQUE,
+          "policy_changes_one_waiting_per_policy",
+        );
+        // A declined one no longer waits
+        await db()
+          .insert(policyChanges)
+          .values({ ...referredChange(policy), status: "declined" });
+      });
+
+      it("policy_approvals refuses edits other than going live and clearing, once each", async () => {
+        const policy = await makePolicy();
+        const [change] = await db()
+          .insert(policyChanges)
+          .values(referredChange(policy))
+          .returning();
+        const decision = await decisionFor(change!.id);
+        const [approval] = await db()
+          .insert(policyApprovals)
+          .values({
+            policyId: policy.id,
+            reasonCode: "high_insurance_group",
+            subject: "vehicle",
+            subjectKey: "MA22 AMG",
+            approvedFigure: 47,
+            loadingPercent: 20,
+            underwritingDecisionId: decision.id,
+            sourceChangeId: change!.id,
+          })
+          .returning();
+        const where = eq(policyApprovals.id, approval!.id);
+        const live = new Date("2026-12-08T16:40:00Z");
+        await db().update(policyApprovals).set({ liveFrom: live }).where(where);
+        await expectRefused(
+          db().update(policyApprovals).set({ liveFrom: new Date() }).where(where),
+          APPEND_ONLY,
+        );
+        await expectRefused(
+          db().update(policyApprovals).set({ loadingPercent: 30 }).where(where),
+          APPEND_ONLY,
+        );
+        await db()
+          .update(policyApprovals)
+          .set({ clearedAt: new Date(), clearedByChangeId: change!.id })
+          .where(where);
+        await expectRefused(db().delete(policyApprovals).where(where), APPEND_ONLY);
+      });
+
+      it("loading_percent outside 0–100 is refused", async () => {
+        await expectRefused(
+          makePolicy({ loadingPercent: 101 }),
+          CHECK,
+          "policies_loading_percent_check",
+        );
+        await makePolicy({ loadingPercent: 20 });
+      });
+    });
+
+    it("quotes accept renewal_offered, rating versions accept scheduled (6.3e)", async () => {
+      await makeQuote({ status: "renewal_offered" });
+      await makeRatingVersion({ status: "scheduled", effectiveFrom: "2030-01-01" });
+    });
+
+    it("a policy is renewed by at most one quote item (6.3e)", async () => {
+      const policy = await makePolicy();
+      const first = await makeQuote({ customerId: policy.customerId });
+      await db()
+        .update(quoteItems)
+        .set({ renewalOfPolicyId: policy.id })
+        .where(eq(quoteItems.id, first.items[0]!.item.id));
+      const second = await makeQuote({ customerId: policy.customerId });
+      await expectRefused(
+        db()
+          .update(quoteItems)
+          .set({ renewalOfPolicyId: policy.id })
+          .where(eq(quoteItems.id, second.items[0]!.item.id)),
+        UNIQUE,
+        "quote_items_renewal_of_policy_id_unique",
+      );
+    });
+
+    it("a quote item can't renew a policy of another product (6.3e)", async () => {
+      const policy = await makePolicy({ product: "car" });
+      const home = await makeQuote({ customerId: policy.customerId, products: ["home"] });
+      await expectRefused(
+        db()
+          .update(quoteItems)
+          .set({ renewalOfPolicyId: policy.id })
+          .where(eq(quoteItems.id, home.items[0]!.item.id)),
+        FOREIGN_KEY,
+        "quote_items_renewal_fk",
+      );
+    });
+
+    it("refuses a duplicate policy version (6.3b)", async () => {
+      const policy = await makePolicy();
+      await expectRefused(
+        db().insert(policyVersions).values({
+          policyId: policy.id,
+          version: 1,
+          effectiveFrom: new Date(),
+          snapshot: {},
+          personal: {},
+        }),
+        UNIQUE,
+        "policy_versions_policy_id_version_unique",
+      );
+    });
+
+    it("refuses another customer's policy on a change (6.3b)", async () => {
+      const policy = await makePolicy();
+      const other = await makeCustomer();
+      await expectRefused(
+        db().insert(policyChanges).values({
+          policyId: policy.id,
+          customerId: other.id,
+          kind: "cover",
+          request: {},
+          fromVersion: 1,
+          oldAnnualPence: 1,
+          newAnnualPence: 1,
+          priceBeforePence: 1,
+          priceAfterPence: 1,
+          outcome: "quoted",
+          settlement: "none",
+          amountPence: 0,
+        }),
+        FOREIGN_KEY,
+        "policy_changes_policy_fk",
+      );
+    });
+
     it("refuses an unknown claim status", async () => {
       await expectRefused(makeClaim({ status: "lost" }), CHECK, "claims_status_check");
+    });
+
+    it("the incident type check accepts the home types (6.4)", async () => {
+      for (const incidentType of ["escape_of_water", "fire", "storm", "accidental_damage"]) {
+        const claim = await makeClaim({ status: "draft", incidentType });
+        expect(claim.incidentType).toBe(incidentType);
+      }
+      await expectRefused(
+        makeClaim({ incidentType: "flood" }),
+        CHECK,
+        "claims_incident_type_check",
+      );
+    });
+
+    it("a second draft on one policy is refused, and a second submitted claim is not (6.4)", async () => {
+      const first = await makeClaim({ status: "draft" });
+      const same = { policyId: first.policyId, customerId: first.customerId };
+      await makeClaim({ ...same, status: "received" });
+      await makeClaim({ ...same, status: "received" });
+      await expectRefused(
+        makeClaim({ ...same, status: "draft" }),
+        UNIQUE,
+        "claims_one_draft_per_policy",
+      );
     });
 
     it("refuses a reason code outside 5.4's list", async () => {
@@ -320,6 +681,57 @@ describe("Postgres integrity rules", () => {
       await expectRefused(
         db().update(claimEvents).set({ note: "edited" }).where(eq(claimEvents.id, event!.id)),
         APPEND_ONLY,
+      );
+    });
+
+    it("a decline event may carry a listed reason (6.10)", async () => {
+      const claim = await makeClaim({ status: "declined" });
+      await db().insert(claimEvents).values({
+        claimId: claim.id,
+        type: "status_changed",
+        visibility: "customer",
+        fromStatus: "assessing",
+        toStatus: "declined",
+        reason: "below_excess",
+      });
+      const [event] = await db().select().from(claimEvents);
+      expect(event?.reason).toBe("below_excess");
+    });
+
+    it("refuses a reason on any other event (6.10)", async () => {
+      const claim = await makeClaim();
+      await expectRefused(
+        db()
+          .insert(claimEvents)
+          .values({ claimId: claim.id, type: "note", visibility: "internal", reason: "duplicate" }),
+        CHECK,
+        "claim_events_reason_check",
+      );
+      await expectRefused(
+        db().insert(claimEvents).values({
+          claimId: claim.id,
+          type: "status_changed",
+          visibility: "customer",
+          toStatus: "approved",
+          reason: "duplicate",
+        }),
+        CHECK,
+        "claim_events_reason_check",
+      );
+    });
+
+    it("refuses an unlisted reason (6.10)", async () => {
+      const claim = await makeClaim();
+      await expectRefused(
+        db().insert(claimEvents).values({
+          claimId: claim.id,
+          type: "status_changed",
+          visibility: "customer",
+          toStatus: "declined",
+          reason: "felt_like_it",
+        }),
+        CHECK,
+        "claim_events_reason_check",
       );
     });
 
@@ -1316,6 +1728,176 @@ describe("Postgres integrity rules", () => {
         "policies_reference_check",
       );
       await expectRefused(makeClaim({ reference: "KRB-123456" }), CHECK, "claims_reference_check");
+    });
+  });
+
+  describe("staff imports (6.12)", () => {
+    it("accepts a data uploader role", async () => {
+      const staff = await makeStaff({ roles: ["data_uploader"] });
+      expect(staff.roles).toEqual(["data_uploader"]);
+    });
+
+    it("keeps a data_import file without a parent", async () => {
+      const uploader = await makeStaff({ roles: ["data_uploader"] });
+      const file = await makeFile({ kind: "data_import", ownerUserId: uploader.userId });
+      expect(file.claimId).toBeNull();
+      const claim = await makeClaim();
+      await expectRefused(
+        makeFile({ kind: "data_import", ownerUserId: uploader.userId, claimId: claim.id }),
+        CHECK,
+        "files_parent_check",
+      );
+    });
+
+    it("needs a dataset on a CSV upload and none on a workbook", async () => {
+      await expectRefused(
+        makeImportUpload({ format: "csv", dataset: null }),
+        CHECK,
+        "import_uploads_dataset_check",
+      );
+      await expectRefused(
+        makeImportUpload({ format: "xlsx", dataset: "marketing_spend" }),
+        CHECK,
+        "import_uploads_dataset_check",
+      );
+    });
+
+    it("refuses a period that isn't YYYY-MM", async () => {
+      await expectRefused(
+        makeImportUpload({ period: "2026-13" }),
+        CHECK,
+        "import_uploads_period_check",
+      );
+    });
+
+    it("holds one ready batch per dataset and month", async () => {
+      await makeImportBatch({ dataset: "marketing_spend", period: "2026-11" });
+      await expectRefused(
+        makeImportBatch({ dataset: "marketing_spend", period: "2026-11" }),
+        UNIQUE,
+        "import_batches_one_ready",
+      );
+      await makeImportBatch({ dataset: "email_campaigns", period: "2026-11" });
+    });
+
+    it("names the replacement of a superseded batch", async () => {
+      await expectRefused(
+        makeImportBatch({ status: "superseded", supersededBy: null }),
+        CHECK,
+        "import_batches_superseded_check",
+      );
+    });
+
+    it("refuses updating or deleting an import row", async () => {
+      const batch = await makeImportBatch();
+      await db()
+        .insert(importRows)
+        .values({ batchId: batch.id, rowNumber: 2, data: { week: "2026-11-02" } });
+      await expectRefused(
+        db().update(importRows).set({ rowNumber: 3 }).where(eq(importRows.batchId, batch.id)),
+        APPEND_ONLY,
+      );
+      await expectRefused(
+        db().delete(importRows).where(eq(importRows.batchId, batch.id)),
+        APPEND_ONLY,
+      );
+    });
+  });
+
+  describe("import endpoint pulls (6.13)", () => {
+    it("names a dataset on a rows pull and none on a withdrawals pull", async () => {
+      await db()
+        .insert(importPulls)
+        .values({ route: "rows", dataset: "marketing_spend", rowCount: 3, status: 200 });
+      await db().insert(importPulls).values({ route: "withdrawals", rowCount: 0, status: 200 });
+      await expectRefused(
+        db().insert(importPulls).values({ route: "rows", rowCount: 0, status: 200 }),
+        CHECK,
+        "import_pulls_dataset_check",
+      );
+      await expectRefused(
+        db()
+          .insert(importPulls)
+          .values({ route: "withdrawals", dataset: "marketing_spend", rowCount: 0, status: 200 }),
+        CHECK,
+        "import_pulls_dataset_check",
+      );
+      await expectRefused(
+        db().insert(importPulls).values({ route: "files", rowCount: 0, status: 200 }),
+        CHECK,
+        "import_pulls_route_check",
+      );
+    });
+
+    it("refuses updating an import pull and allows deleting one", async () => {
+      await db().insert(importPulls).values({ route: "withdrawals", rowCount: 0, status: 200 });
+      await expectRefused(db().update(importPulls).set({ status: 500 }), APPEND_ONLY);
+      await db().delete(importPulls);
+      expect(await db().select().from(importPulls)).toEqual([]);
+    });
+  });
+
+  describe("acquisition channel (6.14)", () => {
+    const acq = (
+      acquisitionChannel: string,
+      acquisitionPlatform: string | null = null,
+      acquisitionCampaign: string | null = null,
+    ) => ({ acquisitionChannel, acquisitionPlatform, acquisitionCampaign }) as never;
+
+    it("a quote needs a known acquisition channel", async () => {
+      await expectRefused(makeQuote({ acquisitionChannel: null } as never), NOT_NULL);
+      await expectRefused(makeQuote(acq("tv")), CHECK, "quotes_acquisition_channel_check");
+      await makeQuote(acq("organic"));
+    });
+
+    it("a quote saved by code from before 0040 is direct (the app during a deploy)", async () => {
+      const { quote } = await makeQuote({ acquisitionChannel: undefined } as never);
+      expect(quote.acquisitionChannel).toBe("direct");
+    });
+
+    it("a quote's platform must belong to its paid channel", async () => {
+      await makeQuote(acq("paid_social", "meta", "car-young-drivers"));
+      await makeQuote(acq("affiliate", "other"));
+      await expectRefused(
+        makeQuote(acq("paid_search", "meta")),
+        CHECK,
+        "quotes_acquisition_platform_check",
+      );
+      await expectRefused(
+        makeQuote(acq("paid_search", null)),
+        CHECK,
+        "quotes_acquisition_platform_check",
+      );
+      await expectRefused(
+        makeQuote(acq("organic", "google")),
+        CHECK,
+        "quotes_acquisition_platform_check",
+      );
+    });
+
+    it("a quote's campaign is a slug, a comparison site's is its key, and organic or direct have none", async () => {
+      await makeQuote(acq("comparison_site", null, "gocompare"));
+      await makeQuote(acq("email", null, "monthly-newsletter"));
+      await expectRefused(
+        makeQuote(acq("email", null, "Summer Sale")),
+        CHECK,
+        "quotes_acquisition_campaign_check",
+      );
+      await expectRefused(
+        makeQuote(acq("comparison_site", null, "acme")),
+        CHECK,
+        "quotes_acquisition_campaign_check",
+      );
+      await expectRefused(
+        makeQuote(acq("comparison_site")),
+        CHECK,
+        "quotes_acquisition_campaign_check",
+      );
+      await expectRefused(
+        makeQuote(acq("direct", null, "spring")),
+        CHECK,
+        "quotes_acquisition_campaign_check",
+      );
     });
   });
 

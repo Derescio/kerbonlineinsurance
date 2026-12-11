@@ -13,7 +13,9 @@ import {
 } from "#/server/data/checkout-rows";
 import type { Tx } from "#/server/db/tx";
 import type { JobDeps } from "#/server/jobs/types";
+import { completeTopUp, expireTopUp } from "#/server/policy-changes/settle";
 import { fulfilCheckout } from "#/server/quote/fulfil";
+import { completeRenewalCheckout, renewalQuoteOf } from "#/server/renewals/checkout";
 
 import { chargeResumedMonth, isCardError, markChargeFailed } from "./charge";
 import {
@@ -149,10 +151,30 @@ function warnUnknownSubscription(event: Stripe.Event): void {
 
 // ---- The handlers ----------------------------------------------------------------------------
 
+/** A policy change's top-up session (6.3b) rather than a quote's checkout */
+const policyChangeOf = (session: Stripe.Checkout.Session): string | null =>
+  session.metadata?.policy_change_id || null;
+
 async function checkoutCompleted(
   event: EventOf<"checkout.session.completed">,
   deps: HandlerDeps,
 ): Promise<void> {
+  // Pay to renew (6.3e, decision 6)
+  if (renewalQuoteOf(event.data.object)) {
+    await completeRenewalCheckout(event.data.object.id, {
+      stripe: deps.stripe,
+      now: deps.now,
+      jobs: deps.jobs,
+    });
+    return;
+  }
+  if (policyChangeOf(event.data.object)) {
+    return completeTopUp(event.data.object.id, {
+      stripe: deps.stripe,
+      now: deps.now,
+      jobs: deps.jobs,
+    });
+  }
   const result = await fulfilCheckout(event.data.object.id, {
     auditActor: null,
     now: deps.now,
@@ -172,6 +194,12 @@ async function checkoutExpired(
   event: EventOf<"checkout.session.expired">,
   deps: HandlerDeps,
 ): Promise<void> {
+  if (policyChangeOf(event.data.object)) {
+    await expireTopUp(tx, event.data.object.id);
+    return;
+  }
+  // An abandoned Pay to renew has no row to mark: the renewal is still offered until its last day
+  if (renewalQuoteOf(event.data.object)) return;
   const row = await lockCheckoutBySessionId(tx, event.data.object.id);
   if (!row) {
     console.warn(`[stripe] ${event.type} ${event.id}: no checkout row for the session`);

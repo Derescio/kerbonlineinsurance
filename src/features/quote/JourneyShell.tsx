@@ -4,10 +4,11 @@ import { useEffect, type ReactNode } from "react";
 import { Card } from "#/components/display/Card";
 import { anonymousId } from "#/lib/analytics";
 
-import { beginJourney, markStartRecorded } from "./journey-store";
+import { beginJourney, markStartRecorded, type FromCustomer } from "./journey-store";
 import { postcodeDistrict } from "./postcode";
 import type { BuyableProductId } from "./products";
 import { startQuote } from "./server";
+import { visitAcquisition } from "./visit";
 
 // The Stepper lives in the journey frame now (5.4b, decision 4)
 export { JOURNEY_STEPS } from "./frame";
@@ -29,15 +30,18 @@ const arrives: Record<BuyableProductId, string> = {
 export function JourneyShell({
   product,
   postcode,
+  customer = null,
   children,
 }: {
   product: BuyableProductId;
   postcode: string;
+  /** A signed-in customer's details, which seed a new journey (6.1c, decision 13) */
+  customer?: FromCustomer | null;
   /** The step (5.2: car). It owns the page's h1, so the shell's heading steps aside. */
   children?: ReactNode;
 }) {
   useEffect(() => {
-    const journey = beginJourney(product, postcode);
+    const journey = beginJourney(product, postcode, undefined, undefined, customer);
     if (journey.startRecorded) return;
     startQuote({
       data: {
@@ -45,12 +49,14 @@ export function JourneyShell({
         district: postcodeDistrict(postcode),
         journeyId: journey.journeyId,
         anonymousId: anonymousId(),
+        acquisition: visitAcquisition(),
       },
     })
       .then(() => markStartRecorded(product))
       .catch(() => {
         // Rate-limited or offline: the next visit to the shell tries again
       });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the customer only seeds a new journey
   }, [product, postcode]);
 
   // A step lays out its own page (5.4b), with the postcode in its "Your car" card

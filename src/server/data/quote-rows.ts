@@ -1,3 +1,4 @@
+import type { Acquisition } from "#/features/quote/acquisition";
 import type { PricedItem, PricedQuote } from "#/features/rating/price-quote";
 import type { BusinessInputs, CarInputs, HomeInputs } from "#/features/rating/types";
 import type {
@@ -243,6 +244,9 @@ export function quoteRows(
     validUntil: Date;
     newId: () => string;
     items: readonly SaveItem[];
+    bundlePolicyId?: string | null;
+    /** Where the visit came from (6.14) */
+    acquisition: Acquisition;
   },
 ): QuoteRowSet {
   if (ctx.items.length !== priced.items.length) {
@@ -260,7 +264,11 @@ export function quoteRows(
       feesPence: priced.feesPence,
       iptPence: priced.iptPence,
       totalPence: priced.totalPence,
+      bundlePolicyId: ctx.bundlePolicyId ?? null,
       validUntil: ctx.validUntil,
+      acquisitionChannel: ctx.acquisition.channel,
+      acquisitionPlatform: ctx.acquisition.platform,
+      acquisitionCampaign: ctx.acquisition.campaign,
       createdAt: ctx.at,
       updatedAt: ctx.at,
     },
