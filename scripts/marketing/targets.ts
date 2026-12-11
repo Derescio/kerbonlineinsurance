@@ -40,6 +40,9 @@ export const CLICK_THROUGH_RATE: { paid_search: Range; paid_social: Range; affil
 /** Affiliate clicks per quote started */
 export const AFFILIATE_CLICKS_PER_QUOTE: Range = [3, 6];
 
+/** When a channel and product sold nothing in the window, spend assumes this conversion instead */
+export const FALLBACK_CONVERSION = 0.05;
+
 /** ± this share of a week's spend */
 export const WEEKLY_NOISE = 0.2;
 /** A quiet week still costs this share of the campaign's average week, before the total is scaled */

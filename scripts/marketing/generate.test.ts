@@ -11,7 +11,7 @@ import { generateSeed } from "../seed/generate.ts";
 import type { SeedContext } from "../seed/types.ts";
 import { factsFromPlan, type MarketingFacts } from "./facts.ts";
 import { buildMarketingRows, type MarketingRows } from "./generate.ts";
-import { COST_PER_POLICY, FIRST_WEEK, LAST_WEEK } from "./targets.ts";
+import { COST_PER_CLICK, COST_PER_POLICY, FIRST_WEEK, LAST_WEEK } from "./targets.ts";
 import { marketingFiles } from "./write.ts";
 
 // The marketing files (6.14, decisions 19–25), worked back from a 2000-customer seed plan.
@@ -161,6 +161,25 @@ describe("buildMarketingRows", () => {
     );
     expect(weeks.reduce((a, b) => (a < b ? a : b))).toBe(FIRST_WEEK);
     expect(weeks.reduce((a, b) => (a > b ? a : b))).toBe(LAST_WEEK);
+  });
+
+  it("a campaign whose channel and product sold nothing still costs what its clicks cost (checkpoint review)", () => {
+    const quotes = Array.from({ length: 40 }, (_, i) => ({
+      id: `q-${i}`,
+      customerId: `c-${i}`,
+      createdAt: new Date(Date.UTC(2026, 2, 2 + i * 3, 10)),
+      acquisition: {
+        channel: "paid_social" as const,
+        platform: "linkedin" as const,
+        campaign: "business-trades-lead",
+      },
+      products: ["business" as const],
+    }));
+    const spend = buildMarketingRows({ quotes, policies: [] }).marketing_spend;
+    expect(spend.length).toBeGreaterThan(0);
+    const total = spend.reduce((sum, r) => sum + (r.spend_pence as number), 0);
+    const clicks = spend.reduce((sum, r) => sum + (r.clicks as number), 0);
+    expect(total / clicks).toBeGreaterThanOrEqual(COST_PER_CLICK.paid_social[0] / 2);
   });
 
   it("ignores quotes outside the seed window", async () => {

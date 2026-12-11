@@ -9,6 +9,7 @@ import {
   APPEARANCE_CLICK_RATE,
   CLICK_THROUGH_RATE,
   COST_PER_CLICK,
+  FALLBACK_CONVERSION,
   COST_PER_POLICY,
   EMAIL,
   EMAIL_FIRST_SEND,
@@ -141,9 +142,10 @@ function spendRows(quotes: QuoteFact[], policies: Policy[], byId: Map<string, Qu
 
     // Spend follows the expected policies, smoothed, with noise and a floor, then scaled so the
     // campaign's total is its target cost per policy
+    // A group that sold nothing still paid for its clicks (checkpoint review): assume a low rate
     const conversion =
       (groupPolicies.get(`${channel}|${product}`) ?? 0) /
-      Math.max(1, groupQuotes.get(`${channel}|${product}`) ?? 0);
+        Math.max(1, groupQuotes.get(`${channel}|${product}`) ?? 0) || FALLBACK_CONVERSION;
     const expected = weeksRun.map(
       (w) => (quotesBy.get(`${campaign.campaign}|${w}`) ?? 0) * conversion,
     );
