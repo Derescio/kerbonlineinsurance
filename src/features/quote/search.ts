@@ -1,3 +1,4 @@
+import { attributionParams } from "./acquisition";
 import { normalisePostcode, postcodeError } from "./postcode";
 import { isBuyable, isProductId, type ProductId } from "./products";
 
@@ -165,4 +166,13 @@ export function checkStart(input: { type?: ProductId; postcode?: string }): Star
 export function comingSoonRedirect(search: ComingSoonSearch): ComingSoonSearch | null {
   if (search.type && !isBuyable(search.type)) return null;
   return search;
+}
+
+/**
+ * The start page's URL for a journey's redirect back to it, keeping the visit's UTM tags and ad
+ * click ids (6.14, final review): the redirect is a server 302, so without them the browser would
+ * sort the visit as direct.
+ */
+export function startHref(fields: Record<string, string>, searchStr: string): string {
+  return `/quote?${new URLSearchParams({ ...fields, ...attributionParams(searchStr) }).toString()}`;
 }

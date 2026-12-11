@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { acquisitionInput, DIRECT, sortVisit, type Acquisition } from "./acquisition";
+import {
+  acquisitionInput,
+  attributionParams,
+  DIRECT,
+  sortVisit,
+  type Acquisition,
+} from "./acquisition";
 
 const OWN = "kerb.example";
 const sort = (search: string, referrer = "") => sortVisit({ search, referrer, ownHost: OWN });
@@ -188,5 +194,34 @@ describe("acquisitionInput", () => {
     expect(ok(a("comparison_site", null, "acme"))).toBe(false);
     expect(ok(a("comparison_site", null, null))).toBe(false);
     expect(ok({ ...DIRECT, url: "https://x" })).toBe(false);
+  });
+});
+
+describe("attributionParams", () => {
+  it("keeps only the UTM tags and click ids a redirect must carry (final review)", () => {
+    expect(
+      attributionParams(
+        "?postcode=E8&utm_source=google&utm_medium=cpc&utm_campaign=x&gclid=1&foo=2",
+      ),
+    ).toEqual({ utm_source: "google", utm_medium: "cpc", utm_campaign: "x", gclid: "1" });
+    expect(attributionParams("")).toEqual({});
+    expect(
+      attributionParams("?utm_content=a&utm_term=b&msclkid=c&ttclid=d&gbraid=e&wbraid=f"),
+    ).toEqual({
+      utm_content: "a",
+      utm_term: "b",
+      msclkid: "c",
+      ttclid: "d",
+      gbraid: "e",
+      wbraid: "f",
+    });
+  });
+
+  it("sorts the same after the redirect as before", () => {
+    const before = "?utm_source=google&utm_medium=cpc&utm_campaign=car-generic-search";
+    const after = `?type=car&${new URLSearchParams(attributionParams(before)).toString()}`;
+    expect(sortVisit({ search: after, referrer: "", ownHost: "k" })).toEqual(
+      sortVisit({ search: before, referrer: "", ownHost: "k" }),
+    );
   });
 });

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { databaseUrl, quoteAcquisitions } from "./db";
+import { databaseUrl, quoteAcquisitions, quoteStartedProperties } from "./db";
 import { withCompleteJourney } from "./quote-journey";
 
 // Where a quote came from (6.14): a visitor lands straight on the quote page from a Google ad, so
@@ -42,4 +42,36 @@ test("a quote from a Google ad keeps its channel, platform and campaign", async 
   await expect
     .poll(() => quoteAcquisitions(email), { timeout: 20_000 })
     .toEqual([{ channel: "paid_search", platform: "google", campaign: "car-generic-search" }]);
+});
+
+test("landing straight on the car journey from an ad, quote.started carries the ad", async ({
+  page,
+}) => {
+  test.skip(!databaseUrl, "E2E_DATABASE_URL isn't set, so the run can't read the event");
+  await page.goto(`/quote/car?postcode=E8+3RL&${AD}`);
+  await expect(page.getByText("Postcode: E8 3RL")).toBeVisible();
+  const journeyId = await page.evaluate(
+    () =>
+      (JSON.parse(sessionStorage.getItem("kerb.quote.v1.car") ?? "{}") as { journeyId?: string })
+        .journeyId,
+  );
+  expect(journeyId).toBeTruthy();
+  await expect
+    .poll(() => quoteStartedProperties(journeyId!), { timeout: 15_000 })
+    .toEqual({
+      product: "car",
+      district: "E8",
+      channel: "paid_search",
+      platform: "google",
+      campaign: "car-generic-search",
+    });
+});
+
+test("an ad link with no postcode goes back to the start and still counts as the ad", async ({
+  page,
+}) => {
+  await page.goto(`/quote/car?${AD}`);
+  // The server's redirect carries the tags, so the browser sorts the visit as paid search
+  await expect(page).toHaveURL(/\/quote\?type=car&utm_source=google&utm_medium=cpc/);
+  await expect(page).toHaveURL(/gclid=e2e-click-id/);
 });

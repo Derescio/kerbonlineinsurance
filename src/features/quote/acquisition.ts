@@ -198,3 +198,27 @@ export const acquisitionInput = z
       ctx.addIssue({ code: "custom", path: ["campaign"], message: `${channel} has no campaign` });
     }
   });
+
+const ATTRIBUTION_KEYS = [
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_content",
+  "utm_term",
+  ...CLICK_IDS.map(([param]) => param),
+];
+
+/**
+ * The UTM tags and ad click ids in a raw query string, for a server redirect to carry (final
+ * review): `/quote/car?utm_…` with no postcode is sent to `/quote`, and without them the visit
+ * would be sorted as direct. Only these keys; nothing else rides along.
+ */
+export function attributionParams(searchStr: string): Record<string, string> {
+  const params = new URLSearchParams(searchStr);
+  const kept: Record<string, string> = {};
+  for (const key of ATTRIBUTION_KEYS) {
+    const value = params.get(key);
+    if (value !== null) kept[key] = value;
+  }
+  return kept;
+}

@@ -10,6 +10,7 @@ import {
   postcodeNotFoundError,
   startSearch,
   typeError,
+  startHref,
 } from "./search";
 
 describe("startSearch", () => {
@@ -195,5 +196,16 @@ describe("carSearch", () => {
       auth: undefined,
       after: undefined,
     });
+  });
+});
+
+describe("startHref (6.14, final review)", () => {
+  it("goes back to the start carrying the visit's UTM tags and click ids, and nothing else", () => {
+    expect(
+      startHref({ type: "car" }, "?utm_source=google&utm_medium=cpc&gclid=1&step=quote&foo=2"),
+    ).toBe("/quote?type=car&utm_source=google&utm_medium=cpc&gclid=1");
+    expect(
+      startHref({ type: "home", postcode: "ZZ1 1ZZ", error: "postcode" }, "?postcode=ZZ1+1ZZ"),
+    ).toBe("/quote?type=home&postcode=ZZ1+1ZZ&error=postcode");
   });
 });

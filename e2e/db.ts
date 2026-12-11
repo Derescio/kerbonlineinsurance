@@ -357,3 +357,24 @@ export async function quoteAcquisitions(
     await client.end();
   }
 }
+
+/**
+ * The properties of a journey's quote.started event (6.14). A journey id is random and made by the
+ * spec's own browser, so reading one can't reach anyone else's.
+ */
+export async function quoteStartedProperties(
+  journeyId: string,
+): Promise<Record<string, unknown> | null> {
+  if (!/^[0-9a-f-]{36}$/.test(journeyId)) throw new Error("Not a journey id");
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    const result = await client.query<{ properties: Record<string, unknown> }>(
+      "select properties from events where name = 'quote.started' and entity_id = $1",
+      [journeyId],
+    );
+    return result.rows[0]?.properties ?? null;
+  } finally {
+    await client.end();
+  }
+}
