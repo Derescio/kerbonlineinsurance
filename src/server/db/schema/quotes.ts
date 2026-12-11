@@ -18,7 +18,19 @@ import {
 import { createdAt, id, oneOf, pence, postcodeDistrictSql, updatedAt } from "./columns";
 import { customers } from "./customers";
 import { ratingVersions } from "./underwriting";
-import { paymentPlans, products, quoteStatuses, reasonCodes, underwritingOutcomes } from "./values";
+import {
+  ACQUISITION_CHANNELS,
+  COMPARISON_SITES,
+  PLATFORMS_BY_CHANNEL,
+  paymentPlans,
+  products,
+  quoteStatuses,
+  reasonCodes,
+  underwritingOutcomes,
+} from "./values";
+
+const list = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
+const PAID = Object.keys(PLATFORMS_BY_CHANNEL);
 
 // A quote always belongs to a customer (4.2, decision 5): a guest's quote stays in the browser until
 // the sign-in gate (5.6). Its totals reconcile in Postgres (decision 14); the UI never recomputes.
@@ -49,6 +61,10 @@ export const quotes = pgTable(
     detailsConfirmedAt: timestamp({ withTimezone: true }),
     coverAcknowledgedAt: timestamp({ withTimezone: true }),
     validUntil: timestamp({ withTimezone: true }).notNull(),
+    // Where the visit came from (6.14): sorted in the browser, never the URL or referrer itself
+    acquisitionChannel: text().notNull(),
+    acquisitionPlatform: text(),
+    acquisitionCampaign: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -69,6 +85,27 @@ export const quotes = pgTable(
     check(
       "quotes_total_check",
       sql`${t.totalPence} = ${t.subtotalPence} - ${t.bundleDiscountPence} + ${t.feesPence} + ${t.iptPence}`,
+    ),
+    check("quotes_acquisition_channel_check", oneOf(t.acquisitionChannel, ACQUISITION_CHANNELS)),
+    // A paid channel names one of its platforms (or other); the rest have none. Every branch is
+    // null-safe: a check whose expression is null passes
+    check(
+      "quotes_acquisition_platform_check",
+      sql.join(
+        [
+          ...Object.entries(PLATFORMS_BY_CHANNEL).map(
+            ([channel, platforms]) =>
+              sql`(${t.acquisitionChannel} = ${sql.raw(`'${channel}'`)} and ${t.acquisitionPlatform} is not null and ${t.acquisitionPlatform} in (${list([...platforms, "other"])}))`,
+          ),
+          sql`(${t.acquisitionChannel} not in (${list(PAID)}) and ${t.acquisitionPlatform} is null)`,
+        ],
+        sql` or `,
+      ),
+    ),
+    // 6.12's slug; a comparison site's campaign is its key; organic and direct have none
+    check(
+      "quotes_acquisition_campaign_check",
+      sql`(${t.acquisitionCampaign} is null or ${t.acquisitionCampaign} ~ '^[a-z0-9][a-z0-9_-]{0,63}$') and (${t.acquisitionChannel} not in ('organic', 'direct') or ${t.acquisitionCampaign} is null) and (${t.acquisitionChannel} <> 'comparison_site' or (${t.acquisitionCampaign} is not null and ${t.acquisitionCampaign} in (${list(COMPARISON_SITES)})))`,
     ),
     // Target of payments' composite key
     unique("quotes_id_customer_id_unique").on(t.id, t.customerId),

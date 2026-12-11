@@ -315,6 +315,7 @@ export class SeedBuilder {
       iptPence: 0,
       totalPence: 0,
       validUntil: addDays(at, 30),
+      acquisitionChannel: "direct",
       createdAt: at,
       updatedAt: at,
     };

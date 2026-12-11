@@ -263,6 +263,7 @@ export function quoteRows(
       totalPence: priced.totalPence,
       bundlePolicyId: ctx.bundlePolicyId ?? null,
       validUntil: ctx.validUntil,
+      acquisitionChannel: "direct",
       createdAt: ctx.at,
       updatedAt: ctx.at,
     },
