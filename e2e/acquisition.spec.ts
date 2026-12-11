@@ -50,12 +50,15 @@ test("landing straight on the car journey from an ad, quote.started carries the 
   test.skip(!databaseUrl, "E2E_DATABASE_URL isn't set, so the run can't read the event");
   await page.goto(`/quote/car?postcode=E8+3RL&${AD}`);
   await expect(page.getByText("Postcode: E8 3RL")).toBeVisible();
-  const journeyId = await page.evaluate(
-    () =>
-      (JSON.parse(sessionStorage.getItem("kerb.quote.v1.car") ?? "{}") as { journeyId?: string })
-        .journeyId,
-  );
-  expect(journeyId).toBeTruthy();
+  // The page is server-rendered, so the journey (and its id) appears once the shell hydrates
+  const readJourneyId = () =>
+    page.evaluate(
+      () =>
+        (JSON.parse(sessionStorage.getItem("kerb.quote.v1.car") ?? "{}") as { journeyId?: string })
+          .journeyId ?? null,
+    );
+  await expect.poll(readJourneyId, { timeout: 15_000 }).not.toBeNull();
+  const journeyId = await readJourneyId();
   await expect
     .poll(() => quoteStartedProperties(journeyId!), { timeout: 15_000 })
     .toEqual({
