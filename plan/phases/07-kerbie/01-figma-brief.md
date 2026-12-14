@@ -21,8 +21,8 @@ The panel should feel like part of Kerb, not a bolted-on widget: calm, quick, re
   - There's no "Talk to Priya · usual wait 2 min". The handoff is **contact us**.
   - Kerbie never says "You're covered for…".
   - "Start my claim" never acts in one tap. It's a confirm card.
-- **Playful and calm modes.** Playful (Idle, spring motion) is the default. Calm (stone bar, no spring) is used on claim pages, cancellation and declined quotes. Draw calm mode where it's marked below.
-- **Tints.** On a car page the bar takes the car accent, on a home page the home accent (`02 · States & tints`, `187:2931`). The rest of the panel stays Kerb. Draw one panel with each.
+- **Playful and calm modes.** Playful (Idle, spring motion) is the default. Calm (stone bar, no spring) is used on claim pages, cancellation and declined quotes. Draw calm mode where it's marked below. **Calm wins over a tint:** on claim pages the bar is stone, never the home or car accent (Damion, 13 Dec 2026).
+- **Tints.** On a car policy page the bar takes the car accent, on a home policy page the home accent (`02 · States & tints`, `187:2931`). The rest of the panel stays Kerb. Claim pages are calm, not tinted.
 - **Sources are chips, not mono text.** An answer built on the customer's own data ends with a small chip naming the source, with an arrow-out icon. It's a link to that page or document: "From your policy · KRB-482913 ↗", "From your certificate of insurance ↗", "From your claim · KRB-C-00042 ↗". Guest answers from general knowledge have no chip.
 - **Replies are limited Markdown:** paragraphs, bold, bullet and numbered lists, and links to Kerb pages. No headings, tables, images or code blocks. Draw one reply that uses a list, bold and a link.
 - **Widths:** the panel is **400 wide × up to 640 tall** on Web 1440, anchored 24 px from the bottom-right corner over the page. On Mobile 390 it's a **full-screen sheet**. Mark which frames need Mobile.
@@ -84,7 +84,7 @@ Partner to add as a driver: **Alex Carter**, date of birth 4 Aug 1994, spouse or
    ("get a quote" is a link to the quote journey; the point is to show a link's style.) Send is back.
 10. **Panel · Answered with a source (signed in), car tint**: Jane asks "When does my car policy renew?". Reply: "Your car policy for the VW Golf (LK19 XZT) renews on **14 Mar 2027**. Your renewal price will be in your account before then." Source chip "From your policy · KRB-482913 ↗".
 11. **Panel · Documents**: "Where's my certificate of insurance?" Reply: "Here are your car policy documents:" then two document rows (file icon, "Certificate of insurance", "PDF · updated 13 Dec 2026", and "Policy schedule"), each a link. Source chip "From your documents ↗".
-12. **Panel · "Am I covered?", calm, home tint**: on the claim page. Jane asks "Water's coming through the kitchen ceiling, am I covered?". Reply:
+12. **Panel · "Am I covered?", calm**: on the claim page. Jane asks "Water's coming through the kitchen ceiling, am I covered?". Reply:
 
    "I'm sorry, that sounds stressful. If you can do it safely, turn off your water at the stopcock. It's usually under the kitchen sink.
 
@@ -127,7 +127,7 @@ A confirm card sits in the conversation, full width of the message column, on th
 31. **Composer · Attach**: a paperclip or image icon button at the left of the composer. **Web and Mobile.**
 32. **Composer · Photos added**: two thumbnails above the text field, each with a remove (×) button; the second still uploading (progress ring over the thumbnail). Helper "Up to 3 photos".
 33. **Composer · Too many or wrong type**: inline danger text "You can add up to 3 photos" and, on a PDF, "Photos only: JPG, PNG, WebP or HEIC".
-34. **Photo sent, calm, home tint**: Jane's bubble holds two photos in a small grid with her text "This is the ceiling now". Kerbie: "I can see a brown water stain about a metre across, with the plaster sagging in the middle. That can mean water is pooling above it, so keep clear of that spot.
+34. **Photo sent, calm**: Jane's bubble holds two photos in a small grid with her text "This is the ceiling now". Kerbie: "I can see a brown water stain about a metre across, with the plaster sagging in the middle. That can mean water is pooling above it, so keep clear of that spot.
 
    I can't judge whether this will be covered, but I can start a claim with these photos for a claims handler to review." Then a confirm card **Start a claim with these photos**: "Home · 12 Elm Road", rows Type "Escape of water", Photos (two thumbnails), and the Alert "This starts a claim. You'll add the details on the next page, and a claims handler decides on it." Buttons **Start claim** and **Cancel**.
 35. **Start a claim · Done**: success "Claim KRB-C-00043 started" and the link "Add the details ↗".
@@ -156,3 +156,15 @@ On the **High Fidelity Wireframes** page next to the 6.8 review queue frames (`3
 - Chat history, a thread list or "new chat" (7.3 stores threads; the panel shows the current one. Add a "New conversation" item in the header's overflow only if it fits without clutter, and say if you did).
 - Voice input.
 - Kerbie filling in a quote or showing a quote price (out of Phase 7, Damion, 13 Dec 2026).
+
+## Round 2: fixes after the first drawing
+
+Reviewed 13 Dec 2026 against the drawn frames (section `399:26698`). Change these frames in place, keeping their node IDs:
+
+1. **Calm wins on claim pages** (Damion). The bar is stone, not the orange home accent, in "Am I covered?" (`399:26719`), "Photo sent" (`399:26747`) and any other frame set on a claim page (Start a claim, `399:26741` and `399:26748`). Check the header mark and any Thinking or Answering mark in those frames.
+2. **Top nav on the car policy frames highlights Policies**, not Claims (Damion): every Confirm frame on "Your car policy" (`399:26730`–`399:26740`), "Answered with a source" (`399:26717`) and "Documents" (`399:26718`). Claim-page frames keep Claims.
+3. **Reviews summary** (`399:26720`): replace the ★ text with the Stars component (`104:2502`) at its small size.
+4. **Daily limit, guest** (`399:26726`): show the guest's conversation above the Alert: two or three earlier questions and short replies (for example "What's an excess?", "Do you cover modified cars?", "How do I make a claim?"), scrolled to the bottom. A guest only reaches the limit after asking.
+5. **Amounts are bold** wherever Kerbie or a card states money: "£7.10 a month" in the Add a driver Waiting card (`399:26732`, `399:26733`) and its Confirming state, "£45.50 a month" in Done (`399:26735`), "£42.60" in Needs a payment (`399:26739`), and "£350" in "Am I covered?" (`399:26719`). Bold the renewal date in "Answered with a source" too, as the brief's text shows.
+
+Kept as drawn: the **"Waiting for checks"** badge on a queued review whose AI check hasn't finished yet (7.7 runs it as a background job), and the staff review frames on the Kerbie page rather than beside the 6.8 queue.
