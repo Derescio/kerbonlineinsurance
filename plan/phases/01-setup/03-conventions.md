@@ -64,7 +64,7 @@ Set up the folder layout, import aliases and env handling that every later slice
 Changes from the spec, approved by Damion:
 - **Alias `#/` instead of `~/`.** The template already set up `#/*` (Node subpath `imports` in `package.json` + `tsconfig` paths). The extra `@/*` alias was removed, so there's one way to import. Used in `__root.tsx` (`#/styles.css?url`) and the tests.
 - **`publicCacheHeaders()` lives in `src/server/cache.ts`**, not `src/lib/`. It reads server env, and `lib/` is meant to be safe to import in the browser. `engineering.md` updated.
-- **Favicon added** (Damion's request, pulled forward from 8.3). Built from his app-icon image (`k` + Marker square on evergreen): `public/favicon.ico` (16/32/48), `icon-192.png`, and a full-bleed `apple-touch-icon.png` (iOS rounds the corners). There's no vector logo yet; an SVG favicon can follow once the brand font is self-hosted (2.1).
+- **Favicon added** (Damion's request, pulled forward from 8.4). Built from his app-icon image (`k` + Marker square on evergreen): `public/favicon.ico` (16/32/48), `icon-192.png`, and a full-bleed `apple-touch-icon.png` (iOS rounds the corners). There's no vector logo yet; an SVG favicon can follow once the brand font is self-hosted (2.1).
 
 What was built:
 - Folders created only where code exists now: `src/server/` (env, cache). The README lists the full layout.

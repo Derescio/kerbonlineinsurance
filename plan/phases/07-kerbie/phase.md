@@ -46,7 +46,7 @@ Every slice spec checks itself against these. Numbers are starting targets; 7.6 
 
 - One write per turn for messages and one for usage, both after the stream; no per-token writes.
 - Indexes: `messages (thread_id, created_at)`, `ai_usage (user_id, day)`. History reads are capped at the last N messages.
-- The spend cap counts per user per day plus one global daily row. If 8.6's load test shows that global row is contended, it moves to Redis (the existing 8.6 decision).
+- The spend cap counts per user per day plus one global daily row. If 8.3's load test shows that global row is contended, it moves to Redis (the existing 8.3 decision).
 - Rate limiting runs before the model call and before any heavy query.
 
 ### Professional and modern
@@ -57,7 +57,7 @@ Every slice spec checks itself against these. Numbers are starting targets; 7.6 
 
 ### Scalable
 
-- The chat route is stateless; all state lives in Postgres (or Redis after 8.6).
+- The chat route is stateless; all state lives in Postgres (or Redis after 8.3).
 - Models are set per task in config through the AI SDK, with a fallback model on provider errors or timeouts.
 - Kill switch: a runtime setting (a DB row or Vercel Edge Config, read with a short cache) turns Kerbie off and shows "contact us", with no redeploy.
 

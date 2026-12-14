@@ -21,7 +21,7 @@ This is the phase's payoff shot: sign up on the live site, click the verificatio
    - **Existing account, email already verified another way:** never merged automatically. The Google sign-in is refused with "You already have a Kerb account with this email. Log in with your password, then connect Google from your account." (new frame **08b**, a version of 08). Linking then has to be done on purpose: log in with your password, then press **Connect Google** on `/account` (Better Auth's `linkSocial`, from a signed-in session). That button moves to Settings in 6.3.
    - The account hook tells the two cases apart by whether the request comes from a signed-in session (an explicit link) or not (a sign-in). The integration tests below cover all three.
 3. **Turnstile on sign-up and password reset only** (agreed), as designed in 4.3, not on sign-in. Sign-in is covered by the rate limit. **Real keys on Staging and Production; Cloudflare's always-pass test keys on Preview, local and e2e.** Turnstile checks the hostname, and preview hostnames change on every deploy.
-4. **Too many tries** (agreed): 10 failed sign-ins from one IP in 15 minutes locks that IP out for the rest of the window, which matches 02b's "Wait 15 minutes". Better Auth's limiter counts per IP, not per account. Attacks spread across many IPs are left to the Vercel Firewall for now, and 8.9 re-checks this.
+4. **Too many tries** (agreed): 10 failed sign-ins from one IP in 15 minutes locks that IP out for the rest of the window, which matches 02b's "Wait 15 minutes". Better Auth's limiter counts per IP, not per account. Attacks spread across many IPs are left to the Vercel Firewall for now, and 8.1 re-checks this.
 5. **`users.terms_accepted_at`** (agreed), a new column. Sign-up has a required "I agree to the terms of use" box, and the 4.2 rule is that every tick box is stored as a timestamp. It's added as a Better Auth `additionalField`, so the CLI regenerates the table. It ships in the same migration as `security_events` (`0003`).
 6. **(agreed) A minimal `/account` page comes forward from 6.1**, as somewhere to land after sign-in. It has the account header, the verify banner (07/07b), the "Email confirmed" toast (07c), "Log out" and the 6.1 placeholder. 6.1 replaces its body.
 7. **(agreed) The landing header keeps "Log in" for everyone.** The landing page is CDN-cached, so it can't know who's signed in (§9). `/login` sends a signed-in visitor straight to `/account`.
@@ -132,7 +132,7 @@ This is the phase's payoff shot: sign up on the live site, click the verificatio
 - 2FA setup, challenge, trusted devices, the staff gate and the fresh-session check (4.6). Better Auth only asks for the 2FA code after email sign-in, not Google. 4.6 adds the code step for Google sign-ins in its own guard, and lets Google-only users confirm with Google (`allowPasswordless` plus a fresh session), as agreed on 4 Nov. Noted in the 4.6 row.
 - Roles, `requireUser` / `requireRole`, scoped data and `audit()` (4.5).
 - Delete account and the privacy page (4.7); Settings and "Recent activity" (6.3); the real account dashboard (6.1).
-- Moving emails onto the jobs table (4.11). Per-account lockout across many IPs (8.9).
+- Moving emails onto the jobs table (4.11). Per-account lockout across many IPs (8.1).
 
 ## What you set up (exact steps follow when the spec is approved)
 
@@ -229,7 +229,7 @@ Changes from the spec:
 - **From Damion's local run on Neon `dev` (4 Nov):** the "Email confirmed" and "Password changed" toasts showed twice (React's development double-run of effects) and again on refresh. `useOneTimeToast` shows each once and drops the `?confirmed` / `?reset` flag from the URL. TanStack Start warned that server functions had no CSRF protection: `createCsrfMiddleware` now refuses cross-site calls to them (`src/start.ts`).
 - **Copy:** the wrong-password message is "That email and password don't match." on the field (frame 02 in Figma had the old "at least 8 characters"; fixed on web and mobile).
 - **`/account`** has the demo strip, a dark header with the wordmark and Log out, the banner, the greeting (UK time, worked out on the server), Ways to log in and a placeholder. The full account header with its nav comes with 6.1.
-- **If Resend is down** (asked 4 Nov): emails go after the response, so sign-up and reset still work. A failed send is logged and the person can press Resend or ask for another reset. Sends now give up after 10 seconds (`withTimeout`, `src/server/email/send.ts`), so a provider that hangs doesn't hold the function open. Automatic retries come with the jobs table in 4.11, alerts in 8.6.
+- **If Resend is down** (asked 4 Nov): emails go after the response, so sign-up and reset still work. A failed send is logged and the person can press Resend or ask for another reset. Sends now give up after 10 seconds (`withTimeout`, `src/server/email/send.ts`), so a provider that hangs doesn't hold the function open. Automatic retries come with the jobs table in 4.11, alerts in 8.3.
 - **Known trade-off:** sign-up says "There's already an account with this email" for a taken address, so sign-up can reveal that an email has an account (log in and reset never do). It's rate-limited and behind Turnstile. Hiding it would mean not signing people in straight away, which soft verification relies on.
 
 What was built:

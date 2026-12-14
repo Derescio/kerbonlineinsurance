@@ -63,7 +63,7 @@ The app is live on Vercel in three environments: production from `main`, staging
 - **Local stream check:** 10 words, about 300 ms apart.
 - **CSP:** `script-src 'self' 'nonce-…'`, no `unsafe-inline`. Every script and link TanStack renders carries the nonce. The CSP header is off under `vp dev` because Vite injects its own inline scripts.
 - **Verified on production:** `x-vercel-id: …::lhr1::…`; all security headers present; `/assets/*` `immutable`; stream 10 words about 300 ms apart; all 4 scripts carry the header's nonce. The preview gives an anonymous `302` to Vercel SSO and `200` with `x-vercel-protection-bypass`.
-- **Firewall:** `rate-limit-api` (`/api/`) and `rate-limit-server-functions` (`/_serverFn/`), fixed window, 100 requests per 60 s per IP, then 429. Tested on production: 115 requests to `/api/rate-limit-probe` gave 404 ×100, then 429 from request 101. Tune in 8.6.
+- **Firewall:** `rate-limit-api` (`/api/`) and `rate-limit-server-functions` (`/_serverFn/`), fixed window, 100 requests per 60 s per IP, then 429. Tested on production: 115 requests to `/api/rate-limit-probe` gave 404 ×100, then 429 from request 101. Tune in 8.3.
 - **Staging URL:** `kerbonlineinsurance-staging.vercel.app`, assigned to the Staging environment in Domains. A nested name like `staging.kerbonlineinsurance.vercel.app` fails TLS, because the `*.vercel.app` certificate covers only one level.
 - **Bypass secret:** `VERCEL_AUTOMATION_BYPASS_SECRET` in `.env.local`, placeholder in `.env.example`.
 - **Follow-up for 3.4:** once landing is CDN-cached (`s-maxage`), cached HTML reuses one nonce until it expires. That's acceptable for a page with no user content, but see Vercel's "CSP nonces with CDN cache" guide when 3.4 lands.

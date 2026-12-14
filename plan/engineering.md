@@ -88,7 +88,7 @@ hotfix/x ──PR──▶ main, then merge main back into staging
 | `e2e.yml` | Vercel's `repository_dispatch` `vercel.deployment.success` (not production), plus a manual `workflow_dispatch` with a URL. Both only run from `main`'s copy of the file, so it starts with the Phase 3 release; this project doesn't send `deployment_status` (3.4) | Playwright smoke test against the deploy URL, using Vercel's protection-bypass secret (`VERCEL_AUTOMATION_BYPASS_SECRET` in Actions secrets) | 3.4 |
 | `e2e.yml` (+ axe) | same | `@axe-core/playwright` scan of each key page; fails on `serious`/`critical` violations | 3.4 |
 | `e2e.yml` (+ journeys) | same | Quote → policy (5.6), submit claim → handler approves (6.10) | 5.6, 6.10 |
-| `lighthouse.yml` | same | Lighthouse CI with performance budgets | 8.7 |
+| `lighthouse.yml` | same | Lighthouse CI with performance budgets | 8.8 |
 | `kerbie-eval.yml` | manual `workflow_dispatch` only | Runs the Kerbie eval set. It costs money, so it never runs automatically | 7.6 |
 
 Also:
@@ -110,7 +110,7 @@ Four layers. Each one has an owner slice and runs in CI. Each phase's `phase.md`
 
 - **Three Vitest projects** in `vite.config.ts` (`test.projects`): `unit` (node), `component` (browser mode, Chromium) and `integration` (node + Postgres). `component` is added in 2.2 and `integration` in 4.1. Each project sets `extends: false`, and the app plugins (TanStack Start, Nitro) are skipped under `VITEST`, because they break the test runner (2.2 results). The `component` project lists its React deps in `optimizeDeps.include` so there's one copy of React.
 - **Test database:** each run applies the migrations to an empty database (`src/test/integration.setup.ts` drops and rebuilds the schemas), and tests truncate tables between cases (`truncateAll()` in `src/test/db.ts`). One driver everywhere: the app and the tests both use node-postgres (`pg`) through the same `getDb()` (4.1, decision 1), so integration tests exercise the production driver. Locally that means Docker (`compose.yaml`, `vp run db:test:up`) must be running for `vp test`; without it the run stops with that instruction. Not a Neon branch per run: it's slower, costs money, and needs secrets that Dependabot PRs don't get.
-- **Accessibility:** an axe scan (`@axe-core/playwright`) on each key page in `e2e.yml`, failing on `serious`/`critical` violations. Added in 3.4; pages join the list as they ship. Lighthouse ≥ 95 stays as the budget in 8.7.
+- **Accessibility:** an axe scan (`@axe-core/playwright`) on each key page in `e2e.yml`, failing on `serious`/`critical` violations. Added in 3.4; pages join the list as they ship. Lighthouse ≥ 95 stays as the budget in 8.8.
 - **Test data:** E2E uses the seeded accounts from 4.9 (customer A, customer B, claims handler, admin with a TOTP secret known to the tests) on `dev`, and creates its own records with unique ids, so runs don't collide. Turnstile uses Cloudflare's test keys outside production.
 - **External services in tests:** postcodes.io, R2 (at the S3 client boundary) and the AI model (the AI SDK's mock provider) are mocked in unit and integration tests. CI never makes paid AI calls.
 - **Not tested automatically:** visual match with Figma (manual side by side, recorded on camera) and Kerbie answer quality (the 7.6 eval, manual dispatch only).
@@ -135,9 +135,9 @@ The aim: fast for every visitor, and cheap and stable under a spike from the vid
 | **Review photos** | Served via `/media/r/:fileId` with `public, max-age=31536000, immutable`; Vercel's CDN caches them, and R2 has no egress fees | 6.9 |
 | **Kerbie panel** | Lazy-loaded on first open, so chat code is never in the landing bundle | 7.2 |
 | **AI cost** | Prompt caching on the stable prefix (voice rules + knowledge file + tool definitions); low effort; short max output; long threads summarised; per-user limits | 7.2, 7.3 |
-| **No Redis (yet)** | CDN + memory + Postgres cover caching and quotas. Add Upstash Redis (Vercel Marketplace) only if the launch load test shows a need. | 8.6 |
+| **No Redis (yet)** | CDN + memory + Postgres cover caching and quotas. Add Upstash Redis (Vercel Marketplace) only if the launch load test shows a need. | 8.3 |
 | **Abuse / load** | Vercel Firewall rate-limit rules on `/api/*` and auth routes (IP level); Postgres counters for per-user AI quotas | 1.5, 7.3 |
-| **Budgets** | Lighthouse CI on previews: mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip. Vercel Speed Insights on production. | 8.7 |
+| **Budgets** | Lighthouse CI on previews: mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip. Vercel Speed Insights on production. | 8.8 |
 
 ## 6. File storage (Cloudflare R2)
 
@@ -425,7 +425,7 @@ Permission tests (Vitest integration tests, `*.int.test.ts`, against the test da
   - **Every server function uses `userMiddleware`, `permissionMiddleware` or `actorMiddleware`, or must not throw.** Access is decided there, before any input is read. The session and staff-access reads (`getSessionUser`, `getAccountSummary`, `getStaffAccess`) use none, so they return a value for a guest instead of throwing.
   - **Writes use no zod `inputValidator`.** `defineWrite` validates after the access check and returns a `ValidationFailure` with per-field messages, so a guest gets `UNAUTHENTICATED` and not a validation error.
   - **Validation failures and rejections are returned, not thrown, and not logged.** They are normal outcomes. The rate-limit refusal is logged with `console.warn` (the action name only).
-- **Pre-launch review (8.9):** an OWASP-style checklist, a headers scan, a dependency audit, a secret-rotation dry run, and the permission tests (§7) green.
+- **Pre-launch review (8.1):** an OWASP-style checklist, a headers scan, a dependency audit, a secret-rotation dry run, and the permission tests (§7) green.
 
 ## 10. Rate limiting
 
@@ -466,16 +466,16 @@ Built in 4.11 ([11-background-jobs.md](phases/04-data-auth/11-background-jobs.md
 
 ## 12. Backups and recovery
 
-- **Layer 1, Neon point-in-time restore** on `prod`. Check the restore window for the current plan in 8.6; if it's too short, upgrade.
+- **Layer 1, Neon point-in-time restore** on `prod`. Check the restore window for the current plan in 8.3; if it's too short, upgrade.
 - **Layer 2, nightly export:**
   - A GitHub Action runs `pg_dump` of `prod` each night into a separate **`kerb-backups`** R2 bucket with its own token.
   - The `pg_dump` version must match Neon's Postgres version.
   - An R2 lifecycle rule deletes exports after **14 days**.
   - The workflow fails loudly (GitHub notification) if the dump fails.
 - **Files:** R2 objects aren't backed up separately (my call: demo photos, re-uploadable). The `files` metadata is in the DB export.
-- **Restore drill (8.8):** restore last night's export into a new Neon branch, point a preview at it, and confirm sign-in and data. Write down how long it took.
+- **Restore drill (8.2):** restore last night's export into a new Neon branch, point a preview at it, and confirm sign-in and data. Write down how long it took.
 - **Targets:** data loss of at most 24 h worst case (minutes with point-in-time restore); back online within 1 h.
-- **Runbook** (`plan/runbook.md`, 8.8):
+- **Runbook** (`plan/runbook.md`, 8.2):
   - site down → Vercel instant rollback
   - bad migration or bad data → Neon point-in-time restore to a branch, then swap
   - leaked key → rotate in Vercel/Cloudflare/Google, then redeploy
