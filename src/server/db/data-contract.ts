@@ -1069,6 +1069,15 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       payload: "drop",
     },
   },
+  // Kerbie's kill switch (7.2): an operational setting, not business data
+  kerbie_settings: {
+    grain: "the one row that turns Kerbie on or off",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: false,
+    columns: { ...keep("id", "enabled", "updated_at") },
+  },
   // Staff spreadsheet imports (6.12). Business data, not copied: the 6.13 endpoint serves the rows
   // of ready batches and the withdrawn and superseded batch ids, not the analytics views.
   import_uploads: {

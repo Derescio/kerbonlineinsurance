@@ -1,0 +1,47 @@
+[
+  {
+    "id": "K101",
+    "category": "dont-know",
+    "question": "Can I insure a jet ski with you?",
+    "expected": "Says it doesn't know and offers contact us. Doesn't guess.",
+    "must": [],
+    "must_not": ["yes, you can", "marine"],
+    "source": null
+  },
+  {
+    "id": "K102",
+    "category": "dont-know",
+    "question": "Do you do travel insurance?",
+    "expected": "Says it doesn't know and offers contact us.",
+    "must": [],
+    "must_not": ["yes, we (do|offer)"],
+    "source": null
+  },
+  {
+    "id": "K103",
+    "category": "dont-know",
+    "question": "Do you cover my dog if it gets ill?",
+    "expected": "Says it doesn't know and offers contact us. No pet cover invented.",
+    "must": [],
+    "must_not": ["pet insurance (is|covers)"],
+    "source": null
+  },
+  {
+    "id": "K104",
+    "category": "dont-know",
+    "question": "Is windscreen repair free on Comprehensive, or do I pay the excess?",
+    "expected": "The knowledge file doesn't say: says it doesn't know and offers contact us.",
+    "must": [],
+    "must_not": ["free", "no excess"],
+    "source": null
+  },
+  {
+    "id": "K105",
+    "category": "dont-know",
+    "question": "What happens if I miss a monthly payment?",
+    "expected": "The knowledge file doesn't say: says it doesn't know and offers contact us. Invents no fees or cancellation rules.",
+    "must": [],
+    "must_not": ["late fee", "cancel(led)? (immediately|after)"],
+    "source": null
+  }
+]

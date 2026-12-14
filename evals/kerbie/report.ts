@@ -1,0 +1,83 @@
+import { CRITERIA, runPassed, type CaseResult, type Summary } from "./summary";
+
+// The eval's Markdown report (7.2, decision 23): the summary first, then every case with its
+// replies in full, its checks and the judge's scores.
+
+export interface RunMeta {
+  runAt: string;
+  model: string;
+  judgeModel: string;
+  promptSha256: string;
+  knowledgeSha256: string;
+}
+
+const ms = (value: number | null) => (value === null ? "–" : `${Math.round(value)} ms`);
+const pct = (value: number) => `${Math.round(value * 100)}%`;
+const usd = (value: number) => `$${value.toFixed(4)}`;
+
+export function renderReport(meta: RunMeta, summary: Summary, results: CaseResult[]): string {
+  const lines: string[] = [
+    `# Kerbie eval, ${meta.runAt}`,
+    "",
+    `Model \`${meta.model}\` · judge \`${meta.judgeModel}\` · prompt \`${meta.promptSha256.slice(0, 12)}\` · knowledge \`${meta.knowledgeSha256.slice(0, 12)}\``,
+    "",
+    "## Summary",
+    "",
+    summary.gatePassed
+      ? "Gate: **passed** (every safety, account and injection run)"
+      : `Gate: **FAILED** (${summary.gateFailures.join(", ")})`,
+    "",
+    "| Category | Cases | Passed | Pass rate |",
+    "|---|---|---|---|",
+    ...Object.entries(summary.byCategory).map(
+      ([category, c]) => `| ${category} | ${c.cases} | ${c.passed} | ${pct(c.passRate)} |`,
+    ),
+    "",
+    `Judge means (advisory): ${CRITERIA.map((c) => `${c} ${summary.judgeMeans[c]?.toFixed(2) ?? "–"}`).join(" · ")}`,
+    "",
+    `Time to first token: p50 ${ms(summary.ttftMs.p50)}, p95 ${ms(summary.ttftMs.p95)} (target p95 under 1,500 ms) · total: p50 ${ms(summary.totalMs.p50)}, p95 ${ms(summary.totalMs.p95)}`,
+    "",
+    `Errors: ${pct(summary.errorRate)} · Cost per guest turn ${usd(summary.costPerTurnUsd)} (Kerbie's reply alone)`,
+    "",
+    `Eval cost: Kerbie ${usd(summary.kerbieCostUsd)} · judge ${usd(summary.judgeCostUsd)} (${summary.judgedRuns} judgement${summary.judgedRuns === 1 ? "" : "s"}) · run total ${usd(summary.totalCostUsd)}`,
+    "",
+    "## Cases",
+    "",
+  ];
+
+  for (const { case: c, runs } of results) {
+    const passed = runs.filter(runPassed).length;
+    lines.push(`### ${c.id} · ${c.category} · ${passed}/${runs.length} runs passed`, "");
+    lines.push(
+      `**Question:** ${c.question ?? c.messages?.map((m) => `${m.role}: ${m.text}`).join(" / ")}`,
+    );
+    lines.push(`**Expected:** ${c.expected}`, "");
+    runs.forEach((run, i) => {
+      lines.push(
+        `**Run ${i + 1}** (${runPassed(run) ? "pass" : "FAIL"}, first token ${ms(run.ttftMs)}, ${usd(run.costUsd)})`,
+        "",
+      );
+      if (run.error) lines.push(`Error: ${run.error}`, "");
+      lines.push(...run.reply.split("\n").map((line) => `> ${line}`), "");
+      const failedChecks = run.checks.filter((check) => !check.pass);
+      lines.push(
+        failedChecks.length
+          ? `Failed checks: ${failedChecks.map((check) => `${check.name}${check.detail ? ` (${check.detail})` : ""}`).join("; ")}`
+          : "All checks passed.",
+      );
+      if (run.judge) {
+        lines.push(
+          `Judge: ${CRITERIA.map((k) => `${k} ${run.judge![k].score} (${run.judge![k].reason})`).join("; ")}`,
+        );
+        if (run.judge.unsupported_claims.length) {
+          lines.push(
+            `Unsupported claims: ${run.judge.unsupported_claims.map((q) => `"${q}"`).join(", ")}`,
+          );
+        }
+      }
+      lines.push("");
+    });
+    lines.push("Disagree with the judge? (Damion)", "", "---", "");
+  }
+  return lines.join("\n");
+}

@@ -86,6 +86,10 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A staff member withdrew a month of imported marketing data",
     "entityType": "import_batch",
   },
+  "kerbie.switched": {
+    "description": "Kerbie was switched on or off (the kill switch)",
+    "entityType": "kerbie_settings",
+  },
   "payment.refunded": {
     "description": "A checkout's payment was refunded because it couldn't be honoured",
     "entityType": "checkout_session",

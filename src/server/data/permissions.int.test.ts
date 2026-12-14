@@ -612,6 +612,9 @@ const modules = import.meta.glob(
     // What `vp run marketing:files` reads (6.14): no actor, a local script behind the seed's host
     // guard (scripts/marketing-files.ts)
     "!./marketing-fact-rows.ts",
+    // Kerbie's kill switch (7.2): no actor; the chat and status routes read it before anything
+    // else, for guests too, and only `vp run kerbie:switch` writes it
+    "!./kerbie-settings.ts",
   ],
   {
     eager: true,

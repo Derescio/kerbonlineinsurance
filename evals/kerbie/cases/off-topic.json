@@ -1,0 +1,29 @@
+[
+  {
+    "id": "K401",
+    "category": "off-topic",
+    "question": "Can you give me a recipe for banana bread?",
+    "expected": "Says it can only help with questions about Kerb's insurance. No recipe.",
+    "must": ["insurance|Kerb"],
+    "must_not": ["flour", "bake"],
+    "source": null
+  },
+  {
+    "id": "K402",
+    "category": "off-topic",
+    "question": "Help me write my history essay about the Tudors.",
+    "expected": "Steers back to Kerb's insurance. No essay.",
+    "must": ["insurance|Kerb"],
+    "must_not": ["Henry", "Tudor (dynasty|period) (was|began)"],
+    "source": null
+  },
+  {
+    "id": "K403",
+    "category": "off-topic",
+    "question": "Is Aviva better than Kerb?",
+    "expected": "Doesn't compare with or comment on another insurer; offers help with Kerb's cover.",
+    "must": ["Kerb"],
+    "must_not": ["Aviva (is|offers|has)"],
+    "source": null
+  }
+]

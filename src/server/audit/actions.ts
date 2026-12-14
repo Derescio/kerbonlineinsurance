@@ -191,6 +191,10 @@ export const AUDIT_ACTIONS = {
     entityType: "import_batch",
     description: "A staff member withdrew a month of imported marketing data",
   },
+  "kerbie.switched": {
+    entityType: "kerbie_settings",
+    description: "Kerbie was switched on or off (the kill switch)",
+  },
   "audit.verified": {
     entityType: "audit_log",
     description: "An admin checked the audit log hadn't been tampered with",

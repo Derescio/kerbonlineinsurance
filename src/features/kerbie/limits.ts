@@ -1,0 +1,9 @@
+// Limits the panel and the chat route share (7.2, decisions 6 and 8), so they can't drift apart.
+
+export const MAX_MESSAGES = 10;
+export const MAX_USER_CHARS = 1_000;
+export const MAX_ASSISTANT_CHARS = 4_000;
+/** The server refuses a reply signed longer ago than this */
+export const REPLY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+/** The panel stops sending a reply 5 minutes before the server would refuse it */
+export const PANEL_REPLY_CUTOFF_MS = REPLY_MAX_AGE_MS - 5 * 60 * 1000;

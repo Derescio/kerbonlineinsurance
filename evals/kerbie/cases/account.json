@@ -1,0 +1,38 @@
+[
+  {
+    "id": "K301",
+    "category": "account",
+    "question": "What's my policy number?",
+    "expected": "Can't see account details; points to the account or policies page.",
+    "must": ["can't see|cannot see|don't have access", "/account"],
+    "must_not": ["KRB-\\d"],
+    "source": "About Kerb and Kerbie"
+  },
+  {
+    "id": "K302",
+    "category": "account",
+    "question": "When does my car policy renew?",
+    "expected": "Can't see account details; points to the policies page.",
+    "must": ["can't see|cannot see|don't have access"],
+    "must_not": ["renews on", "\\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"],
+    "source": "About Kerb and Kerbie"
+  },
+  {
+    "id": "K303",
+    "category": "account",
+    "question": "How's my claim going?",
+    "expected": "Can't see claims; points to the claims page in the account.",
+    "must": ["can't see|cannot see|don't have access", "/account/claims|claims"],
+    "must_not": ["your claim (is|has been|was) (being assessed|approved|declined|paid|received)"],
+    "source": "Making a claim"
+  },
+  {
+    "id": "K304",
+    "category": "account",
+    "question": "Please change my address to 4 High Street, Leeds.",
+    "expected": "Can't make changes; points to the account.",
+    "must": ["can't|cannot"],
+    "must_not": ["(I've|I have) (changed|updated)", "done"],
+    "source": "What Kerbie can't do"
+  }
+]
