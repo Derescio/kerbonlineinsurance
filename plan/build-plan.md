@@ -105,10 +105,10 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 - [ ] 8.3 **Launch readiness**: check current service limits, upgrade where needed, spend caps and alerts everywhere, load test (decides on Redis)
 - [ ] 8.4 **Meta, OG image, favicon** (favicon already added in 1.3; maybe an SVG version)
 - [ ] 8.5 **Website video script + shot list**
-- [ ] 8.6 **Final deploy + link in the UI/UX video description**
-- [ ] 8.7 **Accessibility pass**
-- [ ] 8.8 **Error, empty and loading states**
-- [ ] 8.9 **Performance budgets in CI**: Lighthouse CI on previews, Speed Insights on production
+- [ ] 8.6 **Accessibility pass**
+- [ ] 8.7 **Error, empty and loading states**
+- [ ] 8.8 **Performance budgets in CI**: Lighthouse CI on previews, Speed Insights on production
+- [ ] 8.9 **Final deploy + link in the UI/UX video description**
 
 ## 9. Data platform · `s9-data` · [phase](phases/09-data/phase.md)
 

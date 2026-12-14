@@ -88,7 +88,7 @@ hotfix/x ──PR──▶ main, then merge main back into staging
 | `e2e.yml` | Vercel's `repository_dispatch` `vercel.deployment.success` (not production), plus a manual `workflow_dispatch` with a URL. Both only run from `main`'s copy of the file, so it starts with the Phase 3 release; this project doesn't send `deployment_status` (3.4) | Playwright smoke test against the deploy URL, using Vercel's protection-bypass secret (`VERCEL_AUTOMATION_BYPASS_SECRET` in Actions secrets) | 3.4 |
 | `e2e.yml` (+ axe) | same | `@axe-core/playwright` scan of each key page; fails on `serious`/`critical` violations | 3.4 |
 | `e2e.yml` (+ journeys) | same | Quote → policy (5.6), submit claim → handler approves (6.10) | 5.6, 6.10 |
-| `lighthouse.yml` | same | Lighthouse CI with performance budgets | 8.9 |
+| `lighthouse.yml` | same | Lighthouse CI with performance budgets | 8.8 |
 | `kerbie-eval.yml` | manual `workflow_dispatch` only | Runs the Kerbie eval set. It costs money, so it never runs automatically | 7.6 |
 
 Also:
@@ -110,7 +110,7 @@ Four layers. Each one has an owner slice and runs in CI. Each phase's `phase.md`
 
 - **Three Vitest projects** in `vite.config.ts` (`test.projects`): `unit` (node), `component` (browser mode, Chromium) and `integration` (node + Postgres). `component` is added in 2.2 and `integration` in 4.1. Each project sets `extends: false`, and the app plugins (TanStack Start, Nitro) are skipped under `VITEST`, because they break the test runner (2.2 results). The `component` project lists its React deps in `optimizeDeps.include` so there's one copy of React.
 - **Test database:** each run applies the migrations to an empty database (`src/test/integration.setup.ts` drops and rebuilds the schemas), and tests truncate tables between cases (`truncateAll()` in `src/test/db.ts`). One driver everywhere: the app and the tests both use node-postgres (`pg`) through the same `getDb()` (4.1, decision 1), so integration tests exercise the production driver. Locally that means Docker (`compose.yaml`, `vp run db:test:up`) must be running for `vp test`; without it the run stops with that instruction. Not a Neon branch per run: it's slower, costs money, and needs secrets that Dependabot PRs don't get.
-- **Accessibility:** an axe scan (`@axe-core/playwright`) on each key page in `e2e.yml`, failing on `serious`/`critical` violations. Added in 3.4; pages join the list as they ship. Lighthouse ≥ 95 stays as the budget in 8.9.
+- **Accessibility:** an axe scan (`@axe-core/playwright`) on each key page in `e2e.yml`, failing on `serious`/`critical` violations. Added in 3.4; pages join the list as they ship. Lighthouse ≥ 95 stays as the budget in 8.8.
 - **Test data:** E2E uses the seeded accounts from 4.9 (customer A, customer B, claims handler, admin with a TOTP secret known to the tests) on `dev`, and creates its own records with unique ids, so runs don't collide. Turnstile uses Cloudflare's test keys outside production.
 - **External services in tests:** postcodes.io, R2 (at the S3 client boundary) and the AI model (the AI SDK's mock provider) are mocked in unit and integration tests. CI never makes paid AI calls.
 - **Not tested automatically:** visual match with Figma (manual side by side, recorded on camera) and Kerbie answer quality (the 7.6 eval, manual dispatch only).
@@ -137,7 +137,7 @@ The aim: fast for every visitor, and cheap and stable under a spike from the vid
 | **AI cost** | Prompt caching on the stable prefix (voice rules + knowledge file + tool definitions); low effort; short max output; long threads summarised; per-user limits | 7.2, 7.3 |
 | **No Redis (yet)** | CDN + memory + Postgres cover caching and quotas. Add Upstash Redis (Vercel Marketplace) only if the launch load test shows a need. | 8.3 |
 | **Abuse / load** | Vercel Firewall rate-limit rules on `/api/*` and auth routes (IP level); Postgres counters for per-user AI quotas | 1.5, 7.3 |
-| **Budgets** | Lighthouse CI on previews: mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip. Vercel Speed Insights on production. | 8.9 |
+| **Budgets** | Lighthouse CI on previews: mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip. Vercel Speed Insights on production. | 8.8 |
 
 ## 6. File storage (Cloudflare R2)
 

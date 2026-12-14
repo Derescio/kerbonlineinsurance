@@ -90,7 +90,7 @@ After the fixes, the tablet page is 2856 px tall against Figma's 2743 + 34 (bann
 ## Out of scope
 
 - PostHog (3.5).
-- Lighthouse CI and performance budgets (8.9). Lighthouse stays a manual check here.
+- Lighthouse CI and performance budgets (8.8). Lighthouse stays a manual check here.
 - Quote, claim and auth journeys in E2E (5.6, 6.10).
 - New sections or copy changes beyond what the Figma comparison turns up.
 

@@ -4,7 +4,7 @@
 
 ## Goal
 
-Harden, then ship: security review, backups and a restore drill, launch readiness, sharing metadata, the website video script, the final deploy, then accessibility, states and performance budgets.
+Harden, then ship: security review, backups and a restore drill, launch readiness, sharing metadata, the website video script, accessibility, states and performance budgets, and last the final deploy.
 
 ## Payoff shot
 
@@ -21,10 +21,10 @@ Specced in full when this phase starts.
 | 8.3 | Launch readiness: current limits for Vercel, Neon, Resend and AI checked; upgrades done where needed; spend caps and alerts on every service; load test of landing, quote and Kerbie; the result decides whether to add Redis. **From 4.5:** the load test also measures a signed-in page's database round trips (session lookup plus `resolveActor`, 3–4 indexed queries per request since 4.7 added the `account_closures` check); only if they show up, merge the session, actor and closure lookups into one query. Keep skipping the session cookie cache, so deactivation takes effect on the next request | todo |
 | 8.4 | Meta, OG image, favicon | todo |
 | 8.5 | Website video script + shot list (format of `video-script.md`), built around the tags | todo |
-| 8.6 | Final deploy + link added to the UI/UX video description | todo |
-| 8.7 | Accessibility pass (including the chat panel) | todo |
-| 8.8 | Error, empty and loading states | todo |
-| 8.9 | Performance budgets: Lighthouse CI on preview deploys (mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip); Vercel Speed Insights on production | todo |
+| 8.6 | Accessibility pass (including the chat panel) | todo |
+| 8.7 | Error, empty and loading states | todo |
+| 8.8 | Performance budgets: Lighthouse CI on preview deploys (mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip); Vercel Speed Insights on production | todo |
+| 8.9 | Final deploy + link added to the UI/UX video description | todo |
 
 ## Recording notes
 
@@ -37,16 +37,16 @@ Layers and tooling: [engineering.md §4](../../engineering.md#testing). This pha
 
 | Layer | What | Slice | Gate? |
 |---|---|---|---|
-| E2E | Each error, empty and loading state renders: forced 404 and 500, empty dashboard, no claims, no reviews, slow-network skeletons | 8.8 | yes |
-| E2E (axe) | Every key page, including the open Kerbie panel: zero serious or critical violations | 8.7 | yes |
-| Manual | Screen reader pass (NVDA) through the quote and claim flows; keyboard-only pass of the whole site | 8.7 | yes |
+| E2E | Each error, empty and loading state renders: forced 404 and 500, empty dashboard, no claims, no reviews, slow-network skeletons | 8.7 | yes |
+| E2E (axe) | Every key page, including the open Kerbie panel: zero serious or critical violations | 8.6 | yes |
+| Manual | Screen reader pass (NVDA) through the quote and claim flows; keyboard-only pass of the whole site | 8.6 | yes |
 | E2E | Meta tags, OG image URL and favicon return 200 with the right content type | 8.4 | yes |
-| Performance | Lighthouse CI budgets on previews (mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip) | 8.9 | yes |
+| Performance | Lighthouse CI budgets on previews (mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip) | 8.8 | yes |
 | Load | Landing, quote and Kerbie (mock model) under the expected spike: no errors or pauses | 8.3 | yes |
 | Recovery | Restore drill: last night's export into a new Neon branch, a preview pointed at it, sign-in and data checked | 8.2 | yes |
 | Security | Permission suite green; headers scan; no CSP violations during a full E2E run (listen for `securitypolicyviolation`); `pnpm audit` clean | 8.1 | yes |
-| E2E | Full suite (smoke, quote, claim, review, Kerbie guest) plus axe against production after the final deploy | 8.6 | yes |
-| Manual | The live link opened on a real phone | 8.6 | yes |
+| E2E | Full suite (smoke, quote, claim, review, Kerbie guest) plus axe against production after the final deploy | 8.9 | yes |
+| Manual | The live link opened on a real phone | 8.9 | yes |
 
 ## Exit criteria
 

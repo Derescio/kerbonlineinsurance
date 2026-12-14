@@ -141,7 +141,7 @@ Progressive's mobile homepage puts the quote card (ZIP + "Get a quote") in the f
 | 8 | **Documents: certificate of insurance and policy schedule** (generated PDF or HTML) | 6.2 | Add to policy detail; Kerbie read tool `getMyDocuments`. |
 | 9 | Kerbie: **bottom-right launcher**, glyph avatar (no mascot), says it's AI, hands off to "contact us" | 7.1 | Design brief input. |
 | 10 | Kerbie's actions are **the differentiator**: none of the competitors had an assistant that changes your policy | 7.x, video | Lead with it in the website video. |
-| 11 | **No blocking modals**: UK only, so no region picker; non-blocking cookie notice | 3.1, 8.8 | Add. |
+| 11 | **No blocking modals**: UK only, so no region picker; non-blocking cookie notice | 3.1, 8.7 | Add. |
 | 12 | **Mobile first screen** carries the quote start; consider a sticky "Get a quote" bar | 3.4 | Responsive pass. |
 
 **Decisions (16 Oct 2026):** Damion approved takeaways 1, 3, 4, 5, 6, 8 and 9; they're now in `build-plan.md`. **Takeaway 2 (number plate in the hero) was declined.** Takeaways 7, 10, 11 and 12 weren't put to Damion separately; we'll check them when those slices are specced.
