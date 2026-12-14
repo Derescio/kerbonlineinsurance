@@ -89,7 +89,7 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 
 ## 7. Kerbie · `s7-kerbie` · [phase](phases/07-kerbie/phase.md)
 
-- [ ] 7.1 **Kerbie UI designed in Figma**: bottom-right launcher, glyph avatar (no mascot), says it's an AI, hands off to "contact us"
+- [x] 7.1 **Kerbie UI designed in Figma**: bottom-right launcher, glyph avatar (no mascot), says it's an AI, hands off to "contact us"
 - [ ] 7.2 **Chat route + panel, guest mode**
 - [ ] 7.3 **Storage, usage logging, limits and spend cap**
 - [ ] 7.4 **Read tools** for signed-in users (including `getMyDocuments`), plus `getReviewSummary` for everyone

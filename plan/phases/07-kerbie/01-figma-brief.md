@@ -1,6 +1,6 @@
 # 7.1 Figma brief: Kerbie, the launcher, the panel and the confirm card
 
-**For:** the Figma agent. **Written:** 13 Dec 2026. **File:** Kerb Online Insurance (`ajpEaPwbWtwbsSmRheyDAU`), **Kerbie** page (`187:2850`), in a new section below `Kerbie · Guidelines` (`187:2858`). **Phase:** [phase.md](phase.md).
+**For:** the Figma agent. **Written:** 13 Dec 2026. **File:** Kerb Online Insurance (`ajpEaPwbWtwbsSmRheyDAU`), **Kerbie** page (`187:2850`), in a new section below `Kerbie · Guidelines` (`187:2858`). **Phase:** [phase.md](phase.md). **Status:** done: drawn in section `399:26698`, round 2 fixes checked 13 Dec 2026; node IDs in [figma.md](../../figma.md#kerbie-187-2850).
 
 ## What this is
 
