@@ -105,7 +105,7 @@ Work that happens after a request, or on a schedule, goes through one place: the
 ## Out of scope
 
 - The dead-job view and a "retry" button (Phase 6, decision 2).
-- Alerts on dead jobs (8.6).
+- Alerts on dead jobs (8.3).
 - The other jobs engineering.md lists: claim status emails, the review AI check (7.7), Kerbie summaries and analytics events arrive with their features, as new handlers.
 - Cleaning up accounts that are never confirmed (4.4b left it open). It can be added later as another daily handler.
 

@@ -100,15 +100,15 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 
 ## 8. Launch · `s8-launch` · [phase](phases/08-launch/phase.md)
 
-- [ ] 8.1 **Error, empty and loading states**
-- [ ] 8.2 **Accessibility pass**
-- [ ] 8.3 **Meta, OG image, favicon** (favicon already added in 1.3; maybe an SVG version)
-- [ ] 8.4 **Final deploy + link in the UI/UX video description**
+- [ ] 8.1 **Security review**: OWASP-style checklist, headers scan, dependency audit, secret-rotation dry run, permission tests green, audit chain verifies on `prod`; decide on a separate Postgres role without `UPDATE`/`DELETE` on the audit tables (optional)
+- [ ] 8.2 **Backups, restore drill and runbook**: nightly `pg_dump` to the `kerb-backups` R2 bucket (14 days), restore drill into a Neon branch, `plan/runbook.md`
+- [ ] 8.3 **Launch readiness**: check current service limits, upgrade where needed, spend caps and alerts everywhere, load test (decides on Redis)
+- [ ] 8.4 **Meta, OG image, favicon** (favicon already added in 1.3; maybe an SVG version)
 - [ ] 8.5 **Website video script + shot list**
-- [ ] 8.6 **Launch readiness**: check current service limits, upgrade where needed, spend caps and alerts everywhere, load test (decides on Redis)
-- [ ] 8.7 **Performance budgets in CI**: Lighthouse CI on previews, Speed Insights on production
-- [ ] 8.8 **Backups, restore drill and runbook**: nightly `pg_dump` to the `kerb-backups` R2 bucket (14 days), restore drill into a Neon branch, `plan/runbook.md`
-- [ ] 8.9 **Security review**: OWASP-style checklist, headers scan, dependency audit, secret-rotation dry run, permission tests green, audit chain verifies on `prod`; decide on a separate Postgres role without `UPDATE`/`DELETE` on the audit tables (optional)
+- [ ] 8.6 **Accessibility pass**
+- [ ] 8.7 **Error, empty and loading states**
+- [ ] 8.8 **Performance budgets in CI**: Lighthouse CI on previews, Speed Insights on production
+- [ ] 8.9 **Final deploy + link in the UI/UX video description**
 
 ## 9. Data platform · `s9-data` · [phase](phases/09-data/phase.md)
 
