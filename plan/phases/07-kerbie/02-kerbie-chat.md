@@ -1,6 +1,6 @@
 # 7.2 Kerbie chat: the route, the panel and guest mode
 
-**Status:** done (built 14 Dec 2026; the live check, TTFT and eval baseline wait for Anthropic credit, see [eval-baseline-7.2.md](eval-baseline-7.2.md)). Approved by Damion, 14 Dec 2026.
+**Status:** done (built 14 Dec 2026; live check, TTFT and eval baseline measured the same day: gate passed, warm p95 949 ms, $0.0018 a turn, see [eval-baseline-7.2.md](eval-baseline-7.2.md)). Approved by Damion, 14 Dec 2026.
 **Phase:** 07-kerbie
 
 ## Goal
@@ -150,7 +150,7 @@ From [phase.md](phase.md)'s rows for 7.2, plus:
 2. `KERBIE_MOCK_MODEL=1` on Preview only, so PR previews never call Claude. Staging uses the real model.
 3. Credit on the Anthropic account (it had none on 14 Dec 2026, so every real call was refused), and a monthly spend limit in the console.
 4. 0041 is on `dev` (applied 14 Dec 2026, which is staging; Kerbie switched on there). It reaches `prod` with the Phase 7 release.
-5. Run `vp run kerbie:live-check`, `vp run kerbie:ttft` and `vp run kerbie:eval`, commit the eval's results, fill in [eval-baseline-7.2.md](eval-baseline-7.2.md), and mark where you disagree with the judge.
+5. Done 14 Dec 2026: live check, TTFT and eval run and committed. Still yours: read the eval report and mark where you disagree with the judge in [eval-baseline-7.2.md](eval-baseline-7.2.md).
 
 ## Left to the builder
 
