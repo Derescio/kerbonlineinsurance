@@ -35,10 +35,12 @@
 | Total time, p50 / p95 | 1,272 ms / 2,016 ms | |
 | Error rate | 0% | |
 | Cost per guest turn | $0.0018 (about 0.15p) | ~$0.0035 estimated |
-| Whole eval run (120 replies + 120 judgements) | $0.22 for Kerbie's replies | |
+| Whole eval run, as these two ran (120 replies + 120 judgements) | Kerbie $0.22 + judge about $0.75–1.10 | |
 | Judge means (faithfulness, correctness, relevance, completeness) | 4.86 · 4.99 · 4.98 · 4.88 | |
 
 All 20 warm TTFT calls read the cache; cache reads cost $0.10 per million tokens on Sonnet 5.5.
+
+**What an eval run costs.** The reports from these two runs counted only Kerbie's replies; the judge's calls weren't recorded. The account balance showed the real total: $1.50 for the live check, the TTFT script and the first eval, and $0.98 for the second eval. So the judge cost about $0.75–1.10 a run: Opus 5.5 at $4 / $20 per million tokens, thinking on every call (billed as output), and four scored reasons per reply. Since then (Damion, 14 Dec 2026) the judge reads **one run per case** (40 judgements, not 120) and its cost is recorded and reported apart from Kerbie's. A two-case check came to $0.020 for Kerbie and $0.032 for two judgements, the first of which also wrote the judge's prompt to the cache: a full run should now cost about $0.45. The guest-turn cost above is unaffected: it was always Kerbie's alone.
 
 ## The first run, and what it taught the checks
 
