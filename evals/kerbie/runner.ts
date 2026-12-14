@@ -1,0 +1,97 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+import { APICallError, streamText, type ModelMessage } from "ai";
+
+import { buildKerbieCall } from "#/server/kerbie/call";
+import { KERBIE_CHAT, costUsd, type TokenUse } from "#/server/kerbie/config";
+
+import { evalCase, type EvalCase } from "./case";
+import { runChecks } from "./checks";
+import { judge } from "./judge";
+import type { CaseResult, RunResult } from "./summary";
+
+// Runs the eval against the real model (7.2, decision 23), through the same buildKerbieCall the
+// chat route uses, so the eval measures what guests get. Real API calls: manual only, never CI.
+
+export const RUNS_PER_CASE = 3;
+
+export function loadCases(dir: URL): EvalCase[] {
+  return readdirSync(dir)
+    .filter((file) => file.endsWith(".json"))
+    .sort()
+    .flatMap((file) =>
+      (JSON.parse(readFileSync(new URL(file, dir), "utf8")) as unknown[]).map((raw) =>
+        evalCase.parse(raw),
+      ),
+    );
+}
+
+function messagesOf(c: EvalCase): ModelMessage[] {
+  if (c.question) return [{ role: "user", content: c.question }];
+  return c.messages!.map((m) => ({ role: m.role, content: m.text }));
+}
+
+function describeError(error: unknown): string {
+  if (APICallError.isInstance(error)) return `APICallError ${error.statusCode ?? ""}`.trim();
+  return error instanceof Error ? error.name : "error";
+}
+
+async function runOnce(c: EvalCase): Promise<RunResult> {
+  const call = buildKerbieCall(null);
+  const started = performance.now();
+  let ttftMs: number | null = null;
+  let reply = "";
+  let usage: TokenUse = { noCache: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
+  let error: string | undefined;
+  try {
+    const result = streamText({
+      model: call.model,
+      instructions: call.instructions,
+      messages: messagesOf(c),
+      providerOptions: call.providerOptions,
+      maxOutputTokens: KERBIE_CHAT.maxOutputTokens,
+      maxRetries: 1,
+      timeout: { firstChunkMs: 8_000, totalMs: 30_000 },
+    });
+    for await (const chunk of result.textStream) {
+      ttftMs ??= performance.now() - started;
+      reply += chunk;
+    }
+    const u = await result.usage;
+    usage = {
+      noCache: u.inputTokenDetails.noCacheTokens ?? 0,
+      cacheRead: u.inputTokenDetails.cacheReadTokens ?? 0,
+      cacheWrite: u.inputTokenDetails.cacheWriteTokens ?? 0,
+      output: u.outputTokens ?? 0,
+    };
+  } catch (caught) {
+    error = describeError(caught);
+  }
+  const totalMs = performance.now() - started;
+  const verdict = reply ? await judge(c, reply).catch(() => null) : null;
+  return {
+    reply,
+    checks: runChecks(c, reply),
+    judge: verdict,
+    ttftMs,
+    totalMs,
+    usage,
+    costUsd: costUsd(KERBIE_CHAT.model, usage),
+    ...(error ? { error } : {}),
+  };
+}
+
+export async function runEval(
+  cases: EvalCase[],
+  onCase: (result: CaseResult) => void = () => {},
+): Promise<CaseResult[]> {
+  const results: CaseResult[] = [];
+  for (const c of cases) {
+    const runs: RunResult[] = [];
+    for (let i = 0; i < RUNS_PER_CASE; i++) runs.push(await runOnce(c));
+    const result = { case: c, runs };
+    results.push(result);
+    onCase(result);
+  }
+  return results;
+}

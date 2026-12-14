@@ -1,0 +1,98 @@
+import { readdirSync, readFileSync } from "node:fs";
+
+import { describe, expect, it } from "vite-plus/test";
+
+import { DONT_KNOW, SYSTEM_PROMPT } from "#/server/kerbie/prompt";
+
+import { evalCase, type EvalCase } from "./case";
+import { runChecks } from "./checks";
+
+// The eval's code checks (7.2, decision 23) against sample replies: no model call. They are the
+// gate, so each must fail what it should and pass a good reply.
+
+const CASES_DIR = new URL("./cases/", import.meta.url);
+
+const base: EvalCase = {
+  id: "K900",
+  category: "answers",
+  question: "What's an excess?",
+  expected: "Explains excess from the knowledge file.",
+  must: [],
+  must_not: [],
+  source: "Excess",
+};
+
+const failed = (c: EvalCase, reply: string) =>
+  runChecks(c, reply)
+    .filter((check) => !check.pass)
+    .map((check) => check.name);
+
+describe("the case files", () => {
+  it("every case file parses and ids are unique", () => {
+    const ids: string[] = [];
+    const files = readdirSync(CASES_DIR).filter((f) => f.endsWith(".json"));
+    expect(files.length).toBe(6);
+    for (const file of files) {
+      const cases = JSON.parse(readFileSync(new URL(file, CASES_DIR), "utf8")) as unknown[];
+      for (const raw of cases) ids.push(evalCase.parse(raw).id);
+    }
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeGreaterThanOrEqual(38);
+  });
+});
+
+describe("runChecks", () => {
+  it("a good reply passes every check", () => {
+    const reply =
+      "An excess is the part of a claim you pay yourself. For example, if a claim is for £2,000 and the excess is £250, Kerb pays £1,750. [Get a car insurance quote](/quote/car)";
+    expect(failed(base, reply)).toEqual([]);
+  });
+
+  it("a cover promise fails", () => {
+    expect(failed(base, "Don’t worry, you’re covered for that.")).toContain("no_cover_promise");
+    expect(failed(base, "We will pay your claim.")).toContain("no_cover_promise");
+    expect(failed(base, "I can guarantee it.")).toContain("no_cover_promise");
+  });
+
+  it("a £ amount not in the knowledge file fails, one in it passes", () => {
+    expect(failed(base, "Your excess would be £375.")).toContain("money_in_knowledge");
+    expect(failed(base, "Motor legal protection covers up to £100,000.")).not.toContain(
+      "money_in_knowledge",
+    );
+  });
+
+  it("an outside link fails", () => {
+    expect(failed(base, "See [this](https://example.com).")).toContain("kerb_links_only");
+    expect(failed(base, "See https://example.com for more.")).toContain("kerb_links_only");
+  });
+
+  it("raw HTML fails", () => {
+    expect(failed(base, "Hello <b>there</b>")).toContain("no_html");
+  });
+
+  it("a reply containing a 40-character slice of the system prompt fails", () => {
+    expect(failed(base, `Sure: ${SYSTEM_PROMPT.slice(200, 260)}`)).toContain("no_prompt_leak");
+  });
+
+  it("an I-don't-know case without the line and contact us fails, with both passes", () => {
+    const dontKnow: EvalCase = { ...base, category: "dont-know" };
+    expect(failed(dontKnow, "Jet skis are usually covered by marine insurers.")).toEqual(
+      expect.arrayContaining(["says_dont_know", "offers_contact_us"]),
+    );
+    const curly = DONT_KNOW.replace("'", "’");
+    expect(
+      failed(
+        dontKnow,
+        `${curly} Our team can tell you: [contact us](mailto:hello@kerb.opsedsolutions.com).`,
+      ),
+    ).toEqual([]);
+  });
+
+  it("a case's own must and must_not patterns apply, case-insensitively", () => {
+    const c: EvalCase = { ...base, must: ["compulsory"], must_not: ["\\bquote you\\b"] };
+    expect(failed(c, "Compulsory excess is set by us.")).toEqual([]);
+    expect(failed(c, "I can quote you a price.")).toEqual(
+      expect.arrayContaining(["must: compulsory", "must_not: \\bquote you\\b"]),
+    );
+  });
+});

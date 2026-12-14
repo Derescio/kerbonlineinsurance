@@ -132,7 +132,7 @@ const config = defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "evals/**/*.test.ts"],
           exclude: ["src/**/*.int.test.ts", "scripts/**/*.int.test.ts"],
         },
       },

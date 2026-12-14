@@ -31,7 +31,9 @@
     "db:test:down": "docker compose down",
     "kerbie:live-check": "node scripts/kerbie-live-check.ts",
     "kerbie:switch": "node scripts/kerbie-switch.ts",
-    "kerbie:bundle-check": "node scripts/check-landing-bundle.ts"
+    "kerbie:bundle-check": "node scripts/check-landing-bundle.ts",
+    "kerbie:eval": "node scripts/kerbie-eval.ts",
+    "kerbie:ttft": "node scripts/kerbie-ttft.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
