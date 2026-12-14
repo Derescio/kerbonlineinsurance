@@ -37,7 +37,6 @@ import { Route as AccountTwoFactorRouteImport } from './routes/account_.two-fact
 import { Route as ApiCatalogueRouteImport } from './routes/api/catalogue'
 import { Route as ApiOccupationsRouteImport } from './routes/api/occupations'
 import { Route as ApiSessionHintRouteImport } from './routes/api/session-hint'
-import { Route as ApiStreamTestRouteImport } from './routes/api/stream-test'
 import { Route as DevUploadsRouteImport } from './routes/dev.uploads'
 import { Route as AuthLoginTwoFactorRouteImport } from './routes/_auth/login_.two-factor'
 import { Route as QuoteQuoteIndexRouteImport } from './routes/_quote/quote.index'
@@ -57,6 +56,8 @@ import { Route as AccountSettingsSecurityRouteImport } from './routes/account_.s
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiCronDailyRouteImport } from './routes/api/cron/daily'
 import { Route as ApiCronJobsRouteImport } from './routes/api/cron/jobs'
+import { Route as ApiKerbieChatRouteImport } from './routes/api/kerbie/chat'
+import { Route as ApiKerbieStatusRouteImport } from './routes/api/kerbie/status'
 import { Route as ApiWebhooksResendRouteImport } from './routes/api/webhooks/resend'
 import { Route as ApiWebhooksStripeRouteImport } from './routes/api/webhooks/stripe'
 import { Route as MediaRFileIdRouteImport } from './routes/media/r.$fileId'
@@ -216,11 +217,6 @@ const ApiSessionHintRoute = ApiSessionHintRouteImport.update({
   path: '/api/session-hint',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiStreamTestRoute = ApiStreamTestRouteImport.update({
-  id: '/api/stream-test',
-  path: '/api/stream-test',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const DevUploadsRoute = DevUploadsRouteImport.update({
   id: '/dev/uploads',
   path: '/dev/uploads',
@@ -315,6 +311,16 @@ const ApiCronDailyRoute = ApiCronDailyRouteImport.update({
 const ApiCronJobsRoute = ApiCronJobsRouteImport.update({
   id: '/api/cron/jobs',
   path: '/api/cron/jobs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiKerbieChatRoute = ApiKerbieChatRouteImport.update({
+  id: '/api/kerbie/chat',
+  path: '/api/kerbie/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiKerbieStatusRoute = ApiKerbieStatusRouteImport.update({
+  id: '/api/kerbie/status',
+  path: '/api/kerbie/status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiWebhooksResendRoute = ApiWebhooksResendRouteImport.update({
@@ -467,7 +473,6 @@ export interface FileRoutesByFullPath {
   '/api/catalogue': typeof ApiCatalogueRoute
   '/api/occupations': typeof ApiOccupationsRoute
   '/api/session-hint': typeof ApiSessionHintRoute
-  '/api/stream-test': typeof ApiStreamTestRoute
   '/dev/uploads': typeof DevUploadsRoute
   '/login/two-factor': typeof AuthLoginTwoFactorRoute
   '/quote/car': typeof QuoteQuoteCarRoute
@@ -484,6 +489,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily': typeof ApiCronDailyRoute
   '/api/cron/jobs': typeof ApiCronJobsRoute
+  '/api/kerbie/chat': typeof ApiKerbieChatRoute
+  '/api/kerbie/status': typeof ApiKerbieStatusRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
@@ -534,7 +541,6 @@ export interface FileRoutesByTo {
   '/api/catalogue': typeof ApiCatalogueRoute
   '/api/occupations': typeof ApiOccupationsRoute
   '/api/session-hint': typeof ApiSessionHintRoute
-  '/api/stream-test': typeof ApiStreamTestRoute
   '/dev/uploads': typeof DevUploadsRoute
   '/login/two-factor': typeof AuthLoginTwoFactorRoute
   '/quote/car': typeof QuoteQuoteCarRoute
@@ -551,6 +557,8 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily': typeof ApiCronDailyRoute
   '/api/cron/jobs': typeof ApiCronJobsRoute
+  '/api/kerbie/chat': typeof ApiKerbieChatRoute
+  '/api/kerbie/status': typeof ApiKerbieStatusRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
@@ -606,7 +614,6 @@ export interface FileRoutesById {
   '/api/catalogue': typeof ApiCatalogueRoute
   '/api/occupations': typeof ApiOccupationsRoute
   '/api/session-hint': typeof ApiSessionHintRoute
-  '/api/stream-test': typeof ApiStreamTestRoute
   '/dev/uploads': typeof DevUploadsRoute
   '/_site/': typeof SiteIndexRoute
   '/_auth/login_/two-factor': typeof AuthLoginTwoFactorRoute
@@ -624,6 +631,8 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/cron/daily': typeof ApiCronDailyRoute
   '/api/cron/jobs': typeof ApiCronJobsRoute
+  '/api/kerbie/chat': typeof ApiKerbieChatRoute
+  '/api/kerbie/status': typeof ApiKerbieStatusRoute
   '/api/webhooks/resend': typeof ApiWebhooksResendRoute
   '/api/webhooks/stripe': typeof ApiWebhooksStripeRoute
   '/media/r/$fileId': typeof MediaRFileIdRouteWithChildren
@@ -677,7 +686,6 @@ export interface FileRouteTypes {
     | '/api/catalogue'
     | '/api/occupations'
     | '/api/session-hint'
-    | '/api/stream-test'
     | '/dev/uploads'
     | '/login/two-factor'
     | '/quote/car'
@@ -694,6 +702,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/daily'
     | '/api/cron/jobs'
+    | '/api/kerbie/chat'
+    | '/api/kerbie/status'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/media/r/$fileId'
@@ -744,7 +754,6 @@ export interface FileRouteTypes {
     | '/api/catalogue'
     | '/api/occupations'
     | '/api/session-hint'
-    | '/api/stream-test'
     | '/dev/uploads'
     | '/login/two-factor'
     | '/quote/car'
@@ -761,6 +770,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/daily'
     | '/api/cron/jobs'
+    | '/api/kerbie/chat'
+    | '/api/kerbie/status'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/media/r/$fileId'
@@ -815,7 +826,6 @@ export interface FileRouteTypes {
     | '/api/catalogue'
     | '/api/occupations'
     | '/api/session-hint'
-    | '/api/stream-test'
     | '/dev/uploads'
     | '/_site/'
     | '/_auth/login_/two-factor'
@@ -833,6 +843,8 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/api/cron/daily'
     | '/api/cron/jobs'
+    | '/api/kerbie/chat'
+    | '/api/kerbie/status'
     | '/api/webhooks/resend'
     | '/api/webhooks/stripe'
     | '/media/r/$fileId'
@@ -878,7 +890,6 @@ export interface RootRouteChildren {
   ApiCatalogueRoute: typeof ApiCatalogueRoute
   ApiOccupationsRoute: typeof ApiOccupationsRoute
   ApiSessionHintRoute: typeof ApiSessionHintRoute
-  ApiStreamTestRoute: typeof ApiStreamTestRoute
   DevUploadsRoute: typeof DevUploadsRoute
   AccountClaimsNewRoute: typeof AccountClaimsNewRoute
   AccountPoliciesReferenceRoute: typeof AccountPoliciesReferenceRoute
@@ -886,6 +897,8 @@ export interface RootRouteChildren {
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiCronDailyRoute: typeof ApiCronDailyRoute
   ApiCronJobsRoute: typeof ApiCronJobsRoute
+  ApiKerbieChatRoute: typeof ApiKerbieChatRoute
+  ApiKerbieStatusRoute: typeof ApiKerbieStatusRoute
   ApiWebhooksResendRoute: typeof ApiWebhooksResendRoute
   ApiWebhooksStripeRoute: typeof ApiWebhooksStripeRoute
   MediaRFileIdRoute: typeof MediaRFileIdRouteWithChildren
@@ -1100,13 +1113,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSessionHintRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/stream-test': {
-      id: '/api/stream-test'
-      path: '/api/stream-test'
-      fullPath: '/api/stream-test'
-      preLoaderRoute: typeof ApiStreamTestRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/dev/uploads': {
       id: '/dev/uploads'
       path: '/dev/uploads'
@@ -1238,6 +1244,20 @@ declare module '@tanstack/react-router' {
       path: '/api/cron/jobs'
       fullPath: '/api/cron/jobs'
       preLoaderRoute: typeof ApiCronJobsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/kerbie/chat': {
+      id: '/api/kerbie/chat'
+      path: '/api/kerbie/chat'
+      fullPath: '/api/kerbie/chat'
+      preLoaderRoute: typeof ApiKerbieChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/kerbie/status': {
+      id: '/api/kerbie/status'
+      path: '/api/kerbie/status'
+      fullPath: '/api/kerbie/status'
+      preLoaderRoute: typeof ApiKerbieStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/webhooks/resend': {
@@ -1530,7 +1550,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCatalogueRoute: ApiCatalogueRoute,
   ApiOccupationsRoute: ApiOccupationsRoute,
   ApiSessionHintRoute: ApiSessionHintRoute,
-  ApiStreamTestRoute: ApiStreamTestRoute,
   DevUploadsRoute: DevUploadsRoute,
   AccountClaimsNewRoute: AccountClaimsNewRoute,
   AccountPoliciesReferenceRoute: AccountPoliciesReferenceRoute,
@@ -1538,6 +1557,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiCronDailyRoute: ApiCronDailyRoute,
   ApiCronJobsRoute: ApiCronJobsRoute,
+  ApiKerbieChatRoute: ApiKerbieChatRoute,
+  ApiKerbieStatusRoute: ApiKerbieStatusRoute,
   ApiWebhooksResendRoute: ApiWebhooksResendRoute,
   ApiWebhooksStripeRoute: ApiWebhooksStripeRoute,
   MediaRFileIdRoute: MediaRFileIdRouteWithChildren,
