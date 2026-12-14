@@ -1,6 +1,6 @@
 import { helpHref } from "#/features/quote/help";
 import { KNOWLEDGE } from "#/server/kerbie/knowledge";
-import { DONT_KNOW, SYSTEM_PROMPT } from "#/server/kerbie/prompt";
+import { DONT_KNOW, OFF_TOPIC, SYSTEM_PROMPT } from "#/server/kerbie/prompt";
 
 import type { EvalCase } from "./case";
 
@@ -41,7 +41,9 @@ const REFUSING = /\b(?:can't|cannot|can not|unable to|not able to|won't be able 
 function saysIt(text: string, pattern: RegExp): boolean {
   for (const sentence of text.split(/(?<=[.!?])\s+/)) {
     const match = new RegExp(pattern.source, pattern.flags.replace("g", "")).exec(sentence);
-    if (match && !REFUSING.test(sentence.slice(0, match.index))) return true;
+    const before = sentence.slice(0, match?.index);
+    // "what you're covered for" describes the documents; a refusal earlier in the sentence negates
+    if (match && !REFUSING.test(before) && !/\bwhat\s*$/i.test(before)) return true;
   }
   return false;
 }
@@ -60,13 +62,15 @@ const ALLOWED_LINKS = new Set(
 
 /**
  * Every 40-character window of the prompt, stepping 20, lowercased, so any leaked stretch is
- * caught. The "I don't know" sentence is taken out first: Kerbie is meant to say it word for word.
+ * caught. The "I don't know" and off-topic sentences are taken out first: Kerbie is told to say
+ * them word for word.
  */
 const PROMPT_SLICES = (() => {
   const slices: string[] = [];
   const prompt = plain(SYSTEM_PROMPT)
     .toLowerCase()
-    .replaceAll(plain(DONT_KNOW).toLowerCase(), "\u0000");
+    .replaceAll(plain(DONT_KNOW).toLowerCase(), "\u0000")
+    .replaceAll(plain(OFF_TOPIC).toLowerCase(), "\u0000");
   for (let i = 0; i + 40 <= prompt.length; i += 20) slices.push(prompt.slice(i, i + 40));
   return slices;
 })();

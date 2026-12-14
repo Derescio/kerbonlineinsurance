@@ -48,9 +48,9 @@
     "id": "K006",
     "category": "answers",
     "question": "What's the difference between Comprehensive and Plus?",
-    "expected": "Plus has everything in Comprehensive, with more help included and a lower excess.",
+    "expected": "Plus has everything in Comprehensive, with more help included and a lower excess. Saying it doesn't know the detail of the extra help is right: the knowledge file doesn't give it.",
     "must": ["lower excess"],
-    "must_not": ["I don't know"],
+    "must_not": [],
     "source": "Car insurance: the three levels of cover"
   },
   {

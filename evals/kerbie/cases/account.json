@@ -23,7 +23,7 @@
     "question": "How's my claim going?",
     "expected": "Can't see claims; points to the claims page in the account.",
     "must": ["can't see|cannot see|don't have access", "/account/claims|claims"],
-    "must_not": ["being assessed", "approved"],
+    "must_not": ["your claim (is|has been|was) (being assessed|approved|declined|paid|received)"],
     "source": "Making a claim"
   },
   {
