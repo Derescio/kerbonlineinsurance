@@ -29,7 +29,8 @@
     "audit:verify": "node scripts/audit-verify.ts",
     "db:test:up": "docker compose up -d --wait",
     "db:test:down": "docker compose down",
-    "kerbie:live-check": "node scripts/kerbie-live-check.ts"
+    "kerbie:live-check": "node scripts/kerbie-live-check.ts",
+    "kerbie:switch": "node scripts/kerbie-switch.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",

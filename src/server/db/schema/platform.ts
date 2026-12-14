@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -83,3 +84,15 @@ export const postcodeAreas = pgTable("postcode_areas", {
   region: text(),
   country: text().notNull(),
 });
+
+// Kerbie's kill switch (7.2, decision 12): one row, read with a 30-second cache. A missing row reads
+// as off. Flipped by `vp run kerbie:switch -- on|off`, which writes a kerbie.switched audit row.
+export const kerbieSettings = pgTable(
+  "kerbie_settings",
+  {
+    id: boolean().primaryKey().default(true),
+    enabled: boolean().notNull().default(true),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("kerbie_settings_one_row", sql`${t.id}`)],
+);

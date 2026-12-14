@@ -22,6 +22,8 @@ const EXPECTED_GRANTS: Record<string, readonly Privilege[]> = {
   audit_log: ["INSERT", "SELECT"],
   // The postcodes.io cache is only added to (5.2)
   postcode_areas: ["INSERT", "SELECT"],
+  // Kerbie's kill switch (7.2): read by the routes, flipped by the script; never deleted
+  kerbie_settings: ["INSERT", "SELECT", "UPDATE"],
   auth_rate_limits: ALL,
   bundles: ALL,
   businesses: ALL,
