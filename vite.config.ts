@@ -170,6 +170,11 @@ const config = defineConfig({
             "react-dom/client",
             "lucide-react",
             "vitest-browser-react",
+            // Kerbie's panel loads these lazily (7.2); found mid-run, a re-optimise would load a
+            // second React
+            "@ai-sdk/react",
+            "ai",
+            "react-markdown",
           ],
           // Server-only: reached through server-function modules (src/features/account/closure.ts)
           // that every component test mocks. Pre-bundling it needs the Start plugin's virtual

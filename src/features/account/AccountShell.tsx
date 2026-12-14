@@ -8,6 +8,7 @@ import { MenuButton, type MenuItem } from "#/components/navigation/MenuButton";
 
 import { logOutHome } from "../auth/log-out";
 import { DemoStrip } from "../auth/parts";
+import { Launcher } from "../kerbie/Launcher";
 import { ClosureBanner } from "./ClosureBanner";
 
 // The account header (6.1, decision 1; Figma Acct / Header 181:3310, Overview 258:3608): every
@@ -102,6 +103,8 @@ export function AccountShell({
       <main id="main" tabIndex={-1} className="site-container account__body">
         {children}
       </main>
+      {/* Kerbie (7.2): general answers only until 7.4; calm on claim pages, where calm beats tint */}
+      <Launcher calm={current === "claims"} signedInName={name.trim().split(/\s+/)[0] || null} />
     </div>
   );
 }

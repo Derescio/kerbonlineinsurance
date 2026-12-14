@@ -1,0 +1,277 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import { render } from "vitest-browser-react";
+
+import { Launcher } from "./Launcher";
+
+// The launcher and the lazy panel (7.2, decisions 16 to 21), built from the 7.1 frames. fetch is
+// stubbed: /api/kerbie/status answers JSON, /api/kerbie/chat answers what each test queues.
+
+vi.mock("#/features/auth/Turnstile", () => ({
+  Turnstile: ({ onToken }: { onToken: (token: string | null) => void }) => (
+    <button type="button" onClick={() => onToken("turnstile-token")}>
+      Pass the check
+    </button>
+  ),
+}));
+
+type Reply = { status: number; body: string; delay?: number };
+let available = true;
+let replies: Reply[] = [];
+const sent: {
+  messages: { id: string; role: string; metadata?: unknown }[];
+  turnstileToken?: string;
+}[] = [];
+
+function sse(chunks: unknown[]): string {
+  return chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+}
+
+function reply(text: string, signed = true): Reply {
+  return {
+    status: 200,
+    body: sse([
+      { type: "start" },
+      { type: "start-step" },
+      { type: "text-start", id: "t" },
+      { type: "text-delta", id: "t", delta: text },
+      { type: "text-end", id: "t" },
+      { type: "finish-step" },
+      ...(signed
+        ? [{ type: "message-metadata", messageMetadata: { sig: "s".repeat(43), at: Date.now() } }]
+        : []),
+      { type: "finish", finishReason: "stop" },
+    ]),
+  };
+}
+
+const refusal = (status: number, error: string): Reply => ({
+  status,
+  body: JSON.stringify({ error }),
+});
+
+/** A reply that streams its first words, then waits until the request is aborted */
+const hanging: Reply = { status: 200, body: "", delay: -1 };
+
+beforeEach(() => {
+  available = true;
+  replies = [];
+  sent.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      if (url.endsWith("/api/kerbie/status")) {
+        return Response.json({ available });
+      }
+      sent.push(JSON.parse(init?.body as string));
+      const next = replies.shift() ?? reply("Fine.");
+      if (next.delay === -1) {
+        const encoder = new TextEncoder();
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode(
+                  sse([
+                    { type: "start" },
+                    { type: "text-start", id: "t" },
+                    { type: "text-delta", id: "t", delta: "Half a" },
+                  ]).replace("data: [DONE]\n\n", ""),
+                ),
+              );
+              init?.signal?.addEventListener("abort", () =>
+                controller.error(new DOMException("aborted", "AbortError")),
+              );
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }
+      return new Response(next.body, {
+        status: next.status,
+        headers: { "content-type": next.status === 200 ? "text/event-stream" : "application/json" },
+      });
+    }),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+async function openPanel(props: Parameters<typeof Launcher>[0] = {}) {
+  await render(<Launcher {...props} />);
+  await page.getByRole("button", { name: /ask kerbie/i }).click();
+  await expect.element(page.getByRole("dialog", { name: "Kerbie" })).toBeVisible();
+}
+
+async function ask(text: string) {
+  await page.getByRole("textbox", { name: /ask a question/i }).fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
+}
+
+describe("the Kerbie launcher", () => {
+  it("opens the panel and focus moves in; Escape closes and focus returns", async () => {
+    await openPanel();
+    await expect.element(page.getByRole("textbox", { name: /ask a question/i })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(page.getByRole("dialog", { name: "Kerbie" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: /ask kerbie/i })).toHaveFocus();
+  });
+
+  it("is calm on claim pages", async () => {
+    await render(<Launcher calm />);
+    await expect
+      .element(page.getByRole("button", { name: /ask kerbie/i }))
+      .toHaveClass(/kerbie-launcher--calm/);
+  });
+});
+
+describe("the Kerbie panel", () => {
+  it("guest empty shows the AI assistant chip, the four suggestions and contact us", async () => {
+    await openPanel();
+    await expect.element(page.getByText("AI assistant", { exact: true })).toBeVisible();
+    await expect.element(page.getByText(/unless you sign in/)).toBeVisible();
+    for (const q of [
+      "What’s an excess?",
+      "What does comprehensive cover include?",
+      "How do I make a claim?",
+      "What do customers say about Kerb?",
+    ]) {
+      await expect.element(page.getByRole("button", { name: q })).toBeVisible();
+    }
+    await expect
+      .element(page.getByRole("link", { name: "contact us" }))
+      .toHaveAttribute("href", "mailto:hello@kerb.opsedsolutions.com");
+  });
+
+  it("signed-in empty shows the 7.2 greeting", async () => {
+    await openPanel({ signedInName: "Jane" });
+    await expect.element(page.getByText(/Hi Jane, I’m Kerbie/)).toBeVisible();
+    await expect.element(page.getByText(/can’t see your account details yet/)).toBeVisible();
+  });
+
+  it("a suggestion asks it, and the reply renders as limited Markdown", async () => {
+    replies.push(reply("An excess is **the part you pay**. [Get a quote](/quote/car)"));
+    await openPanel();
+    await page.getByRole("button", { name: "What’s an excess?" }).click();
+    await expect.element(page.getByText("the part you pay")).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Get a quote" }))
+      .toHaveAttribute("href", "/quote/car");
+    expect(sent[0]!.messages).toEqual([
+      expect.objectContaining({
+        role: "user",
+        parts: [{ type: "text", text: "What’s an excess?" }],
+      }),
+    ]);
+  });
+
+  it("while streaming, Stop replaces Send, and send is disabled while a reply is pending", async () => {
+    replies.push(hanging);
+    await openPanel();
+    await ask("Hi");
+    await expect.element(page.getByRole("button", { name: "Stop" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Send" })).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await expect.element(page.getByRole("button", { name: "Send" })).toBeVisible();
+  });
+
+  it("a stopped reply stays on screen and isn't sent back", async () => {
+    replies.push(hanging, reply("Second."));
+    await openPanel();
+    await ask("First");
+    await expect.element(page.getByText("Half a")).toBeVisible();
+    await page.getByRole("button", { name: "Stop" }).click();
+    await ask("Second question");
+    await expect.element(page.getByText("Second.")).toBeVisible();
+    await expect.element(page.getByText("Half a")).toBeVisible();
+    expect(sent[1]!.messages.map((m) => m.role)).toEqual(["user"]);
+  });
+
+  it("a signed reply is sent back with its signature", async () => {
+    replies.push(reply("One."), reply("Two."));
+    await openPanel();
+    await ask("First");
+    await expect.element(page.getByText("One.")).toBeVisible();
+    await ask("Second");
+    await expect.element(page.getByText("Two.")).toBeVisible();
+    expect(sent[1]!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(sent[1]!.messages[1]!.metadata).toMatchObject({ sig: "s".repeat(43) });
+  });
+
+  it("403 bot_check shows the bot check and resends with the token", async () => {
+    replies.push(refusal(403, "bot_check"), reply("Passed."));
+    await openPanel();
+    await ask("Hi");
+    await expect.element(page.getByText("Just checking you’re not a bot")).toBeVisible();
+    await page.getByRole("button", { name: "Pass the check" }).click();
+    await expect.element(page.getByText("Passed.")).toBeVisible();
+    expect(sent.at(-1)!.turnstileToken).toBe("turnstile-token");
+  });
+
+  it("502 shows the error with Retry; Retry resends", async () => {
+    replies.push(refusal(502, "failed"), reply("Back again."));
+    await openPanel();
+    await ask("Hi");
+    await expect.element(page.getByRole("alert").getByText(/Something went wrong/)).toBeVisible();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect.element(page.getByText("Back again.")).toBeVisible();
+  });
+
+  it("offline disables the composer", async () => {
+    await openPanel();
+    window.dispatchEvent(new Event("offline"));
+    await expect
+      .element(page.getByText("You’re offline. Kerbie will be back when you reconnect."))
+      .toBeVisible();
+    await expect.element(page.getByRole("textbox", { name: /ask a question/i })).toBeDisabled();
+    window.dispatchEvent(new Event("online"));
+    await expect.element(page.getByRole("textbox", { name: /ask a question/i })).toBeEnabled();
+  });
+
+  it("status unavailable shows the unavailable state with no composer", async () => {
+    available = false;
+    await openPanel();
+    await expect.element(page.getByText("Kerbie’s not available right now")).toBeVisible();
+    await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("a 503 from the chat switches to the unavailable state", async () => {
+    replies.push(refusal(503, "unavailable"));
+    await openPanel();
+    await ask("Hi");
+    await expect.element(page.getByText("Kerbie’s not available right now")).toBeVisible();
+    await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
+  });
+
+  it("429 slow_down shows the inline line", async () => {
+    replies.push(refusal(429, "slow_down"));
+    await openPanel();
+    await ask("Hi");
+    await expect.element(page.getByText(/You’ve sent a lot of messages/)).toBeVisible();
+  });
+
+  it("daily_limit shows the guest limit with Sign in, and the signed-in one without", async () => {
+    replies.push(refusal(429, "daily_limit"));
+    await openPanel();
+    await ask("Hi");
+    await expect.element(page.getByText(/today’s limit for guest questions/)).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Sign in" }))
+      .toHaveAttribute("href", "/login");
+  });
+
+  it("daily_limit for a signed-in customer has no Sign in", async () => {
+    replies.push(refusal(429, "daily_limit"));
+    await openPanel({ signedInName: "Jane" });
+    await ask("Hi");
+    await expect.element(page.getByText(/today’s limit for Kerbie/)).toBeVisible();
+    await expect.element(page.getByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+  });
+
+  it("caps a question at 1,000 characters", async () => {
+    await openPanel();
+    await expect
+      .element(page.getByRole("textbox", { name: /ask a question/i }))
+      .toHaveAttribute("maxlength", "1000");
+  });
+});
