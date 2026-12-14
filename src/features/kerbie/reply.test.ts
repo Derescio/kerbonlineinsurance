@@ -28,6 +28,10 @@ describe("safeHref", () => {
       "data:text/html,<b>x</b>",
       "mailto:someone@else.com",
       "/\\evil.example",
+      "/\t/evil.example",
+      "/\n/evil.example",
+      "/ok\\..\\evil",
+      "/a b",
       "",
     ]) {
       expect(safeHref(href), href).toBeNull();

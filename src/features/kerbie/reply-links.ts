@@ -6,6 +6,9 @@ import { helpHref } from "#/features/quote/help";
  */
 export function safeHref(href: string): string | null {
   if (href === helpHref) return href;
-  if (/^\/(?![/\\])/.test(href)) return href;
+  // Browsers drop tabs and newlines and read `\` as `/`, so "/\t/evil" would become "//evil": any
+  // whitespace, control character or backslash rules a link out
+  if (/[\s\p{Cc}\\]/u.test(href)) return null;
+  if (/^\/(?!\/)/.test(href)) return href;
   return null;
 }

@@ -58,6 +58,10 @@ function useOnline(): boolean {
 export default function Panel({ open, onClose, calm, signedInName }: PanelProps) {
   const signedIn = signedInName !== null;
   const token = useRef<string | null>(null);
+  /** The token the last request carried, until we know whether the bot check used it */
+  const sentToken = useRef<string | null>(null);
+  /** One automatic resend per question after a refused bot check, so a failing check can't loop */
+  const autoRetried = useRef(false);
   const [available, setAvailable] = useState(true);
   const [draft, setDraft] = useState("");
   const [atBottom, setAtBottom] = useState(true);
@@ -73,6 +77,7 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
           const turnstileToken = token.current;
           // Each token works once; a later 403 asks for a fresh one
           token.current = null;
+          sentToken.current = turnstileToken;
           return {
             body: {
               messages: messagesToSend(messages, Date.now()),
@@ -91,28 +96,54 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
   // A refused bot check spent its token: ask the widget for a fresh one
   const [turnstileReset, setTurnstileReset] = useState(0);
   useEffect(() => {
-    if (code === "bot_check") setTurnstileReset((n) => n + 1);
+    if (code === "bot_check") {
+      sentToken.current = null;
+      setTurnstileReset((n) => n + 1);
+    } else if (code && sentToken.current) {
+      // Refused before the bot check ran (a limit, a bad request, unavailable): the token is unused
+      token.current ??= sentToken.current;
+      sentToken.current = null;
+    }
   }, [code, error]);
   const unavailable = !available || code === "unavailable";
   const busy = status === "submitted" || status === "streaming";
   const composerOff = !online || unavailable || code === "daily_limit";
 
+  // Asked each time the panel opens, so a blip or a switched-off Kerbie doesn't stick
   useEffect(() => {
+    if (!open) return;
     let cancelled = false;
     fetch("/api/kerbie/status")
       .then((response) => response.json() as Promise<{ available?: boolean }>)
       .then((body) => {
-        if (!cancelled) setAvailable(body.available !== false);
+        if (cancelled) return;
+        const on = body.available !== false;
+        setAvailable(on);
+        if (on && errorCode(error) === "unavailable") clearError();
       })
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  useEffect(() => {
-    if (open) input.current?.focus();
+    // Only on opening: the error is read as it stands then
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Focus moves in on open: the composer, or the panel itself when there's none (unavailable)
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) (input.current ?? panel.current)?.focus();
+  }, [open]);
+
+  // Escape closes the panel wherever focus is
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   useEffect(() => {
     if (atBottom && log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -124,6 +155,7 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
     const question = text.trim();
     if (!question || busy || composerOff) return;
     clearError();
+    autoRetried.current = false;
     setDraft("");
     setAtBottom(true);
     void sendMessage({ text: question });
@@ -146,12 +178,11 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
 
   return (
     <div
+      ref={panel}
+      tabIndex={-1}
       className={cx("kerbie-panel", calm && "kerbie-panel--calm")}
       role="dialog"
       aria-label="Kerbie"
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
     >
       <header className="kerbie-panel__header">
         <Mark state={markState} />
@@ -233,9 +264,10 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
               </div>
             ) : null}
 
-            {!signedIn ? (
-              // Rendered from the start and usually invisible (interaction-only), so a guest's
-              // first message normally carries a token. The words show only when the route asks.
+            {!signedIn || code === "bot_check" ? (
+              // Rendered from the start for guests and usually invisible (interaction-only), so a
+              // first message normally carries a token. The words show only when the route asks:
+              // also for a signed-in customer whose session has expired, who is a guest again.
               <div
                 className={cx("kerbie-botcheck", code === "bot_check" && "kerbie-botcheck--shown")}
               >
@@ -245,7 +277,10 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
                   resetKey={turnstileReset}
                   onToken={(value) => {
                     token.current = value;
-                    if (value && code === "bot_check") retry();
+                    if (value && code === "bot_check" && !autoRetried.current) {
+                      autoRetried.current = true;
+                      retry();
+                    }
                   }}
                 />
               </div>

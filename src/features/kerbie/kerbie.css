@@ -351,3 +351,8 @@
     transition: none;
   }
 }
+
+/* The panel takes focus only when it has no composer; no ring on the whole panel */
+.kerbie-panel:focus {
+  outline: none;
+}

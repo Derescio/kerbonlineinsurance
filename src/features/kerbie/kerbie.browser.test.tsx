@@ -7,13 +7,31 @@ import { Launcher } from "./Launcher";
 // The launcher and the lazy panel (7.2, decisions 16 to 21), built from the 7.1 frames. fetch is
 // stubbed: /api/kerbie/status answers JSON, /api/kerbie/chat answers what each test queues.
 
-vi.mock("#/features/auth/Turnstile", () => ({
-  Turnstile: ({ onToken }: { onToken: (token: string | null) => void }) => (
-    <button type="button" onClick={() => onToken("turnstile-token")}>
-      Pass the check
-    </button>
-  ),
-}));
+// A button to pass the check by hand; with `widget.auto` it also hands over a token on mount and on
+// every reset, as the real invisible widget does
+const widget = vi.hoisted(() => ({ auto: false }));
+vi.mock("#/features/auth/Turnstile", async () => {
+  const { useEffect } = await import("react");
+  return {
+    Turnstile: ({
+      onToken,
+      resetKey,
+    }: {
+      onToken: (token: string | null) => void;
+      resetKey?: number;
+    }) => {
+      useEffect(() => {
+        if (widget.auto) onToken("turnstile-token");
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [resetKey]);
+      return (
+        <button type="button" onClick={() => onToken("turnstile-token")}>
+          Pass the check
+        </button>
+      );
+    },
+  };
+});
 
 type Reply = { status: number; body: string; delay?: number };
 let available = true;
@@ -57,6 +75,7 @@ beforeEach(() => {
   available = true;
   replies = [];
   sent.length = 0;
+  widget.auto = false;
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -266,6 +285,57 @@ describe("the Kerbie panel", () => {
     await ask("Hi");
     await expect.element(page.getByText(/today’s limit for Kerbie/)).toBeVisible();
     await expect.element(page.getByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+  });
+
+  // Final review: a blip, an expired session and a failing check must not strand anyone
+  it("reopening re-reads the status, so unavailable doesn't stick", async () => {
+    available = false;
+    await openPanel();
+    await expect.element(page.getByText("Kerbie’s not available right now")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    available = true;
+    await page.getByRole("button", { name: /ask kerbie/i }).click();
+    await expect.element(page.getByRole("textbox", { name: /ask a question/i })).toBeVisible();
+  });
+
+  it("a 503 clears when the panel is reopened and Kerbie is back", async () => {
+    replies.push(refusal(503, "unavailable"));
+    await openPanel();
+    await ask("Hi");
+    await expect.element(page.getByText("Kerbie’s not available right now")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await page.getByRole("button", { name: /ask kerbie/i }).click();
+    await expect.element(page.getByRole("textbox", { name: /ask a question/i })).toBeVisible();
+  });
+
+  it("a signed-in customer refused the bot check (session expired) sees the check too", async () => {
+    replies.push(refusal(403, "bot_check"), reply("Passed."));
+    await openPanel({ signedInName: "Jane" });
+    await ask("Hi");
+    await expect.element(page.getByText("Just checking you’re not a bot")).toBeVisible();
+    await page.getByRole("button", { name: "Pass the check" }).click();
+    await expect.element(page.getByText("Passed.")).toBeVisible();
+  });
+
+  it("a refused bot check retries by itself only once per question", async () => {
+    widget.auto = true;
+    replies.push(refusal(403, "bot_check"), refusal(403, "bot_check"), refusal(403, "bot_check"));
+    await openPanel();
+    await ask("Hi");
+    await expect.element(page.getByText("Just checking you’re not a bot")).toBeVisible();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(sent).toHaveLength(2);
+  });
+
+  it("a token isn't spent by a refusal that came before the bot check", async () => {
+    replies.push(refusal(429, "slow_down"), reply("Fine."));
+    await openPanel();
+    await page.getByRole("button", { name: "Pass the check" }).click();
+    await ask("First");
+    await expect.element(page.getByText(/You’ve sent a lot of messages/)).toBeVisible();
+    await ask("Second");
+    await expect.element(page.getByText("Fine.")).toBeVisible();
+    expect(sent[1]!.turnstileToken).toBe("turnstile-token");
   });
 
   it("caps a question at 1,000 characters", async () => {
