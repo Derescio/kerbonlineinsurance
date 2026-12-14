@@ -1,6 +1,8 @@
 import type { UIMessage } from "ai";
 import { z } from "zod";
 
+import { MAX_ASSISTANT_CHARS, MAX_MESSAGES, MAX_USER_CHARS } from "#/features/kerbie/limits";
+
 import { verifyReply } from "./signing";
 
 // Checking a chat request (7.2, decision 6.1), before the kill switch, the rate limit or the model.
@@ -8,9 +10,7 @@ import { verifyReply } from "./signing";
 // and Kerbie's own (signed) messages are accepted, so a client can't add instructions.
 
 export const MAX_BODY_BYTES = 32_768;
-export const MAX_MESSAGES = 10;
-export const MAX_USER_CHARS = 1_000;
-export const MAX_ASSISTANT_CHARS = 4_000;
+export { MAX_ASSISTANT_CHARS, MAX_MESSAGES, MAX_USER_CHARS };
 
 const id = z.string().min(1).max(100);
 const textPart = (max: number) =>

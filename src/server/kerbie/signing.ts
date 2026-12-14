@@ -4,9 +4,9 @@
 //   refuses any earlier "Kerbie reply" it didn't sign.
 // - The bot-check pass: a guest passes Turnstile once, then carries a signed 2-hour cookie.
 
-export const REPLY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
-/** The panel stops sending a reply 5 minutes before the server would refuse it */
-export const PANEL_REPLY_CUTOFF_MS = REPLY_MAX_AGE_MS - 5 * 60 * 1000;
+import { PANEL_REPLY_CUTOFF_MS, REPLY_MAX_AGE_MS } from "#/features/kerbie/limits";
+
+export { PANEL_REPLY_CUTOFF_MS, REPLY_MAX_AGE_MS };
 export const PASS_MAX_AGE_S = 2 * 60 * 60;
 export const PASS_COOKIE = "kerbie_pass";
 

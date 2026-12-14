@@ -37,8 +37,18 @@ const STATUS: Record<KerbieError, number> = {
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
-function refuse(error: KerbieError, extra: Record<string, string> = {}): Response {
-  return Response.json({ error, ...extra }, { status: STATUS[error], headers: NO_STORE });
+function refuse(
+  error: KerbieError,
+  extra: Record<string, string> = {},
+  setCookie: string | null = null,
+): Response {
+  return Response.json(
+    { error, ...extra },
+    {
+      status: STATUS[error],
+      headers: { ...NO_STORE, ...(setCookie ? { "Set-Cookie": setCookie } : {}) },
+    },
+  );
 }
 
 export interface ChatDeps {
@@ -89,13 +99,17 @@ function logFailure(error: unknown): void {
 /**
  * Signs the reply once its text is complete: a `message-metadata` chunk with `{ sig, at }` goes out
  * just before `finish`. (The SDK's own messageMetadata callback is synchronous; signing isn't.)
+ * Only a whole reply is signed: one that errored, hit the length limit or was filtered has no
+ * signature, so the panel leaves it out of what it sends next (decision 8).
  */
 function signOnFinish(at: number): TransformStream<UIMessageChunk, UIMessageChunk> {
   let text = "";
+  let failed = false;
   return new TransformStream({
     async transform(chunk, controller) {
       if (chunk.type === "text-delta") text += chunk.delta;
-      if (chunk.type === "finish") {
+      if (chunk.type === "error") failed = true;
+      if (chunk.type === "finish" && !failed && chunk.finishReason === "stop" && text) {
         controller.enqueue({
           type: "message-metadata",
           messageMetadata: { sig: await signReply(text, at), at },
@@ -117,13 +131,13 @@ async function firstWordsOrError(
   const held: UIMessageChunk[] = [];
   for (;;) {
     const { done, value } = await reader.read();
-    if (done) break;
-    if (value.type === "error") {
+    // Ended or finished without a word (an empty reply) counts as a failure too
+    if (done || value.type === "error" || value.type === "finish") {
       reader.cancel().catch(() => {});
       return { ok: false };
     }
     held.push(value);
-    if (value.type === "text-delta" || value.type === "finish") break;
+    if (value.type === "text-delta") break;
   }
   return {
     ok: true,
@@ -167,50 +181,60 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
   // 2. Kill switch
   if (!(await isKerbieEnabled(now))) return refuse("unavailable");
 
-  // 3. Session
-  const actor = await (deps.getActor ?? defaultGetActor)(request.headers);
-
-  // 4. Rate limit, every message
-  const subject = await rateLimitSubject(actor, request.headers);
-  try {
-    await limit(`kerbie.burst:${subject}`, KERBIE_BURST_RULE);
-    await limit(`kerbie.day:${subject}`, KERBIE_DAY_RULE);
-  } catch (error) {
-    if (!(error instanceof RateLimitError)) throw error;
-    return refuse(error.action === "kerbie.day" ? "daily_limit" : "slow_down");
-  }
-
-  // 5. Turnstile, for guests without a valid pass
+  // Steps 3 to 6: anything unexpected (the session store, the rate-limit table, a missing API key)
+  // is a JSON 502 the panel can offer Retry on. A pass already earned rides along, because the
+  // Turnstile token was single-use and is spent.
   let setCookie: string | null = null;
-  if (!actor && !(await verifyPass(readPass(request.headers), now))) {
-    const token = parsed.turnstileToken;
-    if (!token || !(await getTurnstileVerifier()(token, clientIp(request.headers)))) {
-      return refuse("bot_check");
+  const failed = () => refuse("failed", {}, setCookie);
+  let first: Awaited<ReturnType<typeof firstWordsOrError>>;
+  try {
+    // 3. Session
+    const actor = await (deps.getActor ?? defaultGetActor)(request.headers);
+
+    // 4. Rate limit, every message
+    const subject = await rateLimitSubject(actor, request.headers);
+    try {
+      await limit(`kerbie.burst:${subject}`, KERBIE_BURST_RULE);
+      await limit(`kerbie.day:${subject}`, KERBIE_DAY_RULE);
+    } catch (error) {
+      if (!(error instanceof RateLimitError)) throw error;
+      return refuse(error.action === "kerbie.day" ? "daily_limit" : "slow_down");
     }
-    setCookie = passCookie(await issuePass(now));
+
+    // 5. Turnstile, for guests without a valid pass
+    if (!actor && !(await verifyPass(readPass(request.headers), now))) {
+      const token = parsed.turnstileToken;
+      if (!token || !(await getTurnstileVerifier()(token, clientIp(request.headers)))) {
+        return refuse("bot_check");
+      }
+      setCookie = passCookie(await issuePass(now));
+    }
+
+    // 6. The model
+    const call = buildKerbieCall(actor);
+    const result = streamText({
+      model: deps.model ?? call.model,
+      instructions: call.instructions,
+      messages: await convertToModelMessages(parsed.messages),
+      tools: call.tools,
+      providerOptions: call.providerOptions,
+      maxOutputTokens: KERBIE_CHAT.maxOutputTokens,
+      maxRetries: 1,
+      timeout: { firstChunkMs: 8_000, totalMs: 30_000 },
+      abortSignal: request.signal,
+      onError: ({ error }) => logFailure(error),
+    });
+
+    first = await firstWordsOrError(
+      result
+        .toUIMessageStream({ sendReasoning: false, onError: () => "Something went wrong." })
+        .pipeThrough(signOnFinish(now)),
+    );
+  } catch (error) {
+    logFailure(error);
+    return failed();
   }
-
-  // 6. The model
-  const call = buildKerbieCall(actor);
-  const result = streamText({
-    model: deps.model ?? call.model,
-    instructions: call.instructions,
-    messages: await convertToModelMessages(parsed.messages),
-    tools: call.tools,
-    providerOptions: call.providerOptions,
-    maxOutputTokens: KERBIE_CHAT.maxOutputTokens,
-    maxRetries: 1,
-    timeout: { firstChunkMs: 8_000, totalMs: 30_000 },
-    abortSignal: request.signal,
-    onError: ({ error }) => logFailure(error),
-  });
-
-  const first = await firstWordsOrError(
-    result
-      .toUIMessageStream({ onError: () => "Something went wrong." })
-      .pipeThrough(signOnFinish(now)),
-  );
-  if (!first.ok) return refuse("failed");
+  if (!first.ok) return failed();
 
   return new Response(toSse(first.stream), {
     headers: {

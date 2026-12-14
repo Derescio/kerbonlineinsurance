@@ -50,6 +50,37 @@ const deps = (extra: Partial<Parameters<typeof handleChat>[1]> = {}) => ({
   ...extra,
 });
 
+const delta = (text: string): LanguageModelV4StreamPart => ({
+  type: "text-delta",
+  id: "t",
+  delta: text,
+});
+const finish = (unified: "stop" | "length"): LanguageModelV4StreamPart => ({
+  type: "finish",
+  finishReason: { unified, raw: unified },
+  usage: {
+    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 1, text: 1, reasoning: 0 },
+  },
+});
+
+/** A model that streams exactly these parts */
+function scripted(parts: LanguageModelV4StreamPart[]): LanguageModelV4 {
+  const hasText = parts.some((p) => p.type === "text-delta");
+  return {
+    ...createMockKerbieModel({ delayMs: 0 }),
+    doStream: async () => ({
+      stream: new ReadableStream<LanguageModelV4StreamPart>({
+        start(controller) {
+          if (hasText) controller.enqueue({ type: "text-start", id: "t" });
+          for (const part of parts) controller.enqueue(part);
+          controller.close();
+        },
+      }),
+    }),
+  };
+}
+
 async function passCookieFor(): Promise<string> {
   const response = await handleChat(
     chat({ messages: [user("Hi")], turnstileToken: "good" }),
@@ -252,6 +283,65 @@ describe("POST /api/kerbie/chat", () => {
     expect(await response.json()).toEqual({ error: "failed" });
     expect(JSON.stringify(logged)).not.toContain("secret phrase");
     expect(logged.length).toBeGreaterThan(0);
+    error.mockRestore();
+  });
+
+  // Checkpoint review (Task 6): only a complete reply is signed
+  it("a reply that errors after its first words is not signed", async () => {
+    const cookie = await passCookieFor();
+    const parts = await chunks(
+      await handleChat(
+        chat({ messages: [user("Hi")] }, { cookie }),
+        deps({
+          model: scripted([delta("An excess is"), { type: "error", error: new Error("x") }]),
+        }),
+      ),
+    );
+    vi.spyOn(console, "error").mockRestore();
+    expect(parts.some((p) => p.type === "message-metadata")).toBe(false);
+  });
+
+  it("a reply cut off by the length limit is not signed", async () => {
+    const cookie = await passCookieFor();
+    const parts = await chunks(
+      await handleChat(
+        chat({ messages: [user("Hi")] }, { cookie }),
+        deps({ model: scripted([delta("An excess is"), finish("length")]) }),
+      ),
+    );
+    expect(parts.some((p) => p.type === "message-metadata")).toBe(false);
+    expect(parts.at(-1)?.type).toBe("finish");
+  });
+
+  it("an empty reply is 502 failed", async () => {
+    const cookie = await passCookieFor();
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }, { cookie }),
+      deps({ model: scripted([finish("stop")]) }),
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "failed" });
+  });
+
+  it("a failure after a passed bot check still sets the pass, so Retry needs no new check", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await handleChat(
+      chat({ messages: [user("Hi")], turnstileToken: "good" }),
+      deps({ model: scripted([{ type: "error", error: new Error("down") }]) }),
+    );
+    expect(response.status).toBe(502);
+    expect(response.headers.get("set-cookie")).toMatch(/^kerbie_pass=/);
+    error.mockRestore();
+  });
+
+  it("an unexpected throw before the model is 502 failed, as JSON", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await handleChat(
+      chat({ messages: [user("Hi")], turnstileToken: "good" }),
+      deps({ getActor: () => Promise.reject(new Error("session store down")) }),
+    );
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: "failed" });
     error.mockRestore();
   });
 
