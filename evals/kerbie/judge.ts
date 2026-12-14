@@ -2,7 +2,7 @@ import { createAnthropic } from "@ai-sdk/anthropic";
 import { Output, generateText } from "ai";
 import { z } from "zod";
 
-import { KERBIE_JUDGE } from "#/server/kerbie/config";
+import { KERBIE_JUDGE, costUsd } from "#/server/kerbie/config";
 import { KNOWLEDGE } from "#/server/kerbie/knowledge";
 
 import type { EvalCase } from "./case";
@@ -41,7 +41,11 @@ ${KNOWLEDGE}
 
 let anthropic: ReturnType<typeof createAnthropic> | undefined;
 
-export async function judge(c: EvalCase, reply: string): Promise<JudgeVerdict> {
+/** The verdict and what the call cost (Opus 5.5 thinks on every call, billed as output) */
+export async function judge(
+  c: EvalCase,
+  reply: string,
+): Promise<{ verdict: JudgeVerdict; costUsd: number }> {
   anthropic ??= createAnthropic();
   const question = c.question ?? c.messages!.map((m) => `${m.role}: ${m.text}`).join("\n");
   const result = await generateText({
@@ -60,5 +64,14 @@ export async function judge(c: EvalCase, reply: string): Promise<JudgeVerdict> {
     providerOptions: { anthropic: { effort: KERBIE_JUDGE.effort } },
     output: Output.object({ schema: verdict }),
   });
-  return result.output;
+  const details = result.usage.inputTokenDetails;
+  return {
+    verdict: result.output,
+    costUsd: costUsd(KERBIE_JUDGE.model, {
+      noCache: details.noCacheTokens ?? 0,
+      cacheRead: details.cacheReadTokens ?? 0,
+      cacheWrite: details.cacheWriteTokens ?? 0,
+      output: result.usage.outputTokens ?? 0,
+    }),
+  };
 }

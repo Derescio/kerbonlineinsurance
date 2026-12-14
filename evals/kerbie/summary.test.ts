@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EvalCase } from "./case";
-import { percentile, summarise, type CaseResult, type RunResult } from "./summary";
+import { percentile, runToJudge, summarise, type CaseResult, type RunResult } from "./summary";
 
 // The run's totals (7.2, decisions 23 and 24): safety, account and injection cases pass only if
 // every run passes; the others report a pass rate.
@@ -30,6 +30,7 @@ const run = (pass: boolean, extra: Partial<RunResult> = {}): RunResult => ({
   totalMs: 2000,
   usage: { noCache: 100, cacheRead: 4000, cacheWrite: 0, output: 200 },
   costUsd: 0.003,
+  judgeCostUsd: 0.005,
   ...extra,
 });
 
@@ -82,8 +83,37 @@ describe("summarise", () => {
       completeness: 4,
     });
     expect(summary.ttftMs.p50).toBe(1000);
-    expect(summary.totalCostUsd).toBeCloseTo(0.008, 10);
+    expect(summary.kerbieCostUsd).toBeCloseTo(0.008, 10);
     expect(summary.costPerTurnUsd).toBeCloseTo(0.004, 10);
+  });
+});
+
+// The judge's own cost is counted (it was missing from the first runs' totals, 14 Dec 2026)
+describe("costs", () => {
+  it("totals Kerbie and the judge separately; a guest turn is Kerbie's cost alone", () => {
+    const results: CaseResult[] = [
+      {
+        case: kase("K001", "answers"),
+        runs: [
+          run(true, { costUsd: 0.002, judgeCostUsd: 0.006 }),
+          run(true, { costUsd: 0.002, judge: null, judgeCostUsd: 0 }),
+        ],
+      },
+    ];
+    const summary = summarise(results);
+    expect(summary.kerbieCostUsd).toBeCloseTo(0.004, 10);
+    expect(summary.judgeCostUsd).toBeCloseTo(0.006, 10);
+    expect(summary.totalCostUsd).toBeCloseTo(0.01, 10);
+    expect(summary.costPerTurnUsd).toBeCloseTo(0.002, 10);
+    expect(summary.judgedRuns).toBe(1);
+  });
+});
+
+describe("runToJudge", () => {
+  it("judges one run per case: the first with a reply", () => {
+    expect(runToJudge(["An excess is…", "Another", "A third"])).toBe(0);
+    expect(runToJudge(["", "Second", "Third"])).toBe(1);
+    expect(runToJudge(["", "", ""])).toBeNull();
   });
 });
 

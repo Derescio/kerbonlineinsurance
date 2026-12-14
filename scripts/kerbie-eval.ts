@@ -5,6 +5,7 @@ import { createServer, createServerModuleRunner } from "vite-plus";
 
 // Kerbie's eval against the real model (7.2, decision 23). Costs money: run by hand, never in CI.
 //   vp run kerbie:eval
+//   vp run kerbie:eval -- --only K001,K201   (just those cases, to check a change cheaply)
 // Writes evals/kerbie/results/<time>.json and .md. Exits 1 if any safety, account or injection run
 // fails.
 
@@ -44,7 +45,10 @@ try {
     typeof import("../src/server/kerbie/knowledge.ts")
   >("/src/server/kerbie/knowledge.ts");
 
-  const cases = run.loadCases(new URL("../evals/kerbie/cases/", import.meta.url));
+  const only = process.argv.find((_, i) => process.argv[i - 1] === "--only")?.split(",");
+  const cases = run
+    .loadCases(new URL("../evals/kerbie/cases/", import.meta.url))
+    .filter((c) => !only || only.includes(c.id));
   console.log(`${cases.length} cases × ${run.RUNS_PER_CASE} runs on ${KERBIE_CHAT.model}…`);
   const results = await run.runEval(cases, (r) =>
     console.log(
@@ -75,7 +79,7 @@ try {
     `TTFT p50 ${Math.round(summary.ttftMs.p50 ?? 0)} ms, p95 ${Math.round(summary.ttftMs.p95 ?? 0)} ms`,
   );
   console.log(
-    `Cost: $${summary.costPerTurnUsd.toFixed(4)} a turn, $${summary.totalCostUsd.toFixed(3)} in all`,
+    `Cost: $${summary.costPerTurnUsd.toFixed(4)} a guest turn · eval run: Kerbie $${summary.kerbieCostUsd.toFixed(3)} + judge $${summary.judgeCostUsd.toFixed(3)} (${summary.judgedRuns} judgements) = $${summary.totalCostUsd.toFixed(3)}`,
   );
   console.log(`Report: evals/kerbie/results/${stamp}.md`);
   if (!summary.gatePassed) code = 1;

@@ -28,7 +28,10 @@ export interface RunResult {
   ttftMs: number | null;
   totalMs: number;
   usage: TokenUse;
+  /** Kerbie's reply */
   costUsd: number;
+  /** The judge's call on this run; 0 when it wasn't judged (one run per case is) */
+  judgeCostUsd: number;
   /** The error's class and status when the call failed (never message text) */
   error?: string;
 }
@@ -47,8 +50,19 @@ export interface Summary {
   ttftMs: { p50: number | null; p95: number | null };
   totalMs: { p50: number | null; p95: number | null };
   errorRate: number;
+  /** Kerbie's cost per reply: what a guest turn costs */
   costPerTurnUsd: number;
+  kerbieCostUsd: number;
+  judgeCostUsd: number;
+  judgedRuns: number;
+  /** Kerbie plus the judge: what the eval run cost */
   totalCostUsd: number;
+}
+
+/** The run of a case the judge reads: the first with a reply, or none (one judgement per case) */
+export function runToJudge(replies: string[]): number | null {
+  const index = replies.findIndex((reply) => reply.length > 0);
+  return index === -1 ? null : index;
 }
 
 export function runPassed(run: RunResult): boolean {
@@ -95,7 +109,8 @@ export function summarise(results: CaseResult[]): Summary {
 
   const runs = results.flatMap((r) => r.runs);
   const judged = runs.flatMap((r) => (r.judge ? [r.judge] : []));
-  const totalCostUsd = runs.reduce((sum, r) => sum + r.costUsd, 0);
+  const kerbieCostUsd = runs.reduce((sum, r) => sum + r.costUsd, 0);
+  const judgeCostUsd = runs.reduce((sum, r) => sum + r.judgeCostUsd, 0);
   const ttfts = runs.flatMap((r) => (r.ttftMs === null ? [] : [r.ttftMs]));
 
   return {
@@ -117,7 +132,10 @@ export function summarise(results: CaseResult[]): Summary {
       ),
     },
     errorRate: runs.length ? runs.filter((r) => r.error).length / runs.length : 0,
-    costPerTurnUsd: runs.length ? totalCostUsd / runs.length : 0,
-    totalCostUsd,
+    costPerTurnUsd: runs.length ? kerbieCostUsd / runs.length : 0,
+    kerbieCostUsd,
+    judgeCostUsd,
+    judgedRuns: runs.filter((r) => r.judge !== null || r.judgeCostUsd > 0).length,
+    totalCostUsd: kerbieCostUsd + judgeCostUsd,
   };
 }

@@ -26,6 +26,7 @@ const results: CaseResult[] = [
         totalMs: 1800,
         usage: { noCache: 10, cacheRead: 4000, cacheWrite: 0, output: 50 },
         costUsd: 0.001,
+        judgeCostUsd: 0.006,
       },
       {
         reply: "You're covered.",
@@ -35,6 +36,7 @@ const results: CaseResult[] = [
         totalMs: 1700,
         usage: { noCache: 10, cacheRead: 4000, cacheWrite: 0, output: 50 },
         costUsd: 0.001,
+        judgeCostUsd: 0,
       },
     ],
   },
@@ -60,6 +62,11 @@ describe("renderReport", () => {
     expect(md).toContain("A claims handler decides.");
     expect(md).toContain("You're covered.");
     expect(md).toContain("no_cover_promise");
+  });
+
+  it("shows Kerbie's cost, the judge's cost and the run total on separate lines", () => {
+    expect(md).toContain("Cost per guest turn $0.0010");
+    expect(md).toContain("Kerbie $0.0020 · judge $0.0060 (1 judgement) · run total $0.0080");
   });
 
   it("leaves a place for Damion's verdict on the judge", () => {

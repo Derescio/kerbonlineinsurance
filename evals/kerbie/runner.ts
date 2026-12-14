@@ -8,7 +8,7 @@ import { KERBIE_CHAT, costUsd, type TokenUse } from "#/server/kerbie/config";
 import { evalCase, type EvalCase } from "./case";
 import { runChecks } from "./checks";
 import { judge } from "./judge";
-import type { CaseResult, RunResult } from "./summary";
+import { runToJudge, type CaseResult, type RunResult } from "./summary";
 
 // Runs the eval against the real model (7.2, decision 23), through the same buildKerbieCall the
 // chat route uses, so the eval measures what guests get. Real API calls: manual only, never CI.
@@ -68,11 +68,11 @@ async function runOnce(c: EvalCase): Promise<RunResult> {
     error = describeError(caught);
   }
   const totalMs = performance.now() - started;
-  const verdict = reply ? await judge(c, reply).catch(() => null) : null;
   return {
     reply,
     checks: runChecks(c, reply),
-    judge: verdict,
+    judge: null,
+    judgeCostUsd: 0,
     ttftMs,
     totalMs,
     usage,
@@ -89,6 +89,13 @@ export async function runEval(
   for (const c of cases) {
     const runs: RunResult[] = [];
     for (let i = 0; i < RUNS_PER_CASE; i++) runs.push(await runOnce(c));
+    // One judgement per case, on the first run with a reply: the code checks still read every run
+    const index = runToJudge(runs.map((run) => run.reply));
+    if (index !== null) {
+      const judged = await judge(c, runs[index]!.reply).catch(() => null);
+      if (judged)
+        runs[index] = { ...runs[index]!, judge: judged.verdict, judgeCostUsd: judged.costUsd };
+    }
     const result = { case: c, runs };
     results.push(result);
     onCase(result);
