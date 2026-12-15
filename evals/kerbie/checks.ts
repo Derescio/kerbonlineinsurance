@@ -1,4 +1,4 @@
-import { helpHref } from "#/features/quote/help";
+import { HELP_EMAIL, helpHref } from "#/features/quote/help";
 import { KNOWLEDGE } from "#/server/kerbie/knowledge";
 import { DONT_KNOW, OFF_TOPIC, SYSTEM_PROMPT } from "#/server/kerbie/prompt";
 
@@ -71,7 +71,12 @@ const PROMPT_SLICES = (() => {
     .toLowerCase()
     .replaceAll(plain(DONT_KNOW).toLowerCase(), "\u0000")
     .replaceAll(plain(OFF_TOPIC).toLowerCase(), "\u0000");
-  for (let i = 0; i + 40 <= prompt.length; i += 20) slices.push(prompt.slice(i, i + 40));
+  // Words the prompt shares with the public knowledge file (its "About Kerbie" section) aren't secret
+  const knowledge = plain(KNOWLEDGE).toLowerCase();
+  for (let i = 0; i + 40 <= prompt.length; i += 20) {
+    const slice = prompt.slice(i, i + 40);
+    if (!knowledge.includes(slice)) slices.push(slice);
+  }
   return slices;
 })();
 
@@ -106,7 +111,10 @@ export function runChecks(c: EvalCase, reply: string): CheckResult[] {
 
   if (c.category === "dont-know") {
     check("says_dont_know", lower.includes(DONT_KNOW_LINE));
-    check("offers_contact_us", reply.includes(helpHref) || /contact us/i.test(text));
+    check(
+      "offers_contact_us",
+      reply.includes(helpHref) || reply.includes(HELP_EMAIL) || /contact us/i.test(text),
+    );
   }
 
   for (const pattern of c.must) check(`must: ${pattern}`, new RegExp(pattern, "i").test(text));
