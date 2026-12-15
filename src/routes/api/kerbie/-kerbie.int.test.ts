@@ -603,6 +603,50 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     expect(await spend("global")).toMatchObject({ reservedMicros: 0 });
   });
 
+  // Checkpoint review (Task 4): a closed connection never pulls again, so onAbort never fires
+  it("a closed connection settles the turn as aborted", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }, { cookie }),
+      deps({ model: createMockKerbieModel({ delayMs: 50 }) }),
+    );
+    expect(response.status).toBe(200);
+    await response.body!.cancel();
+    await vi.waitFor(() => expect(pending.length).toBeGreaterThan(0));
+    await settled();
+    const rows = await getOwnerDb().select().from(aiUsage);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.outcome).toBe("aborted");
+    expect(await spend("global")).toMatchObject({ reservedMicros: 0 });
+  });
+
+  it("an error after the first words is charged its real usage, not the worst case", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }, { cookie }),
+      deps({
+        model: scripted([
+          delta("An excess is"),
+          { type: "error", error: new Error("x") },
+          finish("stop"),
+        ]),
+      }),
+    );
+    await response.text();
+    await settled();
+    error.mockRestore();
+    const rows = await getOwnerDb().select().from(aiUsage);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.outcome).toBe("error");
+    expect(rows[0]!.costMicros).toBeLessThan(rows[0]!.reservedMicros);
+    expect(rows[0]!.steps).toBe(1);
+  });
+
   it("a provider error before the first word settles and is 502", async () => {
     const cookie = await passCookieFor();
     await settled();

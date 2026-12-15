@@ -179,6 +179,7 @@ function signOnFinish(at: number): TransformStream<UIMessageChunk, UIMessageChun
  */
 async function firstWordsOrError(
   stream: ReadableStream<UIMessageChunk>,
+  hooks: { onDone: () => void; onCancel: () => void } = { onDone() {}, onCancel() {} },
 ): Promise<{ ok: true; stream: ReadableStream<UIMessageChunk> } | { ok: false }> {
   const reader = stream.getReader();
   const held: UIMessageChunk[] = [];
@@ -200,10 +201,14 @@ async function firstWordsOrError(
       },
       async pull(controller) {
         const { done, value } = await reader.read();
-        if (done) controller.close();
-        else controller.enqueue(value);
+        if (done) {
+          controller.close();
+          hooks.onDone();
+        } else controller.enqueue(value);
       },
+      // A closed connection: nothing pulls again, so the SDK's onAbort never fires (7.3)
       cancel(reason) {
+        hooks.onCancel();
         return reader.cancel(reason);
       },
     }),
@@ -310,6 +315,8 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       text: "",
     });
     settleOnFailure = () => settle(failedEnd(false));
+    // An error only marks the turn: the SDK still ends the step and reports the real usage
+    let errored = false;
 
     // 7. The model
     const call = buildKerbieCall(actor);
@@ -334,14 +341,14 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
           steps: event.steps.length,
           finishReason: event.finishReason,
           aborted: false,
-          errored: false,
+          errored,
           text: event.text,
         }),
       onAbort: (event) =>
         settle({ ...failedEnd(true), usage: sumSteps(event.steps), steps: event.steps.length }),
       onError: ({ error }) => {
         logFailure(error);
-        settle(failedEnd(false));
+        errored = true;
       },
     });
 
@@ -349,6 +356,11 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       result
         .toUIMessageStream({ sendReasoning: false, onError: () => "Something went wrong." })
         .pipeThrough(signOnFinish(now)),
+      {
+        // Fallbacks once onFinish or onAbort had their chance: the once-flag keeps the first
+        onDone: () => settle(failedEnd(false)),
+        onCancel: () => settle(failedEnd(true)),
+      },
     );
   } catch (error) {
     logFailure(error);
