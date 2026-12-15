@@ -615,6 +615,10 @@ const modules = import.meta.glob(
     // Kerbie's kill switch (7.2): no actor; the chat and status routes read it before anything
     // else, for guests too, and only `vp run kerbie:switch` writes it
     "!./kerbie-settings.ts",
+    // Kerbie's spend ledger and usage report (7.3): no actor; the chat route reserves and settles
+    // for guests too, and the report is `vp run kerbie:usage`'s
+    "!./ai-spend.ts",
+    "!./ai-usage-report.ts",
   ],
   {
     eager: true,
