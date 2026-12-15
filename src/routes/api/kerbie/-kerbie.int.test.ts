@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { APICallError } from "@ai-sdk/provider";
 import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -651,6 +652,7 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     const cookie = await passCookieFor();
     await settled();
     await getOwnerDb().delete(aiUsage);
+    await getOwnerDb().update(aiSpend).set({ spentMicros: 0 });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const response = await handleChat(
       chat({ messages: [user("Hi")] }, { cookie }),
@@ -662,7 +664,41 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     const rows = await getOwnerDb().select().from(aiUsage);
     expect(rows).toHaveLength(1);
     expect(rows[0]!.outcome).toBe("error");
-    expect(await spend("global")).toMatchObject({ reservedMicros: 0 });
+    // Final review: the provider bills nothing for an error, so a failed try costs the cap nothing
+    expect(rows[0]!.costMicros).toBe(0);
+    expect(await spend("global")).toMatchObject({ reservedMicros: 0, spentMicros: 0 });
+  });
+
+  it("a provider call that throws before the first word costs nothing", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    await getOwnerDb().update(aiSpend).set({ spentMicros: 0 });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const overloaded: LanguageModelV4 = {
+      ...createMockKerbieModel({ delayMs: 0 }),
+      doStream: () =>
+        Promise.reject(
+          new APICallError({
+            message: "Overloaded",
+            url: "https://api.anthropic.com/v1/messages",
+            requestBodyValues: {},
+            statusCode: 529,
+            isRetryable: false,
+          }),
+        ),
+    };
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }, { cookie }),
+      deps({ model: overloaded }),
+    );
+    expect(response.status).toBe(502);
+    await settled();
+    error.mockRestore();
+    const rows = await getOwnerDb().select().from(aiUsage);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ outcome: "error", costMicros: 0 });
+    expect(await spend("global")).toMatchObject({ reservedMicros: 0, spentMicros: 0 });
   });
 
   it("a bot that fails Turnstile reserves nothing", async () => {

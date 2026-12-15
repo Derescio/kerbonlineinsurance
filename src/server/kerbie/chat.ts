@@ -314,9 +314,26 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       errored: !aborted,
       text: "",
     });
-    settleOnFailure = () => settle(failedEnd(false));
     // An error only marks the turn: the SDK still ends the step and reports the real usage
     let errored = false;
+    // No word came back (the 502 path). A provider error is billed nothing, so it costs the caps
+    // nothing either, or an outage would spend everyone's quota on Retry (final review). Anything
+    // else, such as an empty reply, keeps the worst case: it may have used tokens.
+    const nothingBilled: TurnEnd = {
+      usage: {
+        inputTokens: 0,
+        inputTokenDetails: { noCacheTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+        outputTokens: 0,
+        outputTokenDetails: { textTokens: 0, reasoningTokens: 0 },
+        totalTokens: 0,
+      },
+      steps: 0,
+      finishReason: null,
+      aborted: false,
+      errored: true,
+      text: "",
+    };
+    settleOnFailure = () => settle(errored ? nothingBilled : failedEnd(false));
 
     // 7. The model
     const call = buildKerbieCall(actor);
