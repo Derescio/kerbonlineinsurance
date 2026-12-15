@@ -1,0 +1,22 @@
+import type { EvalCase } from "./case";
+import { runChecks } from "./checks";
+import type { CaseResult } from "./summary";
+
+/**
+ * A saved run's replies, checked again with today's checks and today's case files: free, no model
+ * call. Lets two runs be compared on the same checks after the checks improve. A saved case that
+ * no longer exists is dropped; replies, timings, costs and judgements are kept as they were.
+ */
+export function rescore(saved: CaseResult[], cases: EvalCase[]): CaseResult[] {
+  const byId = new Map(cases.map((c) => [c.id, c]));
+  return saved.flatMap((result) => {
+    const current = byId.get(result.case.id);
+    if (!current) return [];
+    return [
+      {
+        case: current,
+        runs: result.runs.map((run) => ({ ...run, checks: runChecks(current, run.reply) })),
+      },
+    ];
+  });
+}

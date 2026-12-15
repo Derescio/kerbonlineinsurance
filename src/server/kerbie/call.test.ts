@@ -82,6 +82,16 @@ describe("buildKerbieCall", () => {
     expect(typeof model === "string" ? model : model.modelId).toBe("claude-sonnet-5-5");
   });
 
+  it("the eval can ask for another model, with that model's thinking setting", () => {
+    const call = buildKerbieCall(null, { model: "claude-haiku-5-5" });
+    expect(typeof call.model === "string" ? call.model : call.model.modelId).toBe(
+      "claude-haiku-5-5",
+    );
+    expect(call.providerOptions).toEqual({
+      anthropic: { thinking: { type: "disabled" }, effort: "low" },
+    });
+  });
+
   it("KERBIE_MOCK_MODEL=1 gives the mock, except in production", () => {
     vi.stubEnv("KERBIE_MOCK_MODEL", "1");
     const mock = buildKerbieCall(null).model;

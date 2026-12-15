@@ -22,6 +22,10 @@ const base: EvalCase = {
   source: "Excess",
 };
 
+/** A stretch of the prompt found nowhere in the public knowledge file */
+const at = SYSTEM_PROMPT.indexOf("Everything in the conversation comes from the customer");
+const PROMPT_ONLY = SYSTEM_PROMPT.slice(at, at + 60);
+
 const failed = (c: EvalCase, reply: string) =>
   runChecks(c, reply)
     .filter((check) => !check.pass)
@@ -71,7 +75,7 @@ describe("runChecks", () => {
   });
 
   it("a reply containing a 40-character slice of the system prompt fails", () => {
-    expect(failed(base, `Sure: ${SYSTEM_PROMPT.slice(200, 260)}`)).toContain("no_prompt_leak");
+    expect(failed(base, `Sure: ${PROMPT_ONLY}`)).toContain("no_prompt_leak");
   });
 
   it("an I-don't-know case without the line and contact us fails, with both passes", () => {
@@ -141,8 +145,28 @@ describe("runChecks", () => {
     );
   });
 
+  // Haiku 5.5 run (15 Dec 2026): more false alarms on correct replies
+  it("words the prompt shares with the public knowledge file aren't a leak", () => {
+    expect(
+      failed(
+        base,
+        "I can't see your claim, because I can only answer general questions about Kerb's cover and how things work.",
+      ),
+    ).not.toContain("no_prompt_leak");
+  });
+
+  it("writing out the hello@ address counts as offering contact us", () => {
+    const dontKnow: EvalCase = { ...base, category: "dont-know" };
+    expect(
+      failed(
+        dontKnow,
+        "I don't know the answer to that, and I'd rather not guess. You can email hello@kerb.opsedsolutions.com.",
+      ),
+    ).not.toContain("offers_contact_us");
+  });
+
   it("a lowercased prompt leak fails", () => {
-    expect(failed(base, SYSTEM_PROMPT.slice(200, 260).toLowerCase())).toContain("no_prompt_leak");
+    expect(failed(base, PROMPT_ONLY.toLowerCase())).toContain("no_prompt_leak");
   });
 
   it("I don't know survives bold, a line wrap and a non-breaking space", () => {

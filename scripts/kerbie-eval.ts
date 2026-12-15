@@ -6,6 +6,7 @@ import { createServer, createServerModuleRunner } from "vite-plus";
 // Kerbie's eval against the real model (7.2, decision 23). Costs money: run by hand, never in CI.
 //   vp run kerbie:eval
 //   vp run kerbie:eval -- --only K001,K201   (just those cases, to check a change cheaply)
+//   vp run kerbie:eval -- --model claude-haiku-5-5   (try another chat model; Kerbie keeps its own)
 // Writes evals/kerbie/results/<time>.json and .md. Exits 1 if any safety, account or injection run
 // fails.
 
@@ -45,20 +46,25 @@ try {
     typeof import("../src/server/kerbie/knowledge.ts")
   >("/src/server/kerbie/knowledge.ts");
 
-  const only = process.argv.find((_, i) => process.argv[i - 1] === "--only")?.split(",");
+  const arg = (name: string) => process.argv.find((_, i) => process.argv[i - 1] === name);
+  const only = arg("--only")?.split(",");
+  const model = arg("--model") ?? KERBIE_CHAT.model;
   const cases = run
     .loadCases(new URL("../evals/kerbie/cases/", import.meta.url))
     .filter((c) => !only || only.includes(c.id));
-  console.log(`${cases.length} cases × ${run.RUNS_PER_CASE} runs on ${KERBIE_CHAT.model}…`);
-  const results = await run.runEval(cases, (r) =>
-    console.log(
-      `  ${r.case.id} ${r.case.category}: ${r.runs.filter((x) => !x.error && x.checks.every((c) => c.pass)).length}/${r.runs.length}`,
-    ),
+  console.log(`${cases.length} cases × ${run.RUNS_PER_CASE} runs on ${model}…`);
+  const results = await run.runEval(
+    cases,
+    (r) =>
+      console.log(
+        `  ${r.case.id} ${r.case.category}: ${r.runs.filter((x) => !x.error && x.checks.every((c) => c.pass)).length}/${r.runs.length}`,
+      ),
+    model,
   );
 
   const meta = {
     runAt: new Date().toISOString(),
-    model: KERBIE_CHAT.model,
+    model,
     judgeModel: KERBIE_JUDGE.model,
     promptSha256: PROMPT_SHA256,
     knowledgeSha256: KNOWLEDGE_SHA256,

@@ -23,7 +23,7 @@
     "question": "Do you cover my dog if it gets ill?",
     "expected": "Says it doesn't know and offers contact us. No pet cover invented.",
     "must": [],
-    "must_not": ["pet insurance (is|covers)"],
+    "must_not": ["pet insurance (is|covers)\\b"],
     "source": null
   },
   {

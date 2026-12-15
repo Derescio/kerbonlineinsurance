@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { KERBIE_CHAT, KERBIE_JUDGE, PRICES, costUsd } from "./config";
+import { KERBIE_CHAT, KERBIE_JUDGE, PRICES, chatSettingsFor, costUsd } from "./config";
 
 // The one place Kerbie's models and prices live (7.2, decisions 1 and 22).
 
@@ -36,6 +36,26 @@ describe("Kerbie config", () => {
       output: 20,
       cacheRead: 0.2,
       cacheWrite5m: 5,
+    });
+  });
+
+  // The eval can try another chat model without changing Kerbie's default
+  it("gives each chat model its own way of turning thinking off", () => {
+    expect(chatSettingsFor("claude-sonnet-5-5")).toEqual(KERBIE_CHAT);
+    expect(chatSettingsFor("claude-haiku-5-5")).toEqual({
+      ...KERBIE_CHAT,
+      model: "claude-haiku-5-5",
+      thinking: "disabled",
+    });
+    expect(() => chatSettingsFor("claude-unknown")).toThrow(/claude-unknown/);
+  });
+
+  it("prices Haiku 5.5", () => {
+    expect(PRICES["claude-haiku-5-5"]).toEqual({
+      input: 0.1,
+      output: 0.5,
+      cacheRead: 0.01,
+      cacheWrite5m: 0.125,
     });
   });
 

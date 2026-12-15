@@ -1,6 +1,15 @@
 // Kerbie's models and prices (7.2, decisions 1, 2 and 22). Nothing else names a model: 7.6 changes
 // these entries, and the provider swap shown on camera is this file plus the provider import.
 
+export interface ChatSettings {
+  provider: "anthropic";
+  model: string;
+  /** How this model turns thinking off: models differ, and the wrong value is a 400 */
+  thinking: "between_tools" | "disabled";
+  effort: "low";
+  maxOutputTokens: number;
+}
+
 export const KERBIE_CHAT = {
   provider: "anthropic",
   model: "claude-sonnet-5-5",
@@ -8,7 +17,20 @@ export const KERBIE_CHAT = {
   thinking: "between_tools",
   effort: "low",
   maxOutputTokens: 600,
-} as const;
+} as const satisfies ChatSettings;
+
+/** Each chat model's way of turning thinking off (Sonnet 5.5 refuses "disabled") */
+const THINKING_OFF: Readonly<Record<string, ChatSettings["thinking"]>> = {
+  "claude-sonnet-5-5": "between_tools",
+  "claude-haiku-5-5": "disabled",
+};
+
+/** Kerbie's settings on another chat model, for the eval's `--model`; the route always uses KERBIE_CHAT */
+export function chatSettingsFor(model: string): ChatSettings {
+  const thinking = THINKING_OFF[model];
+  if (!thinking) throw new Error(`No chat settings for model ${model}`);
+  return { ...KERBIE_CHAT, model, thinking };
+}
 
 /** Grades eval answers (7.2, decision 23). Advisory only, and never Kerbie's own model */
 export const KERBIE_JUDGE = {
@@ -29,6 +51,8 @@ export interface ModelPrice {
 export const PRICES: Readonly<Record<string, ModelPrice>> = {
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite5m: 2.5 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite5m: 5 },
+  // Prompts up to 100,000 tokens; Kerbie's are about 3,000
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite5m: 0.125 },
 };
 
 export interface TokenUse {
