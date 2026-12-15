@@ -91,7 +91,7 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 
 - [x] 7.1 **Kerbie UI designed in Figma**: bottom-right launcher, glyph avatar (no mascot), says it's an AI, hands off to "contact us"
 - [x] 7.2 **Chat route + panel, guest mode**
-- [ ] 7.3 **Storage, usage logging, limits and spend cap**
+- [x] 7.3 **Usage logging, quota and spend caps** (no stored conversations)
 - [ ] 7.4 **Read tools** for signed-in users (including `getMyDocuments`), plus `getReviewSummary` for everyone
 - [ ] 7.5 **Action tools + confirm cards + audit**
 - [ ] 7.6 **Model comparison per task** → defaults chosen

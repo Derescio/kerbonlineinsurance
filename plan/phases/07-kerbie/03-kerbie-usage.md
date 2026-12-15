@@ -1,6 +1,6 @@
 # 7.3 Kerbie usage: logging, the daily quota and the spend cap
 
-**Status:** approved by Damion, 15 Dec 2026. Plan: [03-kerbie-usage-plan.md](03-kerbie-usage-plan.md).
+**Status:** done (built 15 Dec 2026). Approved by Damion, 15 Dec 2026. Plan: [03-kerbie-usage-plan.md](03-kerbie-usage-plan.md).
 **Phase:** 07-kerbie
 
 ## Goal
