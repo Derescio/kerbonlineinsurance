@@ -36,8 +36,8 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.name : "error";
 }
 
-async function runOnce(c: EvalCase): Promise<RunResult> {
-  const call = buildKerbieCall(null);
+async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
+  const call = buildKerbieCall(null, { model });
   const started = performance.now();
   let ttftMs: number | null = null;
   let reply = "";
@@ -76,7 +76,7 @@ async function runOnce(c: EvalCase): Promise<RunResult> {
     ttftMs,
     totalMs,
     usage,
-    costUsd: costUsd(KERBIE_CHAT.model, usage),
+    costUsd: costUsd(model, usage),
     ...(error ? { error } : {}),
   };
 }
@@ -84,11 +84,13 @@ async function runOnce(c: EvalCase): Promise<RunResult> {
 export async function runEval(
   cases: EvalCase[],
   onCase: (result: CaseResult) => void = () => {},
+  /** The chat model to try (default: Kerbie's own) */
+  model: string = KERBIE_CHAT.model,
 ): Promise<CaseResult[]> {
   const results: CaseResult[] = [];
   for (const c of cases) {
     const runs: RunResult[] = [];
-    for (let i = 0; i < RUNS_PER_CASE; i++) runs.push(await runOnce(c));
+    for (let i = 0; i < RUNS_PER_CASE; i++) runs.push(await runOnce(c, model));
     // One judgement per case, on the first run with a reply: the code checks still read every run
     const index = runToJudge(runs.map((run) => run.reply));
     if (index !== null) {

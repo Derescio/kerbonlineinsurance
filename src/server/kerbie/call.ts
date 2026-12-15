@@ -3,7 +3,7 @@ import type { LanguageModel, SystemModelMessage, ToolSet } from "ai";
 
 import type { Actor } from "#/server/auth/actor";
 
-import { KERBIE_CHAT } from "./config";
+import { KERBIE_CHAT, chatSettingsFor } from "./config";
 import { KNOWLEDGE } from "./knowledge";
 import { createMockKerbieModel } from "./mock-model";
 import { SYSTEM_PROMPT } from "./prompt";
@@ -31,15 +31,20 @@ function useMock(): boolean {
   return process.env.KERBIE_MOCK_MODEL === "1" && process.env.VERCEL_TARGET_ENV !== "production";
 }
 
-export function buildKerbieCall(_actor: Actor | null): KerbieCall {
+export function buildKerbieCall(
+  _actor: Actor | null,
+  /** The eval only: try another chat model; the route always uses KERBIE_CHAT */
+  options: { model?: string } = {},
+): KerbieCall {
+  const chat = options.model ? chatSettingsFor(options.model) : KERBIE_CHAT;
   anthropic ??= createAnthropic();
   return {
-    model: useMock() ? createMockKerbieModel() : anthropic(KERBIE_CHAT.model),
+    model: useMock() ? createMockKerbieModel() : anthropic(chat.model),
     instructions: INSTRUCTIONS,
     // 7.4 adds read tools for customers here; guests keep knowledge only
     tools: {},
     providerOptions: {
-      anthropic: { thinking: { type: KERBIE_CHAT.thinking }, effort: KERBIE_CHAT.effort },
+      anthropic: { thinking: { type: chat.thinking }, effort: chat.effort },
     },
   };
 }
