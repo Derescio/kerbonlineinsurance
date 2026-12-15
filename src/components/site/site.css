@@ -247,6 +247,11 @@
 }
 
 /* Cookie choice bar (3.6) */
+:root {
+  /* How far the bar reaches up from the bottom of the screen when it covers Kerbie's launcher
+     corner; ConsentBanner sets it while the bar is up (0 otherwise) and the launcher rises by it */
+  --consent-bar-clearance: 0px;
+}
 .consent {
   position: fixed;
   inset: auto 0 var(--space-4);
