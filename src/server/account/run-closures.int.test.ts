@@ -27,6 +27,8 @@ import {
   users,
   verifications,
   priorClaims,
+  aiSpend,
+  aiUsage,
 } from "#/server/db/schema";
 import { accountClosedEmail, closureHeldEmail } from "#/server/email/templates";
 import {
@@ -410,6 +412,49 @@ describe("runClosures", () => {
       closureHeldEmail({ claimReference: claim.reference }).subject,
       accountClosedEmail().subject,
     ]);
+  });
+
+  // 7.3, decision 12: the business keeps its usage totals, with no link to the person
+  it("nulls the user's ai_usage rows and deletes their ai_spend rows only", async () => {
+    const { userId } = await insured();
+    const other = await makeUser();
+    const turn = {
+      actor: "customer",
+      task: "chat",
+      model: "claude-sonnet-5-5",
+      inputTokens: 1,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      outputTokens: 1,
+      steps: 1,
+      latencyMs: 1,
+      costMicros: 10,
+      reservedMicros: 10,
+      outcome: "ok",
+      dontKnow: false,
+      handoff: false,
+    } as const;
+    await getDb()
+      .insert(aiUsage)
+      .values([
+        { ...turn, userId },
+        { ...turn, userId: other.id },
+      ]);
+    await getDb()
+      .insert(aiSpend)
+      .values([
+        { scope: `user:${userId}`, spentMicros: 10, turns: 1 },
+        { scope: `user:${other.id}`, spentMicros: 10, turns: 1 },
+        { scope: "global", spentMicros: 20, turns: 2 },
+      ]);
+    const closure = await openClosure(userId);
+    expect(await runClosures(getDb(), dueAt(closure), deps)).toMatchObject({ closed: 1 });
+
+    const usage = await getDb().select().from(aiUsage);
+    expect(usage.map((row) => row.userId).sort()).toEqual([other.id, null].sort());
+    expect((await getDb().select().from(aiSpend)).map((row) => row.scope).sort()).toEqual(
+      ["global", `user:${other.id}`].sort(),
+    );
   });
 
   it("a draft claim doesn't hold the closure", async () => {
