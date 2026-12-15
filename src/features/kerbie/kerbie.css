@@ -38,7 +38,8 @@
 .kerbie-launcher {
   position: fixed;
   right: var(--space-6);
-  bottom: var(--space-6);
+  /* Above the cookie bar while it covers the corner (ConsentBanner sets the clearance) */
+  bottom: calc(var(--space-6) + var(--consent-bar-clearance, 0px));
   z-index: var(--z-sticky);
   display: inline-flex;
   align-items: center;
@@ -52,7 +53,9 @@
   font: var(--weight-semibold) var(--text-body-s) / 1 var(--font-body);
   box-shadow: var(--shadow-2);
   cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-spring);
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    bottom var(--dur-base) var(--ease-out);
 }
 .kerbie-launcher[hidden] {
   display: none;
@@ -317,7 +320,7 @@
 @media (max-width: 640px) {
   .kerbie-launcher {
     right: var(--space-4);
-    bottom: var(--space-4);
+    bottom: calc(var(--space-4) + var(--consent-bar-clearance, 0px));
   }
   .kerbie-panel {
     inset: 0;

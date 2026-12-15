@@ -42,6 +42,18 @@ test("a guest asks Kerbie a question and the reply streams in", async ({ page })
   await expect(panel.getByRole("button", { name: "Send" })).toBeVisible();
 });
 
+test("on a phone, Kerbie opens before the cookie bar is answered", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Cookie choices" })).toBeVisible();
+  const panel = page.getByRole("dialog", { name: "Kerbie" });
+  // A click before hydration has no handler yet; the bar must never be what takes the tap
+  await expect(async () => {
+    await page.getByRole("button", { name: /ask kerbie/i }).click({ timeout: 2_000 });
+    await expect(panel).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+});
+
 for (const width of [1440, 390]) {
   test(`the open panel has no serious axe violations at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width > 600 ? 900 : 844 });

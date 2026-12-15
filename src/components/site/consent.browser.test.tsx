@@ -127,3 +127,42 @@ describe("Cookie settings", () => {
     await expect.element(bar).toBeVisible();
   });
 });
+
+// Kerbie's launcher sits in the bottom-right corner, where the bar's card reaches on phones and
+// tablets: while the bar is up, the launcher rises above it, so Kerbie can be opened before the
+// visitor answers. Where the card doesn't reach the corner (a wide desktop), nothing moves.
+describe("the cookie bar and Kerbie's launcher", () => {
+  const launcher = () => document.querySelector<HTMLElement>(".kerbie-launcher")!;
+  const card = () => document.querySelector<HTMLElement>(".consent__card")!;
+  // Its resting offset: the on-screen box also moves 2px on hover, and the pointer may be over it
+  const restingBottom = () => getComputedStyle(launcher()).bottom;
+
+  afterEach(() => page.viewport(1280, 800));
+
+  it("on a phone, the launcher sits above the bar and can be tapped", async () => {
+    await page.viewport(390, 844);
+    await renderSite(fakePosthog("pending"));
+    await expect.element(bar).toBeVisible();
+    await expect
+      .poll(() => launcher().getBoundingClientRect().bottom)
+      .toBeLessThan(card().getBoundingClientRect().top);
+    await page.getByRole("button", { name: /ask kerbie/i }).click();
+    await expect.element(page.getByRole("dialog", { name: "Kerbie" })).toBeVisible();
+  });
+
+  it("drops back to the corner once the visitor answers", async () => {
+    await page.viewport(390, 844);
+    await renderSite(fakePosthog("pending"));
+    await bar.getByRole("button", { name: "Reject cookies" }).click();
+    await expect.element(bar).not.toBeInTheDocument();
+    await expect.poll(restingBottom).toBe("16px");
+    expect(document.documentElement.style.getPropertyValue("--consent-bar-clearance")).toBe("");
+  });
+
+  it("stays in the corner on a wide desktop, where the bar doesn't reach it", async () => {
+    await page.viewport(1600, 900);
+    await renderSite(fakePosthog("pending"));
+    await expect.element(bar).toBeVisible();
+    await expect.poll(restingBottom).toBe("24px");
+  });
+});
