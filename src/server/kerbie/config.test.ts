@@ -65,3 +65,17 @@ describe("Kerbie config", () => {
     );
   });
 });
+
+describe("Kerbie limits (7.3)", () => {
+  it("PREFIX_TOKENS_MAX covers the prompt and the knowledge", async () => {
+    const { PREFIX_TOKENS_MAX } = await import("./config");
+    const { SYSTEM_PROMPT } = await import("./prompt");
+    const { KNOWLEDGE } = await import("./knowledge");
+    expect((SYSTEM_PROMPT.length + KNOWLEDGE.length) / 4).toBeLessThan(PREFIX_TOKENS_MAX);
+  });
+
+  it("starts at 50 messages and $0.25 a day per subject", async () => {
+    const { KERBIE_LIMITS } = await import("./config");
+    expect(KERBIE_LIMITS).toEqual({ messagesPerDay: 50, personalCapMicros: 250_000 });
+  });
+});
