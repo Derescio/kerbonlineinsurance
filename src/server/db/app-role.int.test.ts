@@ -24,6 +24,9 @@ const EXPECTED_GRANTS: Record<string, readonly Privilege[]> = {
   postcode_areas: ["INSERT", "SELECT"],
   // Kerbie's kill switch (7.2): read by the routes, flipped by the script; never deleted
   kerbie_settings: ["INSERT", "SELECT", "UPDATE"],
+  // Kerbie's usage and spend ledger (7.3): closure nulls ai_usage.user_id, housekeeping deletes old rows
+  ai_spend: ALL,
+  ai_usage: ALL,
   auth_rate_limits: ALL,
   bundles: ALL,
   businesses: ALL,

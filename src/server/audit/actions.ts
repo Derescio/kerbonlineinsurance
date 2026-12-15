@@ -195,6 +195,10 @@ export const AUDIT_ACTIONS = {
     entityType: "kerbie_settings",
     description: "Kerbie was switched on or off (the kill switch)",
   },
+  "kerbie.cap_changed": {
+    entityType: "kerbie_settings",
+    description: "Kerbie's global daily spend cap was changed",
+  },
   "audit.verified": {
     entityType: "audit_log",
     description: "An admin checked the audit log hadn't been tampered with",

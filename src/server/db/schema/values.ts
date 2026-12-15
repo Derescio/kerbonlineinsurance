@@ -234,6 +234,11 @@ export type ReviewTag = (typeof reviewTags)[number];
 
 export const jobStatuses = ["queued", "running", "done", "failed", "dead"] as const;
 
+// Kerbie's usage rows (7.3, decision 1). 7.7 adds `review_check` to the tasks.
+export const aiUsageActors = ["guest", "customer", "staff"] as const;
+export const aiUsageTasks = ["chat"] as const;
+export const aiUsageOutcomes = ["ok", "length", "aborted", "error"] as const;
+
 // Uploads (4.10). Kerbie's `kerbie_image` arrives with the chat tables in Phase 7.
 export const fileKinds = ["claim_photo", "claim_document", "review_photo", "data_import"] as const;
 export type FileKind = (typeof fileKinds)[number];
