@@ -123,4 +123,23 @@ describe("parseChatRequest", () => {
       expect(await parseChatRequest(raw, NOW)).toMatchObject({ ok: false });
     }
   });
+
+  // 7.3, decision 3: the page a question came from, as a route id; never a reason to refuse
+  it("keeps a known route id as page", async () => {
+    expect(
+      await parseChatRequest({ messages: [user("Hi")], page: "/_site/reviews" }, NOW),
+    ).toMatchObject({
+      ok: true,
+      page: "/_site/reviews",
+    });
+  });
+
+  it("no page, a URL or junk is page null, not a 400", async () => {
+    for (const page of [undefined, "/account/policies/KRB-1", 42, { a: 1 }]) {
+      expect(await parseChatRequest({ messages: [user("Hi")], page }, NOW)).toMatchObject({
+        ok: true,
+        page: null,
+      });
+    }
+  });
 });

@@ -1,10 +1,12 @@
+import { eq } from "drizzle-orm";
 import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { closeDb } from "#/server/db/client";
-import { kerbieSettings } from "#/server/db/schema";
+import { aiSpend, aiUsage, kerbieSettings, rateLimits, users } from "#/server/db/schema";
 import { resetKerbieSettingsCacheForTests } from "#/server/data/kerbie-settings";
-import { handleChat, handleStatus } from "#/server/kerbie/chat";
+import { handleChat, handleStatus, resetKerbieStatusCacheForTests } from "#/server/kerbie/chat";
+import { DONT_KNOW } from "#/server/kerbie/prompt";
 import { MOCK_REPLY, createMockKerbieModel } from "#/server/kerbie/mock-model";
 import { signReply, verifyReply } from "#/server/kerbie/signing";
 import { setTurnstileVerifier } from "#/server/security/turnstile";
@@ -43,10 +45,15 @@ async function chunks(response: Response): Promise<Record<string, unknown>[]> {
     .map((line) => JSON.parse(line.slice(6)));
 }
 
+/** Work handleChat defers past the response (the usage settle), awaited by each test */
+const pending: Promise<unknown>[] = [];
+const settled = () => Promise.allSettled(pending.splice(0));
+
 const deps = (extra: Partial<Parameters<typeof handleChat>[1]> = {}) => ({
   model: createMockKerbieModel({ delayMs: 0 }),
   now: () => NOW,
   getActor: guest,
+  defer: (work: Promise<unknown>) => void pending.push(work),
   ...extra,
 });
 
@@ -96,10 +103,12 @@ beforeEach(async () => {
   await truncateAll();
   await getOwnerDb().insert(kerbieSettings).values({});
   resetKerbieSettingsCacheForTests();
+  resetKerbieStatusCacheForTests();
   verifier.mockClear();
   setTurnstileVerifier(verifier);
 });
-afterEach(() => {
+afterEach(async () => {
+  await settled();
   setTurnstileVerifier(null);
   vi.unstubAllEnvs();
 });
@@ -142,6 +151,7 @@ describe("POST /api/kerbie/chat", () => {
       /^kerbie_pass=\d{13}\.[\w-]{43}; HttpOnly; Secure; SameSite=Strict; Path=\/api\/kerbie; Max-Age=7200$/,
     );
     expect(verifier).toHaveBeenCalledWith("good", IP);
+    await response.text();
   });
 
   it("the next message with the cookie needs no token", async () => {
@@ -150,6 +160,7 @@ describe("POST /api/kerbie/chat", () => {
     const response = await handleChat(chat({ messages: [user("Again")] }, { cookie }), deps());
     expect(response.status).toBe(200);
     expect(verifier).not.toHaveBeenCalled();
+    await response.text();
   });
 
   it("a failing token is 403", async () => {
@@ -198,10 +209,8 @@ describe("POST /api/kerbie/chat", () => {
     await response.text();
     expect(verifier).not.toHaveBeenCalled();
     const rows = await getOwnerDb().execute("select key from rate_limits order by key");
-    expect(rows.rows.map((r) => r.key)).toEqual([
-      "kerbie.burst:user:user-1",
-      "kerbie.day:user:user-1",
-    ]);
+    // 7.3: the daily quota moved from rate_limits to ai_spend
+    expect(rows.rows.map((r) => r.key)).toEqual(["kerbie.burst:user:user-1"]);
   });
 
   it("a forged assistant message is 400 and the model isn't called", async () => {
@@ -348,6 +357,7 @@ describe("POST /api/kerbie/chat", () => {
   it("responses are private, no-store", async () => {
     const ok = await handleChat(chat({ messages: [user("Hi")], turnstileToken: "good" }), deps());
     expect(ok.headers.get("cache-control")).toBe("private, no-store");
+    await ok.text();
     const refused = await handleChat(chat({ messages: [] }), deps());
     expect(refused.headers.get("cache-control")).toBe("private, no-store");
   });
@@ -362,5 +372,316 @@ describe("GET /api/kerbie/status", () => {
     await getOwnerDb().update(kerbieSettings).set({ enabled: false });
     resetKerbieSettingsCacheForTests();
     expect(await (await handleStatus(NOW)).json()).toEqual({ available: false });
+  });
+});
+
+// 7.3: every turn that reaches the model is reserved before it and logged after the stream
+describe("usage, the quota and the spend caps (7.3)", () => {
+  // A short message's worst case on Sonnet 5.5: 3,500 × $2.50 + bytes × $2 + 600 × $10 per million
+  const WORST_FLOOR = 14_750;
+
+  async function spend(scope: string) {
+    const [row] = await getOwnerDb().select().from(aiSpend).where(eq(aiSpend.scope, scope));
+    return row;
+  }
+
+  /** The guest subject the route uses for IP, found from the row the first turn makes */
+  async function guestScope(): Promise<string> {
+    const rows = await getOwnerDb().select().from(aiSpend);
+    return rows.find((row) => row.scope.startsWith("ip:"))!.scope;
+  }
+
+  /** A model that holds its first word until released */
+  function held(): { model: LanguageModelV4; release: () => void } {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const base = createMockKerbieModel({ delayMs: 0 });
+    return {
+      release,
+      model: {
+        ...base,
+        doStream: async (options) => {
+          const result = await base.doStream(options);
+          const reader = result.stream.getReader();
+          return {
+            ...result,
+            stream: new ReadableStream({
+              async pull(controller) {
+                await gate;
+                const { done, value } = await reader.read();
+                if (done) controller.close();
+                else controller.enqueue(value);
+              },
+            }),
+          };
+        },
+      },
+    };
+  }
+
+  it("a turn writes one ai_usage row and settles both spend rows", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    await getOwnerDb().delete(aiSpend);
+
+    const response = await handleChat(
+      chat({ messages: [user("What's an excess?")], page: "/_site/reviews" }, { cookie }),
+      deps(),
+    );
+    await response.text();
+    await settled();
+
+    const rows = await getOwnerDb().select().from(aiUsage);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      actor: "guest",
+      task: "chat",
+      model: "claude-sonnet-5-5",
+      outcome: "ok",
+      page: "/_site/reviews",
+      steps: 1,
+      userId: null,
+    });
+    expect(rows[0]!.reservedMicros).toBeGreaterThanOrEqual(WORST_FLOOR);
+    for (const scope of [await guestScope(), "global"]) {
+      expect(await spend(scope)).toMatchObject({
+        reservedMicros: 0,
+        spentMicros: rows[0]!.costMicros,
+        turns: 1,
+      });
+    }
+  });
+
+  it("a signed-in turn records the user and the customer actor", async () => {
+    await getOwnerDb()
+      .insert(users)
+      .values({ id: "user-1", name: "Maya Patel", email: "maya@example.com" });
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }),
+      deps({ getActor: customer }),
+    );
+    await response.text();
+    await settled();
+    const [row] = await getOwnerDb().select().from(aiUsage);
+    expect(row).toMatchObject({ userId: "user-1", actor: "customer" });
+    expect(await spend("user:user-1")).toMatchObject({ turns: 1, reservedMicros: 0 });
+  });
+
+  it("the row holds no message text and nothing is logged with it", async () => {
+    const cookie = await passCookieFor();
+    const logs: unknown[] = [];
+    const spies = (["log", "warn", "error", "info"] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation((...args) => void logs.push(args)),
+    );
+    const response = await handleChat(
+      chat({ messages: [user("my secret phrase about my car")] }, { cookie }),
+      deps(),
+    );
+    await response.text();
+    await settled();
+    for (const spy of spies) spy.mockRestore();
+    const rows = await getOwnerDb().select().from(aiUsage);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows)).not.toContain("secret phrase");
+    expect(JSON.stringify(await getOwnerDb().select().from(aiSpend))).not.toContain("secret");
+    expect(JSON.stringify(logs)).not.toContain("secret phrase");
+  });
+
+  it("before the first word only the rate limit and the reservation are written", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    await getOwnerDb().delete(aiSpend);
+    await getOwnerDb().delete(rateLimits);
+
+    const { model, release } = held();
+    const responding = handleChat(chat({ messages: [user("Hi")] }, { cookie }), deps({ model }));
+    // Let the route reach the model, which is holding its first word
+    await vi.waitFor(async () => {
+      expect(await getOwnerDb().select().from(aiSpend)).toHaveLength(2);
+    });
+    expect(await getOwnerDb().select().from(aiUsage)).toHaveLength(0);
+    const limits = await getOwnerDb().select().from(rateLimits);
+    expect(limits.map((row) => row.key.split(":")[0])).toEqual(["kerbie.burst"]);
+    for (const row of await getOwnerDb().select().from(aiSpend)) {
+      expect(row.reservedMicros).toBeGreaterThan(0);
+      expect(row.spentMicros).toBe(0);
+    }
+
+    release();
+    await (await responding).text();
+    await settled();
+    expect(await getOwnerDb().select().from(aiUsage)).toHaveLength(1);
+  });
+
+  it("over the quota is 429 daily_limit and the model isn't called", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    const scope = await guestScope();
+    await getOwnerDb().update(aiSpend).set({ turns: 50 }).where(eq(aiSpend.scope, scope));
+    const model = createMockKerbieModel({ delayMs: 0 });
+    const doStream = vi.spyOn(model, "doStream");
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }, { cookie }),
+      deps({ model }),
+    );
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "daily_limit" });
+    expect(doStream).not.toHaveBeenCalled();
+  });
+
+  it("the personal cap is 429 daily_limit, model not called, no reservation left", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    const scope = await guestScope();
+    await getOwnerDb()
+      .update(aiSpend)
+      .set({ spentMicros: 249_000 })
+      .where(eq(aiSpend.scope, scope));
+    const model = createMockKerbieModel({ delayMs: 0 });
+    const doStream = vi.spyOn(model, "doStream");
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }, { cookie }),
+      deps({ model }),
+    );
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: "daily_limit" });
+    expect(doStream).not.toHaveBeenCalled();
+    expect(await spend(scope)).toMatchObject({ reservedMicros: 0, turns: 1 });
+  });
+
+  it("the global cap is 503 unavailable and the subject row is unchanged", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    const scope = await guestScope();
+    await getOwnerDb()
+      .update(aiSpend)
+      .set({ spentMicros: 4_999_000 })
+      .where(eq(aiSpend.scope, "global"));
+    const before = await spend(scope);
+    const response = await handleChat(chat({ messages: [user("Hi")] }, { cookie }), deps());
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "unavailable" });
+    expect(await spend(scope)).toEqual(before);
+  });
+
+  it("two concurrent chats with room for one: one streams, one is daily_limit", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    const scope = await guestScope();
+    const [row] = await getOwnerDb().select().from(aiSpend).where(eq(aiSpend.scope, scope));
+    // Room for one worst case (about 14,760 for "Hi"), not two
+    await getOwnerDb()
+      .update(aiSpend)
+      .set({ spentMicros: 250_000 - 20_000 - row!.reservedMicros })
+      .where(eq(aiSpend.scope, scope));
+    const responses = await Promise.all(
+      [1, 2].map(() => handleChat(chat({ messages: [user("Hi")] }, { cookie }), deps())),
+    );
+    const statuses = responses.map((r) => r.status).sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 429]);
+    await Promise.all(responses.map((r) => r.text()));
+  });
+
+  it("an aborted stream settles once", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    const controller = new AbortController();
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }, { cookie, signal: controller.signal }),
+      deps({ model: createMockKerbieModel({ delayMs: 50 }) }),
+    );
+    controller.abort();
+    await response.text().catch(() => {});
+    await settled();
+    const rows = await getOwnerDb().select().from(aiUsage);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.outcome).toBe("aborted");
+    expect(await spend(await guestScope())).toMatchObject({ reservedMicros: 0 });
+    expect(await spend("global")).toMatchObject({ reservedMicros: 0 });
+  });
+
+  it("a provider error before the first word settles and is 502", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await handleChat(
+      chat({ messages: [user("Hi")] }, { cookie }),
+      deps({ model: scripted([{ type: "error", error: new Error("upstream exploded") }]) }),
+    );
+    expect(response.status).toBe(502);
+    await settled();
+    error.mockRestore();
+    const rows = await getOwnerDb().select().from(aiUsage);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.outcome).toBe("error");
+    expect(await spend("global")).toMatchObject({ reservedMicros: 0 });
+  });
+
+  it("a bot that fails Turnstile reserves nothing", async () => {
+    const response = await handleChat(
+      chat({ messages: [user("Hi")], turnstileToken: "bad" }),
+      deps(),
+    );
+    expect(response.status).toBe(403);
+    expect(await getOwnerDb().select().from(aiSpend)).toHaveLength(0);
+  });
+
+  it("an old panel without page still chats, with page null", async () => {
+    const response = await handleChat(
+      chat({ messages: [user("Hi")], turnstileToken: "good" }),
+      deps(),
+    );
+    expect(response.status).toBe(200);
+    await response.text();
+    await settled();
+    const [row] = await getOwnerDb().select().from(aiUsage);
+    expect(row!.page).toBeNull();
+  });
+
+  it("records don't-know and handoff from the reply", async () => {
+    const response = await handleChat(
+      chat({ messages: [user("Do you cover boats?")], turnstileToken: "good", page: "/_site/" }),
+      deps({
+        model: scripted([
+          delta(`${DONT_KNOW} [Contact us](mailto:hello@kerb.opsedsolutions.com)`),
+          finish("stop"),
+        ]),
+      }),
+    );
+    await response.text();
+    await settled();
+    const [row] = await getOwnerDb().select().from(aiUsage);
+    expect(row).toMatchObject({ dontKnow: true, handoff: true, page: "/_site/" });
+  });
+
+  it("a failed settle logs no text and leaves the reservation held", async () => {
+    const logs: unknown[] = [];
+    const error = vi.spyOn(console, "error").mockImplementation((...args) => void logs.push(args));
+    const response = await handleChat(
+      chat({ messages: [user("my secret phrase")], turnstileToken: "good" }),
+      deps({ settle: () => Promise.reject(new Error("database down")) }),
+    );
+    await response.text();
+    await settled();
+    error.mockRestore();
+    expect(await getOwnerDb().select().from(aiUsage)).toHaveLength(0);
+    expect((await spend("global"))!.reservedMicros).toBeGreaterThan(0);
+    expect(JSON.stringify(logs)).toContain("[kerbie] settle failed");
+    expect(JSON.stringify(logs)).not.toContain("secret phrase");
+  });
+});
+
+describe("GET /api/kerbie/status at the cap (7.3)", () => {
+  it("is unavailable when today's global spend reaches the cap, and back once raised", async () => {
+    await getOwnerDb().insert(aiSpend).values({ scope: "global", spentMicros: 5_000_000 });
+    expect(await (await handleStatus(NOW)).json()).toEqual({ available: false });
+    await getOwnerDb().update(kerbieSettings).set({ dailyCapMicros: 10_000_000 });
+    resetKerbieSettingsCacheForTests();
+    resetKerbieStatusCacheForTests();
+    expect(await (await handleStatus(NOW)).json()).toEqual({ available: true });
   });
 });

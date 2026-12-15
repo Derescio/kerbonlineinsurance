@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 
 import { rejected } from "#/lib/validation";
+import { getDb } from "#/server/db/client";
 import type { Db } from "#/server/db/client";
 import { aiSpend, aiUsage } from "#/server/db/schema";
 import type { aiUsageActors, aiUsageOutcomes } from "#/server/db/schema/values";
@@ -53,7 +54,7 @@ async function claim(
   return result.rows[0]?.day ?? null;
 }
 
-export async function reserveTurn(db: Db, input: ReserveInput): Promise<ReserveResult> {
+export async function reserveTurn(input: ReserveInput, db: Db = getDb()): Promise<ReserveResult> {
   const result = await withTx(db, async (tx) => {
     const day = await claim(
       tx,
@@ -105,9 +106,9 @@ export interface TurnUsage {
  * that crosses midnight releases the rows it reserved on.
  */
 export async function settleTurn(
-  db: Db,
   at: { subject: string; day: string },
   usage: TurnUsage,
+  db: Db = getDb(),
 ): Promise<void> {
   await withTx(db, async (tx) => {
     await tx.insert(aiUsage).values({ ...usage, task: "chat", day: at.day });
@@ -127,7 +128,7 @@ export async function settleTurn(
 
 /** Today's global row, for `status` and `kerbie:cap` (decision 11) */
 export async function globalSpendToday(
-  db: Db,
+  db: Db = getDb(),
 ): Promise<{ spentMicros: number; reservedMicros: number }> {
   const [row] = await db
     .select({ spentMicros: aiSpend.spentMicros, reservedMicros: aiSpend.reservedMicros })

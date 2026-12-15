@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { closeDb, getDb } from "#/server/db/client";
+import { closeDb } from "#/server/db/client";
 import { aiSpend, aiUsage } from "#/server/db/schema";
 import { env } from "#/test/auth";
 import { getOwnerDb, truncateAll } from "#/test/db";
@@ -16,8 +16,8 @@ const SUBJECT = "user:user-1";
 const LIMITS = { personalCapMicros: 250_000, globalCapMicros: 5_000_000, messagesPerDay: 50 };
 const WORST = 18_750;
 
-const reserve = (extra: Partial<Parameters<typeof reserveTurn>[1]> = {}) =>
-  reserveTurn(getDb(), { subject: SUBJECT, amountMicros: WORST, ...LIMITS, ...extra });
+const reserve = (extra: Partial<Parameters<typeof reserveTurn>[0]> = {}) =>
+  reserveTurn({ subject: SUBJECT, amountMicros: WORST, ...LIMITS, ...extra });
 
 const usage = (extra: Partial<TurnUsage> = {}): TurnUsage => ({
   userId: null,
@@ -66,7 +66,7 @@ describe("reserveTurn and settleTurn", () => {
     expect(await spendRow("global")).toMatchObject({ reservedMicros: WORST, turns: 1 });
     if (!reserved.ok) throw new Error("refused");
 
-    await settleTurn(getDb(), { subject: SUBJECT, day: reserved.day }, usage());
+    await settleTurn({ subject: SUBJECT, day: reserved.day }, usage());
 
     for (const scope of [SUBJECT, "global"]) {
       expect(await spendRow(scope)).toMatchObject({
@@ -120,7 +120,7 @@ describe("reserveTurn and settleTurn", () => {
   });
 
   // Real contention (checkpoint review): many reserves at once, so transactions overlap
-  const many = (n: number, extra: Partial<Parameters<typeof reserveTurn>[1]> = {}) =>
+  const many = (n: number, extra: Partial<Parameters<typeof reserveTurn>[0]> = {}) =>
     Promise.all(Array.from({ length: n }, () => reserve(extra)));
 
   it("ten concurrent reserves with room for three: exactly three win", async () => {
@@ -161,9 +161,7 @@ describe("reserveTurn and settleTurn", () => {
     for (let i = 0; i < 5; i++) await reserve();
     // Six settles racing six more reserves on the same subject and global rows
     await Promise.all([
-      ...Array.from({ length: 6 }, () =>
-        settleTurn(getDb(), { subject: SUBJECT, day: day.day }, usage()),
-      ),
+      ...Array.from({ length: 6 }, () => settleTurn({ subject: SUBJECT, day: day.day }, usage())),
       ...Array.from({ length: 6 }, () => reserve()),
     ]);
     expect(await spendRow(SUBJECT)).toMatchObject({ reservedMicros: 6 * WORST, turns: 12 });
@@ -184,7 +182,7 @@ describe("reserveTurn and settleTurn", () => {
       sql`insert into ai_spend (scope, day, reserved_micros, turns) values
           (${SUBJECT}, '2026-12-14', ${WORST}, 1), ('global', '2026-12-14', ${WORST}, 1)`,
     );
-    await settleTurn(getDb(), { subject: SUBJECT, day: "2026-12-14" }, usage());
+    await settleTurn({ subject: SUBJECT, day: "2026-12-14" }, usage());
     const rows = await getOwnerDb().select().from(aiSpend);
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -195,8 +193,8 @@ describe("reserveTurn and settleTurn", () => {
   });
 
   it("globalSpendToday reads today's global row, or zeros", async () => {
-    expect(await globalSpendToday(getDb())).toEqual({ spentMicros: 0, reservedMicros: 0 });
+    expect(await globalSpendToday()).toEqual({ spentMicros: 0, reservedMicros: 0 });
     await reserve();
-    expect(await globalSpendToday(getDb())).toEqual({ spentMicros: 0, reservedMicros: WORST });
+    expect(await globalSpendToday()).toEqual({ spentMicros: 0, reservedMicros: WORST });
   });
 });
