@@ -7,7 +7,12 @@ import type { ReviewTag } from "#/server/db/schema/values";
 import { truncateAll } from "#/test/db";
 import { makeCustomer, makeFile, makePolicy, makeReview } from "#/test/factories";
 
-import { latestPublicReviews, publicReviewList, publicReviewSummary } from "./reviews";
+import {
+  latestPublicReviews,
+  publicReviewList,
+  publicReviewSummary,
+  topPublicQuotes,
+} from "./reviews";
 
 // Published reviews as anyone reads them (6.9)
 
@@ -163,5 +168,34 @@ describe("public review reads", () => {
     expect(latest).toEqual([annAgain.review.id, cal.review.id]);
     expect(latest).not.toContain(ben.review.id);
     expect(latest).not.toContain(ann.review.id);
+  });
+});
+
+describe("topPublicQuotes (7.4, decision 27)", () => {
+  it("is published, 4 stars and up, newest first", async () => {
+    await published({ status: "pending", rating: 5, firstName: "Pen" });
+    await published({ status: "rejected", rating: 5, firstName: "Rej" });
+    const old = await published({ rating: 5, firstName: "Amy", title: "Old" });
+    const mid = await published({ rating: 4, firstName: "Ben", title: "Mid" });
+    await published({ rating: 3, firstName: "Cal", title: "Low" });
+    const newest = await published({ rating: 5, firstName: "Dee", title: "New" });
+    expect((await topPublicQuotes({})).map((r) => r.id)).toEqual([newest.review.id, mid.review.id]);
+    expect((await topPublicQuotes({}, 3)).map((r) => r.id)).toContain(old.review.id);
+  });
+
+  it("filters by product", async () => {
+    const home = await published({ product: "home", firstName: "Hal" });
+    await published({ product: "car", firstName: "Cat" });
+    expect((await topPublicQuotes({ product: "home" })).map((r) => r.id)).toEqual([home.review.id]);
+  });
+
+  it("de-dupes a repeated name and text", async () => {
+    await published({ firstName: "Sam", title: "Same" });
+    const second = await published({ firstName: "Sam", title: "Same" });
+    const other = await published({ firstName: "Tia", title: "Other" });
+    expect((await topPublicQuotes({})).map((r) => r.id)).toEqual([
+      other.review.id,
+      second.review.id,
+    ]);
   });
 });

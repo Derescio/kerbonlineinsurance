@@ -457,6 +457,10 @@ function newest(first: Date, ...rest: (Date | null | undefined)[]): Date {
   return rest.reduce<Date>((a, b) => (b && b > a ? b : a), first);
 }
 
+/** Staff messages the customer hasn't seen, per claim (6.6, decision 2; Kerbie reuses it, 7.4) */
+const unreadStaffMessages = () =>
+  sql<number>`count(*) filter (where ${claimMessages.senderKind} = 'staff' and ${claimMessages.readAt} is null)::int`;
+
 /**
  * Per sent claim: the newest change the customer can see beyond the claim row itself (a
  * customer-visible event, a message, a ready file), and its unread staff messages (decision 2)
@@ -478,7 +482,7 @@ async function changesFor(db: Db, claimIds: string[]) {
       .select({
         claimId: claimMessages.claimId,
         at: max(claimMessages.createdAt),
-        unread: sql<number>`count(*) filter (where ${claimMessages.senderKind} = 'staff' and ${claimMessages.readAt} is null)::int`,
+        unread: unreadStaffMessages(),
       })
       .from(claimMessages)
       .where(inArray(claimMessages.claimId, claimIds))
@@ -715,5 +719,81 @@ export const getMyOpenClaimsSummary = defineRead(
       newest: { reference: open[0]!.reference, status: open[0]!.status as SubmittedStatus },
       newMessages: unread?.n ?? 0,
     };
+  },
+);
+
+// --- Kerbie (7.4) ---
+
+/**
+ * A sent claim as Kerbie reads it (7.4, decisions 4, 25 and 26): the settlement's state and dates,
+ * never its amounts or bank details; a count of unread staff messages, never a body.
+ */
+export interface KerbieClaimSource {
+  reference: string;
+  policyReference: string;
+  incidentType: string;
+  status: string;
+  incidentAt: Date | null;
+  submittedAt: Date | null;
+  settlement: { status: "scheduled" | "paid"; expectedOn: string; paidAt: Date | null } | null;
+  unread: number;
+}
+
+/** The customer's 5 newest sent claims, for Kerbie's getMyClaims. Read-only: nothing is marked read */
+export const listMyClaimsForKerbie = defineRead(
+  "signed_in",
+  z.object({}),
+  async (actor, _input, db): Promise<KerbieClaimSource[]> => {
+    if (!actor.customerId) return [];
+    const rows = await db
+      .select({
+        id: claims.id,
+        reference: claims.reference,
+        policyReference: policies.reference,
+        incidentType: claims.incidentType,
+        status: claims.status,
+        incidentAt: claims.incidentAt,
+        submittedAt: claims.submittedAt,
+        settlementStatus: claimSettlements.status,
+        expectedOn: claimSettlements.expectedOn,
+        paidAt: claimSettlements.paidAt,
+      })
+      .from(claims)
+      .innerJoin(policies, eq(policies.id, claims.policyId))
+      .leftJoin(claimSettlements, eq(claimSettlements.claimId, claims.id))
+      .where(and(eq(claims.customerId, actor.customerId), sql`${claims.status} <> 'draft'`))
+      .orderBy(desc(claims.createdAt), desc(claims.id))
+      .limit(5);
+    const unread = new Map<string, number>();
+    if (rows.length > 0) {
+      const counts = await db
+        .select({ claimId: claimMessages.claimId, unread: unreadStaffMessages() })
+        .from(claimMessages)
+        .where(
+          inArray(
+            claimMessages.claimId,
+            rows.map((r) => r.id),
+          ),
+        )
+        .groupBy(claimMessages.claimId);
+      for (const c of counts) unread.set(c.claimId, c.unread);
+    }
+    return rows.map((r) => ({
+      reference: r.reference,
+      policyReference: r.policyReference,
+      incidentType: r.incidentType,
+      status: r.status,
+      incidentAt: r.incidentAt,
+      submittedAt: r.submittedAt,
+      settlement:
+        r.settlementStatus && r.expectedOn
+          ? {
+              status: r.settlementStatus === "paid" ? "paid" : "scheduled",
+              expectedOn: r.expectedOn,
+              paidAt: r.paidAt,
+            }
+          : null,
+      unread: unread.get(r.id) ?? 0,
+    }));
   },
 );
