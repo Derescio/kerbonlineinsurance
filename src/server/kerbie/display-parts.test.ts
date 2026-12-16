@@ -1,0 +1,96 @@
+import type { UIMessageChunk } from "ai";
+import { describe, expect, it } from "vite-plus/test";
+
+import { displayParts } from "./display-parts";
+
+// Tool output becomes what the panel draws (7.4, decision 9): a `data-kerbie` part per tool result,
+// and no tool chunk ever leaves the server, so the model's DTO stays here.
+
+async function through(chunks: UIMessageChunk[]) {
+  const ran: string[] = [];
+  const out: UIMessageChunk[] = [];
+  const stream = new ReadableStream<UIMessageChunk>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      controller.close();
+    },
+  }).pipeThrough(displayParts((name) => ran.push(name)));
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    out.push(value);
+  }
+  return { out, ran };
+}
+
+const DISPLAY = {
+  kind: "documents",
+  groups: [],
+  chip: { label: "x", href: "/account", ref: null },
+};
+
+const toolRun = (id: string, name: string, display: unknown): UIMessageChunk[] => [
+  { type: "tool-input-start", toolCallId: id, toolName: name },
+  { type: "tool-input-delta", toolCallId: id, inputTextDelta: "{}" },
+  { type: "tool-input-available", toolCallId: id, toolName: name, input: {} },
+  { type: "tool-output-available", toolCallId: id, output: { model: { secret: 1 }, display } },
+];
+
+describe("displayParts", () => {
+  it("turns tool output into a data-kerbie part", async () => {
+    const { out, ran } = await through(toolRun("c1", "getMyDocuments", DISPLAY));
+    expect(out).toEqual([
+      { type: "data-kerbie", id: "c1", data: { tool: "getMyDocuments", display: DISPLAY } },
+    ]);
+    expect(ran).toEqual(["getMyDocuments"]);
+  });
+
+  it("lets no tool chunk through, and never the model's DTO", async () => {
+    const { out } = await through([
+      ...toolRun("c1", "getMyPolicies", DISPLAY),
+      { type: "tool-output-error", toolCallId: "c2", errorText: "x" },
+    ]);
+    expect(out.filter((c) => c.type.startsWith("tool-"))).toEqual([]);
+    expect(JSON.stringify(out)).not.toContain("secret");
+  });
+
+  it("keeps everything else in order", async () => {
+    const { out } = await through([
+      { type: "start" },
+      { type: "start-step" },
+      ...toolRun("c1", "getMyClaims", DISPLAY),
+      { type: "finish-step" },
+      { type: "text-start", id: "t" },
+      { type: "text-delta", id: "t", delta: "Hi" },
+      { type: "text-end", id: "t" },
+      { type: "finish", finishReason: "stop" },
+    ]);
+    expect(out.map((c) => c.type)).toEqual([
+      "start",
+      "start-step",
+      "data-kerbie",
+      "finish-step",
+      "text-start",
+      "text-delta",
+      "text-end",
+      "finish",
+    ]);
+  });
+
+  it("a failed tool still emits its part, with no display", async () => {
+    const { out } = await through(toolRun("c1", "getMyClaims", null));
+    expect(out).toEqual([
+      { type: "data-kerbie", id: "c1", data: { tool: "getMyClaims", display: null } },
+    ]);
+  });
+
+  it("an unknown tool name or a malformed output is dropped", async () => {
+    const { out } = await through([
+      ...toolRun("c1", "runSql", DISPLAY),
+      { type: "tool-input-start", toolCallId: "c2", toolName: "getMyClaims" },
+      { type: "tool-output-available", toolCallId: "c2", output: "not an object" },
+    ]);
+    expect(out).toEqual([]);
+  });
+});

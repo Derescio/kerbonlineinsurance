@@ -38,6 +38,21 @@ const turn = (extra: Partial<TurnEnd> = {}) =>
   });
 
 describe("turnUsage", () => {
+  it("records the tools that ran, sorted and once each (7.4, decision 8)", () => {
+    const row = turnUsage(end(), {
+      model: "claude-sonnet-5-5",
+      reservedMicros: 18_750,
+      userId: null,
+      actor: "customer",
+      page: null,
+      ttftMs: 300,
+      latencyMs: 1_200,
+      tools: ["getMyPolicies", "getMyClaims", "getMyPolicies"],
+    });
+    expect(row.tools).toEqual(["getMyClaims", "getMyPolicies"]);
+    expect(turn().tools).toEqual([]);
+  });
+
   it("maps cache tokens from inputTokenDetails and prices them", () => {
     const row = turn();
     expect(row).toMatchObject({
