@@ -80,7 +80,7 @@ function Account() {
     () => void navigate({ to: "/account", search: {}, replace: true }),
   );
   return (
-    <AccountShell name={summary.displayName} current="overview">
+    <AccountShell name={summary.displayName} userId={summary.user.id} current="overview">
       <Overview
         name={summary.displayName}
         policies={policies}

@@ -19,7 +19,15 @@ async function hint(auth: ReturnType<typeof makeAuth>, cookie?: string) {
     requestHeaders(cookie === undefined ? {} : { cookie }),
     auth,
   );
-  return { response, body: (await response.json()) as { signedIn: boolean; unread: number } };
+  return {
+    response,
+    body: (await response.json()) as {
+      signedIn: boolean;
+      unread: number;
+      userId?: string;
+      firstName?: string;
+    },
+  };
 }
 
 describe("sessionHintResponse", () => {
@@ -30,7 +38,8 @@ describe("sessionHintResponse", () => {
     const cookie = sessionCookie(await signInWithPassword(auth, user.email));
 
     const { response, body } = await hint(auth, cookie);
-    expect(body).toEqual({ signedIn: true, unread: 0 });
+    // The account and first name, for Kerbie's launcher on public pages (7.4, decision 28)
+    expect(body).toEqual({ signedIn: true, unread: 0, userId: user.id, firstName: "Maya" });
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("content-type")).toContain("application/json");
   });
@@ -51,11 +60,11 @@ describe("sessionHintResponse", () => {
           linkPath: "/account/claims",
         })),
       );
-    expect((await hint(auth, cookie)).body).toEqual({ signedIn: true, unread: 2 });
+    expect((await hint(auth, cookie)).body).toMatchObject({ signedIn: true, unread: 2 });
 
     // 2FA turned on after this session signed in: the session hasn't given a code
     await getDb().update(users).set({ twoFactorEnabled: true }).where(eq(users.id, user.id));
-    expect((await hint(auth, cookie)).body).toEqual({ signedIn: true, unread: 0 });
+    expect((await hint(auth, cookie)).body).toMatchObject({ signedIn: true, unread: 0 });
   });
 
   it("says signed out with no cookie, or a cookie that isn't a session", async () => {

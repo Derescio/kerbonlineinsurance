@@ -470,3 +470,10 @@
   fill: var(--review-star);
   stroke: var(--review-star);
 }
+
+/* Tints (7.4, decision 15; Figma 187:2931): the mark takes the product's colour on its policy
+   page. Car is Kerb's own marker lime; home is amber. Calm pages never get a tint. */
+.kerbie-launcher--home .kerbie-mark,
+.kerbie-panel--home .kerbie-mark:not([data-state="calm"]) {
+  background: var(--amber-400);
+}

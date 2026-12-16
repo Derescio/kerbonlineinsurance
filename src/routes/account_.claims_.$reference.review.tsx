@@ -34,7 +34,7 @@ export const Route = createFileRoute("/account_/claims_/$reference/review")({
 function Review() {
   const { summary, draft, files } = Route.useLoaderData();
   return (
-    <AccountShell name={summary.displayName} current="claims">
+    <AccountShell name={summary.displayName} userId={summary.user.id} current="claims">
       <ReviewStep draft={draft} files={files} />
     </AccountShell>
   );

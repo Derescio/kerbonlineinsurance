@@ -43,6 +43,7 @@ vi.mock("#/features/auth/Turnstile", async () => {
 
 type Reply = { status: number; body: string; delay?: number; before?: unknown[] };
 let available = true;
+let hint: Record<string, unknown> = { signedIn: false, unread: 0 };
 let replies: Reply[] = [];
 const sent: {
   page?: string;
@@ -82,6 +83,7 @@ const hanging: Reply = { status: 200, body: "", delay: -1 };
 
 beforeEach(() => {
   available = true;
+  hint = { signedIn: false, unread: 0 };
   replies = [];
   sent.length = 0;
   sessionStorage.clear();
@@ -93,6 +95,7 @@ beforeEach(() => {
       if (url.endsWith("/api/kerbie/status")) {
         return Response.json({ available });
       }
+      if (url.endsWith("/api/session-hint")) return Response.json(hint);
       sent.push(JSON.parse(init?.body as string));
       const next = replies.shift() ?? reply("Fine.");
       if (next.delay === -1) {
@@ -176,14 +179,73 @@ describe("the thread across a refresh", () => {
 
   it("a signed-in customer's thread isn't shown to the guest after them", async () => {
     replies.push(reply("An excess is the part you pay."));
-    const first = await openPanel({ signedInName: "Jane" });
-    await page.getByRole("button", { name: "What’s an excess?" }).click();
+    const first = await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await page.getByRole("button", { name: "What’s my excess?" }).click();
     await expect.element(page.getByText(/the part you pay\./)).toBeVisible();
     await first.unmount();
 
     await openPanel();
     await expect.element(page.getByText(/the part you pay\./)).not.toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "What’s an excess?" })).toBeVisible();
+  });
+});
+
+describe("whose thread it is (7.4, decisions 16 and 28)", () => {
+  it("another account with the same first name never sees the thread", async () => {
+    replies.push(reply("Your excess is £250."));
+    const first = await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await ask("What's my excess?");
+    await expect.element(page.getByText("Your excess is £250.")).toBeVisible();
+    await first.unmount();
+
+    await openPanel({ signedInName: "Jane", ownerId: "user-2" });
+    await expect.element(page.getByText("Your excess is £250.")).not.toBeInTheDocument();
+  });
+
+  it("the same account gets its thread back", async () => {
+    replies.push(reply("Your excess is £250."));
+    const first = await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await ask("What's my excess?");
+    await expect.element(page.getByText("Your excess is £250.")).toBeVisible();
+    await first.unmount();
+
+    await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await expect.element(page.getByText("Your excess is £250.")).toBeVisible();
+  });
+
+  it("the site launcher asks who's signed in, and uses their account", async () => {
+    hint = { signedIn: true, unread: 0, userId: "user-1", firstName: "Jane" };
+    await openPanel({ askSession: true });
+    await expect.element(page.getByText(/^Hi Jane, I’m Kerbie/)).toBeVisible();
+    expect(
+      vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/api/session-hint")),
+    ).toBe(true);
+  });
+
+  it("the site launcher treats a signed-out visitor as a guest", async () => {
+    hint = { signedIn: false, unread: 0 };
+    await openPanel({ askSession: true });
+    await expect.element(page.getByText(/unless you sign in/)).toBeVisible();
+  });
+});
+
+describe("tints (7.4, decision 15)", () => {
+  it("a home policy page tints the launcher and the panel", async () => {
+    await render(<Launcher tint="home" />);
+    await expect
+      .element(page.getByRole("button", { name: /ask kerbie/i }))
+      .toHaveClass(/kerbie-launcher--home/);
+    await page.getByRole("button", { name: /ask kerbie/i }).click();
+    await expect
+      .element(page.getByRole("dialog", { name: "Kerbie" }))
+      .toHaveClass(/kerbie-panel--home/);
+  });
+
+  it("calm wins over a tint", async () => {
+    await render(<Launcher tint="car" calm />);
+    const button = page.getByRole("button", { name: /ask kerbie/i });
+    await expect.element(button).toHaveClass(/kerbie-launcher--calm/);
+    await expect.element(button).not.toHaveClass(/kerbie-launcher--car/);
   });
 });
 
@@ -234,10 +296,26 @@ describe("the Kerbie panel", () => {
     expect(sent[0]!.page).toBeUndefined();
   });
 
-  it("signed-in empty shows the 7.2 greeting", async () => {
-    await openPanel({ signedInName: "Jane" });
-    await expect.element(page.getByText(/Hi Jane, I’m Kerbie/)).toBeVisible();
-    await expect.element(page.getByText(/can’t see your account details yet/)).toBeVisible();
+  it("signed-in empty shows the 7.4 greeting and suggestions", async () => {
+    await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await expect
+      .element(
+        page.getByText(
+          "Hi Jane, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims.",
+        ),
+      )
+      .toBeVisible();
+    for (const q of [
+      "When does my car policy renew?",
+      "Where’s my certificate of insurance?",
+      "How’s my claim going?",
+      "What’s my excess?",
+    ]) {
+      await expect.element(page.getByRole("button", { name: q })).toBeVisible();
+    }
+    await expect
+      .element(page.getByRole("button", { name: "How do I make a claim?" }))
+      .not.toBeInTheDocument();
   });
 
   it("a suggestion asks it, and the reply renders as limited Markdown", async () => {

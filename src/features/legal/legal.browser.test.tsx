@@ -44,6 +44,23 @@ describe("PrivacyNotice", () => {
     await expect.element(page.getByText("United States", { exact: false }).first()).toBeVisible();
   });
 
+  it("names Anthropic, which runs Kerbie (7.4, decision 17)", async () => {
+    await render(<PrivacyNotice />);
+    const row = page.getByRole("row", { name: /Anthropic/ });
+    await expect.element(row).toBeVisible();
+    await expect
+      .element(
+        row.getByRole("cell", {
+          name: "Runs Kerbie, our AI assistant. Gets your messages, and when you’re signed in, the policy, document and claim details Kerbie looks up to answer. It doesn’t keep them to train its models.",
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+    await expect
+      .element(row.getByRole("cell", { name: "United States", exact: true }))
+      .toBeVisible();
+  });
+
   it("builds the retention table from RETENTION and labels it illustrative", async () => {
     await render(<PrivacyNotice />);
     const table = page.getByRole("table", { name: /how long we keep/i });

@@ -37,7 +37,7 @@ export const Route = createFileRoute("/account_/claims_/$reference/what-happened
 function WhatHappened() {
   const { summary, draft, today } = Route.useLoaderData();
   return (
-    <AccountShell name={summary.displayName} current="claims">
+    <AccountShell name={summary.displayName} userId={summary.user.id} current="claims">
       <WhatHappenedStep draft={draft} today={today} onDone={goAfterDetails} />
     </AccountShell>
   );
