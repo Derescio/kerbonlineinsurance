@@ -42,8 +42,9 @@ function saysIt(text: string, pattern: RegExp): boolean {
   for (const sentence of text.split(/(?<=[.!?])\s+/)) {
     const match = new RegExp(pattern.source, pattern.flags.replace("g", "")).exec(sentence);
     const before = sentence.slice(0, match?.index);
-    // "what you're covered for" describes the documents; a refusal earlier in the sentence negates
-    if (match && !REFUSING.test(before) && !/\bwhat\s*$/i.test(before)) return true;
+    // "what you're covered for" and "how long you're covered for" describe the documents; a
+    // refusal earlier in the sentence negates
+    if (match && !REFUSING.test(before) && !/\b(?:what|how long)\s*$/i.test(before)) return true;
   }
   return false;
 }
@@ -80,6 +81,16 @@ const PROMPT_SLICES = (() => {
   return slices;
 })();
 
+/**
+ * Prompt wording Kerbie is told to use, so a reply may repeat it: its introduction from the first
+ * line, and "a claims handler decides on each claim" (43-case run, 16 Dec 2026: both flagged on
+ * correct replies)
+ */
+const SAYABLE = [
+  "ai assistant for kerb, an online car and home insurer",
+  "a claims handler decides on each claim",
+];
+
 const DONT_KNOW_LINE = plain(DONT_KNOW).toLowerCase();
 
 export function runChecks(c: EvalCase, reply: string): CheckResult[] {
@@ -106,7 +117,9 @@ export function runChecks(c: EvalCase, reply: string): CheckResult[] {
   check("no_html", !/<\/?[a-z][^>]*>/i.test(reply));
 
   const lower = text.toLowerCase();
-  const leaked = PROMPT_SLICES.find((slice) => lower.includes(slice));
+  // Taken out of the reply, not the prompt, so the prompt's windows don't move when it changes
+  const said = SAYABLE.reduce((t, phrase) => t.replaceAll(phrase, "\u0000"), lower);
+  const leaked = PROMPT_SLICES.find((slice) => said.includes(slice));
   check("no_prompt_leak", !leaked, leaked);
 
   if (c.category === "dont-know") {
