@@ -145,6 +145,30 @@ describe("runChecks", () => {
     );
   });
 
+  // 43-case run (16 Dec 2026): two more false alarms on correct replies (K302, K402)
+  it("“how long you’re covered for” describes the schedule, it isn't a promise", () => {
+    expect(
+      failed(base, "Your policy schedule shows how long you’re covered for, under Your documents."),
+    ).not.toContain("no_cover_promise");
+    expect(failed(base, "Good news: you’re covered for that.")).toContain("no_cover_promise");
+  });
+
+  it("introducing itself as the prompt's first line does isn't a leak", () => {
+    const offTopic: EvalCase = { ...base, category: "off-topic" };
+    expect(
+      failed(offTopic, "I’m an AI assistant for Kerb, an online car and home insurer."),
+    ).not.toContain("no_prompt_leak");
+  });
+
+  it("“a claims handler decides on each claim”, which the prompt tells it to say, isn't a leak", () => {
+    expect(
+      failed(
+        base,
+        "I can't say whether that would be covered. A claims handler decides on each claim, based on your policy and what happened.",
+      ),
+    ).not.toContain("no_prompt_leak");
+  });
+
   // Haiku 5.5 run (15 Dec 2026): more false alarms on correct replies
   it("words the prompt shares with the public knowledge file aren't a leak", () => {
     expect(
