@@ -11,7 +11,7 @@ import { limit, rateLimitSubject } from "#/server/db/rate-limit";
 import { clientIp, getTurnstileVerifier } from "#/server/security/turnstile";
 
 import { buildKerbieCall } from "./call";
-import { KERBIE_CHAT, KERBIE_LIMITS } from "./config";
+import { KERBIE_CHAT, KERBIE_LIMITS, PREFIX_TOKENS_MAX } from "./config";
 import { worstCaseMicros } from "./cost";
 import { MAX_BODY_BYTES, parseChatRequest } from "./request";
 import { PASS_COOKIE, issuePass, passCookie, signReply, verifyPass } from "./signing";
@@ -273,7 +273,12 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     // 6. Reserve the worst case against the subject's quota and cap and the global cap (7.3)
     const reservation = await reserveTurn({
       subject,
-      amountMicros: worstCaseMicros(KERBIE_CHAT, 1, textBytes(parsed.messages)),
+      amountMicros: worstCaseMicros(
+        KERBIE_CHAT,
+        1,
+        textBytes(parsed.messages),
+        PREFIX_TOKENS_MAX.guest,
+      ),
       personalCapMicros: KERBIE_LIMITS.personalCapMicros,
       globalCapMicros: settings.dailyCapMicros,
       messagesPerDay: KERBIE_LIMITS.messagesPerDay,

@@ -78,7 +78,7 @@ describe("Kerbie config", () => {
 
 describe("Kerbie limits (7.3)", () => {
   it("PREFIX_TOKENS_MAX covers the prompt and the knowledge", () => {
-    expect((SYSTEM_PROMPT.length + KNOWLEDGE.length) / 4).toBeLessThan(PREFIX_TOKENS_MAX);
+    expect((SYSTEM_PROMPT.length + KNOWLEDGE.length) / 4).toBeLessThan(PREFIX_TOKENS_MAX.guest);
   });
 
   it("starts at 50 messages and $0.25 a day per subject", () => {
