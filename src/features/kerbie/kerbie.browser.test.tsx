@@ -44,6 +44,8 @@ vi.mock("#/features/auth/Turnstile", async () => {
 type Reply = { status: number; body: string; delay?: number; before?: unknown[] };
 let available = true;
 let hint: Record<string, unknown> = { signedIn: false, unread: 0 };
+/** How many session-hint calls fail like a network blip before answering */
+let hintFails = 0;
 let replies: Reply[] = [];
 const sent: {
   page?: string;
@@ -84,6 +86,7 @@ const hanging: Reply = { status: 200, body: "", delay: -1 };
 beforeEach(() => {
   available = true;
   hint = { signedIn: false, unread: 0 };
+  hintFails = 0;
   replies = [];
   sent.length = 0;
   sessionStorage.clear();
@@ -95,7 +98,13 @@ beforeEach(() => {
       if (url.endsWith("/api/kerbie/status")) {
         return Response.json({ available });
       }
-      if (url.endsWith("/api/session-hint")) return Response.json(hint);
+      if (url.endsWith("/api/session-hint")) {
+        if (hintFails > 0) {
+          hintFails -= 1;
+          throw new TypeError("Failed to fetch");
+        }
+        return Response.json(hint);
+      }
       sent.push(JSON.parse(init?.body as string));
       const next = replies.shift() ?? reply("Fine.");
       if (next.delay === -1) {
@@ -220,6 +229,17 @@ describe("whose thread it is (7.4, decisions 16 and 28)", () => {
     expect(
       vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/api/session-hint")),
     ).toBe(true);
+  });
+
+  it("a failed hint on hover is asked again on click (final review)", async () => {
+    hint = { signedIn: true, unread: 0, userId: "user-1", firstName: "Jane" };
+    hintFails = 1;
+    await render(<Launcher askSession />);
+    const button = page.getByRole("button", { name: /ask kerbie/i });
+    await button.hover();
+    await expect.poll(() => hintFails).toBe(0);
+    await button.click();
+    await expect.element(page.getByText(/^Hi Jane, I’m Kerbie/)).toBeVisible();
   });
 
   it("the site launcher treats a signed-out visitor as a guest", async () => {

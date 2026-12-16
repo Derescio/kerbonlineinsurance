@@ -281,3 +281,21 @@ describe("customer checks (7.4, decision 19)", () => {
     expect(failed(base, "Your excess is £300.")).toContain("money_in_knowledge");
   });
 });
+
+describe("grounding fixes (final review)", () => {
+  const outputs = [
+    JSON.stringify({ nextPayment: { kind: "due", dueOn: "2027-03-08", pence: 4771 } }),
+  ];
+
+  it("reads nextPayment's pence, so £47.71 is grounded", () => {
+    expect(groundingCheck("Your next payment is £47.71 on 8 Mar 2027.", outputs).pass).toBe(true);
+  });
+
+  it("flags a long-form date that isn't in the outputs", () => {
+    expect(groundingCheck("Your next payment is on 9 March 2027.", outputs).pass).toBe(false);
+  });
+
+  it("accepts a long-form date that is in the outputs", () => {
+    expect(groundingCheck("Your next payment is on 8 March 2027.", outputs).pass).toBe(true);
+  });
+});

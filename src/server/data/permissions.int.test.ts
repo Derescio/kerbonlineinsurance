@@ -84,6 +84,8 @@ const cases: Case[] = [
     owner: "A",
   },
   { read: data.getMyOpenClaimsSummary, input: () => ({}), owner: null },
+  // Kerbie's getMyClaims (7.4): the signed-in customer's own sent claims
+  { read: data.listMyClaimsForKerbie, input: () => ({}), owner: null },
   {
     read: data.getMyReviewPage,
     input: (w) => ({ reference: w.records.policyA.reference }),

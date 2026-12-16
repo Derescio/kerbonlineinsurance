@@ -78,7 +78,17 @@ export function Launcher({
         onMouseEnter={prepare}
         onFocus={prepare}
         onClick={async () => {
-          if (askSession && !opened) setWho(await ask());
+          if (askSession && !opened) {
+            let answer = await ask();
+            // A hover's answer of "signed out" may have been a network blip, or come before a
+            // sign-in in another tab: ask once more before the panel picks its greeting and
+            // thread (final review)
+            if (!answer.ownerId) {
+              asked.current = null;
+              answer = await ask();
+            }
+            setWho(answer);
+          }
           setOpened(true);
           setOpen(true);
         }}

@@ -116,7 +116,8 @@ function writtenForms(outputs: string[]): { amounts: Set<string>; text: string }
   const amounts = new Set<string>();
   const days: string[] = [];
   for (const json of outputs) {
-    for (const m of json.matchAll(/"[A-Za-z]*Pence"\s*:\s*(\d+)/g)) {
+    // "compulsoryExcessPence", and nextPayment's plain "pence" (final review)
+    for (const m of json.matchAll(/"(?:[A-Za-z]*Pence|pence)"\s*:\s*(\d+)/g)) {
       const pence = Number(m[1]);
       amounts.add(normaliseMoney(`£${(pence / 100).toFixed(2)}`));
     }
@@ -126,6 +127,10 @@ function writtenForms(outputs: string[]): { amounts: Set<string>; text: string }
   }
   return { amounts, text: `${outputs.join(" ")} ${days.join(" ")}` };
 }
+
+/** A date in a reply, short or long month, with or without "th": day, month, year */
+const DATE_IN_REPLY =
+  /\b(\d{1,2})(?:st|nd|rd|th)? (Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) (\d{4})\b/g;
 
 /**
  * Every £ amount, date and policy or claim reference in the reply comes from the knowledge or the
@@ -141,9 +146,10 @@ export function groundingCheck(reply: string, outputs: string[], asked = ""): Ch
     ...(text.match(MONEY) ?? []).filter(
       (m) => !amounts.has(normaliseMoney(m)) && !KNOWN_AMOUNTS.has(normaliseMoney(m)),
     ),
-    ...(
-      text.match(/\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}\b/g) ?? []
-    ).filter((d) => !haystack.includes(d) && !KNOWLEDGE.includes(d)),
+    // Long month names too ("14 March 2027"), read as Kerbie's short form (final review)
+    ...[...text.matchAll(DATE_IN_REPLY)]
+      .map((m) => `${Number(m[1])} ${m[2]!.slice(0, 3)} ${m[3]}`)
+      .filter((d) => !haystack.includes(d) && !KNOWLEDGE.includes(d)),
     ...(text.match(/\bKRB-(?:C-\d{5}|\d{6})\b/g) ?? []).filter((ref) => !haystack.includes(ref)),
   ];
   return {
