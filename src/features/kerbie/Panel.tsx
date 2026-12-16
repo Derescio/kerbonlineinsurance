@@ -1,4 +1,5 @@
 import { useChat } from "@ai-sdk/react";
+import { useRouter } from "@tanstack/react-router";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -58,6 +59,11 @@ function useOnline(): boolean {
 export default function Panel({ open, onClose, calm, signedInName }: PanelProps) {
   const signedIn = signedInName !== null;
   const token = useRef<string | null>(null);
+  // The page a question came from, as the deepest route id, never the URL (7.3, decision 3). No
+  // router (a test, or an error boundary outside one) sends no page.
+  const router = useRouter({ warn: false });
+  const routerRef = useRef(router);
+  routerRef.current = router;
   /** The token the last request carried, until we know whether the bot check used it */
   const sentToken = useRef<string | null>(null);
   /** One automatic resend per question after a refused bot check, so a failing check can't loop */
@@ -78,10 +84,12 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
           // Each token works once; a later 403 asks for a fresh one
           token.current = null;
           sentToken.current = turnstileToken;
+          const page = routerRef.current?.state.matches.at(-1)?.routeId;
           return {
             body: {
               messages: messagesToSend(messages, Date.now()),
               ...(turnstileToken ? { turnstileToken } : {}),
+              ...(page ? { page } : {}),
             },
           };
         },

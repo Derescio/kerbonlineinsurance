@@ -73,3 +73,20 @@ export function costUsd(model: string, use: TokenUse): number {
     1_000_000
   );
 }
+
+/**
+ * Kerbie's daily limits per user or hashed guest IP (7.3, decision 5). The global cap is a runtime
+ * setting (kerbie_settings.daily_cap_micros), so management can raise it without a redeploy.
+ */
+export const KERBIE_LIMITS = {
+  messagesPerDay: 50,
+  /** $0.25 a London day, in micro-dollars */
+  personalCapMicros: 250_000,
+} as const;
+
+/**
+ * An upper bound on the cached prefix's tokens (system prompt + knowledge), for the worst-case
+ * reservation (7.3, decision 8). Measured at about 2,800 on 14 Dec 2026; a test keeps it above
+ * the characters ÷ 4 estimate.
+ */
+export const PREFIX_TOKENS_MAX = 3_500;

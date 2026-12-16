@@ -1,3 +1,11 @@
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
@@ -37,6 +45,7 @@ type Reply = { status: number; body: string; delay?: number };
 let available = true;
 let replies: Reply[] = [];
 const sent: {
+  page?: string;
   messages: { id: string; role: string; metadata?: unknown }[];
   turnstileToken?: string;
 }[] = [];
@@ -160,6 +169,35 @@ describe("the Kerbie panel", () => {
     await expect
       .element(page.getByRole("link", { name: "contact us" }))
       .toHaveAttribute("href", "mailto:hello@kerb.opsedsolutions.com");
+  });
+
+  // 7.3, decision 3: the server keeps only a known route id, never the URL
+  it("the panel sends page with the current route id, not the URL", async () => {
+    replies.push(reply("An excess is the part you pay."));
+    const root = createRootRoute({ component: Outlet });
+    const policy = createRoute({
+      getParentRoute: () => root,
+      path: "/policies/$reference",
+      component: () => <Launcher />,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([policy]),
+      history: createMemoryHistory({ initialEntries: ["/policies/KRB-123"] }),
+    });
+    await router.load();
+    await render(<RouterProvider router={router} />);
+    await page.getByRole("button", { name: /ask kerbie/i }).click();
+    await page.getByRole("button", { name: "What’s an excess?" }).click();
+    await expect.element(page.getByText(/the part you pay\./)).toBeVisible();
+    expect(sent[0]!.page).toBe("/policies/$reference");
+  });
+
+  it("without a router the panel sends no page", async () => {
+    replies.push(reply("An excess is the part you pay."));
+    await openPanel();
+    await page.getByRole("button", { name: "What’s an excess?" }).click();
+    await expect.element(page.getByText(/the part you pay\./)).toBeVisible();
+    expect(sent[0]!.page).toBeUndefined();
   });
 
   it("signed-in empty shows the 7.2 greeting", async () => {

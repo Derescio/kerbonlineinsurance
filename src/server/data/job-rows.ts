@@ -9,6 +9,8 @@ import {
   idempotencyKeys,
   jobs,
   rateLimits,
+  aiSpend,
+  aiUsage,
   staffMembers,
   importPulls,
   stripeEvents,
@@ -148,6 +150,8 @@ export interface ExpiredRows {
   unconfirmedUsers: number;
   stripeEvents: number;
   importPulls: number;
+  aiUsage: number;
+  aiSpend: number;
 }
 
 /**
@@ -162,7 +166,11 @@ export interface ExpiredRows {
 export async function deleteExpiredRows(db: Db, now: Date): Promise<ExpiredRows> {
   const before = (days: number) => new Date(now.getTime() - days * DAY_MS);
   const ids = { id: jobs.id };
-  const [keys, windows, done, dead, unconfirmed, events, pulls] = await Promise.all([
+  // Kerbie (7.3, decision 13): the spend ledger a week, usage 13 months (a year-on-year view)
+  const thirteenMonths = new Date(now);
+  thirteenMonths.setUTCMonth(thirteenMonths.getUTCMonth() - 13);
+  const weekAgoDay = before(7).toISOString().slice(0, 10);
+  const [keys, windows, done, dead, unconfirmed, events, pulls, usage, spend] = await Promise.all([
     db
       .delete(idempotencyKeys)
       .where(lt(idempotencyKeys.expiresAt, now))
@@ -198,6 +206,8 @@ export async function deleteExpiredRows(db: Db, now: Date): Promise<ExpiredRows>
       .delete(importPulls)
       .where(lt(importPulls.createdAt, before(90)))
       .returning({ id: importPulls.id }),
+    db.delete(aiUsage).where(lt(aiUsage.createdAt, thirteenMonths)).returning({ id: aiUsage.id }),
+    db.delete(aiSpend).where(lt(aiSpend.day, weekAgoDay)).returning({ scope: aiSpend.scope }),
   ]);
   return {
     idempotencyKeys: keys.length,
@@ -207,6 +217,8 @@ export async function deleteExpiredRows(db: Db, now: Date): Promise<ExpiredRows>
     unconfirmedUsers: unconfirmed.length,
     stripeEvents: events.length,
     importPulls: pulls.length,
+    aiUsage: usage.length,
+    aiSpend: spend.length,
   };
 }
 

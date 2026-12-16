@@ -8,8 +8,10 @@ import { getOwnerDb, truncateAll } from "#/test/db";
 
 import {
   KERBIE_SETTINGS_CACHE_MS,
+  getKerbieSettings,
   isKerbieEnabled,
   resetKerbieSettingsCacheForTests,
+  setKerbieDailyCap,
   setKerbieEnabled,
 } from "./kerbie-settings";
 
@@ -63,5 +65,51 @@ describe("the Kerbie kill switch", () => {
     });
     expect(await isKerbieEnabled(T0)).toBe(false);
     expect(await isKerbieEnabled(T0 + 1)).toBe(true);
+  });
+});
+
+// The global daily spend cap (7.3, decision 5a): a runtime setting beside the switch, same cache
+describe("the global daily cap", () => {
+  it("defaults to $5 a day", async () => {
+    expect(await getKerbieSettings(T0)).toEqual({ enabled: true, dailyCapMicros: 5_000_000 });
+  });
+
+  it("setKerbieDailyCap writes the row and a kerbie.cap_changed audit row with before and after", async () => {
+    expect(await setKerbieDailyCap(10_000_000, "test")).toEqual({
+      before: 5_000_000,
+      after: 10_000_000,
+    });
+    const [row] = await getOwnerDb().select().from(kerbieSettings);
+    expect(row!.dailyCapMicros).toBe(10_000_000);
+    const audits = await getOwnerDb()
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, "kerbie.cap_changed"));
+    expect(audits).toHaveLength(1);
+    expect(audits[0]!.changes).toMatchObject({
+      dailyCapMicros: { before: 5_000_000, after: 10_000_000 },
+    });
+  });
+
+  it("refuses a cap that isn't a positive whole number of micro-dollars", async () => {
+    await expect(setKerbieDailyCap(0, "test")).rejects.toThrow();
+    await expect(setKerbieDailyCap(1.5, "test")).rejects.toThrow();
+  });
+
+  it("a raised cap reopens after the cache", async () => {
+    expect((await getKerbieSettings(T0)).dailyCapMicros).toBe(5_000_000);
+    await setKerbieDailyCap(8_000_000, "test");
+    expect((await getKerbieSettings(T0 + 29_000)).dailyCapMicros).toBe(5_000_000);
+    expect((await getKerbieSettings(T0 + KERBIE_SETTINGS_CACHE_MS + 1_000)).dailyCapMicros).toBe(
+      8_000_000,
+    );
+  });
+
+  it("a failed read is off with cap 0 and isn't cached", async () => {
+    vi.mocked(client.getDb).mockImplementationOnce(() => {
+      throw new Error("database down");
+    });
+    expect(await getKerbieSettings(T0)).toEqual({ enabled: false, dailyCapMicros: 0 });
+    expect(await getKerbieSettings(T0 + 1)).toEqual({ enabled: true, dailyCapMicros: 5_000_000 });
   });
 });
