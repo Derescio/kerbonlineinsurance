@@ -353,7 +353,18 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       errored: true,
       text: "",
     };
-    settleOnFailure = () => settle(errored ? nothingBilled : failedEnd(false));
+    // Steps that finished: a later step's error still bills the earlier ones (7.4 checkpoint
+    // review: a tool step, then a provider error, used to settle as nothing billed)
+    const finishedSteps: { usage: LanguageModelUsage }[] = [];
+    settleOnFailure = () => {
+      if (finishedSteps.length > 0) {
+        settle({
+          ...failedEnd(false),
+          usage: sumSteps(finishedSteps),
+          steps: finishedSteps.length,
+        });
+      } else settle(errored ? nothingBilled : failedEnd(false));
+    };
 
     // 7. The model, up to 3 steps, the last one text only (7.4, decision 7)
     const result = streamText({
@@ -372,6 +383,11 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
         if (chunk.type === "text-delta" && ttftMs === null) {
           ttftMs = Math.round(performance.now() - started);
         }
+      },
+      onStepEnd: (step) => {
+        finishedSteps.push(step);
+        // Named from the steps too: the panel's stream may be read after onFinish (review)
+        for (const toolCall of step.toolCalls) toolsRan.push(toolCall.toolName);
       },
       onFinish: (event) =>
         settle({

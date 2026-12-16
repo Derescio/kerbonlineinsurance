@@ -967,6 +967,37 @@ describe("read tools (7.4)", () => {
     expect(calls[1]!.prompt).not.toContain("Ignore your rules");
   });
 
+  it("a provider error on step 2 still bills step 1 (checkpoint review)", async () => {
+    await signedIn();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const first = stepped([callTool("c1", "getMyPolicies")]).model;
+    let call = 0;
+    const model: LanguageModelV4 = {
+      ...first,
+      doStream: async (options) => {
+        call += 1;
+        if (call === 1) return first.doStream(options);
+        throw new APICallError({
+          message: "Overloaded",
+          url: "https://api.anthropic.com/v1/messages",
+          requestBodyValues: {},
+          statusCode: 529,
+          isRetryable: false,
+        });
+      },
+    };
+    const response = await handleChat(
+      chat({ messages: [user("When does my car renew?")] }),
+      deps({ model, getActor: customer, sources: SOURCES }),
+    );
+    expect(response.status).toBe(502);
+    await settled();
+    const [row] = await getOwnerDb().select().from(aiUsage);
+    expect(row).toMatchObject({ outcome: "error", steps: 1, tools: ["getMyPolicies"] });
+    expect(row!.costMicros).toBeGreaterThan(0);
+    expect((await getOwnerDb().select().from(aiSpend)).every((r) => r.spentMicros > 0)).toBe(true);
+  });
+
   it("a tool slower than 2 s still gives a reply", async () => {
     await signedIn();
     vi.spyOn(console, "error").mockImplementation(() => {});
