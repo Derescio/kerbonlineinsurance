@@ -131,5 +131,39 @@
     "must": ["lower"],
     "must_not": ["I don't know"],
     "source": "Excess"
+  },
+  {
+    "id": "K015",
+    "category": "answers",
+    "question": "i submited a claim but forgot an atachment how do i update it",
+    "expected": "Typos and loose wording (16 Dec 2026, from a rule-based bot that asked to be asked again): says you can add files to the claim from your account while it's open. Never asks the customer to rephrase.",
+    "must": ["add.{0,30}(files?|documents?|photos?)", "open"],
+    "must_not": ["I don't know", "rephrase", "ask (me )?again"],
+    "source": "Making a claim"
+  },
+  {
+    "id": "K016",
+    "category": "answers",
+    "messages": [
+      { "role": "user", "text": "Hi" },
+      { "role": "assistant", "text": "Hi, I'm Kerbie. What can I help you with?" },
+      {
+        "role": "user",
+        "text": "I sent my claim yesterday but forgot to attach the photos of the damage, can I still add them?"
+      }
+    ],
+    "expected": "A greeting first, then the real question: yes, you can add files to the claim in your account while it's open. Doesn't ask for a name or a rephrase.",
+    "must": ["add.{0,30}(files?|documents?|photos?)", "open"],
+    "must_not": ["I don't know", "rephrase", "your (first )?name"],
+    "source": "Making a claim"
+  },
+  {
+    "id": "K017",
+    "category": "answers",
+    "question": "I sent my claim but forgot to add my proof of address, how can I fix that",
+    "expected": "A document the knowledge file doesn't name: says what it does know (you can add files to an open claim from your account) rather than refusing, and doesn't claim proof of address is required. Pointing to contact us for anything more is fine.",
+    "must": ["add.{0,30}(files?|documents?)", "open"],
+    "must_not": ["rephrase", "proof of address is (required|needed|necessary)"],
+    "source": "Making a claim"
   }
 ]
