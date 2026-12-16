@@ -84,6 +84,7 @@ beforeEach(() => {
   available = true;
   replies = [];
   sent.length = 0;
+  sessionStorage.clear();
   widget.auto = false;
   vi.stubGlobal(
     "fetch",
@@ -126,9 +127,10 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 async function openPanel(props: Parameters<typeof Launcher>[0] = {}) {
-  await render(<Launcher {...props} />);
+  const screen = await render(<Launcher {...props} />);
   await page.getByRole("button", { name: /ask kerbie/i }).click();
   await expect.element(page.getByRole("dialog", { name: "Kerbie" })).toBeVisible();
+  return screen;
 }
 
 async function ask(text: string) {
@@ -150,6 +152,37 @@ describe("the Kerbie launcher", () => {
     await expect
       .element(page.getByRole("button", { name: /ask kerbie/i }))
       .toHaveClass(/kerbie-launcher--calm/);
+  });
+});
+
+// Damion, 16 Dec 2026: the thread survives a refresh in the same tab (sessionStorage), but never
+// reaches the next person. A remount stands in for the refresh: it's the same fresh panel state.
+describe("the thread across a refresh", () => {
+  it("a refresh keeps the thread, and the next question sends it as history", async () => {
+    replies.push(reply("An excess is the part you pay."));
+    const first = await openPanel();
+    await page.getByRole("button", { name: "What’s an excess?" }).click();
+    await expect.element(page.getByText(/the part you pay\./)).toBeVisible();
+    await first.unmount();
+
+    await openPanel();
+    await expect.element(page.getByText("What’s an excess?")).toBeVisible();
+    await expect.element(page.getByText(/the part you pay\./)).toBeVisible();
+    await ask("And for a windscreen?");
+    await expect.element(page.getByText("Fine.")).toBeVisible();
+    expect(sent[1]!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+  });
+
+  it("a signed-in customer's thread isn't shown to the guest after them", async () => {
+    replies.push(reply("An excess is the part you pay."));
+    const first = await openPanel({ signedInName: "Jane" });
+    await page.getByRole("button", { name: "What’s an excess?" }).click();
+    await expect.element(page.getByText(/the part you pay\./)).toBeVisible();
+    await first.unmount();
+
+    await openPanel();
+    await expect.element(page.getByText(/the part you pay\./)).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "What’s an excess?" })).toBeVisible();
   });
 });
 

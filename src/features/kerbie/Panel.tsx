@@ -15,11 +15,13 @@ import { MAX_USER_CHARS } from "./limits";
 import { Mark, type MarkState } from "./Mark";
 import { errorCode, messagesToSend, textOf } from "./panel-model";
 import { Reply } from "./Reply";
+import { loadThread, saveThread, tabStorage } from "./thread-store";
 
 // Kerbie's panel (7.2, decisions 16 to 21), from the 7.1 frames: guest and signed-in empty
 // (399:26709 to 399:26711), bot check (399:26712), thinking and streaming (399:26714, 399:26715),
 // answered (399:26716), long thread (399:26722), error, offline, limits and unavailable
-// (399:26724 to 399:26728). History lives here only, in memory, until 7.3 stores it.
+// (399:26724 to 399:26728). History lives here and in the tab's sessionStorage (thread-store.ts):
+// it survives a refresh, not a closed tab, and never reaches the server's storage.
 
 const GUEST_SUGGESTIONS = [
   "What’s an excess?",
@@ -96,9 +98,17 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
       }),
     [],
   );
+  // The thread survives a refresh in this tab, for this person only (thread-store.ts)
+  const owner = signedInName;
+  const [stored] = useState(() => loadThread(tabStorage(), owner));
   const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
     transport,
+    messages: stored,
   });
+  // Saved once a reply has finished or failed, never mid-stream
+  useEffect(() => {
+    if (status === "ready" || status === "error") saveThread(tabStorage(), owner, messages);
+  }, [messages, status, owner]);
 
   const code = error ? errorCode(error) : null;
   // A refused bot check spent its token: ask the widget for a fresh one
