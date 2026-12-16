@@ -13,7 +13,8 @@ import { cx } from "#/lib/cx";
 
 import { MAX_USER_CHARS } from "./limits";
 import { Mark, type MarkState } from "./Mark";
-import { errorCode, messagesToSend, textOf } from "./panel-model";
+import { DisplayParts } from "./DisplayParts";
+import { displayOf, errorCode, messagesToSend, textOf } from "./panel-model";
 import { Reply } from "./Reply";
 import { loadThread, saveThread, tabStorage } from "./thread-store";
 
@@ -266,12 +267,18 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
                 );
               }
               const cutOff = last && code === "failed";
+              const text = textOf(message);
               return (
                 <div
                   key={message.id}
                   className={cx("kerbie-msg kerbie-msg--kerbie", cutOff && "kerbie-msg--faded")}
                 >
-                  <Reply text={textOf(message)} />
+                  <Reply text={text} />
+                  <DisplayParts
+                    parts={displayOf(message)}
+                    replyText={text}
+                    done={!(last && busy) && !cutOff}
+                  />
                 </div>
               );
             })}

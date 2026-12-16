@@ -1,7 +1,8 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 
-import { errorCode, messagesToSend, textOf } from "./panel-model";
+import type { KerbieDataPart } from "./display";
+import { chipsFor, displayOf, errorCode, messagesToSend, textOf } from "./panel-model";
 
 // What the panel sends (7.2, decisions 8 and 20): the last 10 messages that can be sent, each with
 // one text part. A reply without a signature (stopped, failed) or near the 2-hour limit stays on
@@ -88,5 +89,61 @@ describe("errorCode", () => {
 describe("textOf", () => {
   it("joins a message's text parts", () => {
     expect(textOf(kerbie("a", NOW, "Hello"))).toBe("Hello");
+  });
+});
+
+describe("display parts (7.4, decision 13)", () => {
+  const chip = (ref: string) => ({
+    label: `From your policy · ${ref}`,
+    href: `/account/policies/${ref}`,
+    ref,
+  });
+  const policies: KerbieDataPart = {
+    tool: "getMyPolicies",
+    display: { kind: "policies", chips: [chip("KRB-482913"), chip("KRB-731044")] },
+  };
+  const documents: KerbieDataPart = {
+    tool: "getMyDocuments",
+    display: {
+      kind: "documents",
+      groups: [],
+      chip: { label: "From your documents", href: "/account/documents", ref: null },
+    },
+  };
+
+  it("displayOf reads data-kerbie parts only", () => {
+    const message = {
+      id: "a",
+      role: "assistant",
+      parts: [
+        { type: "text", text: "Hi" },
+        { type: "data-kerbie", id: "c1", data: policies },
+        { type: "data-other", id: "c2", data: { x: 1 } },
+      ],
+    } as unknown as UIMessage;
+    expect(displayOf(message)).toEqual([policies]);
+  });
+
+  it("chips filter to references in the reply", () => {
+    expect(chipsFor([policies], "Your car policy KRB-482913 renews on 14 Mar 2027.")).toEqual([
+      chip("KRB-482913"),
+    ]);
+  });
+
+  it("no reference in the reply shows all of that part's chips", () => {
+    expect(chipsFor([policies], "Your car policy renews on 14 Mar 2027.")).toEqual([
+      chip("KRB-482913"),
+      chip("KRB-731044"),
+    ]);
+  });
+
+  it("a chip with no reference always shows, and a failed tool adds none", () => {
+    expect(chipsFor([documents, { tool: "getMyClaims", display: null }], "Here they are.")).toEqual(
+      [{ label: "From your documents", href: "/account/documents", ref: null }],
+    );
+  });
+
+  it("the same chip from two steps shows once", () => {
+    expect(chipsFor([policies, policies], "KRB-731044 renews soon.")).toEqual([chip("KRB-731044")]);
   });
 });

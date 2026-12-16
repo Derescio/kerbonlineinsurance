@@ -41,7 +41,7 @@ vi.mock("#/features/auth/Turnstile", async () => {
   };
 });
 
-type Reply = { status: number; body: string; delay?: number };
+type Reply = { status: number; body: string; delay?: number; before?: unknown[] };
 let available = true;
 let replies: Reply[] = [];
 const sent: {
@@ -104,6 +104,7 @@ beforeEach(() => {
                 encoder.encode(
                   sse([
                     { type: "start" },
+                    ...(next.before ?? []),
                     { type: "text-start", id: "t" },
                     { type: "text-delta", id: "t", delta: "Half a" },
                   ]).replace("data: [DONE]\n\n", ""),
@@ -414,5 +415,113 @@ describe("the Kerbie panel", () => {
     await expect
       .element(page.getByRole("textbox", { name: /ask a question/i }))
       .toHaveAttribute("maxlength", "1000");
+  });
+});
+
+describe("what the tools show under a reply (7.4)", () => {
+  function replyWith(text: string, data: unknown[]): Reply {
+    return {
+      status: 200,
+      body: sse([
+        { type: "start" },
+        { type: "start-step" },
+        ...data.map((d, i) => ({ type: "data-kerbie", id: `c${i}`, data: d })),
+        { type: "finish-step" },
+        { type: "start-step" },
+        { type: "text-start", id: "t" },
+        { type: "text-delta", id: "t", delta: text },
+        { type: "text-end", id: "t" },
+        { type: "finish-step" },
+        { type: "message-metadata", messageMetadata: { sig: "s".repeat(43), at: Date.now() } },
+        { type: "finish", finishReason: "stop" },
+      ]),
+    };
+  }
+
+  const DOCUMENTS = {
+    tool: "getMyDocuments",
+    display: {
+      kind: "documents",
+      groups: [
+        {
+          title: "Volkswagen Golf",
+          rows: [
+            {
+              title: "Certificate of motor insurance",
+              meta: "PDF · updated 13 Dec 2026",
+              href: "/api/policies/KRB-482913/documents/certificate",
+              filename: "Kerb-KRB-482913-certificate.pdf",
+            },
+            {
+              title: "Policy schedule",
+              meta: "PDF · updated 13 Dec 2026",
+              href: "/api/policies/KRB-482913/documents/schedule",
+              filename: "Kerb-KRB-482913-schedule.pdf",
+            },
+          ],
+        },
+      ],
+      chip: { label: "From your documents", href: "/account/documents", ref: null },
+    },
+  };
+
+  const REVIEWS = {
+    tool: "getReviewSummary",
+    display: {
+      kind: "reviews",
+      average: 4.6,
+      count: 48,
+      quotes: [
+        { stars: 5, text: "Sorted in a **week**.", shownAs: "Jane C.", product: "car" },
+        { stars: 4, text: "Clear and calm.", shownAs: "Sam P.", product: "home" },
+      ],
+      link: { label: "Read all reviews", href: "/reviews", ref: null },
+    },
+  };
+
+  it("document rows link the documents, with the chip", async () => {
+    replies.push(replyWith("Here are your car policy documents:", [DOCUMENTS]));
+    await openPanel({ signedInName: "Jane" });
+    await ask("Where's my certificate?");
+    const row = page.getByRole("link", { name: /Certificate of motor insurance/ });
+    await expect
+      .element(row)
+      .toHaveAttribute("href", "/api/policies/KRB-482913/documents/certificate");
+    await expect.element(row).toHaveAttribute("download", "Kerb-KRB-482913-certificate.pdf");
+    await expect.element(page.getByText("PDF · updated 13 Dec 2026").first()).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: /From your documents/ }))
+      .toHaveAttribute("href", "/account/documents");
+  });
+
+  it("review quotes are the customers' words, as plain text, with stars", async () => {
+    replies.push(replyWith("Kerb has an average of **4.6 out of 5** from 48 reviews.", [REVIEWS]));
+    await openPanel();
+    await page.getByRole("button", { name: "What do customers say about Kerb?" }).click();
+    await expect.element(page.getByText("Sorted in a **week**.")).toBeVisible();
+    await expect.element(page.getByText("Jane C. · Car insurance")).toBeVisible();
+    await expect.element(page.getByText("Sam P. · Home insurance")).toBeVisible();
+    await expect.element(page.getByRole("img", { name: "5 out of 5 stars" })).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Read all reviews" }))
+      .toHaveAttribute("href", "/reviews");
+  });
+
+  it("a chip waits for the reply to finish", async () => {
+    replies.push({ ...hanging, before: [{ type: "data-kerbie", id: "c0", data: DOCUMENTS }] });
+    await openPanel({ signedInName: "Jane" });
+    await ask("Where's my certificate?");
+    await expect.element(page.getByText("Half a")).toBeVisible();
+    await expect.element(page.getByText(/From your/)).not.toBeInTheDocument();
+  });
+
+  it("a failed tool shows nothing", async () => {
+    replies.push(
+      replyWith("I couldn't load it just now.", [{ tool: "getMyClaims", display: null }]),
+    );
+    await openPanel({ signedInName: "Jane" });
+    await ask("How's my claim?");
+    await expect.element(page.getByText("I couldn't load it just now.")).toBeVisible();
+    await expect.element(page.getByText(/From your/)).not.toBeInTheDocument();
   });
 });

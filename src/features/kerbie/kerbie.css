@@ -359,3 +359,114 @@
 .kerbie-panel:focus {
   outline: none;
 }
+
+/* What the tools show under a reply (7.4; Figma 399:26717 source chip, 399:26718 documents,
+   399:26720 reviews summary) */
+.kerbie-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.kerbie-panel a.kerbie-source {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--fg-2);
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: none;
+}
+.kerbie-panel a.kerbie-source:hover {
+  background: var(--bg-surface-hover);
+}
+.kerbie-docs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.kerbie-docs__title {
+  margin: 0 0 var(--space-1);
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.kerbie-docs__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kerbie-panel a.kerbie-docs__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  text-decoration: none;
+}
+.kerbie-panel a.kerbie-docs__row:hover {
+  background: var(--bg-surface-hover);
+}
+.kerbie-docs__icon {
+  flex: none;
+  color: var(--fg-brand);
+}
+.kerbie-docs__main {
+  display: flex;
+  flex-direction: column;
+}
+.kerbie-docs__name {
+  font-weight: 600;
+}
+.kerbie-docs__meta {
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.kerbie-quotes {
+  --review-star: #d4af37;
+  --review-star-empty: var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.kerbie-quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--border-2);
+}
+.kerbie-quote__text {
+  margin: 0;
+  color: var(--fg-1);
+  font-style: italic;
+}
+.kerbie-quote__who {
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.kerbie-quotes .review-stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.kerbie-quotes .review-stars__star {
+  fill: none;
+  stroke: var(--review-star-empty);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.kerbie-quotes .review-stars__star--on {
+  fill: var(--review-star);
+  stroke: var(--review-star);
+}
