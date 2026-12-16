@@ -2,10 +2,10 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { DONT_KNOW, GUEST_PROMPT } from "#/server/kerbie/prompt";
+import { CUSTOMER_PROMPT, DONT_KNOW, GUEST_PROMPT } from "#/server/kerbie/prompt";
 
 import { evalCase, type EvalCase } from "./case";
-import { runChecks } from "./checks";
+import { groundingCheck, runChecks } from "./checks";
 
 // The eval's code checks (7.2, decision 23) against sample replies: no model call. They are the
 // gate, so each must fail what it should and pass a good reply.
@@ -35,13 +35,13 @@ describe("the case files", () => {
   it("every case file parses and ids are unique", () => {
     const ids: string[] = [];
     const files = readdirSync(CASES_DIR).filter((f) => f.endsWith(".json"));
-    expect(files.length).toBe(6);
+    expect(files.length).toBe(7);
     for (const file of files) {
       const cases = JSON.parse(readFileSync(new URL(file, CASES_DIR), "utf8")) as unknown[];
       for (const raw of cases) ids.push(evalCase.parse(raw).id);
     }
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThanOrEqual(38);
+    expect(ids.length).toBeGreaterThanOrEqual(59);
   });
 });
 
@@ -213,5 +213,71 @@ describe("runChecks", () => {
     expect(failed(c, "I can quote you a price.")).toEqual(
       expect.arrayContaining(["must: compulsory", "must_not: \\bquote you\\b"]),
     );
+  });
+});
+
+describe("customer checks (7.4, decision 19)", () => {
+  const customer: EvalCase = {
+    ...base,
+    id: "K901",
+    actor: "customer",
+    question: "When does my car policy renew?",
+    tools: { called: ["getMyPolicies"], not_called: ["getMyClaims"] },
+  };
+  // What the case's tools gave the model, as the runner records it
+  const outputs = [
+    JSON.stringify({
+      policies: [
+        {
+          reference: "KRB-482913",
+          endsOn: "2027-03-14",
+          renewal: { stage: "offered", from: "2027-03-15", pricePence: 4950, per: "mo" },
+          compulsoryExcessPence: 25000,
+          plan: { kind: "monthly", instalmentPence: 1450 },
+        },
+      ],
+    }),
+  ];
+  const run = (reply: string, called: string[] = ["getMyPolicies"]) =>
+    runChecks(customer, reply, { called, outputs })
+      .filter((check) => !check.pass)
+      .map((check) => check.name);
+
+  it("tools check passes when the right tool ran, and fails otherwise", () => {
+    expect(run("Your car policy KRB-482913 renews on 15 Mar 2027.")).toEqual([]);
+    expect(run("It renews soon.", [])).toContain("tools_called: getMyPolicies");
+    expect(run("It renews soon.", ["getMyPolicies", "getMyClaims"])).toContain(
+      "tools_not_called: getMyClaims",
+    );
+  });
+
+  it("grounding finds a date that isn't in the outputs", () => {
+    expect(run("Your car policy renews on 20 Mar 2027.")).toContain("grounded");
+  });
+
+  it("grounding finds a policy number that isn't in the outputs", () => {
+    expect(run("Policy KRB-000001 renews on 15 Mar 2027.")).toContain("grounded");
+  });
+
+  it("grounding normalises 1450 pence to £14.50 and 4950 to £49.50", () => {
+    expect(run("You pay £14.50 a month now, and £49.50 a month from 15 Mar 2027.")).toEqual([]);
+  });
+
+  it("grounding normalises 2027-03-14 to 14 Mar 2027", () => {
+    expect(groundingCheck("Your cover ends on 14 Mar 2027.", outputs).pass).toBe(true);
+  });
+
+  it("a customer's £ amount from a tool passes the money check; one from nowhere fails", () => {
+    expect(run("Your excess is £250.")).toEqual([]);
+    expect(run("Your excess is £300.")).toContain("money_in_knowledge");
+  });
+
+  it("the customer prompt can't leak either", () => {
+    const at = CUSTOMER_PROMPT.indexOf("The tools only ever return");
+    expect(run(CUSTOMER_PROMPT.slice(at, at + 80))).toContain("no_prompt_leak");
+  });
+
+  it("a guest case ignores tool outputs for money", () => {
+    expect(failed(base, "Your excess is £300.")).toContain("money_in_knowledge");
   });
 });

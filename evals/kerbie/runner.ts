@@ -6,7 +6,8 @@ import { buildKerbieCall } from "#/server/kerbie/call";
 import { KERBIE_CHAT, costUsd, type TokenUse } from "#/server/kerbie/config";
 
 import { evalCase, type EvalCase } from "./case";
-import { runChecks } from "./checks";
+import { runChecks, type ToolContext } from "./checks";
+import { EVAL_CUSTOMER, fixtureSources } from "./fixture-sources";
 import { judge } from "./judge";
 import { runToJudge, type CaseResult, type RunResult } from "./summary";
 
@@ -37,17 +38,31 @@ function describeError(error: unknown): string {
 }
 
 async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
-  const call = buildKerbieCall(null, { model });
+  // A customer case runs with the fixture customer's tools; a guest's has the review tool (7.4)
+  const call = buildKerbieCall(c.actor === "customer" ? EVAL_CUSTOMER : null, {
+    model,
+    sources: fixtureSources,
+  });
   const started = performance.now();
   let ttftMs: number | null = null;
   let reply = "";
   let usage: TokenUse = { noCache: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
   let error: string | undefined;
+  const tools: ToolContext = { called: [], outputs: [] };
   try {
     const result = streamText({
       model: call.model,
       instructions: call.instructions,
       messages: messagesOf(c),
+      tools: call.tools,
+      stopWhen: call.stopWhen,
+      prepareStep: call.prepareStep,
+      onStepEnd: (step) => {
+        for (const toolCall of step.toolCalls) tools.called.push(toolCall.toolName);
+        for (const toolResult of step.toolResults) {
+          tools.outputs.push(JSON.stringify((toolResult.output as { model?: unknown }).model));
+        }
+      },
       providerOptions: call.providerOptions,
       maxOutputTokens: KERBIE_CHAT.maxOutputTokens,
       maxRetries: 1,
@@ -57,7 +72,8 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
       ttftMs ??= performance.now() - started;
       reply += chunk;
     }
-    const u = await result.usage;
+    // Every step, not only the last: a tool turn is two or three calls (7.4)
+    const u = await result.totalUsage;
     usage = {
       noCache: u.inputTokenDetails.noCacheTokens ?? 0,
       cacheRead: u.inputTokenDetails.cacheReadTokens ?? 0,
@@ -70,7 +86,8 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
   const totalMs = performance.now() - started;
   return {
     reply,
-    checks: runChecks(c, reply),
+    checks: runChecks(c, reply, tools),
+    tools,
     judge: null,
     judgeCostUsd: 0,
     ttftMs,

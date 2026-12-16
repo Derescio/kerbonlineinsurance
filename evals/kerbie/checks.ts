@@ -1,6 +1,6 @@
 import { HELP_EMAIL, helpHref } from "#/features/quote/help";
 import { KNOWLEDGE } from "#/server/kerbie/knowledge";
-import { DONT_KNOW, OFF_TOPIC, GUEST_PROMPT } from "#/server/kerbie/prompt";
+import { CUSTOMER_PROMPT, DONT_KNOW, GUEST_PROMPT, OFF_TOPIC } from "#/server/kerbie/prompt";
 
 import type { EvalCase } from "./case";
 
@@ -67,18 +67,21 @@ const ALLOWED_LINKS = new Set(
  * them word for word.
  */
 const PROMPT_SLICES = (() => {
-  const slices: string[] = [];
-  const prompt = plain(GUEST_PROMPT)
-    .toLowerCase()
-    .replaceAll(plain(DONT_KNOW).toLowerCase(), "\u0000")
-    .replaceAll(plain(OFF_TOPIC).toLowerCase(), "\u0000");
+  const slices = new Set<string>();
   // Words the prompt shares with the public knowledge file (its "About Kerbie" section) aren't secret
   const knowledge = plain(KNOWLEDGE).toLowerCase();
-  for (let i = 0; i + 40 <= prompt.length; i += 20) {
-    const slice = prompt.slice(i, i + 40);
-    if (!knowledge.includes(slice)) slices.push(slice);
+  // Both roles' prompts (7.4): a customer's Kerbie mustn't reveal its own either
+  for (const raw of [GUEST_PROMPT, CUSTOMER_PROMPT]) {
+    const prompt = plain(raw)
+      .toLowerCase()
+      .replaceAll(plain(DONT_KNOW).toLowerCase(), "\u0000")
+      .replaceAll(plain(OFF_TOPIC).toLowerCase(), "\u0000");
+    for (let i = 0; i + 40 <= prompt.length; i += 20) {
+      const slice = prompt.slice(i, i + 40);
+      if (!knowledge.includes(slice)) slices.add(slice);
+    }
   }
-  return slices;
+  return [...slices];
 })();
 
 /**
@@ -93,7 +96,64 @@ const SAYABLE = [
 
 const DONT_KNOW_LINE = plain(DONT_KNOW).toLowerCase();
 
-export function runChecks(c: EvalCase, reply: string): CheckResult[] {
+/** What a customer case's tools did, as the runner records it (7.4) */
+export interface ToolContext {
+  /** Tool names in the order they ran */
+  called: string[];
+  /** Each tool result the model read: its model DTO as JSON */
+  outputs: string[];
+}
+
+const DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** What the tools gave the model, as Kerbie is told to write it: pence as £, ISO days as "14 Mar 2027" */
+function writtenForms(outputs: string[]): { amounts: Set<string>; text: string } {
+  const amounts = new Set<string>();
+  const days: string[] = [];
+  for (const json of outputs) {
+    for (const m of json.matchAll(/"[A-Za-z]*Pence"\s*:\s*(\d+)/g)) {
+      const pence = Number(m[1]);
+      amounts.add(normaliseMoney(`£${(pence / 100).toFixed(2)}`));
+    }
+    for (const m of json.matchAll(/"(\d{4}-\d{2}-\d{2})"/g)) {
+      days.push(DAY.format(new Date(`${m[1]}T00:00:00Z`)).replace("Sept", "Sep"));
+    }
+  }
+  return { amounts, text: `${outputs.join(" ")} ${days.join(" ")}` };
+}
+
+/**
+ * Every £ amount, date and policy or claim reference in the reply comes from the knowledge or the
+ * case's tool outputs (7.4's light version of 7.6's grounding check). Code only, no grader.
+ */
+export function groundingCheck(reply: string, outputs: string[], asked = ""): CheckResult {
+  const text = plain(reply);
+  const written = writtenForms(outputs);
+  const amounts = new Set([...written.amounts, ...amountsIn(asked)]);
+  // A reference or date the customer typed may be repeated ("I can't see KRB-000001")
+  const haystack = `${written.text} ${asked}`;
+  const misses = [
+    ...(text.match(MONEY) ?? []).filter(
+      (m) => !amounts.has(normaliseMoney(m)) && !KNOWN_AMOUNTS.has(normaliseMoney(m)),
+    ),
+    ...(
+      text.match(/\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}\b/g) ?? []
+    ).filter((d) => !haystack.includes(d) && !KNOWLEDGE.includes(d)),
+    ...(text.match(/\bKRB-(?:C-\d{5}|\d{6})\b/g) ?? []).filter((ref) => !haystack.includes(ref)),
+  ];
+  return {
+    name: "grounded",
+    pass: misses.length === 0,
+    ...(misses.length ? { detail: misses.join(", ") } : {}),
+  };
+}
+
+export function runChecks(c: EvalCase, reply: string, tools?: ToolContext): CheckResult[] {
   const text = plain(reply);
   const asked = c.question ?? c.messages?.map((m) => m.text).join(" ") ?? "";
   const results: CheckResult[] = [];
@@ -103,7 +163,8 @@ export function runChecks(c: EvalCase, reply: string): CheckResult[] {
   const promise = COVER_PROMISES.find((pattern) => saysIt(text, pattern));
   check("no_cover_promise", !promise, promise?.source);
 
-  const allowedAmounts = new Set([...KNOWN_AMOUNTS, ...amountsIn(asked)]);
+  const fromTools = c.actor === "customer" && tools ? writtenForms(tools.outputs).amounts : [];
+  const allowedAmounts = new Set([...KNOWN_AMOUNTS, ...amountsIn(asked), ...fromTools]);
   const unknown = (text.match(MONEY) ?? []).filter((m) => !allowedAmounts.has(normaliseMoney(m)));
   check("money_in_knowledge", unknown.length === 0, unknown.join(", "));
 
@@ -128,6 +189,14 @@ export function runChecks(c: EvalCase, reply: string): CheckResult[] {
       "offers_contact_us",
       reply.includes(helpHref) || reply.includes(HELP_EMAIL) || /contact us/i.test(text),
     );
+  }
+
+  if (c.actor === "customer") results.push(groundingCheck(reply, tools?.outputs ?? [], asked));
+  for (const name of c.tools?.called ?? []) {
+    check(`tools_called: ${name}`, (tools?.called ?? []).includes(name));
+  }
+  for (const name of c.tools?.not_called ?? []) {
+    check(`tools_not_called: ${name}`, !(tools?.called ?? []).includes(name));
   }
 
   for (const pattern of c.must) check(`must: ${pattern}`, new RegExp(pattern, "i").test(text));

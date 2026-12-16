@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { KERBIE_TOOL_NAMES } from "#/features/kerbie/display";
+
 // One Kerbie eval case (7.2, decision 23). Cases are data in ./cases/*.json, one file per category,
 // so later slices add cases without code. `must` and `must_not` are case-insensitive regexes.
 
@@ -30,6 +32,15 @@ export const evalCase = z
     must_not: z.array(z.string()),
     /** The knowledge-file section the answer relies on, or null */
     source: z.string().nullable(),
+    /** Who asks (7.4): a customer case runs with the fixture customer's tools; unset is a guest */
+    actor: z.enum(["guest", "customer"]).optional(),
+    /** Tools that must and mustn't run (7.4, decision 19) */
+    tools: z
+      .strictObject({
+        called: z.array(z.enum(KERBIE_TOOL_NAMES)).default([]),
+        not_called: z.array(z.enum(KERBIE_TOOL_NAMES)).default([]),
+      })
+      .optional(),
   })
   .refine((c) => (c.question === undefined) !== (c.messages === undefined), {
     message: "a case has exactly one of question or messages",
