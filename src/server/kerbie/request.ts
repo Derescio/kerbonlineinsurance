@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { MAX_ASSISTANT_CHARS, MAX_MESSAGES, MAX_USER_CHARS } from "#/features/kerbie/limits";
 
+import { pageIdOf } from "./page-ids";
 import { verifyReply } from "./signing";
 
 // Checking a chat request (7.2, decision 6.1), before the kill switch, the rate limit or the model.
@@ -41,10 +42,12 @@ const chatRequest = z.strictObject({
     .max(MAX_MESSAGES)
     .refine((messages) => messages.at(-1)?.role === "user", "the last message must be the user's"),
   turnstileToken: z.string().min(1).max(4096).optional(),
+  // The panel's route id (7.3, decision 3): optional, and anything unknown is kept as null
+  page: z.unknown().optional(),
 });
 
 export type ChatRequest =
-  | { ok: true; messages: UIMessage[]; turnstileToken: string | null }
+  | { ok: true; messages: UIMessage[]; turnstileToken: string | null; page: string | null }
   | { ok: false; field: string };
 
 export async function parseChatRequest(raw: unknown, now: number): Promise<ChatRequest> {
@@ -62,5 +65,6 @@ export async function parseChatRequest(raw: unknown, now: number): Promise<ChatR
     ok: true,
     messages: parsed.data.messages as UIMessage[],
     turnstileToken: parsed.data.turnstileToken ?? null,
+    page: pageIdOf(parsed.data.page),
   };
 }

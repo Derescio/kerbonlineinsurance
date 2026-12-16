@@ -18,6 +18,8 @@ import {
   securityEvents,
   stripeEvents,
   users,
+  aiSpend,
+  aiUsage,
 } from "#/server/db/schema";
 import { setObjectStore } from "#/server/uploads/store";
 import { MemoryObjectStore } from "#/server/uploads/store-memory";
@@ -229,6 +231,43 @@ describe("housekeeping.expired_rows", () => {
       ]);
     expect(await deleteExpiredRows(getDb(), now)).toMatchObject({ stripeEvents: 1 });
     expect((await getDb().select().from(stripeEvents)).map((e) => e.eventId)).toEqual(["evt_new"]);
+  });
+
+  // 7.3, decision 13
+  it("deletes ai_spend after 7 days and ai_usage after 13 months, and keeps newer rows", async () => {
+    const turn = {
+      actor: "guest",
+      task: "chat",
+      model: "claude-sonnet-5-5",
+      inputTokens: 1,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      outputTokens: 1,
+      steps: 1,
+      latencyMs: 1,
+      costMicros: 10,
+      reservedMicros: 10,
+      outcome: "ok",
+      dontKnow: false,
+      handoff: false,
+    } as const;
+    const ago = (days: number) => new Date(now.getTime() - days * DAY);
+    const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+    await getOwnerDb()
+      .insert(aiUsage)
+      .values([
+        { ...turn, createdAt: ago(400), outputTokens: 400 },
+        { ...turn, createdAt: ago(380), outputTokens: 380 },
+      ]);
+    await getOwnerDb()
+      .insert(aiSpend)
+      .values([
+        { scope: "global", day: isoDay(ago(8)), turns: 8 },
+        { scope: "global", day: isoDay(ago(6)), turns: 6 },
+      ]);
+    expect(await deleteExpiredRows(getDb(), now)).toMatchObject({ aiUsage: 1, aiSpend: 1 });
+    expect((await getOwnerDb().select().from(aiUsage)).map((r) => r.outputTokens)).toEqual([380]);
+    expect((await getOwnerDb().select().from(aiSpend)).map((r) => r.turns)).toEqual([6]);
   });
 
   it("deletes import endpoint pulls after 90 days and keeps newer ones (6.13, decision 17)", async () => {

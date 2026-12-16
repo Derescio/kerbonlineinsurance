@@ -1069,6 +1069,49 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       payload: "drop",
     },
   },
+  // Kerbie's usage (7.3): one row per turn, no text. Not copied until Phase 9 decides its export
+  ai_usage: {
+    grain: "one Kerbie turn that reached the model",
+    primaryKey: ["id"],
+    changeColumn: null,
+    // Closure nulls user_id; otherwise rows are only added and expired
+    kind: "mutable",
+    copied: false,
+    columns: {
+      ...keep(
+        "id",
+        "created_at",
+        "day",
+        "actor",
+        "task",
+        "model",
+        "input_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "output_tokens",
+        "steps",
+        "tools",
+        "ttft_ms",
+        "latency_ms",
+        "cost_micros",
+        "reserved_micros",
+        "outcome",
+        "page",
+        "dont_know",
+        "handoff",
+      ),
+      user_id: "hash",
+    },
+  },
+  // Kerbie's spend ledger (7.3): reservations and spend per subject per day, operational only
+  ai_spend: {
+    grain: "one subject's (or the global) Kerbie spend on one London day",
+    primaryKey: ["scope", "day"],
+    changeColumn: null,
+    kind: "mutable",
+    copied: false,
+    columns: { ...keep("day", "reserved_micros", "spent_micros", "turns"), scope: "drop" },
+  },
   // Kerbie's kill switch (7.2): an operational setting, not business data
   kerbie_settings: {
     grain: "the one row that turns Kerbie on or off",
@@ -1076,7 +1119,7 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
     changeColumn: "updated_at",
     kind: "mutable",
     copied: false,
-    columns: { ...keep("id", "enabled", "updated_at") },
+    columns: { ...keep("id", "enabled", "daily_cap_micros", "updated_at") },
   },
   // Staff spreadsheet imports (6.12). Business data, not copied: the 6.13 endpoint serves the rows
   // of ready batches and the withdrawn and superseded batch ids, not the analytics views.
