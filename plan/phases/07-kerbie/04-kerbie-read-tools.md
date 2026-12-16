@@ -1,6 +1,6 @@
 # 7.4 Kerbie read tools
 
-**Status:** approved by Damion, 16 Dec 2026. Plan: [04-kerbie-read-tools-plan.md](04-kerbie-read-tools-plan.md).
+**Status:** done (built 16 Dec 2026). Approved by Damion, 16 Dec 2026. Plan: [04-kerbie-read-tools-plan.md](04-kerbie-read-tools-plan.md).
 **Phase:** 07-kerbie
 
 ## Goal
