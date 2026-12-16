@@ -21,10 +21,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Postgres for the `integration` test project (4.1). Same major version as Neon (18). It starts
-    # empty on every run; the test setup applies all migrations before the tests.
+    # empty on every run; the test setup applies all migrations before the tests. Pulled from AWS's
+    # mirror of the Docker official image: Docker Hub throttles anonymous pulls from GitHub's
+    # runners (429 Too Many Requests, 16 Dec 2026).
     services:
       postgres:
-        image: postgres:18
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
