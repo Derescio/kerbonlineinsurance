@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { expectNoSeriousAxeViolations } from "./axe";
+import { buyCarPolicy } from "./buy-policy";
+import { databaseUrl } from "./db";
 
 // Kerbie for a guest (7.2): open it on the landing page, ask a suggested question, and watch the
 // reply stream in. The server runs with KERBIE_MOCK_MODEL=1 (never Claude) and Cloudflare's
@@ -62,3 +64,38 @@ for (const width of [1440, 390]) {
     await expectNoSeriousAxeViolations(page);
   });
 }
+
+// A customer's own documents through Kerbie (7.4): the mock model calls getMyDocuments for a
+// documents question, the real tool reads the new policy, and the panel draws the rows and the chip.
+const STRIPE_KEY = process.env.VITE_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
+
+test("a customer finds their certificate through Kerbie", async ({ page }) => {
+  test.skip(!databaseUrl, "E2E_DATABASE_URL isn't set, so the run can't confirm the new account");
+  test.skip(!STRIPE_KEY.startsWith("pk_test_"), "No Stripe test publishable key");
+  test.setTimeout(240_000);
+  const email = `delivered+e2e-kerbie-${Date.now()}@resend.dev`;
+  const reference = await buyCarPolicy(page, { email, plan: "annual" });
+
+  await page.goto("/account");
+  await page.waitForLoadState("networkidle");
+  const panel = page.getByRole("dialog", { name: "Kerbie" });
+  await expect(async () => {
+    await page.getByRole("button", { name: /ask kerbie/i }).click({ timeout: 2_000 });
+    await expect(panel).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(
+    panel.getByText(/questions about your policies, documents and claims/),
+  ).toBeVisible();
+
+  await panel.getByRole("button", { name: "Where’s my certificate of insurance?" }).click();
+  const row = panel.getByRole("link", { name: /Certificate of motor insurance/ });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await expect(row).toHaveAttribute("href", `/api/policies/${reference}/documents/certificate`);
+  await expect(panel.getByRole("link", { name: /From your documents/ })).toHaveAttribute(
+    "href",
+    "/account/documents",
+  );
+  const pdf = await page.request.get(`/api/policies/${reference}/documents/certificate`);
+  expect(pdf.headers()["content-type"]).toContain("application/pdf");
+  await expectNoSeriousAxeViolations(page);
+});
