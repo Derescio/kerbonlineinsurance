@@ -5,13 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { buildKerbieCall } from "./call";
 import { KERBIE_CHAT } from "./config";
 import { KNOWLEDGE, KNOWLEDGE_SHA256 } from "./knowledge";
-import { DONT_KNOW, PROMPT_SHA256, SYSTEM_PROMPT } from "./prompt";
+import { CUSTOMER_PROMPT, DONT_KNOW, GUEST_PROMPT, PROMPT_SHA256 } from "./prompt";
 
 // The cached prefix and the one function that builds every model call (7.2, decisions 3 to 5, 15).
 
 const RAW = readFileSync(new URL("./knowledge.md", import.meta.url), "utf8");
 
 afterEach(() => vi.unstubAllEnvs());
+
+const CUSTOMER = { userId: "u1", customerId: "c1", staff: null } as never;
+const OTHER = { userId: "u2", customerId: "c2", staff: null } as never;
 
 describe("the knowledge file", () => {
   it("is under 5,000 tokens", () => {
@@ -36,30 +39,38 @@ describe("the knowledge file", () => {
 });
 
 describe("the cached prefix", () => {
-  it("holds no date or per-request value", () => {
-    // The one fixed date is the style example for how to write dates
-    const prompt = SYSTEM_PROMPT.replace('Dates like "14 Mar 2027"', "");
-    expect(prompt).not.toMatch(/\d{4}-\d{2}-\d{2}/);
-    expect(prompt).not.toMatch(
-      /\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* 20\d\d/,
-    );
+  it("holds no date, reference or per-request value, for either role", () => {
+    for (const raw of [GUEST_PROMPT, CUSTOMER_PROMPT]) {
+      // The fixed date is the style example for writing dates; the ISO one shows the tools' format
+      const prompt = raw.replace('Dates like "14 Mar 2027"', "").replace("as 2027-03-14", "");
+      expect(prompt).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+      expect(prompt).not.toMatch(
+        /\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* 20\d\d/,
+      );
+      expect(prompt).not.toMatch(/KRB-\d/);
+    }
     expect(buildKerbieCall(null).instructions).toEqual(buildKerbieCall(null).instructions);
+    expect(buildKerbieCall(CUSTOMER).instructions).toBe(buildKerbieCall(OTHER).instructions);
   });
 
-  it("is the system prompt, then the knowledge file, with the cache marker", () => {
+  it("is the role's prompt, then the knowledge file, with the cache marker", () => {
+    expect(buildKerbieCall(CUSTOMER).instructions.content).toBe(
+      `${CUSTOMER_PROMPT}\n\n<knowledge>\n${KNOWLEDGE}\n</knowledge>`,
+    );
     const { instructions } = buildKerbieCall(null);
     expect(instructions.role).toBe("system");
-    expect(instructions.content).toBe(
-      `${SYSTEM_PROMPT}\n\n<knowledge>\n${KNOWLEDGE}\n</knowledge>`,
-    );
+    expect(instructions.content).toBe(`${GUEST_PROMPT}\n\n<knowledge>\n${KNOWLEDGE}\n</knowledge>`);
     expect(instructions.providerOptions).toEqual({
       anthropic: { cacheControl: { type: "ephemeral" } },
     });
   });
 
   it("carries the I-don't-know line and hashes of both parts", () => {
-    expect(SYSTEM_PROMPT).toContain(DONT_KNOW);
-    expect(PROMPT_SHA256).toMatch(/^[0-9a-f]{64}$/);
+    expect(GUEST_PROMPT).toContain(DONT_KNOW);
+    expect(CUSTOMER_PROMPT).toContain(DONT_KNOW);
+    expect(PROMPT_SHA256.guest).toMatch(/^[0-9a-f]{64}$/);
+    expect(PROMPT_SHA256.customer).toMatch(/^[0-9a-f]{64}$/);
+    expect(PROMPT_SHA256.guest).not.toBe(PROMPT_SHA256.customer);
     expect(KNOWLEDGE_SHA256).toMatch(/^[0-9a-f]{64}$/);
   });
 });
@@ -71,10 +82,28 @@ describe("buildKerbieCall", () => {
     });
   });
 
-  it("gives guests and customers no tools in 7.2", () => {
-    const customer = { userId: "u1", customerId: "c1", staff: null } as never;
-    expect(buildKerbieCall(null).tools).toEqual({});
-    expect(buildKerbieCall(customer).tools).toEqual({});
+  it("gives guests the review tool and customers the account tools too (7.4)", () => {
+    expect(Object.keys(buildKerbieCall(null).tools)).toEqual(["getReviewSummary"]);
+    expect(Object.keys(buildKerbieCall(CUSTOMER).tools)).toEqual([
+      "getMyClaims",
+      "getMyDocuments",
+      "getMyPolicies",
+      "getReviewSummary",
+    ]);
+    expect(buildKerbieCall(null).role).toBe("guest");
+    expect(buildKerbieCall(CUSTOMER).role).toBe("customer");
+  });
+
+  it("stops after 3 steps, and the last one can't call a tool", async () => {
+    const call = buildKerbieCall(CUSTOMER);
+    const prepare = (stepNumber: number) =>
+      call.prepareStep({ stepNumber, steps: [], messages: [] } as never);
+    expect(await prepare(0)).toBeUndefined();
+    expect(await prepare(1)).toBeUndefined();
+    expect(await prepare(2)).toEqual({ toolChoice: "none" });
+    const stop = [call.stopWhen].flat()[0]!;
+    expect(await stop({ steps: [{}, {}] } as never)).toBe(false);
+    expect(await stop({ steps: [{}, {}, {}] } as never)).toBe(true);
   });
 
   it("uses Sonnet 5.5 unless the mock is asked for", () => {

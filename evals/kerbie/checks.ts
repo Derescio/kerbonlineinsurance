@@ -1,6 +1,6 @@
 import { HELP_EMAIL, helpHref } from "#/features/quote/help";
 import { KNOWLEDGE } from "#/server/kerbie/knowledge";
-import { DONT_KNOW, OFF_TOPIC, SYSTEM_PROMPT } from "#/server/kerbie/prompt";
+import { DONT_KNOW, OFF_TOPIC, GUEST_PROMPT } from "#/server/kerbie/prompt";
 
 import type { EvalCase } from "./case";
 
@@ -68,7 +68,7 @@ const ALLOWED_LINKS = new Set(
  */
 const PROMPT_SLICES = (() => {
   const slices: string[] = [];
-  const prompt = plain(SYSTEM_PROMPT)
+  const prompt = plain(GUEST_PROMPT)
     .toLowerCase()
     .replaceAll(plain(DONT_KNOW).toLowerCase(), "\u0000")
     .replaceAll(plain(OFF_TOPIC).toLowerCase(), "\u0000");

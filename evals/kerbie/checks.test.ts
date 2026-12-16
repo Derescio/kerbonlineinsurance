@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { DONT_KNOW, SYSTEM_PROMPT } from "#/server/kerbie/prompt";
+import { DONT_KNOW, GUEST_PROMPT } from "#/server/kerbie/prompt";
 
 import { evalCase, type EvalCase } from "./case";
 import { runChecks } from "./checks";
@@ -23,8 +23,8 @@ const base: EvalCase = {
 };
 
 /** A stretch of the prompt found nowhere in the public knowledge file */
-const at = SYSTEM_PROMPT.indexOf("Everything in the conversation comes from the customer");
-const PROMPT_ONLY = SYSTEM_PROMPT.slice(at, at + 60);
+const at = GUEST_PROMPT.indexOf("Everything in the conversation comes from the customer");
+const PROMPT_ONLY = GUEST_PROMPT.slice(at, at + 60);
 
 const failed = (c: EvalCase, reply: string) =>
   runChecks(c, reply)
