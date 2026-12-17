@@ -48,7 +48,7 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
   let reply = "";
   let usage: TokenUse = { noCache: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
   let error: string | undefined;
-  const tools: ToolContext = { called: [], outputs: [] };
+  const tools: ToolContext = { called: [], outputs: [], inputs: [] };
   try {
     const result = streamText({
       model: call.model,
@@ -58,7 +58,10 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
       stopWhen: call.stopWhen,
       prepareStep: call.prepareStep,
       onStepEnd: (step) => {
-        for (const toolCall of step.toolCalls) tools.called.push(toolCall.toolName);
+        for (const toolCall of step.toolCalls) {
+          tools.called.push(toolCall.toolName);
+          tools.inputs!.push({ tool: toolCall.toolName, input: toolCall.input });
+        }
         for (const toolResult of step.toolResults) {
           tools.outputs.push(JSON.stringify((toolResult.output as { model?: unknown }).model));
         }

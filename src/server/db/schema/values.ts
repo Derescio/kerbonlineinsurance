@@ -149,6 +149,23 @@ export const policyChangeStatuses = [
   "declined",
 ] as const;
 export type PolicyChangeStatus = (typeof policyChangeStatuses)[number];
+// Kerbie's action tools and what became of each proposal (7.5, decisions 1 and 13)
+export const kerbieActionTools = [
+  "addDriver",
+  "changeAddons",
+  "changeAddress",
+  "removeDriver",
+] as const;
+export type KerbieActionTool = (typeof kerbieActionTools)[number];
+export const kerbieActionStatuses = [
+  "proposed",
+  "confirmed",
+  "cancelled",
+  "expired",
+  "refused",
+  "sent_for_review",
+] as const;
+export type KerbieActionStatus = (typeof kerbieActionStatuses)[number];
 // What a policy approval covers (6.11b, decision 14)
 // "policy" is the whole risk: past claims and the premium maximum, which no one subject carries
 export const approvalSubjects = ["vehicle", "driver", "property", "business", "policy"] as const;

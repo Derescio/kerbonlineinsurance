@@ -652,6 +652,34 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       stripe_refund_id: "drop",
     },
   },
+  // 7.5 (decision 13): each change Kerbie proposed and what the customer did with it. Whether the
+  // change was applied is policy_changes', through change_id.
+  kerbie_actions: {
+    grain: "one change Kerbie proposed on a confirm card, and the customer's decision",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: true,
+    columns: {
+      ...keep(
+        "id",
+        "customer_id",
+        "policy_id",
+        "tool",
+        "kind",
+        "change_id",
+        "status",
+        "failure_reason",
+        "created_at",
+        "decided_at",
+        "updated_at",
+        // Copied user ids are kept, as every copied table's are
+        "user_id",
+      ),
+      // The checked request of a change for review, which can include a new driver's name
+      request: "drop",
+    },
+  },
   // 6.11b (decision 14): what an underwriter accepted on a policy, one rule on one subject up to a
   // figure. Inserted, then only goes live and is cleared (the 0037 guard trigger).
   policy_approvals: {

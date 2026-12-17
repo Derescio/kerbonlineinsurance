@@ -46,6 +46,15 @@ describe("displayParts", () => {
     expect(ran).toEqual(["getMyDocuments"]);
   });
 
+  it("streams an action tool's confirm card, and never its input (7.5)", async () => {
+    const card = { kind: "action", actionId: "a1", tool: "addDriver", state: "waiting" };
+    const { out, ran } = await through(toolRun("c3", "addDriver", card));
+    expect(out).toEqual([
+      { type: "data-kerbie", id: "c3", data: { tool: "addDriver", display: card } },
+    ]);
+    expect(ran).toEqual(["addDriver"]);
+  });
+
   it("lets no tool chunk through, and never the model's DTO", async () => {
     const { out } = await through([
       ...toolRun("c1", "getMyPolicies", DISPLAY),

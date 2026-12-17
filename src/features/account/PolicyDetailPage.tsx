@@ -57,6 +57,11 @@ const ReviewRenewalDialog = lazy(() =>
     default: m.ReviewRenewalDialog,
   })),
 );
+const KerbieActionDialog = lazy(() =>
+  import("#/features/policy-changes/KerbieActionDialog").then((m) => ({
+    default: m.KerbieActionDialog,
+  })),
+);
 const PayToRenewDialog = lazy(() =>
   import("#/features/renewals/ReviewRenewalDialog").then((m) => ({
     default: m.PayToRenewDialog,
@@ -68,6 +73,8 @@ export function PolicyDetailPage({
   today,
   returnedChange = null,
   returnedRenewal = null,
+  kerbieAction = null,
+  onKerbieClosed = () => {},
 }: {
   policy: PolicyDetail;
   today: string;
@@ -75,6 +82,9 @@ export function PolicyDetailPage({
   returnedChange?: string | null;
   /** Pay to renew's Stripe return names its session (?renewal=, 6.3e) */
   returnedRenewal?: string | null;
+  /** A change Kerbie proposed, to pay for here (?kerbie=, 7.5 decision 10) */
+  kerbieAction?: string | null;
+  onKerbieClosed?: () => void;
 }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const toast = useToast();
@@ -405,6 +415,11 @@ export function PolicyDetailPage({
       {payment ? (
         <Suspense fallback={null}>
           <PayToRenewDialog clientSecret={payment} onClose={() => setPayment(null)} />
+        </Suspense>
+      ) : null}
+      {kerbieAction ? (
+        <Suspense fallback={null}>
+          <KerbieActionDialog actionId={kerbieAction} onClose={onKerbieClosed} />
         </Suspense>
       ) : null}
     </>

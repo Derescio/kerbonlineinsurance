@@ -1,4 +1,4 @@
-import type { KerbieDataPart, SourceChip } from "./display";
+import type { ActionDecided, KerbieDataPart, SourceChip } from "./display";
 import type { UIMessage } from "ai";
 
 import { MAX_MESSAGES, PANEL_REPLY_CUTOFF_MS } from "./limits";
@@ -82,6 +82,31 @@ export function errorCode(error: unknown): PanelError {
   } catch {
     return "failed";
   }
+}
+
+/**
+ * The thread with a confirm card's result written onto its part (7.5, decision 9), so the thread
+ * the tab keeps shows the outcome after a reload instead of a live Confirm button
+ */
+export function withDecided(
+  messages: UIMessage[],
+  messageId: string,
+  actionId: string,
+  decided: ActionDecided,
+): UIMessage[] {
+  return messages.map((message) =>
+    message.id !== messageId
+      ? message
+      : {
+          ...message,
+          parts: message.parts.map((part) => {
+            if (part.type !== "data-kerbie" || !("data" in part)) return part;
+            const data = part.data as KerbieDataPart;
+            if (data.display?.kind !== "action" || data.display.actionId !== actionId) return part;
+            return { ...part, data: { ...data, decided } };
+          }),
+        },
+  );
 }
 
 /** The tools' display parts on one of Kerbie's replies, in the order they ran (7.4, decision 13) */

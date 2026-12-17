@@ -18,12 +18,15 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { users } from "./auth";
 import { createdAt, id, lastFour, oneOf, pence, updatedAt } from "./columns";
 import { customers } from "./customers";
 import { quoteItems, quotes } from "./quotes";
 import { underwritingDecisions } from "./underwriting";
 import {
   checkoutSessionStatuses,
+  kerbieActionStatuses,
+  kerbieActionTools,
   paymentPlans,
   paymentStatuses,
   policyChangeKinds,
@@ -323,6 +326,43 @@ export const policyChanges = pgTable(
     index().on(t.customerId),
     index().on(t.status),
     index().on(t.updatedAt),
+  ],
+);
+
+// What Kerbie offered and what the customer did with it (7.5, decision 13). Whether the change was
+// applied is read from policy_changes through change_id, never copied. `request` is the checked
+// request of a change that needs review, which has no confirmable row until it's sent; it can hold
+// a new driver's name, so it never leaves Postgres. The unique index on change_id is on a new,
+// empty table, so there is nothing to dedupe first.
+export const kerbieActions = pgTable(
+  "kerbie_actions",
+  {
+    id: id(),
+    customerId: uuid().notNull(),
+    userId: text().references(() => users.id, { onDelete: "set null" }),
+    policyId: uuid().notNull(),
+    tool: text().notNull(),
+    kind: text().notNull(),
+    changeId: uuid()
+      .references(() => policyChanges.id, { onDelete: "restrict" })
+      .unique("kerbie_actions_change_id_unique"),
+    request: jsonb(),
+    status: text().notNull().default("proposed"),
+    failureReason: text(),
+    createdAt: createdAt(),
+    decidedAt: timestamp({ withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("kerbie_actions_tool_check", oneOf(t.tool, kerbieActionTools)),
+    check("kerbie_actions_kind_check", oneOf(t.kind, policyChangeKinds)),
+    check("kerbie_actions_status_check", oneOf(t.status, kerbieActionStatuses)),
+    foreignKey({
+      name: "kerbie_actions_policy_fk",
+      columns: [t.policyId, t.customerId],
+      foreignColumns: [policies.id, policies.customerId],
+    }).onDelete("restrict"),
+    index("kerbie_actions_customer_created_idx").on(t.customerId, t.createdAt),
   ],
 );
 

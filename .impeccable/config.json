@@ -14,6 +14,13 @@
         "value": "arial",
         "createdAt": "2026-11-04T20:53:01.059Z",
         "reason": "Claude: HTML email (src/server/email/templates.ts) needs an email-safe system font stack; email clients don't reliably load web fonts"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": ["src/features/kerbie/kerbie.css"],
+        "createdAt": "2026-12-16T23:13:36.752Z",
+        "reason": "Approved Figma brief 7.1 frame 13 (plan/phases/07-kerbie/01-figma-brief.md:94): review quotes 'styled as quotes (a rule on the left)' so customers' words read as theirs, not Kerbie's"
       }
     ]
   }

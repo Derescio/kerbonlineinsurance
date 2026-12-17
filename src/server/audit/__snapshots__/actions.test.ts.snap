@@ -86,6 +86,10 @@ exports[`AUDIT_ACTIONS > pins the list 1`] = `
     "description": "A staff member withdrew a month of imported marketing data",
     "entityType": "import_batch",
   },
+  "kerbie.action_decided": {
+    "description": "A customer confirmed or cancelled a change Kerbie proposed on a confirm card",
+    "entityType": "policy",
+  },
   "kerbie.cap_changed": {
     "description": "Kerbie's global daily spend cap was changed",
     "entityType": "kerbie_settings",

@@ -1,3 +1,4 @@
+import type { KerbieActionTool, KerbieDisplay } from "#/features/kerbie/display";
 import type {
   PublicProduct,
   PublicReview,
@@ -23,6 +24,13 @@ export interface KerbieSources {
   reviews(
     product?: PublicProduct,
   ): Promise<{ summary: PublicReviewSummary; quotes: PublicReview[] }>;
+  /** An action tool (7.5): checks, prices and records a proposal, or says what to ask instead */
+  propose(
+    actor: Actor,
+    tool: KerbieActionTool,
+    input: unknown,
+    ctx: { headers: Headers },
+  ): Promise<{ model: unknown; display: KerbieDisplay | null }>;
 }
 
 export const dbSources: KerbieSources = {
@@ -55,5 +63,9 @@ export const dbSources: KerbieSources = {
       topPublicQuotes({ product }),
     ]);
     return { summary, quotes };
+  },
+  async propose(actor, tool, input, ctx) {
+    const { proposeKerbieAction } = await import("../actions/propose");
+    return proposeKerbieAction(actor, tool, input, ctx);
   },
 };

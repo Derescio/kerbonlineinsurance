@@ -199,6 +199,10 @@ export const AUDIT_ACTIONS = {
     entityType: "kerbie_settings",
     description: "Kerbie's global daily spend cap was changed",
   },
+  "kerbie.action_decided": {
+    entityType: "policy",
+    description: "A customer confirmed or cancelled a change Kerbie proposed on a confirm card",
+  },
   "audit.verified": {
     entityType: "audit_log",
     description: "An admin checked the audit log hadn't been tampered with",

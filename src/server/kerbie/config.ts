@@ -87,16 +87,30 @@ export const KERBIE_LIMITS = {
 /**
  * Upper bounds on each role's cached prefix tokens, for the worst-case reservation (7.3, decision 8;
  * 7.4, decision 12). The guest prefix is the system prompt + knowledge, measured at about 2,800 on
- * 14 Dec 2026. The customer prefix adds the customer prompt and four tool definitions; the TTFT
- * script's --customer run confirms it. A test keeps each above the characters ÷ 4 estimate.
+ * 14 Dec 2026. The customer prefix adds the customer prompt and eight tool definitions: the TTFT
+ * script's --customer run measured 6,084 on 16 Dec 2026 with 7.5's action tools, so it's that plus
+ * 10%, rounded up (7.5, decision 16). A test keeps each above the characters ÷ 4 estimate.
  */
-export const PREFIX_TOKENS_MAX = { guest: 3_500, customer: 6_000 } as const;
+export const PREFIX_TOKENS_MAX = { guest: 3_500, customer: 6_700 } as const;
 
 /** At most 3 model calls a turn (phase.md "Fast"; 7.4, decision 7) */
 export const KERBIE_STEP_CAP = 3;
+
+/**
+ * An action's failed checks, per customer and tool (7.5, decision 6): the first two get the field
+ * errors, the third is sent to the policy page or contact us.
+ */
+export const KERBIE_ACTION_ATTEMPTS = { max: 3, windowSeconds: 1800 } as const;
 
 /** An upper bound on one step's tool results as fresh input (7.4, decision 7) */
 export const TOOL_RESULT_TOKENS_MAX = 2_000;
 
 /** Each tool's time limit (phase.md "Fast"; 7.4, decision 6) */
 export const KERBIE_TOOL_TIMEOUT_MS = 2_000;
+
+/**
+ * An action tool's (7.5): it checks, prices and writes the proposal in one transaction, a dozen
+ * queries where a read tool makes two or three. Cut off after it commits, it would leave a
+ * proposal with no card, so it gets longer than a read; the dialog's own price has no limit.
+ */
+export const KERBIE_ACTION_TIMEOUT_MS = 5_000;

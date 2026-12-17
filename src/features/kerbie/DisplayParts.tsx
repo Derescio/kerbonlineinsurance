@@ -1,7 +1,8 @@
 import { Icon } from "#/components/display/Icon";
 import { StarsShown } from "#/features/reviews/StarsShown";
 
-import type { KerbieDataPart, SourceChip } from "./display";
+import { ConfirmCard } from "./ConfirmCard";
+import type { ActionDecided, KerbieDataPart, SourceChip } from "./display";
 import { chipsFor } from "./panel-model";
 import { safeHref } from "./reply-links";
 
@@ -26,13 +27,26 @@ export function DisplayParts({
   parts,
   replyText,
   done,
+  onDecided = () => {},
 }: {
   parts: KerbieDataPart[];
   replyText: string;
   /** The reply has finished: chips wait for it, so none sits under a half-written answer */
   done: boolean;
+  /** A confirm card was tapped (7.5): the panel keeps the result in the thread */
+  onDecided?: (actionId: string, decided: ActionDecided) => void;
 }) {
-  const blocks = parts.flatMap(({ display }, index) => {
+  const blocks = parts.flatMap(({ display, decided }, index) => {
+    if (display?.kind === "action") {
+      return [
+        <ConfirmCard
+          key={display.actionId}
+          card={display}
+          decided={decided}
+          onDecided={(result) => onDecided(display.actionId, result)}
+        />,
+      ];
+    }
     if (display?.kind === "documents") {
       return [
         <div key={`d${index}`} className="kerbie-docs">

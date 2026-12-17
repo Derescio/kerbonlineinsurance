@@ -99,3 +99,40 @@ test("a customer finds their certificate through Kerbie", async ({ page }) => {
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
   await expectNoSeriousAxeViolations(page);
 });
+
+// The payoff shot (7.5): "add a driver", the confirm card, Confirm, and the driver on the policy
+// page. The mock model proposes its fixed driver (Alex Carter); the server checks and prices it.
+test("a customer adds a driver through Kerbie's confirm card", async ({ page }) => {
+  test.skip(!databaseUrl, "E2E_DATABASE_URL isn't set, so the run can't confirm the new account");
+  test.skip(!STRIPE_KEY.startsWith("pk_test_"), "No Stripe test publishable key");
+  test.setTimeout(240_000);
+  const email = `delivered+e2e-kerbie-${Date.now()}@resend.dev`;
+  const reference = await buyCarPolicy(page, { email, plan: "monthly" });
+
+  await page.goto("/account");
+  await page.waitForLoadState("networkidle");
+  const panel = page.getByRole("dialog", { name: "Kerbie" });
+  await expect(async () => {
+    await page.getByRole("button", { name: /ask kerbie/i }).click({ timeout: 2_000 });
+    await expect(panel).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(panel.getByText(/I’ll always ask before changing anything/)).toBeVisible();
+
+  await panel.getByRole("button", { name: "Add a driver to my car policy" }).click();
+  const card = panel.getByRole("region", { name: "Add a named driver" });
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(panel.getByText("Here's the change. Nothing's changed yet.")).toBeVisible();
+  await expect(card.getByText("Alex Carter")).toBeVisible();
+  await expect(card.getByText(`Car policy ${reference}`, { exact: false })).toBeVisible();
+  await expectNoSeriousAxeViolations(page);
+
+  await card.getByRole("button", { name: "Confirm change" }).click();
+  await expect(card.getByText("Alex Carter added to your car policy")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(card.getByRole("button", { name: "Confirm change" })).toHaveCount(0);
+
+  await card.getByRole("link", { name: /See your drivers/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/account/policies/${reference}$`));
+  await expect(page.getByText("Alex Carter").first()).toBeVisible();
+});

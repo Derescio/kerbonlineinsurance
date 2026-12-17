@@ -477,3 +477,60 @@
 .kerbie-panel--home .kerbie-mark:not([data-state="calm"]) {
   background: var(--amber-400);
 }
+
+/* The confirm card (7.5, decision 9; Figma frames 21 to 30): a bordered card in the car tint's
+   accent, the server's checked details, then the two buttons or the outcome in their place. */
+.kerbie-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-1);
+  border-top: 3px solid var(--marker-400);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+}
+.kerbie-card--muted {
+  opacity: 0.7;
+}
+.kerbie-card p,
+.kerbie-card ul {
+  margin: 0;
+}
+.kerbie-card__title {
+  font-weight: 600;
+}
+.kerbie-card__policy,
+.kerbie-card__note {
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.kerbie-card__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  list-style: none;
+}
+.kerbie-card__price {
+  font-weight: 600;
+}
+.kerbie-card__error {
+  color: var(--danger);
+  font-size: 13px;
+}
+.kerbie-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.kerbie-panel a.kerbie-card__link {
+  display: inline-block;
+  margin-top: var(--space-1);
+}
+.kerbie-panel .kerbie-card__actions a.kb-btn {
+  text-decoration: none;
+}

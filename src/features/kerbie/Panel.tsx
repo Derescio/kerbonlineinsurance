@@ -14,7 +14,7 @@ import { cx } from "#/lib/cx";
 import { MAX_USER_CHARS } from "./limits";
 import { Mark, type MarkState } from "./Mark";
 import { DisplayParts } from "./DisplayParts";
-import { displayOf, errorCode, messagesToSend, textOf } from "./panel-model";
+import { displayOf, errorCode, messagesToSend, textOf, withDecided } from "./panel-model";
 import { Reply } from "./Reply";
 import { loadThread, saveThread, tabStorage } from "./thread-store";
 
@@ -24,12 +24,12 @@ import { loadThread, saveThread, tabStorage } from "./thread-store";
 // (399:26724 to 399:26728). History lives here and in the tab's sessionStorage (thread-store.ts):
 // it survives a refresh, not a closed tab, and never reaches the server's storage.
 
-/** Signed in (7.4, decision 14): "Add a driver" comes back with 7.5's actions */
+/** Signed in (7.4, decision 14; frame 5): "Add a driver" is back with 7.5's actions */
 const SIGNED_IN_SUGGESTIONS = [
   "When does my car policy renew?",
   "Where’s my certificate of insurance?",
   "How’s my claim going?",
-  "What’s my excess?",
+  "Add a driver to my car policy",
 ];
 
 const GUEST_SUGGESTIONS = [
@@ -122,10 +122,11 @@ export default function Panel({
   // The account, never the first name: two Janes in one tab don't share a thread
   const owner = ownerId;
   const [stored] = useState(() => loadThread(tabStorage(), owner));
-  const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
-    transport,
-    messages: stored,
-  });
+  const { messages, setMessages, sendMessage, regenerate, stop, status, error, clearError } =
+    useChat({
+      transport,
+      messages: stored,
+    });
   // Saved once a reply has finished or failed, never mid-stream
   useEffect(() => {
     if (status === "ready" || status === "error") saveThread(tabStorage(), owner, messages);
@@ -257,7 +258,7 @@ export default function Panel({
           >
             <p className="kerbie-panel__greeting">
               {signedIn
-                ? `Hi ${signedInName}, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims.`
+                ? `Hi ${signedInName}, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims, and make some changes for you. I’ll always ask before changing anything.`
                 : "Hi, I’m Kerbie, Kerb’s AI assistant. I can answer questions about our cover and how things work. I can’t see any account details unless you sign in."}
             </p>
 
@@ -298,6 +299,9 @@ export default function Panel({
                     parts={displayOf(message)}
                     replyText={text}
                     done={!(last && busy) && !cutOff}
+                    onDecided={(actionId, decided) =>
+                      setMessages((all) => withDecided(all, message.id, actionId, decided))
+                    }
                   />
                 </div>
               );

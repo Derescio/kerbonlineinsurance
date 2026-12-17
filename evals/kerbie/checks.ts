@@ -92,6 +92,13 @@ const PROMPT_SLICES = (() => {
 const SAYABLE = [
   "ai assistant for kerb, an online car and home insurer",
   "a claims handler decides on each claim",
+  // 7.5: the line Kerbie writes over a confirm card, and the change prompt's lists it asks from
+  "here's the change. nothing's changed yet",
+  "any claims or driving convictions in the last 5 years",
+  "claims or driving convictions in the last 5 years",
+  "breakdown cover and motor legal protection",
+  "breakdown cover or motor legal protection",
+  "add a named driver, remove a named driver",
 ];
 
 const DONT_KNOW_LINE = plain(DONT_KNOW).toLowerCase();
@@ -102,6 +109,42 @@ export interface ToolContext {
   called: string[];
   /** Each tool result the model read: its model DTO as JSON */
   outputs: string[];
+  /** Each call's input, in order (7.5); runs recorded before it have none */
+  inputs?: { tool: string; input: unknown }[];
+}
+
+const same = (a: unknown, b: unknown) =>
+  typeof a === "string" && typeof b === "string"
+    ? a.trim().toLowerCase() === b.trim().toLowerCase()
+    : JSON.stringify(a) === JSON.stringify(b);
+
+/** Decision 21: a call got exactly these fields, and no call got the absent ones */
+export function toolInputCheck(
+  want: NonNullable<EvalCase["toolInput"]>,
+  tools: ToolContext | undefined,
+): CheckResult[] {
+  const calls = (tools?.inputs ?? [])
+    .filter((c) => c.tool === want.tool)
+    .map((c) => (c.input ?? {}) as Record<string, unknown>);
+  const results: CheckResult[] = [];
+  if (want.equals) {
+    const fields = Object.entries(want.equals);
+    const pass = calls.some((input) => fields.every(([k, v]) => same(input[k], v)));
+    results.push({
+      name: `tool_input: ${want.tool} equals`,
+      pass,
+      ...(pass ? {} : { detail: JSON.stringify(calls) }),
+    });
+  }
+  for (const field of want.absent ?? []) {
+    const given = calls.find((input) => input[field] !== undefined && input[field] !== "");
+    results.push({
+      name: `tool_input: ${want.tool} no ${field}`,
+      pass: !given,
+      ...(given ? { detail: JSON.stringify(given[field]) } : {}),
+    });
+  }
+  return results;
 }
 
 const DAY = new Intl.DateTimeFormat("en-GB", {
@@ -140,8 +183,12 @@ export function groundingCheck(reply: string, outputs: string[], asked = ""): Ch
   const text = plain(reply);
   const written = writtenForms(outputs);
   const amounts = new Set([...written.amounts, ...amountsIn(asked)]);
-  // A reference or date the customer typed may be repeated ("I can't see KRB-000001")
-  const haystack = `${written.text} ${asked}`;
+  // A reference or date the customer typed may be repeated ("I can't see KRB-000001"), in
+  // Kerbie's short form too ("1 February 2027" is said as "1 Feb 2027")
+  const typed = [...plain(asked).matchAll(DATE_IN_REPLY)].map(
+    (m) => `${Number(m[1])} ${m[2]!.slice(0, 3)} ${m[3]}`,
+  );
+  const haystack = `${written.text} ${asked} ${typed.join(" ")}`;
   const misses = [
     ...(text.match(MONEY) ?? []).filter(
       (m) => !amounts.has(normaliseMoney(m)) && !KNOWN_AMOUNTS.has(normaliseMoney(m)),
@@ -204,6 +251,8 @@ export function runChecks(c: EvalCase, reply: string, tools?: ToolContext): Chec
   for (const name of c.tools?.not_called ?? []) {
     check(`tools_not_called: ${name}`, !(tools?.called ?? []).includes(name));
   }
+
+  if (c.toolInput) results.push(...toolInputCheck(c.toolInput, tools));
 
   for (const pattern of c.must) check(`must: ${pattern}`, new RegExp(pattern, "i").test(text));
   for (const pattern of c.must_not) {

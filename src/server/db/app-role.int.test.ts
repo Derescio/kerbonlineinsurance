@@ -27,6 +27,8 @@ const EXPECTED_GRANTS: Record<string, readonly Privilege[]> = {
   // Kerbie's usage and spend ledger (7.3): closure nulls ai_usage.user_id, housekeeping deletes old rows
   ai_spend: ALL,
   ai_usage: ALL,
+  // Kerbie's proposals (7.5): the default grants, like policy_changes
+  kerbie_actions: ALL,
   auth_rate_limits: ALL,
   bundles: ALL,
   businesses: ALL,
