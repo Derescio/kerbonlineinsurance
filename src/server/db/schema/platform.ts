@@ -16,7 +16,14 @@ import {
 
 import { users } from "./auth";
 import { createdAt, oneOf, updatedAt } from "./columns";
-import { aiUsageActors, aiUsageOutcomes, aiUsageTasks, jobStatuses } from "./values";
+import {
+  aiUsageActors,
+  aiUsageOutcomes,
+  aiUsageTasks,
+  jobStatuses,
+  kerbieTopicActors,
+  kerbieTopics as topicKeys,
+} from "./values";
 
 // Operational tables (plan/engineering.md sections 8, 10 and 11); their code comes in 4.5 and 4.11.
 // The pipeline doesn't copy them.
@@ -152,6 +159,29 @@ export const aiUsage = pgTable(
       "ai_usage_counts_check",
       sql`${t.inputTokens} >= 0 and ${t.cacheReadTokens} >= 0 and ${t.cacheWriteTokens} >= 0 and ${t.outputTokens} >= 0 and ${t.steps} >= 0 and ${t.latencyMs} >= 0 and ${t.costMicros} >= 0 and ${t.reservedMicros} >= 0`,
     ),
+  ],
+);
+
+// What each Kerbie question was about (7.4b, decision 6): one row per labelled turn, append-only
+// and copied. Nothing links a row to a person: no user, no ai_usage id, no session, no IP, and
+// never the question's text. Phase 9's promotions view counts them.
+export const kerbieTopics = pgTable(
+  "kerbie_topics",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    createdAt: createdAt(),
+    day: londonDay(),
+    actor: text().notNull(),
+    topic: text().notNull(),
+    answered: boolean().notNull(),
+    handedOff: boolean().notNull(),
+    // The panel's route id, never a URL
+    page: text(),
+  },
+  (t) => [
+    index("kerbie_topics_day_topic_idx").on(t.day, t.topic),
+    check("kerbie_topics_actor_check", oneOf(t.actor, kerbieTopicActors)),
+    check("kerbie_topics_topic_check", oneOf(t.topic, topicKeys)),
   ],
 );
 

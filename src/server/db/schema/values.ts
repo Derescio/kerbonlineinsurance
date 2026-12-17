@@ -253,7 +253,36 @@ export const jobStatuses = ["queued", "running", "done", "failed", "dead"] as co
 
 // Kerbie's usage rows (7.3, decision 1). 7.7 adds `review_check` to the tasks.
 export const aiUsageActors = ["guest", "customer", "staff"] as const;
-export const aiUsageTasks = ["chat"] as const;
+// A topic row is Haiku labelling the question after the reply (7.4b, decision 7)
+export const aiUsageTasks = ["chat", "topic"] as const;
+// What a Kerbie question was about (7.4b, decision 1; Damion, 16 Dec 2026): Kerb's own topics,
+// products Kerb doesn't sell yet, then the rest. `unlabelled` is the labeller failing, never offered
+export const kerbieTopics = [
+  "car_cover",
+  "home_cover",
+  "excess",
+  "claims",
+  "payments",
+  "renewals",
+  "policy_changes",
+  "documents",
+  "quotes",
+  "reviews",
+  "van",
+  "motorbike",
+  "pet",
+  "travel",
+  "life",
+  "landlord",
+  "business",
+  "account",
+  "complaints",
+  "off_topic",
+  "other",
+  "unlabelled",
+] as const;
+export type KerbieTopic = (typeof kerbieTopics)[number];
+export const kerbieTopicActors = ["guest", "customer"] as const;
 export const aiUsageOutcomes = ["ok", "length", "aborted", "error"] as const;
 
 // Uploads (4.10). Kerbie's `kerbie_image` arrives with the chat tables in Phase 7.
