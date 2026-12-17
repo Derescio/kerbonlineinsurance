@@ -1,6 +1,6 @@
 # 7.5 Kerbie actions
 
-**Status:** draft (16 Dec 2026), waiting for Damion's approval. Plan: `05-kerbie-actions-plan.md` (not written yet).
+**Status:** done (built 16 Dec 2026). Approved by Damion, 16 Dec 2026. Plan: [05-kerbie-actions-plan.md](05-kerbie-actions-plan.md).
 **Phase:** 07-kerbie
 
 ## Goal
@@ -366,6 +366,21 @@ Discussed 16 Dec 2026. Damion picked each one.
 - The 7.5 row's status moves to done in the slice PR.
 - The quality bar "the model can't pass … a policy id it doesn't own" gains: "action tools take an optional policy number, which the server matches only against the customer's own car policies".
 - A line under Scalable or Accurate: "An action's proposal and its priced change are one transaction; its confirm and the change are another."
+
+## Changed during the build (16 Dec 2026)
+
+These are the builder's calls. Each was found by a test or a measurement and is pinned by a test.
+
+- **A policy bought but not started yet is the customer's car policy (D2).** The local E2E buys a policy that starts on a later day, and Kerbie found "no active car policy". Now, with no policy number, Kerbie takes the one car policy in force today. If none has started, it takes the one that hasn't ended. A renewal waiting for its day still isn't a second policy to ask about.
+- **Action tools get 5 s, read tools keep 2 s (D8).** From this machine to the remote dev database, proposing (about a dozen queries in one transaction) took more than 2 s. The cut-off came after the commit, so a proposal existed with no card. phase.md's "Fast" bar now says so. If 8.3's load test shows actions are slow in production, the answer is fewer queries, not a longer limit.
+- **The cached prefix is 6,084 tokens** (`kerbie:ttft -- --customer`, warm p95 2,695 ms). That's over 6,000, so `PREFIX_TOKENS_MAX.customer` is now 6,700, per D16.
+- **The prompt tells Kerbie to call the change tool straight away.** The first eval run showed Kerbie calling `getMyPolicies` first, which spends a step the tool doesn't need.
+- **The checkpoint review added three points (D14):**
+  - Cancel wins over expiry.
+  - Both drop the priced change.
+  - A change already past `priced` returns what became of it ("already made", "waiting for payment", "wasn't made"), never a refusal.
+- **A top-up left unpaid can't be resumed from the card.** The policy page's existing "You started a change and haven't paid for it yet" notice, with its Cancel button, covers it, as it does for the dialogs. The card says "This change is waiting for payment on your policy page."
+- **The eval's leak check allows the lines Kerbie is told to say:** "Here's the change. Nothing's changed yet." and the change prompt's lists. The grounding check now also accepts a date the customer typed, in its short form.
 
 ## Left to the builder
 
