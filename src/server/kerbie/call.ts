@@ -24,7 +24,13 @@ import type { KerbieSources } from "./tools/sources";
 export interface KerbieCall {
   role: KerbieRole;
   model: LanguageModel;
+  /** The role's cached prefix: the same on every request of the role */
   instructions: SystemModelMessage;
+  /**
+   * What the model is sent as system blocks: the cached prefix, then (for a customer) today's date
+   * in a block of its own after the cache marker, so the prefix stays the same (cost rule 1)
+   */
+  system: SystemModelMessage[];
   tools: ToolSet;
   /** At most KERBIE_STEP_CAP model calls (7.4, decision 7) */
   stopWhen: StopCondition<ToolSet>;
@@ -49,6 +55,21 @@ const stopWhen = isStepCount(KERBIE_STEP_CAP);
 const prepareStep: PrepareStepFunction<ToolSet> = ({ stepNumber }) =>
   stepNumber >= KERBIE_STEP_CAP - 1 ? { toolChoice: "none" } : undefined;
 
+const LONDON_DAY = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/London",
+});
+
+/**
+ * Today's London date, for checking a driver's date of birth as soon as it's given (fix after 7.5):
+ * about 10 fresh tokens a turn, never cached and never part of the prefix
+ */
+export function todayBlock(now: Date): SystemModelMessage {
+  return { role: "system", content: `Today is ${LONDON_DAY.format(now)}.` };
+}
+
 let anthropic: ReturnType<typeof createAnthropic> | undefined;
 
 function useMock(): boolean {
@@ -61,7 +82,7 @@ export function buildKerbieCall(
    * The eval only: try another chat model (the route always uses KERBIE_CHAT), and read fixture
    * sources instead of the database. Tests also pass sources.
    */
-  options: { model?: string; sources?: KerbieSources; headers?: Headers } = {},
+  options: { model?: string; sources?: KerbieSources; headers?: Headers; now?: Date } = {},
 ): KerbieCall {
   const chat = options.model ? chatSettingsFor(options.model) : KERBIE_CHAT;
   anthropic ??= createAnthropic();
@@ -70,6 +91,10 @@ export function buildKerbieCall(
     role,
     model: useMock() ? createMockKerbieModel() : anthropic(chat.model),
     instructions: INSTRUCTIONS[role],
+    system:
+      role === "customer"
+        ? [INSTRUCTIONS[role], todayBlock(options.now ?? new Date())]
+        : [INSTRUCTIONS[role]],
     tools: toolsFor(actor, options.sources, { headers: options.headers ?? new Headers() }),
     stopWhen,
     prepareStep,

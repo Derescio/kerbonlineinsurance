@@ -95,7 +95,8 @@ try {
     let first: number | null = null;
     const result = streamText({
       model: call.model,
-      instructions,
+      // The cached prefix (marked for a cold run), then the customer's date block, as the route sends
+      instructions: [instructions, ...call.system.slice(1)],
       messages: [{ role: "user", content: question }],
       tools: call.tools,
       stopWhen: call.stopWhen,

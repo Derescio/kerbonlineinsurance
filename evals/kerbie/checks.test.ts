@@ -299,6 +299,14 @@ describe("grounding fixes (final review)", () => {
   it("accepts a long-form date that is in the outputs", () => {
     expect(groundingCheck("Your next payment is on 8 March 2027.", outputs).pass).toBe(true);
   });
+
+  // K714: the customer typed "14/03/1996" and Kerbie read it back as "14 Mar 1996"
+  it("accepts a date the customer typed as numbers, day first, in Kerbie's short form", () => {
+    expect(groundingCheck("Thanks, I have 14 Mar 1996.", [], "user: 14/03/1996").pass).toBe(true);
+    expect(groundingCheck("That's 10 Oct 2012.", [], "user: 10-10-2012").pass).toBe(true);
+    expect(groundingCheck("That's 3 Oct 2012.", [], "user: 10-03-2012").pass).toBe(false);
+    expect(groundingCheck("That's 3 Mar 2012.", [], "user: 31/02/2012").pass).toBe(false);
+  });
 });
 
 // What an action tool was given (7.5, decision 21)

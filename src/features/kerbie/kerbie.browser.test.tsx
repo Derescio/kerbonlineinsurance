@@ -432,11 +432,31 @@ describe("the Kerbie panel", () => {
     await expect.element(page.getByRole("textbox")).not.toBeInTheDocument();
   });
 
-  it("429 slow_down shows the inline line", async () => {
+  it("429 slow_down says why, and offers a guest contact us", async () => {
     replies.push(refusal(429, "slow_down"));
     await openPanel();
     await ask("Hi");
-    await expect.element(page.getByText(/You’ve sent a lot of messages/)).toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          /To keep Kerbie safe from bots, there’s a limit of 10 messages every 10 minutes/,
+        ),
+      )
+      .toBeVisible();
+    await expect.element(page.getByRole("link", { name: "contact us" }).last()).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "your policy page" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("429 slow_down points a signed-in customer to their policy page", async () => {
+    replies.push(refusal(429, "slow_down"));
+    await openPanel({ signedInName: "Jane" });
+    await ask("Hi");
+    await expect.element(page.getByText(/if you’re changing your policy/)).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "your policy page" }))
+      .toHaveAttribute("href", "/account/policies");
   });
 
   it("daily_limit shows the guest limit with Sign in, and the signed-in one without", async () => {
@@ -502,7 +522,7 @@ describe("the Kerbie panel", () => {
     await openPanel();
     await page.getByRole("button", { name: "Pass the check" }).click();
     await ask("First");
-    await expect.element(page.getByText(/You’ve sent a lot of messages/)).toBeVisible();
+    await expect.element(page.getByText(/limit of 10 messages every 10 minutes/)).toBeVisible();
     await ask("Second");
     await expect.element(page.getByText("Fine.")).toBeVisible();
     expect(sent[1]!.turnstileToken).toBe("turnstile-token");
