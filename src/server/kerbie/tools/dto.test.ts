@@ -77,6 +77,7 @@ describe("getMyPolicies DTOs", () => {
         "policies[].renewal.per",
         "policies[].renewal.pricePence",
         "policies[].renewal.stage",
+        "policies[].renewsOn",
         "policies[].startsOn",
         "policies[].status",
         "policies[].voluntaryExcessPence",
@@ -129,6 +130,18 @@ describe("getMyPolicies DTOs", () => {
       "KRB-900005",
       "KRB-900006",
     ]);
+  });
+
+  it("states the day each live policy renews, so Kerbie never works it out (7.4 eval, K616)", () => {
+    const [car, home] = policies().model.policies;
+    expect(car!.renewsOn).toBe("2027-03-15");
+    expect(home!.renewsOn).toBe("2027-09-02");
+    const cancelled = policiesDto({
+      policies: [fixturePolicy({ ...CAR_POLICY, status: "cancelled", cancelledOn: "2027-02-01" })],
+      nextPayment: NEXT_PAYMENT,
+      today: FIXTURE_TODAY,
+    });
+    expect(cancelled.model.policies[0]!.renewsOn).toBeNull();
   });
 
   it("gives the renewal price only once it's offered", () => {

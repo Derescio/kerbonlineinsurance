@@ -4,7 +4,7 @@ import {
   documentTitles,
   policyDocuments,
 } from "#/features/account/documents";
-import { longDay } from "#/features/account/overview-model";
+import { dayAfter, longDay } from "#/features/account/overview-model";
 import { statusBadge } from "#/features/claims/status-labels";
 import type { KerbieDisplay } from "#/features/kerbie/display";
 import type {
@@ -120,6 +120,11 @@ export interface PoliciesModel {
     status: string;
     startsOn: string;
     endsOn: string;
+    /**
+     * The day a live policy renews: the day after its cover ends. Given, never left to the model:
+     * the 16 Dec eval caught Kerbie working it out (K616)
+     */
+    renewsOn: string | null;
     renewal: RenewalModel;
     autoRenew: boolean;
     compulsoryExcessPence: number;
@@ -153,6 +158,7 @@ export function policiesDto(src: {
         status: p.status,
         startsOn: p.startsOn,
         endsOn: p.endsOn,
+        renewsOn: p.status === "active" ? dayAfter(p.endsOn) : null,
         renewal: renewalOf(p.renewal),
         autoRenew: p.autoRenew,
         compulsoryExcessPence: p.compulsoryExcessPence,

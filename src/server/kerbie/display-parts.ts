@@ -25,8 +25,20 @@ export function displayParts(
   onTool: (name: KerbieToolName) => void = () => {},
 ): TransformStream<UIMessageChunk, UIMessageChunk> {
   const names = new Map<string, string>();
+  // Text from an earlier step ("I'll look that up.") and the answer after a tool would run
+  // together; a paragraph break goes before the first words of each later step that writes
+  let wroteBefore = false;
+  let wroteThisStep = false;
   return new TransformStream({
     transform(chunk, controller) {
+      if (chunk.type === "start-step") wroteThisStep = false;
+      if (chunk.type === "text-delta" && chunk.delta) {
+        if (wroteBefore && !wroteThisStep) {
+          controller.enqueue({ type: "text-delta", id: chunk.id, delta: "\n\n" });
+        }
+        wroteBefore = true;
+        wroteThisStep = true;
+      }
       if (chunk.type === "tool-input-start" || chunk.type === "tool-input-available") {
         names.set(chunk.toolCallId, chunk.toolName);
         return;
