@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
+import { MockLanguageModelV4 } from "ai/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { kerbieTopics } from "#/server/db/schema/values";
 
@@ -7,6 +8,7 @@ import {
   NOT_SOLD_TOPICS,
   TOPICS_PROMPT,
   TOPIC_LABELS,
+  labelTopic,
   mockTopic,
   topicContext,
 } from "./topics";
@@ -58,5 +60,56 @@ describe("mockTopic", () => {
     expect(mockTopic("Customer asked: what's my excess")).toBe("excess");
     expect(mockTopic("Customer asked: do you do pet insurance")).toBe("pet");
     expect(mockTopic("Kerbie said: your claim is open\n\nCustomer asked: hello")).toBe("other");
+  });
+});
+
+// The labelling call (7.4b, decision 3): structured output from the list, 5 s, never a retry
+describe("labelTopic", () => {
+  const USAGE = {
+    inputTokens: { total: 400, noCache: 400, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 8, text: 8, reasoning: 0 },
+  };
+  const answering = (text: string) =>
+    new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: "text", text }],
+        finishReason: { unified: "stop", raw: "end_turn" },
+        usage: USAGE,
+        warnings: [],
+      }),
+    });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("returns the model's topic and its usage", async () => {
+    const label = await labelTopic("Customer asked: travel cover?", {
+      model: answering('{"result":"travel"}'),
+    });
+    expect(label).toMatchObject({ topic: "travel", failed: false });
+    expect(label.usage?.inputTokens).toBe(400);
+  });
+
+  it("is unlabelled when the model fails, and logs the class only, never the question", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => {
+        throw new TypeError("provider said: Customer asked: SECRET-QUESTION");
+      },
+    });
+    expect(await labelTopic("Customer asked: SECRET-QUESTION", { model })).toEqual({
+      topic: "unlabelled",
+      usage: null,
+      failed: true,
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("SECRET-QUESTION");
+  });
+
+  it("is unlabelled when the model answers off the list", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const label = await labelTopic("Customer asked: hi", { model: answering('{"result":"cars"}') });
+    expect(label.topic).toBe("unlabelled");
   });
 });

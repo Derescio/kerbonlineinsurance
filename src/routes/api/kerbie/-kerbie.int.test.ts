@@ -4,10 +4,23 @@ import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provide
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { closeDb } from "#/server/db/client";
-import { aiSpend, aiUsage, kerbieSettings, rateLimits, users } from "#/server/db/schema";
+import {
+  aiSpend,
+  aiUsage,
+  auditLog,
+  kerbieSettings,
+  kerbieTopics,
+  rateLimits,
+  users,
+} from "#/server/db/schema";
 import { resetKerbieSettingsCacheForTests } from "#/server/data/kerbie-settings";
 import { handleChat, handleStatus, resetKerbieStatusCacheForTests } from "#/server/kerbie/chat";
-import { KERBIE_CHAT, PREFIX_TOKENS_MAX, TOOL_RESULT_TOKENS_MAX } from "#/server/kerbie/config";
+import {
+  KERBIE_CHAT,
+  PREFIX_TOKENS_MAX,
+  TOOL_RESULT_TOKENS_MAX,
+  TOPIC_RESERVE_MICROS,
+} from "#/server/kerbie/config";
 import { worstCaseMicros } from "#/server/kerbie/cost";
 import { DONT_KNOW } from "#/server/kerbie/prompt";
 import {
@@ -20,6 +33,7 @@ import {
   listItem,
 } from "#/server/kerbie/tools/fixtures";
 import { MOCK_REPLY, createMockKerbieModel } from "#/server/kerbie/mock-model";
+import { mockTopic } from "#/server/kerbie/topics";
 import { signReply, verifyReply } from "#/server/kerbie/signing";
 import { setTurnstileVerifier } from "#/server/security/turnstile";
 import { env, IP } from "#/test/auth";
@@ -66,6 +80,12 @@ const deps = (extra: Partial<Parameters<typeof handleChat>[1]> = {}) => ({
   now: () => NOW,
   getActor: guest,
   defer: (work: Promise<unknown>) => void pending.push(work),
+  // The code-only labeller (7.4b): never a paid call from a test
+  labelTopic: async (context: string) => ({
+    topic: mockTopic(context),
+    usage: null,
+    failed: false,
+  }),
   ...extra,
 });
 
@@ -444,7 +464,7 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     await response.text();
     await settled();
 
-    const rows = await getOwnerDb().select().from(aiUsage);
+    const rows = (await getOwnerDb().select().from(aiUsage)).filter((r) => r.task === "chat");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       actor: "guest",
@@ -475,7 +495,7 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     );
     await response.text();
     await settled();
-    const [row] = await getOwnerDb().select().from(aiUsage);
+    const [row] = (await getOwnerDb().select().from(aiUsage)).filter((r) => r.task === "chat");
     expect(row).toMatchObject({ userId: "user-1", actor: "customer" });
     expect(await spend("user:user-1")).toMatchObject({ turns: 1, reservedMicros: 0 });
   });
@@ -524,7 +544,11 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     release();
     await (await responding).text();
     await settled();
-    expect(await getOwnerDb().select().from(aiUsage)).toHaveLength(1);
+    // The turn and its topic label settle together, after the stream (7.4b)
+    expect((await getOwnerDb().select().from(aiUsage)).map((r) => r.task).sort()).toEqual([
+      "chat",
+      "topic",
+    ]);
   });
 
   it("over the quota is 429 daily_limit and the model isn't called", async () => {
@@ -954,7 +978,8 @@ describe("read tools (7.4)", () => {
       )
     ).text();
     expect(reserved).toBe(
-      worstCaseMicros(KERBIE_CHAT, 3, 2, PREFIX_TOKENS_MAX.customer, TOOL_RESULT_TOKENS_MAX),
+      worstCaseMicros(KERBIE_CHAT, 3, 2, PREFIX_TOKENS_MAX.customer, TOOL_RESULT_TOKENS_MAX) +
+        TOPIC_RESERVE_MICROS,
     );
   });
 
@@ -1026,5 +1051,116 @@ describe("read tools (7.4)", () => {
       data: { tool: "getMyClaims", display: null },
     });
     expect(calls[1]!.prompt).toContain("unavailable");
+  });
+});
+
+// Each finished question is labelled after the reply, anonymously (7.4b, decisions 4, 6 and 7)
+describe("topic labels (7.4b)", () => {
+  it("labels a guest's finished question, with no link to the person", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(kerbieTopics);
+    const response = await handleChat(
+      chat({ messages: [user("Do you do travel insurance?")], page: "/_site/" }, { cookie }),
+      deps(),
+    );
+    await response.text();
+    await settled();
+    const rows = await getOwnerDb().select().from(kerbieTopics);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actor: "guest", topic: "travel", page: "/_site/" });
+    const tasks = (await getOwnerDb().select().from(aiUsage)).map((r) => r.task).sort();
+    expect(tasks).toEqual(["chat", "chat", "topic", "topic"]);
+  });
+
+  it("labels a customer's question as a customer's", async () => {
+    await getOwnerDb()
+      .insert(users)
+      .values({ id: "user-1", name: "Maya Patel", email: "maya@example.com" });
+    const response = await handleChat(
+      chat({ messages: [user("What's my excess?")] }),
+      deps({ getActor: customer }),
+    );
+    await response.text();
+    await settled();
+    expect(await getOwnerDb().select().from(kerbieTopics)).toMatchObject([
+      { actor: "customer", topic: "excess", answered: true },
+    ]);
+  });
+
+  it("writes unlabelled, and an error topic row, when the labeller fails", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(kerbieTopics);
+    await getOwnerDb().delete(aiUsage);
+    const response = await handleChat(
+      chat({ messages: [user("Hello")] }, { cookie }),
+      deps({ labelTopic: async () => ({ topic: "unlabelled", usage: null, failed: true }) }),
+    );
+    await response.text();
+    await settled();
+    expect(await getOwnerDb().select().from(kerbieTopics)).toMatchObject([{ topic: "unlabelled" }]);
+    const topicRow = (await getOwnerDb().select().from(aiUsage)).find((r) => r.task === "topic");
+    expect(topicRow).toMatchObject({ outcome: "error", costMicros: TOPIC_RESERVE_MICROS });
+  });
+
+  it("labels nothing for an errored turn", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(kerbieTopics);
+    const broken: LanguageModelV4 = {
+      ...createMockKerbieModel({ delayMs: 0 }),
+      doStream: async () => {
+        throw new APICallError({
+          message: "overloaded",
+          url: "https://api.anthropic.com",
+          requestBodyValues: {},
+          statusCode: 529,
+          isRetryable: false,
+        });
+      },
+    };
+    const response = await handleChat(
+      chat({ messages: [user("Hello")] }, { cookie }),
+      deps({ model: broken }),
+    );
+    await response.text();
+    await settled();
+    expect(await getOwnerDb().select().from(kerbieTopics)).toEqual([]);
+  });
+
+  it("reserves the turn's worst case plus the label's", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    const response = await handleChat(chat({ messages: [user("Hi")] }, { cookie }), deps());
+    await response.text();
+    await settled();
+    const [row] = (await getOwnerDb().select().from(aiUsage)).filter((r) => r.task === "chat");
+    expect(row!.reservedMicros).toBe(
+      worstCaseMicros(
+        KERBIE_CHAT,
+        3,
+        new TextEncoder().encode("Hi").length,
+        PREFIX_TOKENS_MAX.guest,
+        TOOL_RESULT_TOKENS_MAX,
+      ) + TOPIC_RESERVE_MICROS,
+    );
+  });
+
+  it("stores the question's text nowhere", async () => {
+    const cookie = await passCookieFor();
+    const response = await handleChat(
+      chat({ messages: [user("UNIQUE-QUESTION-7d1f about travel")] }, { cookie }),
+      deps(),
+    );
+    await response.text();
+    await settled();
+    const everything = JSON.stringify([
+      await getOwnerDb().select().from(aiUsage),
+      await getOwnerDb().select().from(kerbieTopics),
+      await getOwnerDb().select().from(auditLog),
+    ]);
+    expect(everything).not.toContain("UNIQUE-QUESTION-7d1f");
   });
 });

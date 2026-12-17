@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { toMicros } from "./cost";
-import { costUsd } from "./config";
+import { KERBIE_TOPICS, TOPIC_RESERVE_MICROS, costUsd } from "./config";
 import { DONT_KNOW } from "./prompt";
-import { turnUsage } from "./usage";
+import { topicUsage, turnUsage } from "./usage";
 import type { TurnEnd } from "./usage";
 
 // Building a turn's ai_usage row from what the AI SDK reports (7.3, decisions 1, 4 and 9)
@@ -78,7 +78,12 @@ describe("turnUsage", () => {
 
   it("no reported usage charges the whole reservation", () => {
     const row = turn({ usage: null, aborted: true, text: "" });
-    expect(row).toMatchObject({ costMicros: 18_750, inputTokens: 0, outputTokens: 0 });
+    // The reservation less its topic share: a turn with no label is never billed for one (7.4b)
+    expect(row).toMatchObject({
+      costMicros: 18_750 - TOPIC_RESERVE_MICROS,
+      inputTokens: 0,
+      outputTokens: 0,
+    });
   });
 
   it("outcome precedence: aborted, then error, then length, then ok", () => {
@@ -106,5 +111,40 @@ describe("turnUsage", () => {
       },
     });
     expect(row.inputTokens).toBe(100);
+  });
+});
+
+// The labelling call's row (7.4b, decision 7)
+describe("topicUsage", () => {
+  const context = { userId: "u1", actor: "customer" as const, page: "/_site/" };
+
+  it("is a topic row on Haiku, priced from its tokens, with no reservation of its own", () => {
+    const row = topicUsage({ usage, failed: false }, context, 300);
+    expect(row).toMatchObject({
+      task: "topic",
+      model: KERBIE_TOPICS.model,
+      userId: "u1",
+      steps: 1,
+      tools: [],
+      reservedMicros: 0,
+      outcome: "ok",
+      latencyMs: 300,
+      costMicros: toMicros(
+        costUsd(KERBIE_TOPICS.model, {
+          noCache: 100,
+          cacheRead: 2_800,
+          cacheWrite: 0,
+          output: 150,
+        }),
+      ),
+    });
+  });
+
+  it("charges the topic reserve for a failed call, and nothing for the mock", () => {
+    expect(topicUsage({ usage: null, failed: true }, context, 5_000)).toMatchObject({
+      outcome: "error",
+      costMicros: TOPIC_RESERVE_MICROS,
+    });
+    expect(topicUsage({ usage: null, failed: false }, context, 1).costMicros).toBe(0);
   });
 });

@@ -1,4 +1,9 @@
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { generateText, Output, type LanguageModel, type LanguageModelUsage } from "ai";
+
 import { kerbieTopics, type KerbieTopic } from "#/server/db/schema/values";
+
+import { KERBIE_TOPICS } from "./config";
 
 // Kerbie's topic labels (7.4b, decisions 1 to 5): after each finished reply, a cheap model says
 // what the question was about, from a fixed list. The question is read here, for that call only,
@@ -116,4 +121,47 @@ const KEYWORDS: [RegExp, KerbieTopic][] = [
 export function mockTopic(context: string): KerbieTopic {
   const asked = context.slice(context.lastIndexOf("Customer asked:"));
   return KEYWORDS.find(([pattern]) => pattern.test(asked))?.[1] ?? "other";
+}
+
+export interface TopicLabel {
+  topic: KerbieTopic;
+  /** The labelling call's usage, or null when the mock answered or the call failed */
+  usage: LanguageModelUsage | null;
+  failed: boolean;
+}
+
+let anthropic: ReturnType<typeof createAnthropic> | undefined;
+
+function useMock(): boolean {
+  return process.env.KERBIE_MOCK_MODEL === "1" && process.env.VERCEL_TARGET_ENV !== "production";
+}
+
+/**
+ * Labels a question (decision 3): Haiku, structured output from the list, 5 s and no retries. A
+ * failure is `unlabelled`, logged with its class only: never the question or the provider's words.
+ */
+export async function labelTopic(
+  context: string,
+  deps: { model?: LanguageModel } = {},
+): Promise<TopicLabel> {
+  if (!deps.model && useMock()) return { topic: mockTopic(context), usage: null, failed: false };
+  try {
+    anthropic ??= createAnthropic();
+    const result = await generateText({
+      model: deps.model ?? anthropic(KERBIE_TOPICS.model),
+      system: TOPICS_PROMPT,
+      prompt: context,
+      output: Output.choice({ options: [...LABELLED_TOPICS] }),
+      maxOutputTokens: KERBIE_TOPICS.maxOutputTokens,
+      maxRetries: 0,
+      abortSignal: AbortSignal.timeout(KERBIE_TOPICS.timeoutMs),
+      providerOptions: { anthropic: { thinking: { type: KERBIE_TOPICS.thinking } } },
+    });
+    return { topic: result.output, usage: result.usage, failed: false };
+  } catch (error) {
+    console.error("[kerbie] topic failed", {
+      name: error instanceof Error ? error.name : typeof error,
+    });
+    return { topic: "unlabelled", usage: null, failed: true };
+  }
 }

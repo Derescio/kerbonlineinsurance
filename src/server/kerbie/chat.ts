@@ -4,7 +4,7 @@ import type { LanguageModel, LanguageModelUsage, UIMessage, UIMessageChunk } fro
 
 import type { Actor } from "#/server/auth/actor";
 import { RateLimitError } from "#/server/auth/errors";
-import { globalSpendToday, reserveTurn, settleTurn } from "#/server/data/ai-spend";
+import { globalSpendToday, reserveTurn, settleTurn, type TopicWrite } from "#/server/data/ai-spend";
 import { KERBIE_SETTINGS_CACHE_MS, getKerbieSettings } from "#/server/data/kerbie-settings";
 import { KERBIE_BURST_RULE } from "#/server/data/rate-limit-rules";
 import { limit, rateLimitSubject } from "#/server/db/rate-limit";
@@ -17,13 +17,15 @@ import {
   KERBIE_STEP_CAP,
   PREFIX_TOKENS_MAX,
   TOOL_RESULT_TOKENS_MAX,
+  TOPIC_RESERVE_MICROS,
 } from "./config";
 import { worstCaseMicros } from "./cost";
 import { displayParts } from "./display-parts";
 import { MAX_BODY_BYTES, parseChatRequest } from "./request";
 import { PASS_COOKIE, issuePass, passCookie, signReply, verifyPass } from "./signing";
 import type { KerbieSources } from "./tools/sources";
-import { turnUsage } from "./usage";
+import { labelTopic, topicContext } from "./topics";
+import { topicUsage, turnUsage } from "./usage";
 import type { TurnEnd } from "./usage";
 
 // POST /api/kerbie/chat and GET /api/kerbie/status (7.2, decisions 6 to 13; 7.3, decision 10). The
@@ -76,6 +78,8 @@ export interface ChatDeps {
   settle?: typeof settleTurn;
   /** Tests only: the tools' sources instead of the database */
   sources?: KerbieSources;
+  /** Tests only: the topic labeller (7.4b) */
+  labelTopic?: typeof labelTopic;
 }
 
 function actorKind(actor: Actor | null): "guest" | "customer" | "staff" {
@@ -285,13 +289,15 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     const call = buildKerbieCall(actor, { sources: deps.sources, headers: request.headers });
     const reservation = await reserveTurn({
       subject,
-      amountMicros: worstCaseMicros(
-        KERBIE_CHAT,
-        KERBIE_STEP_CAP,
-        textBytes(parsed.messages),
-        PREFIX_TOKENS_MAX[call.role],
-        TOOL_RESULT_TOKENS_MAX,
-      ),
+      // The turn's worst case, and its topic label's (7.4b, decision 7)
+      amountMicros:
+        worstCaseMicros(
+          KERBIE_CHAT,
+          KERBIE_STEP_CAP,
+          textBytes(parsed.messages),
+          PREFIX_TOKENS_MAX[call.role],
+          TOOL_RESULT_TOKENS_MAX,
+        ) + TOPIC_RESERVE_MICROS,
       personalCapMicros: KERBIE_LIMITS.personalCapMicros,
       globalCapMicros: settings.dailyCapMicros,
       messagesPerDay: KERBIE_LIMITS.messagesPerDay,
@@ -316,14 +322,42 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
         latencyMs: Math.round(performance.now() - started),
         tools: toolsRan,
       });
+      // A finished turn's question is labelled after the reply, inside the same deferred work,
+      // and the label settles with the turn (7.4b, decisions 4 and 7). The text stays in memory
+      const context =
+        usage.outcome === "ok" || usage.outcome === "length"
+          ? topicContext(
+              parsed.messages.map((m) => ({
+                role: m.role as "user" | "assistant",
+                text: m.parts.map((p) => (p.type === "text" ? p.text : "")).join(""),
+              })),
+            )
+          : null;
+      const labelled = async (): Promise<TopicWrite | undefined> => {
+        if (!context) return undefined;
+        const begun = performance.now();
+        const label = await (deps.labelTopic ?? labelTopic)(context);
+        return {
+          usage: topicUsage(label, usage, Math.round(performance.now() - begun)),
+          row: {
+            actor: actor ? "customer" : "guest",
+            topic: label.topic,
+            answered: !usage.dontKnow,
+            handedOff: usage.handoff,
+            page: usage.page,
+          },
+        };
+      };
       (deps.defer ?? waitUntil)(
-        (deps.settle ?? settleTurn)({ subject, day: reservation.day }, usage).catch(
-          (error: unknown) => {
+        labelled()
+          .then((topic) =>
+            (deps.settle ?? settleTurn)({ subject, day: reservation.day }, usage, topic),
+          )
+          .catch((error: unknown) => {
             console.error("[kerbie] settle failed", {
               name: error instanceof Error ? error.name : typeof error,
             });
-          },
-        ),
+          }),
       );
     };
     const failedEnd = (aborted: boolean): TurnEnd => ({
