@@ -85,8 +85,18 @@ export const KERBIE_LIMITS = {
 } as const;
 
 /**
- * An upper bound on the cached prefix's tokens (system prompt + knowledge), for the worst-case
- * reservation (7.3, decision 8). Measured at about 2,800 on 14 Dec 2026; a test keeps it above
- * the characters ÷ 4 estimate.
+ * Upper bounds on each role's cached prefix tokens, for the worst-case reservation (7.3, decision 8;
+ * 7.4, decision 12). The guest prefix is the system prompt + knowledge, measured at about 2,800 on
+ * 14 Dec 2026. The customer prefix adds the customer prompt and four tool definitions; the TTFT
+ * script's --customer run confirms it. A test keeps each above the characters ÷ 4 estimate.
  */
-export const PREFIX_TOKENS_MAX = 3_500;
+export const PREFIX_TOKENS_MAX = { guest: 3_500, customer: 6_000 } as const;
+
+/** At most 3 model calls a turn (phase.md "Fast"; 7.4, decision 7) */
+export const KERBIE_STEP_CAP = 3;
+
+/** An upper bound on one step's tool results as fresh input (7.4, decision 7) */
+export const TOOL_RESULT_TOKENS_MAX = 2_000;
+
+/** Each tool's time limit (phase.md "Fast"; 7.4, decision 6) */
+export const KERBIE_TOOL_TIMEOUT_MS = 2_000;

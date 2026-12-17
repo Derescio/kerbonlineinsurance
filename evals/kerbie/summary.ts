@@ -1,7 +1,7 @@
 import type { TokenUse } from "#/server/kerbie/config";
 
 import { ALL_RUNS_MUST_PASS, type Category, type EvalCase } from "./case";
-import type { CheckResult } from "./checks";
+import type { CheckResult, ToolContext } from "./checks";
 
 // The totals of one eval run (7.2, decisions 23 and 24). Pure, so the rules are tested.
 
@@ -34,6 +34,8 @@ export interface RunResult {
   judgeCostUsd: number;
   /** The error's class and status when the call failed (never message text) */
   error?: string;
+  /** What the tools did (7.4): names called and the model DTOs they returned */
+  tools?: ToolContext;
 }
 
 export interface CaseResult {

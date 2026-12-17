@@ -35,7 +35,7 @@ export const Route = createFileRoute("/account_/claims_/$reference/incident")({
 function DraftIncident() {
   const { summary, draft } = Route.useLoaderData();
   return (
-    <AccountShell name={summary.displayName} current="claims">
+    <AccountShell name={summary.displayName} userId={summary.user.id} current="claims">
       <IncidentStep
         policies={[draft.policy]}
         preselected={null}

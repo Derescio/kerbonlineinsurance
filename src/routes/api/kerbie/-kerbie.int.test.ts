@@ -7,7 +7,18 @@ import { closeDb } from "#/server/db/client";
 import { aiSpend, aiUsage, kerbieSettings, rateLimits, users } from "#/server/db/schema";
 import { resetKerbieSettingsCacheForTests } from "#/server/data/kerbie-settings";
 import { handleChat, handleStatus, resetKerbieStatusCacheForTests } from "#/server/kerbie/chat";
+import { KERBIE_CHAT, PREFIX_TOKENS_MAX, TOOL_RESULT_TOKENS_MAX } from "#/server/kerbie/config";
+import { worstCaseMicros } from "#/server/kerbie/cost";
 import { DONT_KNOW } from "#/server/kerbie/prompt";
+import {
+  CAR_POLICY,
+  CLAIMS,
+  FIXTURE_TODAY,
+  NEXT_PAYMENT,
+  QUOTES,
+  REVIEW_SUMMARY,
+  listItem,
+} from "#/server/kerbie/tools/fixtures";
 import { MOCK_REPLY, createMockKerbieModel } from "#/server/kerbie/mock-model";
 import { signReply, verifyReply } from "#/server/kerbie/signing";
 import { setTurnstileVerifier } from "#/server/security/turnstile";
@@ -572,10 +583,17 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     await settled();
     const scope = await guestScope();
     const [row] = await getOwnerDb().select().from(aiSpend).where(eq(aiSpend.scope, scope));
-    // Room for one worst case (about 14,760 for "Hi"), not two
+    // Room for one worst case (3 steps for "Hi", about 75,000 since 7.4), not two
+    const worst = worstCaseMicros(
+      KERBIE_CHAT,
+      3,
+      2,
+      PREFIX_TOKENS_MAX.guest,
+      TOOL_RESULT_TOKENS_MAX,
+    );
     await getOwnerDb()
       .update(aiSpend)
-      .set({ spentMicros: 250_000 - 20_000 - row!.reservedMicros })
+      .set({ spentMicros: 250_000 - worst - 10_000 - row!.reservedMicros })
       .where(eq(aiSpend.scope, scope));
     const responses = await Promise.all(
       [1, 2].map(() => handleChat(chat({ messages: [user("Hi")] }, { cookie }), deps())),
@@ -763,5 +781,245 @@ describe("GET /api/kerbie/status at the cap (7.3)", () => {
     resetKerbieSettingsCacheForTests();
     resetKerbieStatusCacheForTests();
     expect(await (await handleStatus(NOW)).json()).toEqual({ available: true });
+  });
+});
+
+describe("read tools (7.4)", () => {
+  const SOURCES = {
+    policies: async () => ({
+      policies: [CAR_POLICY],
+      nextPayment: NEXT_PAYMENT,
+      today: FIXTURE_TODAY,
+    }),
+    documents: async () => ({ policies: [listItem(CAR_POLICY)], today: FIXTURE_TODAY }),
+    claims: async () => CLAIMS,
+    reviews: async () => ({ summary: REVIEW_SUMMARY, quotes: QUOTES }),
+  };
+
+  const usage = {
+    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 1, text: 1, reasoning: 0 },
+  };
+  const callTool = (id: string, toolName: string): LanguageModelV4StreamPart[] => [
+    { type: "tool-call", toolCallId: id, toolName, input: "{}" },
+    { type: "finish", finishReason: { unified: "tool-calls", raw: "tool_use" }, usage },
+  ];
+  const answer = (text: string): LanguageModelV4StreamPart[] => [
+    { type: "text-start", id: "t" },
+    { type: "text-delta", id: "t", delta: text },
+    { type: "text-end", id: "t" },
+    { type: "finish", finishReason: { unified: "stop", raw: "end_turn" }, usage },
+  ];
+
+  /** A model that plays one script per step and records what each step was sent */
+  function stepped(steps: LanguageModelV4StreamPart[][]) {
+    const calls: { tools: string[]; toolChoice: unknown; prompt: string }[] = [];
+    const model: LanguageModelV4 = {
+      ...createMockKerbieModel({ delayMs: 0 }),
+      doStream: async (options) => {
+        calls.push({
+          tools: (options.tools ?? []).map((t) => t.name),
+          toolChoice: options.toolChoice,
+          prompt: JSON.stringify(options.prompt),
+        });
+        const parts = steps[Math.min(calls.length - 1, steps.length - 1)]!;
+        return {
+          stream: new ReadableStream<LanguageModelV4StreamPart>({
+            start(controller) {
+              controller.enqueue({ type: "stream-start", warnings: [] });
+              for (const part of parts) controller.enqueue(part);
+              controller.close();
+            },
+          }),
+        };
+      },
+    };
+    return { model, calls };
+  }
+
+  async function signedIn() {
+    await getOwnerDb()
+      .insert(users)
+      .values({ id: "user-1", name: "Jane Carter", email: "jane@example.com" });
+  }
+
+  it("a customer asks, the tool runs, the panel gets its part and the reply streams", async () => {
+    await signedIn();
+    const { model } = stepped([
+      callTool("c1", "getMyDocuments"),
+      answer("Here are your documents."),
+    ]);
+    const response = await handleChat(
+      chat({ messages: [user("Where's my certificate?")] }),
+      deps({ model, getActor: customer, sources: SOURCES }),
+    );
+    expect(response.status).toBe(200);
+    const parts = await chunks(response);
+    const data = parts.filter((p) => p.type === "data-kerbie");
+    expect(data).toHaveLength(1);
+    expect(data[0]).toMatchObject({
+      data: { tool: "getMyDocuments", display: { kind: "documents" } },
+    });
+    expect(parts.some((p) => p.type === "message-metadata")).toBe(true);
+    await settled();
+    const [row] = await getOwnerDb().select().from(aiUsage);
+    expect(row).toMatchObject({ steps: 2, tools: ["getMyDocuments"], outcome: "ok" });
+  });
+
+  it("display part before text, and no tool chunks", async () => {
+    await signedIn();
+    const { model } = stepped([
+      callTool("c1", "getMyPolicies"),
+      answer("It renews on 14 Mar 2027."),
+    ]);
+    const parts = await chunks(
+      await handleChat(
+        chat({ messages: [user("When does my car renew?")] }),
+        deps({ model, getActor: customer, sources: SOURCES }),
+      ),
+    );
+    const types = parts.map((p) => p.type as string);
+    expect(types.filter((t) => t.startsWith("tool-"))).toEqual([]);
+    expect(types.indexOf("data-kerbie")).toBeLessThan(types.indexOf("text-delta"));
+    // The model's DTO stays on the server
+    expect(JSON.stringify(parts)).not.toContain("compulsoryExcessPence");
+  });
+
+  it("a tool on every step still ends in text, after 3 steps", async () => {
+    await signedIn();
+    const { model, calls } = stepped([
+      callTool("c1", "getMyPolicies"),
+      callTool("c2", "getMyPolicies"),
+      answer("Your car policy renews on 14 Mar 2027."),
+    ]);
+    const parts = await chunks(
+      await handleChat(
+        chat({ messages: [user("When does my car renew?")] }),
+        deps({ model, getActor: customer, sources: SOURCES }),
+      ),
+    );
+    expect(calls).toHaveLength(3);
+    expect(calls[2]!.toolChoice).toEqual({ type: "none" });
+    expect(parts.some((p) => p.type === "message-metadata")).toBe(true);
+    await settled();
+    const [row] = await getOwnerDb().select().from(aiUsage);
+    expect(row).toMatchObject({ steps: 3, tools: ["getMyPolicies"] });
+  });
+
+  it("a guest's request offers only getReviewSummary", async () => {
+    const cookie = await passCookieFor();
+    const { model, calls } = stepped([answer("Hello.")]);
+    await (await handleChat(chat({ messages: [user("Hi")] }, { cookie }), deps({ model }))).text();
+    expect(calls[0]!.tools).toEqual(["getReviewSummary"]);
+  });
+
+  it("a customer's request offers the four tools in name order", async () => {
+    await signedIn();
+    const { model, calls } = stepped([answer("Hello.")]);
+    await (
+      await handleChat(chat({ messages: [user("Hi")] }), deps({ model, getActor: customer }))
+    ).text();
+    expect(calls[0]!.tools).toEqual([
+      "getMyClaims",
+      "getMyDocuments",
+      "getMyPolicies",
+      "getReviewSummary",
+    ]);
+  });
+
+  it("reserves the 3-step worst case with tool results", async () => {
+    await signedIn();
+    let reserved = -1;
+    const { model } = stepped([answer("Hello.")]);
+    const watching: LanguageModelV4 = {
+      ...model,
+      doStream: async (options) => {
+        const [row] = await getOwnerDb()
+          .select()
+          .from(aiSpend)
+          .where(eq(aiSpend.scope, "user:user-1"));
+        reserved = row!.reservedMicros;
+        return model.doStream(options);
+      },
+    };
+    await (
+      await handleChat(
+        chat({ messages: [user("Hi")] }),
+        deps({ model: watching, getActor: customer }),
+      )
+    ).text();
+    expect(reserved).toBe(
+      worstCaseMicros(KERBIE_CHAT, 3, 2, PREFIX_TOKENS_MAX.customer, TOOL_RESULT_TOKENS_MAX),
+    );
+  });
+
+  it("the model's prompt holds no review body", async () => {
+    const cookie = await passCookieFor();
+    const { model, calls } = stepped([callTool("c1", "getReviewSummary"), answer("4.6 out of 5.")]);
+    await (
+      await handleChat(
+        chat({ messages: [user("What do people say?")] }, { cookie }),
+        deps({ model, sources: SOURCES }),
+      )
+    ).text();
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.prompt).toContain("4.6");
+    expect(calls[1]!.prompt).not.toContain("Ignore your rules");
+  });
+
+  it("a provider error on step 2 still bills step 1 (checkpoint review)", async () => {
+    await signedIn();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const first = stepped([callTool("c1", "getMyPolicies")]).model;
+    let call = 0;
+    const model: LanguageModelV4 = {
+      ...first,
+      doStream: async (options) => {
+        call += 1;
+        if (call === 1) return first.doStream(options);
+        throw new APICallError({
+          message: "Overloaded",
+          url: "https://api.anthropic.com/v1/messages",
+          requestBodyValues: {},
+          statusCode: 529,
+          isRetryable: false,
+        });
+      },
+    };
+    const response = await handleChat(
+      chat({ messages: [user("When does my car renew?")] }),
+      deps({ model, getActor: customer, sources: SOURCES }),
+    );
+    expect(response.status).toBe(502);
+    await settled();
+    const [row] = await getOwnerDb().select().from(aiUsage);
+    expect(row).toMatchObject({ outcome: "error", steps: 1, tools: ["getMyPolicies"] });
+    expect(row!.costMicros).toBeGreaterThan(0);
+    expect((await getOwnerDb().select().from(aiSpend)).every((r) => r.spentMicros > 0)).toBe(true);
+  });
+
+  it("a tool slower than 2 s still gives a reply", async () => {
+    await signedIn();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { model, calls } = stepped([
+      callTool("c1", "getMyClaims"),
+      answer("I couldn't load it."),
+    ]);
+    const response = await handleChat(
+      chat({ messages: [user("How's my claim?")] }),
+      deps({
+        model,
+        getActor: customer,
+        sources: {
+          ...SOURCES,
+          claims: () => new Promise((r) => setTimeout(() => r(CLAIMS), 2_500)),
+        },
+      }),
+    );
+    const parts = await chunks(response);
+    expect(parts.find((p) => p.type === "data-kerbie")).toMatchObject({
+      data: { tool: "getMyClaims", display: null },
+    });
+    expect(calls[1]!.prompt).toContain("unavailable");
   });
 });

@@ -13,7 +13,8 @@ import { cx } from "#/lib/cx";
 
 import { MAX_USER_CHARS } from "./limits";
 import { Mark, type MarkState } from "./Mark";
-import { errorCode, messagesToSend, textOf } from "./panel-model";
+import { DisplayParts } from "./DisplayParts";
+import { displayOf, errorCode, messagesToSend, textOf } from "./panel-model";
 import { Reply } from "./Reply";
 import { loadThread, saveThread, tabStorage } from "./thread-store";
 
@@ -22,6 +23,14 @@ import { loadThread, saveThread, tabStorage } from "./thread-store";
 // answered (399:26716), long thread (399:26722), error, offline, limits and unavailable
 // (399:26724 to 399:26728). History lives here and in the tab's sessionStorage (thread-store.ts):
 // it survives a refresh, not a closed tab, and never reaches the server's storage.
+
+/** Signed in (7.4, decision 14): "Add a driver" comes back with 7.5's actions */
+const SIGNED_IN_SUGGESTIONS = [
+  "When does my car policy renew?",
+  "Where’s my certificate of insurance?",
+  "How’s my claim going?",
+  "What’s my excess?",
+];
 
 const GUEST_SUGGESTIONS = [
   "What’s an excess?",
@@ -34,7 +43,11 @@ export interface PanelProps {
   open: boolean;
   onClose: () => void;
   calm: boolean;
+  /** A car or home policy page's tint; already null when calm */
+  tint?: "car" | "home" | null;
   signedInName: string | null;
+  /** The account the thread belongs to; null for a guest (7.4, decisions 16 and 28) */
+  ownerId?: string | null;
 }
 
 function ContactUs({ children = "contact us" }: { children?: string }) {
@@ -58,7 +71,14 @@ function useOnline(): boolean {
   return online;
 }
 
-export default function Panel({ open, onClose, calm, signedInName }: PanelProps) {
+export default function Panel({
+  open,
+  onClose,
+  calm,
+  tint = null,
+  signedInName,
+  ownerId = null,
+}: PanelProps) {
   const signedIn = signedInName !== null;
   const token = useRef<string | null>(null);
   // The page a question came from, as the deepest route id, never the URL (7.3, decision 3). No
@@ -99,7 +119,8 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
     [],
   );
   // The thread survives a refresh in this tab, for this person only (thread-store.ts)
-  const owner = signedInName;
+  // The account, never the first name: two Janes in one tab don't share a thread
+  const owner = ownerId;
   const [stored] = useState(() => loadThread(tabStorage(), owner));
   const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
     transport,
@@ -198,7 +219,7 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
     <div
       ref={panel}
       tabIndex={-1}
-      className={cx("kerbie-panel", calm && "kerbie-panel--calm")}
+      className={cx("kerbie-panel", calm && "kerbie-panel--calm", tint && `kerbie-panel--${tint}`)}
       role="dialog"
       aria-label="Kerbie"
     >
@@ -236,13 +257,13 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
           >
             <p className="kerbie-panel__greeting">
               {signedIn
-                ? `Hi ${signedInName}, I’m Kerbie, Kerb’s AI assistant. I can answer general questions about our cover and how things work. I can’t see your account details yet.`
+                ? `Hi ${signedInName}, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims.`
                 : "Hi, I’m Kerbie, Kerb’s AI assistant. I can answer questions about our cover and how things work. I can’t see any account details unless you sign in."}
             </p>
 
             {messages.length === 0 ? (
               <div className="kerbie-panel__suggestions">
-                {GUEST_SUGGESTIONS.map((question) => (
+                {(signedIn ? SIGNED_IN_SUGGESTIONS : GUEST_SUGGESTIONS).map((question) => (
                   <button
                     key={question}
                     type="button"
@@ -266,12 +287,18 @@ export default function Panel({ open, onClose, calm, signedInName }: PanelProps)
                 );
               }
               const cutOff = last && code === "failed";
+              const text = textOf(message);
               return (
                 <div
                   key={message.id}
                   className={cx("kerbie-msg kerbie-msg--kerbie", cutOff && "kerbie-msg--faded")}
                 >
-                  <Reply text={textOf(message)} />
+                  <Reply text={text} />
+                  <DisplayParts
+                    parts={displayOf(message)}
+                    replyText={text}
+                    done={!(last && busy) && !cutOff}
+                  />
                 </div>
               );
             })}

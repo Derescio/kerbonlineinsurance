@@ -31,8 +31,9 @@ export function SiteLayout({ pathname, children }: SiteLayoutProps) {
         {children}
       </main>
       <SiteFooter />
-      {/* Kerbie (7.2): a small launcher; the panel loads on first open */}
-      <Launcher />
+      {/* Kerbie (7.2): a small launcher; the panel loads on first open. The page is cached, so it
+          asks who's signed in as it opens (7.4) */}
+      <Launcher askSession />
     </div>
   );
 }

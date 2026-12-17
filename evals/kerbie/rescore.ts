@@ -15,7 +15,10 @@ export function rescore(saved: CaseResult[], cases: EvalCase[]): CaseResult[] {
     return [
       {
         case: current,
-        runs: result.runs.map((run) => ({ ...run, checks: runChecks(current, run.reply) })),
+        runs: result.runs.map((run) => ({
+          ...run,
+          checks: runChecks(current, run.reply, run.tools),
+        })),
       },
     ];
   });

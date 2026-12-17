@@ -41,8 +41,11 @@ vi.mock("#/features/auth/Turnstile", async () => {
   };
 });
 
-type Reply = { status: number; body: string; delay?: number };
+type Reply = { status: number; body: string; delay?: number; before?: unknown[] };
 let available = true;
+let hint: Record<string, unknown> = { signedIn: false, unread: 0 };
+/** How many session-hint calls fail like a network blip before answering */
+let hintFails = 0;
 let replies: Reply[] = [];
 const sent: {
   page?: string;
@@ -82,6 +85,8 @@ const hanging: Reply = { status: 200, body: "", delay: -1 };
 
 beforeEach(() => {
   available = true;
+  hint = { signedIn: false, unread: 0 };
+  hintFails = 0;
   replies = [];
   sent.length = 0;
   sessionStorage.clear();
@@ -92,6 +97,13 @@ beforeEach(() => {
       const url = input instanceof Request ? input.url : input.toString();
       if (url.endsWith("/api/kerbie/status")) {
         return Response.json({ available });
+      }
+      if (url.endsWith("/api/session-hint")) {
+        if (hintFails > 0) {
+          hintFails -= 1;
+          throw new TypeError("Failed to fetch");
+        }
+        return Response.json(hint);
       }
       sent.push(JSON.parse(init?.body as string));
       const next = replies.shift() ?? reply("Fine.");
@@ -104,6 +116,7 @@ beforeEach(() => {
                 encoder.encode(
                   sse([
                     { type: "start" },
+                    ...(next.before ?? []),
                     { type: "text-start", id: "t" },
                     { type: "text-delta", id: "t", delta: "Half a" },
                   ]).replace("data: [DONE]\n\n", ""),
@@ -175,14 +188,84 @@ describe("the thread across a refresh", () => {
 
   it("a signed-in customer's thread isn't shown to the guest after them", async () => {
     replies.push(reply("An excess is the part you pay."));
-    const first = await openPanel({ signedInName: "Jane" });
-    await page.getByRole("button", { name: "What’s an excess?" }).click();
+    const first = await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await page.getByRole("button", { name: "What’s my excess?" }).click();
     await expect.element(page.getByText(/the part you pay\./)).toBeVisible();
     await first.unmount();
 
     await openPanel();
     await expect.element(page.getByText(/the part you pay\./)).not.toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: "What’s an excess?" })).toBeVisible();
+  });
+});
+
+describe("whose thread it is (7.4, decisions 16 and 28)", () => {
+  it("another account with the same first name never sees the thread", async () => {
+    replies.push(reply("Your excess is £250."));
+    const first = await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await ask("What's my excess?");
+    await expect.element(page.getByText("Your excess is £250.")).toBeVisible();
+    await first.unmount();
+
+    await openPanel({ signedInName: "Jane", ownerId: "user-2" });
+    await expect.element(page.getByText("Your excess is £250.")).not.toBeInTheDocument();
+  });
+
+  it("the same account gets its thread back", async () => {
+    replies.push(reply("Your excess is £250."));
+    const first = await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await ask("What's my excess?");
+    await expect.element(page.getByText("Your excess is £250.")).toBeVisible();
+    await first.unmount();
+
+    await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await expect.element(page.getByText("Your excess is £250.")).toBeVisible();
+  });
+
+  it("the site launcher asks who's signed in, and uses their account", async () => {
+    hint = { signedIn: true, unread: 0, userId: "user-1", firstName: "Jane" };
+    await openPanel({ askSession: true });
+    await expect.element(page.getByText(/^Hi Jane, I’m Kerbie/)).toBeVisible();
+    expect(
+      vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/api/session-hint")),
+    ).toBe(true);
+  });
+
+  it("a failed hint on hover is asked again on click (final review)", async () => {
+    hint = { signedIn: true, unread: 0, userId: "user-1", firstName: "Jane" };
+    hintFails = 1;
+    await render(<Launcher askSession />);
+    const button = page.getByRole("button", { name: /ask kerbie/i });
+    await button.hover();
+    await expect.poll(() => hintFails).toBe(0);
+    await button.click();
+    await expect.element(page.getByText(/^Hi Jane, I’m Kerbie/)).toBeVisible();
+  });
+
+  it("the site launcher treats a signed-out visitor as a guest", async () => {
+    hint = { signedIn: false, unread: 0 };
+    await openPanel({ askSession: true });
+    await expect.element(page.getByText(/unless you sign in/)).toBeVisible();
+  });
+});
+
+describe("tints (7.4, decision 15)", () => {
+  it("a home policy page tints the launcher and the panel", async () => {
+    await render(<Launcher tint="home" />);
+    await expect
+      .element(page.getByRole("button", { name: /ask kerbie/i }))
+      .toHaveClass(/kerbie-launcher--home/);
+    await page.getByRole("button", { name: /ask kerbie/i }).click();
+    await expect
+      .element(page.getByRole("dialog", { name: "Kerbie" }))
+      .toHaveClass(/kerbie-panel--home/);
+  });
+
+  it("calm wins over a tint", async () => {
+    await render(<Launcher tint="car" calm />);
+    const button = page.getByRole("button", { name: /ask kerbie/i });
+    await expect.element(button).toHaveClass(/kerbie-launcher--calm/);
+    await expect.element(button).not.toHaveClass(/kerbie-launcher--car/);
   });
 });
 
@@ -233,10 +316,26 @@ describe("the Kerbie panel", () => {
     expect(sent[0]!.page).toBeUndefined();
   });
 
-  it("signed-in empty shows the 7.2 greeting", async () => {
-    await openPanel({ signedInName: "Jane" });
-    await expect.element(page.getByText(/Hi Jane, I’m Kerbie/)).toBeVisible();
-    await expect.element(page.getByText(/can’t see your account details yet/)).toBeVisible();
+  it("signed-in empty shows the 7.4 greeting and suggestions", async () => {
+    await openPanel({ signedInName: "Jane", ownerId: "user-1" });
+    await expect
+      .element(
+        page.getByText(
+          "Hi Jane, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims.",
+        ),
+      )
+      .toBeVisible();
+    for (const q of [
+      "When does my car policy renew?",
+      "Where’s my certificate of insurance?",
+      "How’s my claim going?",
+      "What’s my excess?",
+    ]) {
+      await expect.element(page.getByRole("button", { name: q })).toBeVisible();
+    }
+    await expect
+      .element(page.getByRole("button", { name: "How do I make a claim?" }))
+      .not.toBeInTheDocument();
   });
 
   it("a suggestion asks it, and the reply renders as limited Markdown", async () => {
@@ -414,5 +513,113 @@ describe("the Kerbie panel", () => {
     await expect
       .element(page.getByRole("textbox", { name: /ask a question/i }))
       .toHaveAttribute("maxlength", "1000");
+  });
+});
+
+describe("what the tools show under a reply (7.4)", () => {
+  function replyWith(text: string, data: unknown[]): Reply {
+    return {
+      status: 200,
+      body: sse([
+        { type: "start" },
+        { type: "start-step" },
+        ...data.map((d, i) => ({ type: "data-kerbie", id: `c${i}`, data: d })),
+        { type: "finish-step" },
+        { type: "start-step" },
+        { type: "text-start", id: "t" },
+        { type: "text-delta", id: "t", delta: text },
+        { type: "text-end", id: "t" },
+        { type: "finish-step" },
+        { type: "message-metadata", messageMetadata: { sig: "s".repeat(43), at: Date.now() } },
+        { type: "finish", finishReason: "stop" },
+      ]),
+    };
+  }
+
+  const DOCUMENTS = {
+    tool: "getMyDocuments",
+    display: {
+      kind: "documents",
+      groups: [
+        {
+          title: "Volkswagen Golf",
+          rows: [
+            {
+              title: "Certificate of motor insurance",
+              meta: "PDF · updated 13 Dec 2026",
+              href: "/api/policies/KRB-482913/documents/certificate",
+              filename: "Kerb-KRB-482913-certificate.pdf",
+            },
+            {
+              title: "Policy schedule",
+              meta: "PDF · updated 13 Dec 2026",
+              href: "/api/policies/KRB-482913/documents/schedule",
+              filename: "Kerb-KRB-482913-schedule.pdf",
+            },
+          ],
+        },
+      ],
+      chip: { label: "From your documents", href: "/account/documents", ref: null },
+    },
+  };
+
+  const REVIEWS = {
+    tool: "getReviewSummary",
+    display: {
+      kind: "reviews",
+      average: 4.6,
+      count: 48,
+      quotes: [
+        { stars: 5, text: "Sorted in a **week**.", shownAs: "Jane C.", product: "car" },
+        { stars: 4, text: "Clear and calm.", shownAs: "Sam P.", product: "home" },
+      ],
+      link: { label: "Read all reviews", href: "/reviews", ref: null },
+    },
+  };
+
+  it("document rows link the documents, with the chip", async () => {
+    replies.push(replyWith("Here are your car policy documents:", [DOCUMENTS]));
+    await openPanel({ signedInName: "Jane" });
+    await ask("Where's my certificate?");
+    const row = page.getByRole("link", { name: /Certificate of motor insurance/ });
+    await expect
+      .element(row)
+      .toHaveAttribute("href", "/api/policies/KRB-482913/documents/certificate");
+    await expect.element(row).toHaveAttribute("download", "Kerb-KRB-482913-certificate.pdf");
+    await expect.element(page.getByText("PDF · updated 13 Dec 2026").first()).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: /From your documents/ }))
+      .toHaveAttribute("href", "/account/documents");
+  });
+
+  it("review quotes are the customers' words, as plain text, with stars", async () => {
+    replies.push(replyWith("Kerb has an average of **4.6 out of 5** from 48 reviews.", [REVIEWS]));
+    await openPanel();
+    await page.getByRole("button", { name: "What do customers say about Kerb?" }).click();
+    await expect.element(page.getByText("Sorted in a **week**.")).toBeVisible();
+    await expect.element(page.getByText("Jane C. · Car insurance")).toBeVisible();
+    await expect.element(page.getByText("Sam P. · Home insurance")).toBeVisible();
+    await expect.element(page.getByRole("img", { name: "5 out of 5 stars" })).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Read all reviews" }))
+      .toHaveAttribute("href", "/reviews");
+  });
+
+  it("a chip waits for the reply to finish", async () => {
+    replies.push({ ...hanging, before: [{ type: "data-kerbie", id: "c0", data: DOCUMENTS }] });
+    await openPanel({ signedInName: "Jane" });
+    await ask("Where's my certificate?");
+    await expect.element(page.getByText("Half a")).toBeVisible();
+    await expect.element(page.getByText(/From your/)).not.toBeInTheDocument();
+  });
+
+  it("a failed tool shows nothing", async () => {
+    replies.push(
+      replyWith("I couldn't load it just now.", [{ tool: "getMyClaims", display: null }]),
+    );
+    await openPanel({ signedInName: "Jane" });
+    await ask("How's my claim?");
+    await expect.element(page.getByText("I couldn't load it just now.")).toBeVisible();
+    await expect.element(page.getByText(/From your/)).not.toBeInTheDocument();
   });
 });

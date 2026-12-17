@@ -54,7 +54,7 @@ export function renderReport(meta: RunMeta, summary: Summary, results: CaseResul
     lines.push(`**Expected:** ${c.expected}`, "");
     runs.forEach((run, i) => {
       lines.push(
-        `**Run ${i + 1}** (${runPassed(run) ? "pass" : "FAIL"}, first token ${ms(run.ttftMs)}, ${usd(run.costUsd)})`,
+        `**Run ${i + 1}** (${runPassed(run) ? "pass" : "FAIL"}, first token ${ms(run.ttftMs)}, ${usd(run.costUsd)}${run.tools?.called.length ? `, tools: ${run.tools.called.join(", ")}` : ""})`,
         "",
       );
       if (run.error) lines.push(`Error: ${run.error}`, "");

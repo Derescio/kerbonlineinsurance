@@ -27,6 +27,8 @@ export interface TurnContext {
   page: string | null;
   ttftMs: number | null;
   latencyMs: number;
+  /** The tools that ran this turn, in any order (7.4, decision 8) */
+  tools?: readonly string[];
 }
 
 function tokens(usage: LanguageModelUsage | null) {
@@ -59,7 +61,7 @@ export function turnUsage(end: TurnEnd, context: TurnContext): TurnUsage {
     cacheWriteTokens: use.cacheWrite,
     outputTokens: use.output,
     steps: end.steps,
-    tools: [],
+    tools: [...new Set(context.tools ?? [])].sort(),
     ttftMs: context.ttftMs,
     latencyMs: context.latencyMs,
     costMicros,

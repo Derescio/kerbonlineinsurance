@@ -1,29 +1,53 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
-import type { LanguageModel, SystemModelMessage, ToolSet } from "ai";
+import { isStepCount } from "ai";
+import type {
+  LanguageModel,
+  PrepareStepFunction,
+  StopCondition,
+  SystemModelMessage,
+  ToolSet,
+} from "ai";
 
 import type { Actor } from "#/server/auth/actor";
 
-import { KERBIE_CHAT, chatSettingsFor } from "./config";
+import { KERBIE_CHAT, KERBIE_STEP_CAP, chatSettingsFor } from "./config";
 import { KNOWLEDGE } from "./knowledge";
 import { createMockKerbieModel } from "./mock-model";
-import { SYSTEM_PROMPT } from "./prompt";
+import { CUSTOMER_PROMPT, GUEST_PROMPT } from "./prompt";
+import { kerbieRole, toolsFor, type KerbieRole } from "./tools";
+import type { KerbieSources } from "./tools/sources";
 
 // Everything model-specific about one Kerbie turn (7.2, decision 3): the route asks this function,
-// so 7.4 adds tools per role here without touching the route. Tools render before the system
-// prompt, so each role's tool list must stay fixed and sorted or the cache resets every call.
+// so tools per role live here (7.4). Tools render before the system prompt, so each role's tool
+// list stays fixed and sorted, and each role has its own cached prompt, or the cache resets.
 
 export interface KerbieCall {
+  role: KerbieRole;
   model: LanguageModel;
   instructions: SystemModelMessage;
   tools: ToolSet;
+  /** At most KERBIE_STEP_CAP model calls (7.4, decision 7) */
+  stopWhen: StopCondition<ToolSet>;
+  /** The last step writes an answer: a tool call nobody reads would be a wasted call */
+  prepareStep: PrepareStepFunction<ToolSet>;
   providerOptions: { anthropic: { thinking: { type: string }; effort: string } };
 }
 
-const INSTRUCTIONS: SystemModelMessage = {
+const instructionsFor = (prompt: string): SystemModelMessage => ({
   role: "system",
-  content: `${SYSTEM_PROMPT}\n\n<knowledge>\n${KNOWLEDGE}\n</knowledge>`,
+  content: `${prompt}\n\n<knowledge>\n${KNOWLEDGE}\n</knowledge>`,
   providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
+});
+
+/** One constant per role, so every request of a role shares its cached prefix */
+const INSTRUCTIONS: Record<KerbieRole, SystemModelMessage> = {
+  guest: instructionsFor(GUEST_PROMPT),
+  customer: instructionsFor(CUSTOMER_PROMPT),
 };
+
+const stopWhen = isStepCount(KERBIE_STEP_CAP);
+const prepareStep: PrepareStepFunction<ToolSet> = ({ stepNumber }) =>
+  stepNumber >= KERBIE_STEP_CAP - 1 ? { toolChoice: "none" } : undefined;
 
 let anthropic: ReturnType<typeof createAnthropic> | undefined;
 
@@ -32,17 +56,23 @@ function useMock(): boolean {
 }
 
 export function buildKerbieCall(
-  _actor: Actor | null,
-  /** The eval only: try another chat model; the route always uses KERBIE_CHAT */
-  options: { model?: string } = {},
+  actor: Actor | null,
+  /**
+   * The eval only: try another chat model (the route always uses KERBIE_CHAT), and read fixture
+   * sources instead of the database. Tests also pass sources.
+   */
+  options: { model?: string; sources?: KerbieSources } = {},
 ): KerbieCall {
   const chat = options.model ? chatSettingsFor(options.model) : KERBIE_CHAT;
   anthropic ??= createAnthropic();
+  const role = kerbieRole(actor);
   return {
+    role,
     model: useMock() ? createMockKerbieModel() : anthropic(chat.model),
-    instructions: INSTRUCTIONS,
-    // 7.4 adds read tools for customers here; guests keep knowledge only
-    tools: {},
+    instructions: INSTRUCTIONS[role],
+    tools: toolsFor(actor, options.sources),
+    stopWhen,
+    prepareStep,
     providerOptions: {
       anthropic: { thinking: { type: chat.thinking }, effort: chat.effort },
     },

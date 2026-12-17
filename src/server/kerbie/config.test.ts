@@ -1,3 +1,4 @@
+import { asSchema } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -10,7 +11,8 @@ import {
   costUsd,
 } from "./config";
 import { KNOWLEDGE } from "./knowledge";
-import { SYSTEM_PROMPT } from "./prompt";
+import { CUSTOMER_PROMPT, GUEST_PROMPT } from "./prompt";
+import { toolsFor } from "./tools";
 
 // The one place Kerbie's models and prices live (7.2, decisions 1 and 22).
 
@@ -77,8 +79,24 @@ describe("Kerbie config", () => {
 });
 
 describe("Kerbie limits (7.3)", () => {
-  it("PREFIX_TOKENS_MAX covers the prompt and the knowledge", () => {
-    expect((SYSTEM_PROMPT.length + KNOWLEDGE.length) / 4).toBeLessThan(PREFIX_TOKENS_MAX);
+  it("PREFIX_TOKENS_MAX covers each role's prompt, knowledge and tools (7.4, decision 12)", async () => {
+    const toolText = async (actor: Parameters<typeof toolsFor>[0]) =>
+      JSON.stringify(
+        await Promise.all(
+          Object.entries(toolsFor(actor)).map(async ([name, t]) => ({
+            name,
+            description: t.description,
+            inputSchema: await asSchema(t.inputSchema).jsonSchema,
+          })),
+        ),
+      );
+    const customer = { userId: "u1", customerId: "c1", staff: null } as never;
+    expect(
+      (GUEST_PROMPT.length + KNOWLEDGE.length + (await toolText(null)).length) / 4,
+    ).toBeLessThan(PREFIX_TOKENS_MAX.guest);
+    expect(
+      (CUSTOMER_PROMPT.length + KNOWLEDGE.length + (await toolText(customer)).length) / 4,
+    ).toBeLessThan(PREFIX_TOKENS_MAX.customer);
   });
 
   it("starts at 50 messages and $0.25 a day per subject", () => {

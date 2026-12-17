@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 
 import { shownAs } from "#/features/reviews/review-model";
 import {
@@ -22,8 +22,13 @@ import { reviewTags, type ReviewTag } from "#/server/db/schema/values";
 /** Times compared at millisecond precision, as 6.8: a JS Date has no microseconds */
 const publishedMs = sql`date_trunc('milliseconds', ${reviews.publishedAt})`;
 
-function where(filters: PublicReviewFilters, after?: PublicReviewCursor): SQL | undefined {
+function where(
+  filters: PublicReviewFilters,
+  after?: PublicReviewCursor,
+  minRating?: number,
+): SQL | undefined {
   return and(
+    minRating ? gte(reviews.rating, minRating) : undefined,
     eq(reviews.status, "published"),
     filters.product
       ? eq(policies.product, filters.product)
@@ -78,6 +83,7 @@ async function listReviews(
   filters: PublicReviewFilters,
   limit: number,
   after?: PublicReviewCursor,
+  minRating?: number,
 ) {
   const db = getDb();
   const rows = await db
@@ -96,7 +102,7 @@ async function listReviews(
     .from(reviews)
     .innerJoin(policies, eq(policies.id, reviews.policyId))
     .innerJoin(customers, eq(customers.id, reviews.customerId))
-    .where(where(filters, after))
+    .where(where(filters, after, minRating))
     .orderBy(desc(publishedMs), desc(reviews.id))
     .limit(limit);
 
@@ -153,15 +159,12 @@ export async function publicReviewList(
 /** How far back the landing page looks for reviews from different people */
 const LATEST_POOL = 50;
 
-/**
- * The landing page's latest reviews: newest first, but one per name shown and never the same text
- * twice, so one customer (or a run of test reviews on dev) can't fill the section.
- */
-export async function latestPublicReviews(limit: number): Promise<PublicReview[]> {
+/** One per name shown and never the same text twice, newest first */
+function distinct(rows: { review: PublicReview }[], limit: number): PublicReview[] {
   const seenNames = new Set<string>();
   const seenTexts = new Set<string>();
   const picked: PublicReview[] = [];
-  for (const { review } of await listReviews({}, Math.max(limit, LATEST_POOL))) {
+  for (const { review } of rows) {
     const text = `${review.title}
 ${review.body}`
       .trim()
@@ -173,4 +176,27 @@ ${review.body}`
     if (picked.length === limit) break;
   }
   return picked;
+}
+
+/**
+ * The landing page's latest reviews: newest first, but one per name shown and never the same text
+ * twice, so one customer (or a run of test reviews on dev) can't fill the section.
+ */
+export async function latestPublicReviews(limit: number): Promise<PublicReview[]> {
+  return distinct(await listReviews({}, Math.max(limit, LATEST_POOL)), limit);
+}
+
+/**
+ * Kerbie's two quotes under the review summary (7.4, decisions 5 and 27): published, 4 stars and
+ * up, newest first, with the landing page's de-dupe. Only the panel shows them; the model never
+ * reads a review's words.
+ */
+export async function topPublicQuotes(
+  filter: { product?: PublicProduct },
+  limit = 2,
+): Promise<PublicReview[]> {
+  return distinct(
+    await listReviews({ product: filter.product }, Math.max(limit, LATEST_POOL), undefined, 4),
+    limit,
+  );
 }

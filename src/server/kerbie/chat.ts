@@ -11,10 +11,18 @@ import { limit, rateLimitSubject } from "#/server/db/rate-limit";
 import { clientIp, getTurnstileVerifier } from "#/server/security/turnstile";
 
 import { buildKerbieCall } from "./call";
-import { KERBIE_CHAT, KERBIE_LIMITS } from "./config";
+import {
+  KERBIE_CHAT,
+  KERBIE_LIMITS,
+  KERBIE_STEP_CAP,
+  PREFIX_TOKENS_MAX,
+  TOOL_RESULT_TOKENS_MAX,
+} from "./config";
 import { worstCaseMicros } from "./cost";
+import { displayParts } from "./display-parts";
 import { MAX_BODY_BYTES, parseChatRequest } from "./request";
 import { PASS_COOKIE, issuePass, passCookie, signReply, verifyPass } from "./signing";
+import type { KerbieSources } from "./tools/sources";
 import { turnUsage } from "./usage";
 import type { TurnEnd } from "./usage";
 
@@ -66,6 +74,8 @@ export interface ChatDeps {
   defer?: (work: Promise<unknown>) => void;
   /** Tests only: a settle that fails */
   settle?: typeof settleTurn;
+  /** Tests only: the tools' sources instead of the database */
+  sources?: KerbieSources;
 }
 
 function actorKind(actor: Actor | null): "guest" | "customer" | "staff" {
@@ -270,10 +280,18 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       setCookie = passCookie(await issuePass(now));
     }
 
-    // 6. Reserve the worst case against the subject's quota and cap and the global cap (7.3)
+    // 6. Reserve the worst case against the subject's quota and cap and the global cap (7.3):
+    // every step of the 3, with the role's prefix and the tool results so far (7.4, decision 7)
+    const call = buildKerbieCall(actor, { sources: deps.sources });
     const reservation = await reserveTurn({
       subject,
-      amountMicros: worstCaseMicros(KERBIE_CHAT, 1, textBytes(parsed.messages)),
+      amountMicros: worstCaseMicros(
+        KERBIE_CHAT,
+        KERBIE_STEP_CAP,
+        textBytes(parsed.messages),
+        PREFIX_TOKENS_MAX[call.role],
+        TOOL_RESULT_TOKENS_MAX,
+      ),
       personalCapMicros: KERBIE_LIMITS.personalCapMicros,
       globalCapMicros: settings.dailyCapMicros,
       messagesPerDay: KERBIE_LIMITS.messagesPerDay,
@@ -283,6 +301,7 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     // Settles once, whichever of finish, abort or error comes first (decision 9)
     const started = performance.now();
     let ttftMs: number | null = null;
+    const toolsRan: string[] = [];
     let settledOnce = false;
     const settle = (end: TurnEnd) => {
       if (settledOnce) return;
@@ -295,6 +314,7 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
         page: parsed.page,
         ttftMs,
         latencyMs: Math.round(performance.now() - started),
+        tools: toolsRan,
       });
       (deps.defer ?? waitUntil)(
         (deps.settle ?? settleTurn)({ subject, day: reservation.day }, usage).catch(
@@ -333,15 +353,27 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       errored: true,
       text: "",
     };
-    settleOnFailure = () => settle(errored ? nothingBilled : failedEnd(false));
+    // Steps that finished: a later step's error still bills the earlier ones (7.4 checkpoint
+    // review: a tool step, then a provider error, used to settle as nothing billed)
+    const finishedSteps: { usage: LanguageModelUsage }[] = [];
+    settleOnFailure = () => {
+      if (finishedSteps.length > 0) {
+        settle({
+          ...failedEnd(false),
+          usage: sumSteps(finishedSteps),
+          steps: finishedSteps.length,
+        });
+      } else settle(errored ? nothingBilled : failedEnd(false));
+    };
 
-    // 7. The model
-    const call = buildKerbieCall(actor);
+    // 7. The model, up to 3 steps, the last one text only (7.4, decision 7)
     const result = streamText({
       model: deps.model ?? call.model,
       instructions: call.instructions,
       messages: await convertToModelMessages(parsed.messages),
       tools: call.tools,
+      stopWhen: call.stopWhen,
+      prepareStep: call.prepareStep,
       providerOptions: call.providerOptions,
       maxOutputTokens: KERBIE_CHAT.maxOutputTokens,
       maxRetries: 1,
@@ -351,6 +383,11 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
         if (chunk.type === "text-delta" && ttftMs === null) {
           ttftMs = Math.round(performance.now() - started);
         }
+      },
+      onStepEnd: (step) => {
+        finishedSteps.push(step);
+        // Named from the steps too: the panel's stream may be read after onFinish (review)
+        for (const toolCall of step.toolCalls) toolsRan.push(toolCall.toolName);
       },
       onFinish: (event) =>
         settle({
@@ -372,6 +409,8 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     first = await firstWordsOrError(
       result
         .toUIMessageStream({ sendReasoning: false, onError: () => "Something went wrong." })
+        // Tool chunks out, the panel's display parts in (7.4, decision 9)
+        .pipeThrough(displayParts((name) => toolsRan.push(name)))
         .pipeThrough(signOnFinish(now)),
       {
         // Fallbacks once onFinish or onAbort had their chance: the once-flag keeps the first

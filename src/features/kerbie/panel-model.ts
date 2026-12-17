@@ -1,3 +1,4 @@
+import type { KerbieDataPart, SourceChip } from "./display";
 import type { UIMessage } from "ai";
 
 import { MAX_MESSAGES, PANEL_REPLY_CUTOFF_MS } from "./limits";
@@ -81,4 +82,34 @@ export function errorCode(error: unknown): PanelError {
   } catch {
     return "failed";
   }
+}
+
+/** The tools' display parts on one of Kerbie's replies, in the order they ran (7.4, decision 13) */
+export function displayOf(message: UIMessage): KerbieDataPart[] {
+  return message.parts
+    .filter(
+      (part): part is { type: "data-kerbie"; data: KerbieDataPart } =>
+        part.type === "data-kerbie" && typeof part === "object" && "data" in part,
+    )
+    .map((part) => part.data);
+}
+
+/**
+ * The source chips to show under a reply. A part's chips that name a record (a policy or claim
+ * reference) show only when the reply mentions it, so asking about the car doesn't also show the
+ * home policy; if the reply names none of them, they all show. Chips with no reference always show.
+ */
+export function chipsFor(parts: KerbieDataPart[], replyText: string): SourceChip[] {
+  const shown: SourceChip[] = [];
+  const add = (chip: SourceChip) => {
+    if (!shown.some((c) => c.href === chip.href)) shown.push(chip);
+  };
+  for (const { display } of parts) {
+    if (!display) continue;
+    if (display.kind === "documents") add(display.chip);
+    if (display.kind !== "policies" && display.kind !== "claims") continue;
+    const named = display.chips.filter((chip) => chip.ref !== null && replyText.includes(chip.ref));
+    for (const chip of named.length > 0 ? named : display.chips) add(chip);
+  }
+  return shown;
 }

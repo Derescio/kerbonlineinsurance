@@ -92,7 +92,8 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 - [x] 7.1 **Kerbie UI designed in Figma**: bottom-right launcher, glyph avatar (no mascot), says it's an AI, hands off to "contact us"
 - [x] 7.2 **Chat route + panel, guest mode**
 - [x] 7.3 **Usage logging, quota and spend caps** (no stored conversations)
-- [ ] 7.4 **Read tools** for signed-in users (including `getMyDocuments`), plus `getReviewSummary` for everyone
+- [x] 7.4 **Read tools** for signed-in users (including `getMyDocuments`), plus `getReviewSummary` for everyone
+- [ ] 7.4b **Topic labels**: a cheap model labels each question from a fixed list after the reply (no text stored), for Phase 9's promotions view
 - [ ] 7.5 **Action tools + confirm cards + audit**
 - [ ] 7.6 **Model comparison per task** → defaults chosen
 - [ ] 7.7 **Review auto-check**: AI screens new reviews and their photos; clean ones publish, flagged or uncertain ones go to the queue

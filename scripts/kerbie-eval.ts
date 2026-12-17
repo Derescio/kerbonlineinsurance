@@ -66,7 +66,7 @@ try {
     runAt: new Date().toISOString(),
     model,
     judgeModel: KERBIE_JUDGE.model,
-    promptSha256: PROMPT_SHA256,
+    promptSha256: PROMPT_SHA256.guest,
     knowledgeSha256: KNOWLEDGE_SHA256,
   };
   const summary = summarise(results);

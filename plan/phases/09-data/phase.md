@@ -17,6 +17,7 @@ Delete a demo account on the live site, run the pipeline, and show the customer'
 - `src/server/db/data-contract.ts`: grain, keys, change column and personal-data treatment per table, kept in sync with the schema by a unit test.
 - Analysable shapes: `quote_item_factors`, typed property columns, `postcode_district`, the `events` funnel table, `rating_versions` and append-only history tables.
 - 12 months of synthetic history from the 4.9 seed (`users.is_synthetic`).
+- From 7.4b: Kerbie's topic labels per question (no text), with whether Kerbie could answer. Management's promotions view reads them (Damion, 16 Dec 2026).
 
 ## Slices
 
