@@ -90,6 +90,7 @@ const TABLES: readonly (readonly [Exclude<keyof SeedPlan, "users" | "audit">, Pg
   ["notifications", schema.notifications],
   ["events", schema.events],
   ["accountClosures", schema.accountClosures],
+  ["kerbieTopics", schema.kerbieTopics],
 ];
 
 const CHUNK = 500;

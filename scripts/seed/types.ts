@@ -13,6 +13,7 @@ import type {
   customers,
   drivers,
   events,
+  kerbieTopics,
   notifications,
   payments,
   policies,
@@ -101,6 +102,8 @@ export interface SeedPlan {
   notifications: Row<typeof notifications>[];
   events: Row<typeof events>[];
   accountClosures: Row<typeof accountClosures>[];
+  /** What a year of Kerbie questions were about (7.4b): anonymous, so no link to the cast */
+  kerbieTopics: Row<typeof kerbieTopics>[];
   /** Chained by the writer, stamped when it runs (call 15) */
   audit: SeedAuditEntry[];
 }
@@ -133,6 +136,7 @@ export function emptyPlan(): SeedPlan {
     notifications: [],
     events: [],
     accountClosures: [],
+    kerbieTopics: [],
     audit: [],
   };
 }
