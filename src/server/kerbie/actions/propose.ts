@@ -133,7 +133,13 @@ async function whichPolicy(
   const ask: Proposed = cars.length
     ? { kind: "fields", fields: { policyNumber: `Their car policies are ${list}. Ask which one.` } }
     : refused("They have no active car policy. Point to the account page.");
-  if (!policyNumber) return cars.length === 1 ? cars[0]! : ask;
+  if (!policyNumber) {
+    // One policy in force today; or, before any has started, the one bought (a renewal waiting
+    // for its day isn't a second policy to ask about)
+    const inForce = cars.filter((c) => c.startsOn <= today);
+    const candidates = inForce.length ? inForce : cars;
+    return candidates.length === 1 ? candidates[0]! : ask;
+  }
   const wanted = policyNumber.trim().toUpperCase();
   const car = cars.find((c) => c.reference === wanted);
   if (car) return car;

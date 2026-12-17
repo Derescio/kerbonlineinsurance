@@ -107,3 +107,10 @@ export const TOOL_RESULT_TOKENS_MAX = 2_000;
 
 /** Each tool's time limit (phase.md "Fast"; 7.4, decision 6) */
 export const KERBIE_TOOL_TIMEOUT_MS = 2_000;
+
+/**
+ * An action tool's (7.5): it checks, prices and writes the proposal in one transaction, a dozen
+ * queries where a read tool makes two or three. Cut off after it commits, it would leave a
+ * proposal with no card, so it gets longer than a read; the dialog's own price has no limit.
+ */
+export const KERBIE_ACTION_TIMEOUT_MS = 5_000;

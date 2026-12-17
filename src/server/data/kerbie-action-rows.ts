@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 
 import { drivers, kerbieActions, policies, policyChanges } from "#/server/db/schema";
 import type { Tx } from "#/server/db/tx";
@@ -88,23 +88,27 @@ export async function myPolicyByReference(
   return row ?? null;
 }
 
-/** The customer's car policies in force today, newest first (decision 2): a renewal not yet started isn't */
+/** The customer's car policies that haven't ended, earliest start first (decision 2) */
 export async function myActiveCarPolicies(
   tx: Tx,
   customerId: string,
   today: string,
-): Promise<MyPolicyRef[]> {
+): Promise<(MyPolicyRef & { startsOn: string })[]> {
   return tx
-    .select({ id: policies.id, reference: policies.reference, product: policies.product })
+    .select({
+      id: policies.id,
+      reference: policies.reference,
+      product: policies.product,
+      startsOn: policies.startsOn,
+    })
     .from(policies)
     .where(
       and(
         eq(policies.customerId, customerId),
         eq(policies.product, "car"),
         eq(policies.status, "active"),
-        lte(policies.startsOn, today),
         gte(policies.endsOn, today),
       ),
     )
-    .orderBy(desc(policies.startsOn));
+    .orderBy(asc(policies.startsOn));
 }

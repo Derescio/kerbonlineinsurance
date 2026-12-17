@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { KerbieActionTool, KerbieDisplay, KerbieToolName } from "#/features/kerbie/display";
 import type { Actor } from "#/server/auth/actor";
 
-import { KERBIE_TOOL_TIMEOUT_MS } from "../config";
+import { KERBIE_ACTION_TIMEOUT_MS, KERBIE_TOOL_TIMEOUT_MS } from "../config";
 import { actionInputs } from "../actions/requests";
 import { claimsDto, documentsDto, policiesDto, reviewsDto } from "./dto";
 import { dbSources, type KerbieSources } from "./sources";
@@ -37,13 +37,17 @@ class ToolTimeout extends Error {
   override name = "ToolTimeout";
 }
 
-async function guarded(name: KerbieToolName, work: () => Promise<ToolOutput>): Promise<ToolOutput> {
+async function guarded(
+  name: KerbieToolName,
+  work: () => Promise<ToolOutput>,
+  timeoutMs: number = KERBIE_TOOL_TIMEOUT_MS,
+): Promise<ToolOutput> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       work(),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new ToolTimeout()), KERBIE_TOOL_TIMEOUT_MS);
+        timer = setTimeout(() => reject(new ToolTimeout()), timeoutMs);
       }),
     ]);
   } catch (error) {
@@ -98,7 +102,8 @@ function actionTool(
   return tool({
     description: ACTION_DESCRIPTIONS[name],
     inputSchema: actionInputs[name],
-    execute: (input: unknown) => guarded(name, () => sources.propose(me, name, input, ctx)),
+    execute: (input: unknown) =>
+      guarded(name, () => sources.propose(me, name, input, ctx), KERBIE_ACTION_TIMEOUT_MS),
     toModelOutput,
   });
 }

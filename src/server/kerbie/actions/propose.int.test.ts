@@ -160,6 +160,25 @@ describe("proposing a change", () => {
 });
 
 describe("which policy", () => {
+  it("uses a policy bought but not started yet when it's the only one", async () => {
+    const { actor } = await boughtCarPolicy({ plan: "monthly" });
+    // Cover starts on 20 Nov 2026; the change is asked for before then
+    const before = await propose(
+      actor,
+      "changeAddons",
+      { add: ["breakdown_uk"], remove: [] },
+      {
+        ...deps,
+        now: new Date("2026-11-15T10:00:00Z"),
+      },
+    );
+    expect(before.model).not.toMatchObject({
+      error: "refused",
+      message: expect.stringContaining("no active car policy"),
+    });
+    expect(before.model).not.toMatchObject({ fields: { policyNumber: expect.any(String) } });
+  });
+
   it("treats another customer's policy number as not theirs, and writes nothing", async () => {
     const { actor, policy } = await boughtCarPolicy({ plan: "monthly" });
     const other = await boughtCarPolicy({ plan: "monthly" });

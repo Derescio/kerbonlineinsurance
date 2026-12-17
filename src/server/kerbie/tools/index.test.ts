@@ -228,3 +228,18 @@ describe("action tools", () => {
     expect(JSON.stringify(out.model).length / 4).toBeLessThan(TOOL_RESULT_TOKENS_MAX);
   });
 });
+
+describe("an action tool's time limit (7.5)", () => {
+  it("waits longer than a read tool before giving up", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const tools = toolsFor(CUSTOMER, { ...fixtures, propose: () => new Promise(() => {}) });
+    const pending = run(tools, "removeDriver", { firstName: "Alex", lastName: "Carter" });
+    let settled = false;
+    void pending.then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(await pending).toEqual({ model: TOOL_UNAVAILABLE, display: null });
+  });
+});

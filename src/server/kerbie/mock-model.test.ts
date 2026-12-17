@@ -2,7 +2,13 @@ import { isStepCount, streamText, tool } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { MOCK_DOCUMENTS_REPLY, MOCK_REPLY, createMockKerbieModel } from "./mock-model";
+import {
+  MOCK_ACTION_REPLY,
+  MOCK_DOCUMENTS_REPLY,
+  MOCK_DRIVER,
+  MOCK_REPLY,
+  createMockKerbieModel,
+} from "./mock-model";
 
 // The mock previews and tests stream instead of Claude (7.2, decision 15).
 
@@ -63,5 +69,38 @@ describe("the mock with tools (7.4)", () => {
     });
     expect(await result.text).toBe(MOCK_REPLY);
     expect((await result.steps).length).toBe(1);
+  });
+});
+
+describe("the mock proposing a driver (7.5)", () => {
+  const seen: unknown[] = [];
+  const tools = {
+    addDriver: tool({
+      description: "driver",
+      inputSchema: z.object({}).passthrough(),
+      execute: async (input: unknown) => {
+        seen.push(input);
+        return { model: { proposed: true }, display: null };
+      },
+    }),
+  };
+
+  it("proposes the fixed driver, then says nothing's changed yet", async () => {
+    const result = streamText({
+      model: createMockKerbieModel({ delayMs: 0 }),
+      messages: [{ role: "user", content: "Add a driver to my car policy" }],
+      tools,
+      stopWhen: isStepCount(3),
+    });
+    expect(await result.text).toBe(MOCK_ACTION_REPLY);
+    expect(seen).toEqual([MOCK_DRIVER]);
+  });
+
+  it("without the tool, gets the usual reply", async () => {
+    const result = streamText({
+      model: createMockKerbieModel({ delayMs: 0 }),
+      messages: [{ role: "user", content: "Add a driver to my car policy" }],
+    });
+    expect(await result.text).toBe(MOCK_REPLY);
   });
 });
