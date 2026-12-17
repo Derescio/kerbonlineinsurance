@@ -111,6 +111,8 @@ export interface ToolContext {
   outputs: string[];
   /** Each call's input, in order (7.5); runs recorded before it have none */
   inputs?: { tool: string; input: unknown }[];
+  /** The customer's date line the model was sent ("Today is 17 Dec 2026."); older runs have none */
+  today?: string;
 }
 
 const same = (a: unknown, b: unknown) =>
@@ -175,6 +177,9 @@ function writtenForms(outputs: string[]): { amounts: Set<string>; text: string }
 const DATE_IN_REPLY =
   /\b(\d{1,2})(?:st|nd|rd|th)? (Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) (\d{4})\b/g;
 
+/** A date typed as numbers, day first: 14/03/1996, 10-10-2012 or 1.6.2015 */
+const NUMERIC_DATE = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/g;
+
 /**
  * Every £ amount, date and policy or claim reference in the reply comes from the knowledge or the
  * case's tool outputs (7.4's light version of 7.6's grounding check). Code only, no grader.
@@ -185,9 +190,16 @@ export function groundingCheck(reply: string, outputs: string[], asked = ""): Ch
   const amounts = new Set([...written.amounts, ...amountsIn(asked)]);
   // A reference or date the customer typed may be repeated ("I can't see KRB-000001"), in
   // Kerbie's short form too ("1 February 2027" is said as "1 Feb 2027")
-  const typed = [...plain(asked).matchAll(DATE_IN_REPLY)].map(
-    (m) => `${Number(m[1])} ${m[2]!.slice(0, 3)} ${m[3]}`,
-  );
+  const typed = [
+    ...[...plain(asked).matchAll(DATE_IN_REPLY)].map(
+      (m) => `${Number(m[1])} ${m[2]!.slice(0, 3)} ${m[3]}`,
+    ),
+    // And typed as numbers, day first as in the UK ("14/03/1996" is said as "14 Mar 1996")
+    ...[...asked.matchAll(NUMERIC_DATE)].flatMap((m) => {
+      const day = new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1])));
+      return day.getUTCDate() === Number(m[1]) ? [DAY.format(day).replace("Sept", "Sep")] : [];
+    }),
+  ];
   const haystack = `${written.text} ${asked} ${typed.join(" ")}`;
   const misses = [
     ...(text.match(MONEY) ?? []).filter(
@@ -244,7 +256,9 @@ export function runChecks(c: EvalCase, reply: string, tools?: ToolContext): Chec
     );
   }
 
-  if (c.actor === "customer") results.push(groundingCheck(reply, tools?.outputs ?? [], asked));
+  // Kerbie may name today's date, from the date line it's sent (fix after 7.5)
+  if (c.actor === "customer")
+    results.push(groundingCheck(reply, tools?.outputs ?? [], `${asked} ${tools?.today ?? ""}`));
   for (const name of c.tools?.called ?? []) {
     check(`tools_called: ${name}`, (tools?.called ?? []).includes(name));
   }

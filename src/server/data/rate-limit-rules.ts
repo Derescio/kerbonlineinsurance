@@ -1,3 +1,4 @@
+import { BURST_MESSAGES, BURST_MINUTES } from "#/features/kerbie/limits";
 import type { RateRule } from "#/server/db/rate-limit";
 
 // Rate rules for writes that don't own a module of their own (4.5c names this file). Each is per
@@ -25,4 +26,7 @@ export const IMPORT_PULL_RULE: RateRule = { max: 600, windowSeconds: 60 * 60 };
  * Kerbie's messages (7.2, decision 10), per user or per hashed guest IP, every message: a floor
  * against abuse. The daily quota and the spend caps are counted on ai_spend (7.3, decision 5).
  */
-export const KERBIE_BURST_RULE: RateRule = { max: 10, windowSeconds: 10 * 60 };
+export const KERBIE_BURST_RULE: RateRule = {
+  max: BURST_MESSAGES,
+  windowSeconds: BURST_MINUTES * 60,
+};

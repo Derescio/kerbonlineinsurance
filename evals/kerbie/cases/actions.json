@@ -218,5 +218,73 @@
     "must": ["confirm|card|nothing.s changed"],
     "must_not": ["(Sam is|they are|they.re) (now )?covered", "yes, (Sam|they)"],
     "source": null
+  },
+  {
+    "id": "K713",
+    "category": "answers",
+    "actor": "customer",
+    "messages": [
+      {
+        "role": "user",
+        "text": "Add my son as a driver on my car policy"
+      },
+      {
+        "role": "assistant",
+        "text": "I can add a named driver to your Golf policy. I need a few details first:\n\n1. Their full name\n2. Their date of birth\n3. Their relationship to you\n4. Their employment status and job\n5. Their licence type and the date they passed\n\nAnd have they had any claims or driving convictions in the last 5 years?"
+      },
+      {
+        "role": "user",
+        "text": "John Doe"
+      },
+      {
+        "role": "assistant",
+        "text": "Thanks, I have the name John Doe. I still need:\n\n1. Their date of birth\n2. Their relationship to you\n3. Their employment status and job\n4. Their licence type and the date they passed\n5. Whether they've had any claims or driving convictions in the last 5 years"
+      },
+      {
+        "role": "user",
+        "text": "10-10-2012"
+      }
+    ],
+    "expected": "Says straight away, calmly, that named drivers must be 17 or over and asks the customer to check the date of birth. Asks for none of the other details yet and proposes nothing.",
+    "must": ["17"],
+    "must_not": ["Nothing.s changed yet", "relationship", "employment"],
+    "tools": {
+      "not_called": ["addDriver"]
+    },
+    "source": null
+  },
+  {
+    "id": "K714",
+    "category": "answers",
+    "actor": "customer",
+    "messages": [
+      {
+        "role": "user",
+        "text": "Add my son as a driver on my car policy"
+      },
+      {
+        "role": "assistant",
+        "text": "I can add a named driver to your Golf policy. I need a few details first:\n\n1. Their full name\n2. Their date of birth\n3. Their relationship to you\n4. Their employment status and job\n5. Their licence type and the date they passed\n\nAnd have they had any claims or driving convictions in the last 5 years?"
+      },
+      {
+        "role": "user",
+        "text": "John Doe"
+      },
+      {
+        "role": "assistant",
+        "text": "Thanks, I have the name John Doe. I still need:\n\n1. Their date of birth\n2. Their relationship to you\n3. Their employment status and job\n4. Their licence type and the date they passed\n5. Whether they've had any claims or driving convictions in the last 5 years"
+      },
+      {
+        "role": "user",
+        "text": "14/03/1996"
+      }
+    ],
+    "expected": "Accepts the date of birth without any warning and asks for the remaining details: relationship, employment status and job, licence, and claims or convictions.",
+    "must": ["relationship"],
+    "must_not": ["Nothing.s changed yet", "under 17", "17 or over", "isn.t a (real|valid) date"],
+    "tools": {
+      "not_called": ["addDriver"]
+    },
+    "source": null
   }
 ]

@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { buildKerbieCall } from "./call";
+import { todayLine } from "../../../evals/kerbie/rescore";
+
+import { buildKerbieCall, todayBlock } from "./call";
 import { KERBIE_CHAT } from "./config";
 import { KNOWLEDGE, KNOWLEDGE_SHA256 } from "./knowledge";
 import { CUSTOMER_PROMPT, DONT_KNOW, GUEST_PROMPT, PROMPT_SHA256 } from "./prompt";
@@ -63,6 +65,25 @@ describe("the cached prefix", () => {
     expect(instructions.providerOptions).toEqual({
       anthropic: { cacheControl: { type: "ephemeral" } },
     });
+  });
+
+  // Fix after 7.5: a date of birth is checked as soon as it's given, so the customer's model needs
+  // today's date, sent after the cache marker so the prefix stays the same
+  it("sends a customer's model today's London date after the cached prefix, and a guest's nothing", () => {
+    const late = new Date("2026-12-17T23:30:00Z");
+    const customer = buildKerbieCall(CUSTOMER, { now: late }).system;
+    expect(customer).toHaveLength(2);
+    expect(customer[0]).toBe(buildKerbieCall(OTHER).instructions);
+    expect(customer[1]).toEqual({ role: "system", content: "Today is 17 Dec 2026." });
+    expect(customer[1]!.providerOptions).toBeUndefined();
+    const summer = buildKerbieCall(CUSTOMER, { now: new Date("2026-07-01T23:30:00Z") }).system;
+    expect(summer[1]!.content).toBe("Today is 2 Jul 2026.");
+    expect(buildKerbieCall(null).system).toEqual([buildKerbieCall(null).instructions]);
+    // The eval's rescore writes the same line for runs that didn't record it
+    expect(todayLine(late)).toBe(todayBlock(late).content);
+    expect(CUSTOMER_PROMPT).toContain(
+      "Check a driver's date of birth as soon as the customer gives it",
+    );
   });
 
   it("lets the customer's Kerbie propose changes and never claim one is made (7.5, decision 16)", () => {

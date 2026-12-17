@@ -48,11 +48,12 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
   let reply = "";
   let usage: TokenUse = { noCache: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
   let error: string | undefined;
-  const tools: ToolContext = { called: [], outputs: [], inputs: [] };
+  const today = call.system[1]?.content;
+  const tools: ToolContext = { called: [], outputs: [], inputs: [], ...(today ? { today } : {}) };
   try {
     const result = streamText({
       model: call.model,
-      instructions: call.instructions,
+      instructions: call.system,
       messages: messagesOf(c),
       tools: call.tools,
       stopWhen: call.stopWhen,
