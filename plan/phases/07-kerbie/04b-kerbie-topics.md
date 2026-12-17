@@ -1,6 +1,6 @@
 # 7.4b Kerbie topic labels
 
-**Status:** draft (16 Dec 2026), waiting for Damion's approval. Plan: `04b-kerbie-topics-plan.md` (not written yet).
+**Status:** done (built 17 Dec 2026). Approved by Damion, 16 Dec 2026. Plan: [04b-kerbie-topics-plan.md](04b-kerbie-topics-plan.md).
 **Phase:** 07-kerbie
 
 ## Goal
@@ -182,6 +182,13 @@ Discussed 16 Dec 2026. Damion picked B.
 
 - Mark the 7.4b row and its box done.
 - Phase 9's placeholder line becomes: "From 7.4b: `kerbie_topics` (copied, append-only, no link to the person): topic, answered, handed off, page, day."
+
+## Changed during the build (17 Dec 2026)
+
+- **A label costs about $0.0001, not $0.00005.** The topics eval measured $0.0052 for 49 labels on Haiku, because the prompt with every topic's line is longer than estimated. `TOPIC_RESERVE_MICROS` ($0.001) still covers it about ten times over.
+- **The eval: Haiku 49/49 right, p95 1,438 ms; Sonnet 49/49, p95 3,124 ms, 20× the cost.** Haiku stays the labeller (cost rule 5).
+- **No fake-timer test of the 5 s limit.** The AI SDK's abort signal (`AbortSignal.timeout`) doesn't run under fake timers, and a real 5 s wait would slow the suite. The limit is the signal's, and a throwing labeller is tested.
+- **`kerbie:usage`'s day lines now count `chat` rows only,** with the labelling cost on its own line. Before this, topic rows would have doubled the turn count.
 
 ## Left to the builder
 

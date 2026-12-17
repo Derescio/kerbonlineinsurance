@@ -31,8 +31,8 @@ export const KERBIE_TOPICS = {
 } as const;
 
 /**
- * Reserved with each turn for its label (7.4b, decision 7): Haiku labelling ~400 tokens costs about
- * $0.00005, so $0.001 leaves the caps unovershootable. A failed label is charged this much.
+ * Reserved with each turn for its label (7.4b, decision 7): the topics eval measured about $0.0001 a
+ * label on Haiku (16 Dec 2026), so $0.001 leaves the caps unovershootable. A failed label is charged this much.
  */
 export const TOPIC_RESERVE_MICROS = 1_000;
 
