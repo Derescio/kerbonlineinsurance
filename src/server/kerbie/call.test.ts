@@ -65,6 +65,13 @@ describe("the cached prefix", () => {
     });
   });
 
+  it("lets the customer's Kerbie propose changes and never claim one is made (7.5, decision 16)", () => {
+    expect(CUSTOMER_PROMPT).toContain("Here's the change. Nothing's changed yet.");
+    expect(CUSTOMER_PROMPT).toContain("You never make a change");
+    expect(CUSTOMER_PROMPT).not.toContain("can't change anything");
+    expect(GUEST_PROMPT).toContain("can't change anything");
+  });
+
   it("carries the I-don't-know line and hashes of both parts", () => {
     expect(GUEST_PROMPT).toContain(DONT_KNOW);
     expect(CUSTOMER_PROMPT).toContain(DONT_KNOW);

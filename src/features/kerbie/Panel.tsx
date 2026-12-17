@@ -24,12 +24,12 @@ import { loadThread, saveThread, tabStorage } from "./thread-store";
 // (399:26724 to 399:26728). History lives here and in the tab's sessionStorage (thread-store.ts):
 // it survives a refresh, not a closed tab, and never reaches the server's storage.
 
-/** Signed in (7.4, decision 14): "Add a driver" comes back with 7.5's actions */
+/** Signed in (7.4, decision 14; frame 5): "Add a driver" is back with 7.5's actions */
 const SIGNED_IN_SUGGESTIONS = [
   "When does my car policy renew?",
   "Where’s my certificate of insurance?",
   "How’s my claim going?",
-  "What’s my excess?",
+  "Add a driver to my car policy",
 ];
 
 const GUEST_SUGGESTIONS = [
@@ -257,7 +257,7 @@ export default function Panel({
           >
             <p className="kerbie-panel__greeting">
               {signedIn
-                ? `Hi ${signedInName}, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims.`
+                ? `Hi ${signedInName}, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims, and make some changes for you. I’ll always ask before changing anything.`
                 : "Hi, I’m Kerbie, Kerb’s AI assistant. I can answer questions about our cover and how things work. I can’t see any account details unless you sign in."}
             </p>
 

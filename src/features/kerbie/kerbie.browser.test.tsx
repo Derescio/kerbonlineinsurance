@@ -189,7 +189,7 @@ describe("the thread across a refresh", () => {
   it("a signed-in customer's thread isn't shown to the guest after them", async () => {
     replies.push(reply("An excess is the part you pay."));
     const first = await openPanel({ signedInName: "Jane", ownerId: "user-1" });
-    await page.getByRole("button", { name: "What’s my excess?" }).click();
+    await page.getByRole("button", { name: "How’s my claim going?" }).click();
     await expect.element(page.getByText(/the part you pay\./)).toBeVisible();
     await first.unmount();
 
@@ -321,7 +321,7 @@ describe("the Kerbie panel", () => {
     await expect
       .element(
         page.getByText(
-          "Hi Jane, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims.",
+          "Hi Jane, I’m Kerbie, Kerb’s AI assistant. I can answer questions about your policies, documents and claims, and make some changes for you. I’ll always ask before changing anything.",
         ),
       )
       .toBeVisible();
@@ -329,7 +329,7 @@ describe("the Kerbie panel", () => {
       "When does my car policy renew?",
       "Where’s my certificate of insurance?",
       "How’s my claim going?",
-      "What’s my excess?",
+      "Add a driver to my car policy",
     ]) {
       await expect.element(page.getByRole("button", { name: q })).toBeVisible();
     }
