@@ -180,6 +180,13 @@ export interface ClaimRow {
 
 export interface ClaimsCentre {
   eligiblePolicies: ClaimPolicyOption[];
+  /**
+   * With nothing to claim on: the day the customer's next policy starts, if one is bought but not
+   * started, so the centre doesn't call it ended (fix after 6.4)
+   */
+  nextStartsOn: string | null;
+  /** Whether the customer has any policy at all, so the centre can offer a quote instead */
+  hasPolicies: boolean;
   drafts: DraftCard[];
   open: ClaimRow[];
   past: ClaimRow[];
@@ -256,7 +263,14 @@ export const getMyClaimsCentre = defineRead(
   "signed_in",
   z.object({}),
   async (actor, _input, db): Promise<ClaimsCentre> => {
-    const empty = { eligiblePolicies: [], drafts: [], open: [], past: [] };
+    const empty = {
+      eligiblePolicies: [],
+      nextStartsOn: null,
+      hasPolicies: false,
+      drafts: [],
+      open: [],
+      past: [],
+    };
     if (!actor.customerId) return empty;
     const [policyRows, claimRows] = await Promise.all([
       db.query.policies.findMany({
@@ -319,6 +333,12 @@ export const getMyClaimsCentre = defineRead(
         policyRows.filter((p) => claimablePolicy(p, today)),
         draftByPolicy,
       ),
+      nextStartsOn:
+        policyRows
+          .filter((p) => p.status === "active" && p.startsOn > today)
+          .map((p) => p.startsOn)
+          .sort()[0] ?? null,
+      hasPolicies: policyRows.length > 0,
       drafts: drafts.map((d) => ({
         reference: d.reference,
         policyReference: referenceOf.get(d.policyId)!,
