@@ -115,12 +115,28 @@ async function decide(
         return result;
       };
 
-      // A card from an earlier day: its price was worked out for that day (decision 12)
-      if (todayIso(row.createdAt) < today) return settle("expired", { result: "expired" });
-
-      if (decision === "cancel") {
+      // Only a priced change is the card's to confirm or drop. Past that (paid for, applied or
+      // dropped elsewhere), the tap is told what became of it, and the action stays as it is
+      const before = row.changeId ? await changeOf(tx, row.changeId) : null;
+      if (before && before.status !== "priced") {
+        if (before.status === "applied") return { result: "already_done" };
+        if (before.status === "awaiting_payment") return { result: "awaiting_payment" };
+        if (decision === "cancel") return settle("cancelled", { result: "cancelled" });
+        return settle("refused", { result: "not_made" }, { failureReason: "gone" });
+      }
+      const drop = async () => {
         if (row.changeId) await abandonChangeIn(tx, actor, row.changeId, { stripe: deps.stripe });
+      };
+
+      // Cancel wins over expiry: both drop the priced change
+      if (decision === "cancel") {
+        await drop();
         return settle("cancelled", { result: "cancelled" });
+      }
+      // A card from an earlier day: its price was worked out for that day (decision 12)
+      if (todayIso(row.createdAt) < today) {
+        await drop();
+        return settle("expired", { result: "expired" });
       }
 
       if (!row.changeId) {
@@ -145,8 +161,7 @@ async function decide(
         return settle("sent_for_review", { result: "sent" }, { changeId: sent.changeId });
       }
 
-      const change = await changeOf(tx, row.changeId);
-      const request = change?.request as PolicyChangeRequest;
+      const request = before?.request as PolicyChangeRequest;
       const removedName =
         request.kind === "driver_removed" ? await driverNameOf(tx, request.driverId) : null;
       const out = await confirmChangeIn(tx, actor, row.changeId, { now, stripe: deps.stripe });

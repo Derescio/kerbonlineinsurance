@@ -171,6 +171,11 @@ describe("Confirm", () => {
       .where(eq(kerbieActions.id, card.actionId));
     expect(await decide(actor, card.actionId)).toEqual({ result: "expired" });
     expect((await actionRow(card.actionId)).status).toBe("expired");
+    const [dropped] = await getDb()
+      .select()
+      .from(policyChanges)
+      .where(eq(policyChanges.policyId, policy.id));
+    expect(dropped!.status).toBe("abandoned");
     expect(await versionOf(policy.id)).toBe(1);
   });
 
@@ -204,6 +209,30 @@ describe("Cancel", () => {
       .where(eq(policyChanges.policyId, policy.id));
     expect(change!.status).toBe("abandoned");
     expect(await decide(actor, card.actionId)).toEqual({ result: "cancelled" });
+  });
+});
+
+describe("a change no longer priced", () => {
+  it("lets Cancel win over expiry", async () => {
+    const { actor } = await monthly();
+    const card = await proposed(actor, "addDriver", ALEX_CARTER);
+    await getDb()
+      .update(kerbieActions)
+      .set({ createdAt: new Date("2026-11-30T15:00:00Z") })
+      .where(eq(kerbieActions.id, card.actionId));
+    expect(await decide(actor, card.actionId, "cancel")).toEqual({ result: "cancelled" });
+  });
+
+  it("says a change dropped elsewhere wasn't made, and never confirms it", async () => {
+    const { actor, policy } = await monthly();
+    const card = await proposed(actor, "addDriver", ALEX_CARTER);
+    const changeId = (await actionRow(card.actionId)).changeId!;
+    await getDb()
+      .update(policyChanges)
+      .set({ status: "abandoned" })
+      .where(eq(policyChanges.id, changeId));
+    expect(await decide(actor, card.actionId)).toEqual({ result: "not_made" });
+    expect(await versionOf(policy.id)).toBe(1);
   });
 });
 
