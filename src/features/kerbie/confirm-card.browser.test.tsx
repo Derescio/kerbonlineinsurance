@@ -81,6 +81,21 @@ describe("ConfirmCard", () => {
     expect(decide.mock.calls[1]![1]).toBe(decide.mock.calls[0]![1]);
   });
 
+  it("says it's waiting for payment when a confirm comes back needing one", async () => {
+    const onDecided = vi.fn();
+    await show({
+      decide: async () => ({
+        ok: true,
+        data: { result: "pay", clientSecret: "cs_secret", changeId: "ch1" },
+      }),
+      onDecided,
+    });
+    await page.getByRole("button", { name: "Confirm change" }).click();
+    await vi.waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
+    expect(onDecided.mock.calls[0]![0]).toMatchObject({ result: "awaiting_payment" });
+    expect(page.getByText(CARD_COPY.failed).elements()).toHaveLength(0);
+  });
+
   it("links to the policy page with the action for a top-up, and calls nothing", async () => {
     const decide = vi.fn();
     await show({ card: { ...CARD, state: "needs_payment", amountPence: 4_260 }, decide });

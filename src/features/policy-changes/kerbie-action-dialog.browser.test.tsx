@@ -40,6 +40,22 @@ describe("KerbieActionDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("drops a top-up whose answer comes after the customer closed the dialog", async () => {
+    let resolve!: (value: { ok: true; data: ActionResult }) => void;
+    const decide = vi.fn(
+      (_id: string, _key: string) =>
+        new Promise<{ ok: true; data: ActionResult }>((r) => (resolve = r)),
+    );
+    const abandon = vi.fn(async () => undefined);
+    const onClose = vi.fn();
+    await renderWithRouter(
+      <KerbieActionDialog actionId={ACTION} onClose={onClose} decide={decide} abandon={abandon} />,
+    );
+    await page.getByRole("button", { name: "Close" }).click();
+    resolve({ ok: true, data: { result: "pay", clientSecret: "cs_late", changeId: "ch2" } });
+    await vi.waitFor(() => expect(abandon).toHaveBeenCalledWith("ch2"));
+  });
+
   it("says a change already made has been made", async () => {
     await renderWithRouter(
       <KerbieActionDialog

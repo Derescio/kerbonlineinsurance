@@ -127,10 +127,14 @@ export function ConfirmCard({ card, decided, onDecided, decide }: ConfirmCardPro
         decision,
         key.current,
       );
-      if (!answer.ok || answer.data.result === "pay") {
+      if (!answer.ok) {
         // A tap that didn't land can be tried again with the same key (the server replays it)
         setFailed(true);
         busy.current = false;
+      } else if (answer.data.result === "pay") {
+        // Confirmed, and the price now needs a payment (it moved since the card): the policy
+        // page's notice finishes or cancels it
+        onDecided({ result: "awaiting_payment", at: Date.now() });
       } else {
         onDecided({ ...answer.data, at: Date.now() });
       }

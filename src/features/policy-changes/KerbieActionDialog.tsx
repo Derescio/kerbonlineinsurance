@@ -58,10 +58,17 @@ export function KerbieActionDialog({
   // One key for this dialog: a second mount replays the first answer, never a second top-up
   const key = useRef(crypto.randomUUID());
   const [answer, setAnswer] = useState<ActionResult | null>(null);
+  const closedEarly = useRef(false);
   useEffect(() => {
     let current = true;
     decide(actionId, key.current)
       .then((result) => {
+        // Closed by the customer before the answer came: a top-up it started isn't left open.
+        // Only Close sets this, so a remount (StrictMode) never drops a payment in progress
+        if (closedEarly.current) {
+          if (result.ok && result.data.result === "pay") void abandon(result.data.changeId);
+          return;
+        }
         if (!current) return;
         if (result.ok) setAnswer(result.data);
         else onClose();
@@ -74,6 +81,7 @@ export function KerbieActionDialog({
   }, [actionId]);
 
   function close() {
+    if (!answer) closedEarly.current = true;
     if (answer?.result === "pay") void abandon(answer.changeId).then(() => router.invalidate());
     else if (answer?.result === "done") void router.invalidate();
     onClose();
