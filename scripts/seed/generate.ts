@@ -59,6 +59,9 @@ const HARD_TO_ANSWER: readonly KerbieTopic[] = [
   "off_topic",
 ];
 
+/** The London day of a moment, as the column's default gives it: en-CA writes 2026-06-01 */
+const LONDON_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" });
+
 const SEEDED_PAGES = ["/_site/", "/_site/reviews", "/quote/car", "/account", "/account/claims"];
 
 /** About 3,000 labelled questions across the window, with no link to anyone (decision 6) */
@@ -69,7 +72,7 @@ function kerbieTopicLabels(b: SeedBuilder, rng: Rng) {
     const createdAt = rng.dateBetween(SEED_FROM, SEED_TO);
     b.plan.kerbieTopics.push({
       createdAt,
-      day: createdAt.toISOString().slice(0, 10),
+      day: LONDON_DAY.format(createdAt),
       actor: rng.chance(0.7) ? "guest" : "customer",
       topic,
       answered,

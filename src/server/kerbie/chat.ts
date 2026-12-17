@@ -324,15 +324,21 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       });
       // A finished turn's question is labelled after the reply, inside the same deferred work,
       // and the label settles with the turn (7.4b, decisions 4 and 7). The text stays in memory
-      const context =
-        usage.outcome === "ok" || usage.outcome === "length"
-          ? topicContext(
-              parsed.messages.map((m) => ({
-                role: m.role as "user" | "assistant",
-                text: m.parts.map((p) => (p.type === "text" ? p.text : "")).join(""),
-              })),
-            )
-          : null;
+      let context: string | null = null;
+      try {
+        context =
+          usage.outcome === "ok" || usage.outcome === "length"
+            ? topicContext(
+                parsed.messages.map((m) => ({
+                  role: m.role as "user" | "assistant",
+                  text: m.parts.map((p) => (p.type === "text" ? p.text : "")).join(""),
+                })),
+              )
+            : null;
+      } catch {
+        // A label is never worth a turn that doesn't settle
+        context = null;
+      }
       const labelled = async (): Promise<TopicWrite | undefined> => {
         if (!context) return undefined;
         const begun = performance.now();
@@ -348,16 +354,27 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
           },
         };
       };
+      // Labelling can't block the settle: a label that throws is no label, and a settle the label
+      // breaks is tried again without it, so the turn's row and its reservation's release land
+      const at = { subject, day: reservation.day };
+      const settleWith = deps.settle ?? settleTurn;
       (deps.defer ?? waitUntil)(
-        labelled()
-          .then((topic) =>
-            (deps.settle ?? settleTurn)({ subject, day: reservation.day }, usage, topic),
-          )
-          .catch((error: unknown) => {
-            console.error("[kerbie] settle failed", {
+        (async () => {
+          const topic = await labelled().catch(() => undefined);
+          try {
+            await settleWith(at, usage, topic);
+          } catch (error) {
+            if (!topic) throw error;
+            console.error("[kerbie] topic settle failed", {
               name: error instanceof Error ? error.name : typeof error,
             });
-          }),
+            await settleWith(at, usage);
+          }
+        })().catch((error: unknown) => {
+          console.error("[kerbie] settle failed", {
+            name: error instanceof Error ? error.name : typeof error,
+          });
+        }),
       );
     };
     const failedEnd = (aborted: boolean): TurnEnd => ({

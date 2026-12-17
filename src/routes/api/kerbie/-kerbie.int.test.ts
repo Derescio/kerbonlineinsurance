@@ -1104,6 +1104,27 @@ describe("topic labels (7.4b)", () => {
     expect(topicRow).toMatchObject({ outcome: "error", costMicros: TOPIC_RESERVE_MICROS });
   });
 
+  it("still settles the turn when the labeller throws", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    await getOwnerDb().delete(kerbieTopics);
+    const response = await handleChat(
+      chat({ messages: [user("Hello")] }, { cookie }),
+      deps({
+        labelTopic: async () => {
+          throw new Error("boom");
+        },
+      }),
+    );
+    await response.text();
+    await settled();
+    const rows = await getOwnerDb().select().from(aiUsage);
+    expect(rows.map((r) => r.task)).toEqual(["chat"]);
+    const [global] = await getOwnerDb().select().from(aiSpend).where(eq(aiSpend.scope, "global"));
+    expect(global).toMatchObject({ reservedMicros: 0 });
+  });
+
   it("labels nothing for an errored turn", async () => {
     const cookie = await passCookieFor();
     await settled();
