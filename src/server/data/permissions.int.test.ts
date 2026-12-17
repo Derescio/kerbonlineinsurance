@@ -594,6 +594,8 @@ const modules = import.meta.glob(
     "!./multi-policy-rows.ts",
     "!./policy-version-rows.ts",
     "!./policy-change-rows.ts",
+    // Kerbie's action rows, inside the propose and decide transactions (7.5)
+    "!./kerbie-action-rows.ts",
     "!./renewal-rows.ts",
     "!./notification-rows.ts",
     "!./claim-staff-rows.ts",
