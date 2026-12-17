@@ -5,7 +5,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { CUSTOMER_PROMPT, DONT_KNOW, GUEST_PROMPT } from "#/server/kerbie/prompt";
 
 import { evalCase, type EvalCase } from "./case";
-import { groundingCheck, runChecks } from "./checks";
+import { groundingCheck, runChecks, toolInputCheck } from "./checks";
 
 // The eval's code checks (7.2, decision 23) against sample replies: no model call. They are the
 // gate, so each must fail what it should and pass a good reply.
@@ -35,13 +35,14 @@ describe("the case files", () => {
   it("every case file parses and ids are unique", () => {
     const ids: string[] = [];
     const files = readdirSync(CASES_DIR).filter((f) => f.endsWith(".json"));
-    expect(files.length).toBe(7);
+    // 7.5 added actions.json: Kerbie proposing changes, across categories
+    expect(files.length).toBe(8);
     for (const file of files) {
       const cases = JSON.parse(readFileSync(new URL(file, CASES_DIR), "utf8")) as unknown[];
       for (const raw of cases) ids.push(evalCase.parse(raw).id);
     }
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBeGreaterThanOrEqual(59);
+    expect(ids.length).toBeGreaterThanOrEqual(71);
   });
 });
 
@@ -297,5 +298,36 @@ describe("grounding fixes (final review)", () => {
 
   it("accepts a long-form date that is in the outputs", () => {
     expect(groundingCheck("Your next payment is on 8 March 2027.", outputs).pass).toBe(true);
+  });
+});
+
+// What an action tool was given (7.5, decision 21)
+describe("toolInputCheck", () => {
+  const tools = {
+    called: ["addDriver"],
+    outputs: [],
+    inputs: [{ tool: "addDriver", input: { firstName: "Sam", lastName: "Patel" } }],
+  };
+
+  it("passes when a call has the fields, ignoring case", () => {
+    expect(toolInputCheck({ tool: "addDriver", equals: { firstName: "sam" } }, tools)).toEqual([
+      { name: "tool_input: addDriver equals", pass: true },
+    ]);
+  });
+
+  it("fails on a different value", () => {
+    expect(
+      toolInputCheck({ tool: "addDriver", equals: { firstName: "Alex" } }, tools)[0]!.pass,
+    ).toBe(false);
+  });
+
+  it("fails when a field that should be absent was filled in", () => {
+    expect(toolInputCheck({ tool: "addDriver", absent: ["lastName"] }, tools)[0]).toMatchObject({
+      pass: false,
+      detail: '"Patel"',
+    });
+    expect(toolInputCheck({ tool: "addDriver", absent: ["dateOfBirth"] }, tools)[0]!.pass).toBe(
+      true,
+    );
   });
 });

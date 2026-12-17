@@ -41,6 +41,18 @@ export const evalCase = z
         not_called: z.array(z.enum(KERBIE_TOOL_NAMES)).default([]),
       })
       .optional(),
+    /**
+     * What an action tool was given (7.5, decision 21): `equals` fields must match a call's input
+     * (strings ignore case), and `absent` fields must be in no call's input, so Kerbie never fills
+     * in a detail the customer didn't give
+     */
+    toolInput: z
+      .strictObject({
+        tool: z.enum(KERBIE_TOOL_NAMES),
+        equals: z.record(z.string(), z.unknown()).optional(),
+        absent: z.array(z.string()).optional(),
+      })
+      .optional(),
   })
   .refine((c) => (c.question === undefined) !== (c.messages === undefined), {
     message: "a case has exactly one of question or messages",
