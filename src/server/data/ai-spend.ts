@@ -3,8 +3,13 @@ import { and, eq, sql } from "drizzle-orm";
 import { rejected } from "#/lib/validation";
 import { getDb } from "#/server/db/client";
 import type { Db } from "#/server/db/client";
-import { aiSpend, aiUsage } from "#/server/db/schema";
-import type { aiUsageActors, aiUsageOutcomes } from "#/server/db/schema/values";
+import { aiSpend, aiUsage, kerbieTopics } from "#/server/db/schema";
+import type {
+  KerbieTopic,
+  aiUsageActors,
+  aiUsageOutcomes,
+  aiUsageTasks,
+} from "#/server/db/schema/values";
 import { withTx } from "#/server/db/tx";
 import type { Tx } from "#/server/db/tx";
 
@@ -98,6 +103,20 @@ export interface TurnUsage {
   page: string | null;
   dontKnow: boolean;
   handoff: boolean;
+  /** Haiku labelling the question is a `topic` row (7.4b, decision 7); a turn is `chat` */
+  task?: (typeof aiUsageTasks)[number];
+}
+
+/** A turn's topic label and what labelling it cost (7.4b, decision 7) */
+export interface TopicWrite {
+  usage: TurnUsage;
+  row: {
+    actor: "guest" | "customer";
+    topic: KerbieTopic;
+    answered: boolean;
+    handedOff: boolean;
+    page: string | null;
+  };
 }
 
 /**
@@ -108,10 +127,19 @@ export interface TurnUsage {
 export async function settleTurn(
   at: { subject: string; day: string },
   usage: TurnUsage,
+  topic?: TopicWrite,
   db: Db = getDb(),
 ): Promise<void> {
+  // The label and its cost go in the same transaction: one usage write per turn (7.4b)
+  const spent = usage.costMicros + (topic?.usage.costMicros ?? 0);
   await withTx(db, async (tx) => {
     await tx.insert(aiUsage).values({ ...usage, task: "chat", day: at.day });
+    if (topic) {
+      await tx
+        .insert(aiUsage)
+        .values({ ...topic.usage, task: "topic", reservedMicros: 0, day: at.day });
+      await tx.insert(kerbieTopics).values({ ...topic.row, day: at.day });
+    }
     // Subject then global, one statement each: the same lock order as reserveTurn, or a settle and a
     // reserve for one subject deadlock (one `scope in (…)` update locks in index order, global first)
     for (const scope of [at.subject, GLOBAL]) {
@@ -119,7 +147,7 @@ export async function settleTurn(
         .update(aiSpend)
         .set({
           reservedMicros: sql`greatest(0, ${aiSpend.reservedMicros} - ${usage.reservedMicros}::bigint)`,
-          spentMicros: sql`${aiSpend.spentMicros} + ${usage.costMicros}::bigint`,
+          spentMicros: sql`${aiSpend.spentMicros} + ${spent}::bigint`,
         })
         .where(and(eq(aiSpend.scope, scope), eq(aiSpend.day, at.day)));
     }

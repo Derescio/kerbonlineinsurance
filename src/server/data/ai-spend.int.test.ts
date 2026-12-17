@@ -1,13 +1,13 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { closeDb } from "#/server/db/client";
-import { aiSpend, aiUsage } from "#/server/db/schema";
+import { closeDb, getDb } from "#/server/db/client";
+import { aiSpend, aiUsage, kerbieTopics } from "#/server/db/schema";
 import { env } from "#/test/auth";
 import { getOwnerDb, truncateAll } from "#/test/db";
 
 import { globalSpendToday, reserveTurn, settleTurn } from "./ai-spend";
-import type { TurnUsage } from "./ai-spend";
+import type { TopicWrite, TurnUsage } from "./ai-spend";
 
 // The spend ledger (7.3, decisions 5 to 9): reserve the worst case atomically before the model,
 // settle to the real cost after the stream, in one transaction each. Real Postgres, as kerb_app.
@@ -196,5 +196,62 @@ describe("reserveTurn and settleTurn", () => {
     expect(await globalSpendToday()).toEqual({ spentMicros: 0, reservedMicros: 0 });
     await reserve();
     expect(await globalSpendToday()).toEqual({ spentMicros: 0, reservedMicros: WORST });
+  });
+});
+
+// The turn's topic label in the same settle (7.4b, decision 7)
+describe("settleTurn with a topic", () => {
+  const topic = (extra: Partial<TopicWrite["row"]> = {}): TopicWrite => ({
+    usage: usage({ model: "claude-haiku-5-5", costMicros: 50, reservedMicros: 0, ttftMs: null }),
+    row: {
+      actor: "guest",
+      topic: "travel",
+      answered: false,
+      handedOff: true,
+      page: "/_site/",
+      ...extra,
+    },
+  });
+
+  it("writes the chat and topic usage rows, the label, and both costs, in one go", async () => {
+    const reserved = await reserve();
+    if (!reserved.ok) throw new Error("refused");
+    await settleTurn({ subject: SUBJECT, day: reserved.day }, usage(), topic());
+
+    const rows = await getOwnerDb().select().from(aiUsage).orderBy(aiUsage.id);
+    expect(rows.map((r) => r.task)).toEqual(["chat", "topic"]);
+    expect(rows[1]).toMatchObject({ model: "claude-haiku-5-5", costMicros: 50, reservedMicros: 0 });
+    const labels = await getOwnerDb().select().from(kerbieTopics);
+    expect(labels).toHaveLength(1);
+    expect(labels[0]).toMatchObject({
+      topic: "travel",
+      actor: "guest",
+      answered: false,
+      handedOff: true,
+      day: reserved.day,
+    });
+    expect(Object.keys(labels[0]!)).not.toContain("userId");
+    for (const scope of [SUBJECT, "global"]) {
+      expect(await spendRow(scope)).toMatchObject({ reservedMicros: 0, spentMicros: 1_910 });
+    }
+  });
+
+  it("leaves nothing written when the label can't be saved", async () => {
+    const reserved = await reserve();
+    if (!reserved.ok) throw new Error("refused");
+    await expect(
+      settleTurn(
+        { subject: SUBJECT, day: reserved.day },
+        usage(),
+        topic({ topic: "nope" as never }),
+      ),
+    ).rejects.toThrow();
+    expect(await getOwnerDb().select().from(aiUsage)).toEqual([]);
+    expect(await spendRow(SUBJECT)).toMatchObject({ reservedMicros: WORST, spentMicros: 0 });
+  });
+
+  it("refuses a change to a saved label", async () => {
+    await settleTurn({ subject: SUBJECT, day: "2026-12-14" }, usage(), topic());
+    await expect(getDb().update(kerbieTopics).set({ topic: "other" })).rejects.toThrow();
   });
 });
