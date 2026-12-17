@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 
-import { kerbieActions, policies, policyChanges } from "#/server/db/schema";
+import { drivers, kerbieActions, policies, policyChanges } from "#/server/db/schema";
 import type { Tx } from "#/server/db/tx";
 
 // Kerbie's proposal rows (7.5, decision 13), inside the propose and decide transactions. Nothing
@@ -36,13 +36,37 @@ export async function updateKerbieAction(
   await tx.update(kerbieActions).set(values).where(eq(kerbieActions.id, actionId));
 }
 
-/** A confirmed action's change status: whether it was applied, waits for payment or was dropped */
-export async function changeStatusOf(tx: Tx, changeId: string): Promise<string | null> {
+/** An action's change: its status (applied, waiting for payment or dropped) and what was asked */
+export async function changeOf(
+  tx: Tx,
+  changeId: string,
+): Promise<{ status: string; request: unknown } | null> {
   const [row] = await tx
-    .select({ status: policyChanges.status })
+    .select({ status: policyChanges.status, request: policyChanges.request })
     .from(policyChanges)
     .where(eq(policyChanges.id, changeId));
-  return row?.status ?? null;
+  return row ?? null;
+}
+
+/** A policy's number and how it's paid, for the card's outcome lines */
+export async function policyForOutcome(
+  tx: Tx,
+  policyId: string,
+): Promise<{ reference: string; quoteId: string } | null> {
+  const [row] = await tx
+    .select({ reference: policies.reference, quoteId: policies.quoteId })
+    .from(policies)
+    .where(eq(policies.id, policyId));
+  return row ?? null;
+}
+
+/** A driver's name, read before a removal takes their row away */
+export async function driverNameOf(tx: Tx, driverId: string): Promise<string | null> {
+  const [row] = await tx
+    .select({ firstName: drivers.firstName, lastName: drivers.lastName })
+    .from(drivers)
+    .where(eq(drivers.id, driverId));
+  return row ? `${row.firstName} ${row.lastName}` : null;
 }
 
 export interface MyPolicyRef {
