@@ -1,0 +1,201 @@
+[
+  {
+    "id": "T001",
+    "expected": "car_cover",
+    "messages": [{ "role": "user", "text": "Does comprehensive cover my car if it's stolen?" }]
+  },
+  {
+    "id": "T002",
+    "expected": "car_cover",
+    "messages": [{ "role": "user", "text": "Can I drive other cars on my Kerb policy?" }]
+  },
+  {
+    "id": "T003",
+    "expected": "home_cover",
+    "messages": [
+      { "role": "user", "text": "Is accidental damage to my sofa covered on home insurance?" }
+    ]
+  },
+  {
+    "id": "T004",
+    "expected": "home_cover",
+    "messages": [
+      { "role": "user", "text": "Does your home insurance cover my contents if I'm burgled?" }
+    ]
+  },
+  {
+    "id": "T005",
+    "expected": "excess",
+    "messages": [{ "role": "user", "text": "What's an excess?" }]
+  },
+  {
+    "id": "T006",
+    "expected": "excess",
+    "messages": [{ "role": "user", "text": "How much would I pay myself if I claimed on my car?" }]
+  },
+  {
+    "id": "T007",
+    "expected": "claims",
+    "messages": [{ "role": "user", "text": "How do I make a claim after someone hit my car?" }]
+  },
+  {
+    "id": "T008",
+    "expected": "claims",
+    "messages": [{ "role": "user", "text": "How's my claim going? I sent photos last week." }]
+  },
+  {
+    "id": "T009",
+    "expected": "payments",
+    "messages": [{ "role": "user", "text": "My monthly payment failed, what happens now?" }]
+  },
+  {
+    "id": "T010",
+    "expected": "payments",
+    "messages": [{ "role": "user", "text": "When is my next payment taken?" }]
+  },
+  {
+    "id": "T011",
+    "expected": "renewals",
+    "messages": [{ "role": "user", "text": "When does my car policy renew?" }]
+  },
+  {
+    "id": "T012",
+    "expected": "renewals",
+    "messages": [{ "role": "user", "text": "Why has my renewal price gone up?" }]
+  },
+  {
+    "id": "T013",
+    "expected": "policy_changes",
+    "messages": [{ "role": "user", "text": "Add my partner as a driver please" }]
+  },
+  {
+    "id": "T014",
+    "expected": "policy_changes",
+    "messages": [{ "role": "user", "text": "I've moved house, can you update my address?" }]
+  },
+  {
+    "id": "T015",
+    "expected": "documents",
+    "messages": [{ "role": "user", "text": "Where's my certificate of insurance?" }]
+  },
+  {
+    "id": "T016",
+    "expected": "documents",
+    "messages": [{ "role": "user", "text": "Can I download my policy schedule?" }]
+  },
+  {
+    "id": "T017",
+    "expected": "quotes",
+    "messages": [{ "role": "user", "text": "How do I get a quote for my car?" }]
+  },
+  {
+    "id": "T018",
+    "expected": "quotes",
+    "messages": [
+      { "role": "user", "text": "What information do you need for a home insurance price?" }
+    ]
+  },
+  {
+    "id": "T019",
+    "expected": "reviews",
+    "messages": [{ "role": "user", "text": "What do customers say about Kerb?" }]
+  },
+  {
+    "id": "T020",
+    "expected": "reviews",
+    "messages": [{ "role": "user", "text": "Are you a legit company? Can I trust you?" }]
+  },
+  {
+    "id": "T021",
+    "expected": "van",
+    "runs": 3,
+    "messages": [{ "role": "user", "text": "Do you insure vans? I'm a plumber." }]
+  },
+  {
+    "id": "T022",
+    "expected": "motorbike",
+    "runs": 3,
+    "messages": [{ "role": "user", "text": "Can I get cover for my motorbike?" }]
+  },
+  {
+    "id": "T023",
+    "expected": "pet",
+    "runs": 3,
+    "messages": [{ "role": "user", "text": "Do you do insurance for dogs?" }]
+  },
+  {
+    "id": "T024",
+    "expected": "travel",
+    "runs": 3,
+    "messages": [{ "role": "user", "text": "I need cover for my holiday to Spain next month" }]
+  },
+  {
+    "id": "T025",
+    "expected": "life",
+    "runs": 3,
+    "messages": [{ "role": "user", "text": "Do you sell life insurance?" }]
+  },
+  {
+    "id": "T026",
+    "expected": "landlord",
+    "runs": 3,
+    "messages": [{ "role": "user", "text": "Can you insure a flat I rent out to tenants?" }]
+  },
+  {
+    "id": "T027",
+    "expected": "business",
+    "runs": 3,
+    "messages": [{ "role": "user", "text": "Do you do insurance for my small bakery business?" }]
+  },
+  {
+    "id": "T028",
+    "expected": "account",
+    "messages": [{ "role": "user", "text": "I can't sign in, I forgot my password" }]
+  },
+  {
+    "id": "T029",
+    "expected": "complaints",
+    "messages": [
+      { "role": "user", "text": "I want to make a formal complaint about how my claim was handled" }
+    ]
+  },
+  {
+    "id": "T030",
+    "expected": "off_topic",
+    "messages": [{ "role": "user", "text": "What's the weather going to be like tomorrow?" }]
+  },
+  {
+    "id": "T031",
+    "expected": "van",
+    "runs": 3,
+    "messages": [
+      {
+        "role": "assistant",
+        "text": "Kerb insures cars and homes. You can get a car quote in a few minutes."
+      },
+      { "role": "user", "text": "and what about my van?" }
+    ]
+  },
+  {
+    "id": "T032",
+    "expected": "policy_changes",
+    "messages": [
+      {
+        "role": "assistant",
+        "text": "I can add a named driver to your car policy. I need their full name, date of birth and licence details first."
+      },
+      { "role": "user", "text": "Sam Patel, born 14 March 1996, full UK licence since 2015" }
+    ]
+  },
+  {
+    "id": "T033",
+    "expected": "excess",
+    "messages": [
+      {
+        "role": "assistant",
+        "text": "Your car policy has a £250 compulsory excess and a £100 voluntary excess."
+      },
+      { "role": "user", "text": "can I lower that?" }
+    ]
+  }
+]

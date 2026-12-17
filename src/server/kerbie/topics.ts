@@ -142,7 +142,8 @@ function useMock(): boolean {
  */
 export async function labelTopic(
   context: string,
-  deps: { model?: LanguageModel } = {},
+  /** The eval only: another model, with that model's way of turning thinking off */
+  deps: { model?: LanguageModel; thinking?: string } = {},
 ): Promise<TopicLabel> {
   if (!deps.model && useMock()) return { topic: mockTopic(context), usage: null, failed: false };
   try {
@@ -155,7 +156,9 @@ export async function labelTopic(
       maxOutputTokens: KERBIE_TOPICS.maxOutputTokens,
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(KERBIE_TOPICS.timeoutMs),
-      providerOptions: { anthropic: { thinking: { type: KERBIE_TOPICS.thinking } } },
+      providerOptions: {
+        anthropic: { thinking: { type: deps.thinking ?? KERBIE_TOPICS.thinking } },
+      },
     });
     return { topic: result.output, usage: result.usage, failed: false };
   } catch (error) {
