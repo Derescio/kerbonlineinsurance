@@ -1,10 +1,11 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
-import type { KerbieDisplay, KerbieToolName } from "#/features/kerbie/display";
+import type { KerbieActionTool, KerbieDisplay, KerbieToolName } from "#/features/kerbie/display";
 import type { Actor } from "#/server/auth/actor";
 
 import { KERBIE_TOOL_TIMEOUT_MS } from "../config";
+import { actionInputs } from "../actions/requests";
 import { claimsDto, documentsDto, policiesDto, reviewsDto } from "./dto";
 import { dbSources, type KerbieSources } from "./sources";
 
@@ -78,14 +79,46 @@ function reviewTool(sources: KerbieSources) {
   });
 }
 
+const PROPOSES = "The customer confirms on a card; nothing changes until they do.";
+
+/** What each action tool says it does (7.5, decision 1): fixed text, so the prefix holds */
+const ACTION_DESCRIPTIONS: Record<KerbieActionTool, string> = {
+  addDriver: `Proposes adding a named driver to the customer's car policy. Needs every detail from the customer first. ${PROPOSES}`,
+  changeAddons: `Proposes adding or removing breakdown cover (breakdown_uk) or motor legal protection (motor_legal) on the customer's car policy. ${PROPOSES}`,
+  changeAddress: `Proposes changing the address on the customer's car policy, and where the car is parked overnight. ${PROPOSES}`,
+  removeDriver: `Proposes removing a named driver from the customer's car policy, by their name. ${PROPOSES}`,
+};
+
+function actionTool(
+  name: KerbieActionTool,
+  me: Actor,
+  sources: KerbieSources,
+  ctx: { headers: Headers },
+) {
+  return tool({
+    description: ACTION_DESCRIPTIONS[name],
+    inputSchema: actionInputs[name],
+    execute: (input: unknown) => guarded(name, () => sources.propose(me, name, input, ctx)),
+    toModelOutput,
+  });
+}
+
 /**
  * The tool set for this actor, keys in KERBIE_TOOL_NAMES order. `sources` is the database except
  * in the eval and tests.
  */
-export function toolsFor(actor: Actor | null, sources: KerbieSources = dbSources): ToolSet {
+export function toolsFor(
+  actor: Actor | null,
+  sources: KerbieSources = dbSources,
+  /** The request's headers, for the action tools' limits and the postcode lookup (7.5) */
+  ctx: { headers: Headers } = { headers: new Headers() },
+): ToolSet {
   if (kerbieRole(actor) === "guest") return { getReviewSummary: reviewTool(sources) };
   const me = actor!;
   return {
+    addDriver: actionTool("addDriver", me, sources, ctx),
+    changeAddons: actionTool("changeAddons", me, sources, ctx),
+    changeAddress: actionTool("changeAddress", me, sources, ctx),
     getMyClaims: tool({
       description:
         "This customer's claims: status, dates, whether a settlement is scheduled or paid, and new messages from the claims team.",
@@ -109,5 +142,6 @@ export function toolsFor(actor: Actor | null, sources: KerbieSources = dbSources
       toModelOutput,
     }),
     getReviewSummary: reviewTool(sources),
+    removeDriver: actionTool("removeDriver", me, sources, ctx),
   };
 }

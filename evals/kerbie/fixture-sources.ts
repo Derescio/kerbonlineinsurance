@@ -10,6 +10,7 @@ import {
   REVIEW_SUMMARY,
   listItem,
 } from "#/server/kerbie/tools/fixtures";
+import { fixturePropose } from "#/server/kerbie/actions/fixture-propose";
 import type { KerbieSources } from "#/server/kerbie/tools/sources";
 
 // The eval's customer (7.4, decision 19): Kerbie's real tools and DTO mappers, reading the fixture
@@ -33,4 +34,6 @@ export const fixtureSources: KerbieSources = {
     summary: REVIEW_SUMMARY,
     quotes: product ? QUOTES.filter((q) => q.product === product) : QUOTES,
   }),
+  // A case's attempts are counted per run of the case (7.5, decision 20)
+  propose: (_actor, tool, input) => fixturePropose(POLICIES, FIXTURE_TODAY)(tool, input),
 };

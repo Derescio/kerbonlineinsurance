@@ -50,7 +50,7 @@ export interface ProposeDeps {
   occupations?: () => Promise<readonly { key: string; label: string }[]>;
 }
 
-const TITLES: Record<KerbieActionTool, string> = {
+export const TITLES: Record<KerbieActionTool, string> = {
   addDriver: "Add a named driver",
   changeAddons: "Change your add-ons",
   changeAddress: "Change your address",
@@ -61,7 +61,7 @@ const label = (options: readonly { value: string; label: string }[], value: stri
   options.find((o) => o.value === value)?.label ?? value;
 
 /** What the card lists and the one line the model gets, both code's (decisions 5 and 9) */
-function described(
+export function described(
   change: PolicyChangeRequest,
   stored: StoredCarPolicy,
   occupations: readonly { key: string; label: string }[],
@@ -113,7 +113,7 @@ function described(
   }
 }
 
-type Proposed =
+export type Proposed =
   | { kind: "fields"; fields: FieldErrors }
   | { kind: "refused"; message: string }
   | { kind: "unchanged" }
@@ -298,9 +298,20 @@ export async function proposeKerbieAction(
     }
   }
 
+  return outputFor(outcome, {
+    count: () => countAttempt(attempts, KERBIE_ACTION_ATTEMPTS.windowSeconds),
+    clear: () => clearAttempts(attempts),
+  });
+}
+
+/** What the model and the panel get for an outcome; the eval's fixture counts attempts in memory */
+export async function outputFor(
+  outcome: Proposed,
+  attempts: { count: () => Promise<number>; clear: () => Promise<void> },
+): Promise<ToolOutput> {
   switch (outcome.kind) {
     case "fields": {
-      const count = await countAttempt(attempts, KERBIE_ACTION_ATTEMPTS.windowSeconds);
+      const count = await attempts.count();
       if (count >= KERBIE_ACTION_ATTEMPTS.max) return TOO_MANY;
       return fieldsOutput(
         outcome.fields,
@@ -322,7 +333,7 @@ export async function proposeKerbieAction(
         display: null,
       };
     case "card":
-      await clearAttempts(attempts);
+      await attempts.clear();
       return {
         model: outcome.needsReview
           ? { proposed: true, needsReview: true, summary: outcome.summary }

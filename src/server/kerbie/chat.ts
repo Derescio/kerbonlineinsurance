@@ -282,7 +282,7 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
 
     // 6. Reserve the worst case against the subject's quota and cap and the global cap (7.3):
     // every step of the 3, with the role's prefix and the tool results so far (7.4, decision 7)
-    const call = buildKerbieCall(actor, { sources: deps.sources });
+    const call = buildKerbieCall(actor, { sources: deps.sources, headers: request.headers });
     const reservation = await reserveTurn({
       subject,
       amountMicros: worstCaseMicros(

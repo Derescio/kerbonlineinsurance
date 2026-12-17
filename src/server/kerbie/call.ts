@@ -61,7 +61,7 @@ export function buildKerbieCall(
    * The eval only: try another chat model (the route always uses KERBIE_CHAT), and read fixture
    * sources instead of the database. Tests also pass sources.
    */
-  options: { model?: string; sources?: KerbieSources } = {},
+  options: { model?: string; sources?: KerbieSources; headers?: Headers } = {},
 ): KerbieCall {
   const chat = options.model ? chatSettingsFor(options.model) : KERBIE_CHAT;
   anthropic ??= createAnthropic();
@@ -70,7 +70,7 @@ export function buildKerbieCall(
     role,
     model: useMock() ? createMockKerbieModel() : anthropic(chat.model),
     instructions: INSTRUCTIONS[role],
-    tools: toolsFor(actor, options.sources),
+    tools: toolsFor(actor, options.sources, { headers: options.headers ?? new Headers() }),
     stopWhen,
     prepareStep,
     providerOptions: {

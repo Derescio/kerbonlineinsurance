@@ -82,13 +82,17 @@ describe("buildKerbieCall", () => {
     });
   });
 
-  it("gives guests the review tool and customers the account tools too (7.4)", () => {
+  it("gives guests the review tool and customers the account and action tools too (7.4, 7.5)", () => {
     expect(Object.keys(buildKerbieCall(null).tools)).toEqual(["getReviewSummary"]);
     expect(Object.keys(buildKerbieCall(CUSTOMER).tools)).toEqual([
+      "addDriver",
+      "changeAddons",
+      "changeAddress",
       "getMyClaims",
       "getMyDocuments",
       "getMyPolicies",
       "getReviewSummary",
+      "removeDriver",
     ]);
     expect(buildKerbieCall(null).role).toBe("guest");
     expect(buildKerbieCall(CUSTOMER).role).toBe("customer");

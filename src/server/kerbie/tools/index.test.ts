@@ -12,7 +12,9 @@ import {
   REVIEW_SUMMARY,
   listItem,
 } from "./fixtures";
+import { TOOL_RESULT_TOKENS_MAX } from "../config";
 import { TOOL_UNAVAILABLE, kerbieRole, toolsFor } from "./index";
+import { fixturePropose } from "../actions/fixture-propose";
 import type { KerbieSources } from "./sources";
 
 // Tools per role (7.4, decisions 1, 2 and 6): fixed and sorted so the cached prefix holds, the
@@ -36,6 +38,7 @@ const fixtures: KerbieSources = {
   documents: async () => ({ policies: [listItem(CAR_POLICY)], today: FIXTURE_TODAY }),
   claims: async () => CLAIMS,
   reviews: async () => ({ summary: REVIEW_SUMMARY, quotes: QUOTES }),
+  propose: (_actor, tool, input) => fixturePropose([CAR_POLICY], FIXTURE_TODAY)(tool, input),
 };
 
 const run = (tools: ToolSet, name: string, input: unknown = {}) =>
@@ -72,18 +75,22 @@ describe("tools per role", () => {
     expect(kerbieRole(STAFF)).toBe("guest");
   });
 
-  it("a customer gets all four, in name order", () => {
+  it("a customer gets all eight, in name order", () => {
     expect(Object.keys(toolsFor(CUSTOMER, fixtures))).toEqual([
+      "addDriver",
+      "changeAddons",
+      "changeAddress",
       "getMyClaims",
       "getMyDocuments",
       "getMyPolicies",
       "getReviewSummary",
+      "removeDriver",
     ]);
     expect(kerbieRole(CUSTOMER)).toBe("customer");
   });
 
   it("a signed-in user with no customer record still gets the customer list", () => {
-    expect(Object.keys(toolsFor(NO_RECORD, fixtures))).toHaveLength(4);
+    expect(Object.keys(toolsFor(NO_RECORD, fixtures))).toHaveLength(8);
   });
 
   it("serialized tools are identical for every actor of a role", async () => {
@@ -167,5 +174,57 @@ describe("running a tool", () => {
     });
     await run(tools, "getReviewSummary", { product: "home" });
     expect(products).toEqual(["home"]);
+  });
+});
+
+// The action tools (7.5, decisions 1, 2 and 5): the actor from the closure, a card only for a
+// checked proposal, and field errors the model can act on
+describe("action tools", () => {
+  const ALEX_SMITH = {
+    firstName: "Sam",
+    lastName: "Patel",
+    dateOfBirth: "1996-03-14",
+    relationship: "friend",
+    employmentStatus: "employed",
+    occupation: "nurse",
+    licenceType: "full_uk",
+    licenceDate: "2015-06-01",
+    noClaimsOrConvictions: true,
+  };
+
+  it("passes the session's actor and the request's headers to the source", async () => {
+    const seen: unknown[] = [];
+    const headers = new Headers({ "x-test": "1" });
+    const tools = toolsFor(
+      CUSTOMER,
+      {
+        ...fixtures,
+        propose: async (actor, tool, _input, ctx) => {
+          seen.push(actor, tool, ctx.headers.get("x-test"));
+          return { model: {}, display: null };
+        },
+      },
+      { headers },
+    );
+    await run(tools, "addDriver", ALEX_SMITH);
+    expect(seen).toEqual([CUSTOMER, "addDriver", "1"]);
+  });
+
+  it("a checked driver gets a card; an under-17 one gets the field error and no card", async () => {
+    const tools = toolsFor(CUSTOMER, fixtures);
+    const card = await run(tools, "addDriver", ALEX_SMITH);
+    expect(card.model).toMatchObject({ proposed: true });
+    expect(card.display).toMatchObject({ kind: "action", tool: "addDriver" });
+    const young = await run(tools, "addDriver", { ...ALEX_SMITH, dateOfBirth: "2012-01-01" });
+    expect(young.display).toBeNull();
+    expect(young.model).toMatchObject({
+      error: "check_details",
+      fields: { dateOfBirth: expect.any(String) },
+    });
+  });
+
+  it("an action result stays well under the tool-result budget", async () => {
+    const out = await run(toolsFor(CUSTOMER, fixtures), "addDriver", ALEX_SMITH);
+    expect(JSON.stringify(out.model).length / 4).toBeLessThan(TOOL_RESULT_TOKENS_MAX);
   });
 });
