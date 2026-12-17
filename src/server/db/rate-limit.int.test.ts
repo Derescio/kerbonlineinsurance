@@ -6,7 +6,7 @@ import { closeDb, getDb } from "#/server/db/client";
 import { rateLimits } from "#/server/db/schema";
 import { tamper, truncateAll } from "#/test/db";
 
-import { limit } from "./rate-limit";
+import { clearAttempts, countAttempt, limit } from "./rate-limit";
 
 const DAY = { max: 3, windowSeconds: 86400 };
 
@@ -62,5 +62,25 @@ describe("limit", () => {
     for (let i = 0; i < 4; i++) await limit("a:secret-subject", DAY).catch(() => undefined);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith("[rate-limit]", "a");
+  });
+});
+
+// Kerbie's failed action checks (7.5, decision 6): counted, never refused
+describe("countAttempt", () => {
+  beforeEach(truncateAll);
+  afterAll(closeDb);
+
+  it("counts each attempt without refusing, and a clear starts again", async () => {
+    const counts = [];
+    for (let i = 0; i < 4; i++)
+      counts.push(await countAttempt("kerbie.action_fail:c:addDriver", 1800));
+    expect(counts).toEqual([1, 2, 3, 4]);
+    await clearAttempts("kerbie.action_fail:c:addDriver");
+    expect(await countAttempt("kerbie.action_fail:c:addDriver", 1800)).toBe(1);
+  });
+
+  it("keeps keys apart", async () => {
+    await countAttempt("kerbie.action_fail:c:addDriver", 1800);
+    expect(await countAttempt("kerbie.action_fail:c:removeDriver", 1800)).toBe(1);
   });
 });

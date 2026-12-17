@@ -95,6 +95,12 @@ export const PREFIX_TOKENS_MAX = { guest: 3_500, customer: 6_000 } as const;
 /** At most 3 model calls a turn (phase.md "Fast"; 7.4, decision 7) */
 export const KERBIE_STEP_CAP = 3;
 
+/**
+ * An action's failed checks, per customer and tool (7.5, decision 6): the first two get the field
+ * errors, the third is sent to the policy page or contact us.
+ */
+export const KERBIE_ACTION_ATTEMPTS = { max: 3, windowSeconds: 1800 } as const;
+
 /** An upper bound on one step's tool results as fresh input (7.4, decision 7) */
 export const TOOL_RESULT_TOKENS_MAX = 2_000;
 

@@ -30,8 +30,8 @@ export function slidingEstimate(
   return previous * Math.max(0, 1 - elapsedSeconds / windowSeconds) + current;
 }
 
-export async function limit(key: string, rule: RateRule): Promise<void> {
-  const w = rule.windowSeconds;
+/** Adds one to the key's window and returns the sliding count, the window's share included */
+async function bump(key: string, w: number): Promise<number> {
   const result = await getDb().execute(sql`
     with cur as (
       insert into rate_limits (key, window_start, count)
@@ -47,17 +47,29 @@ export async function limit(key: string, rule: RateRule): Promise<void> {
   `);
   const row = result.rows[0] as { current: number; previous: number; elapsed: number } | undefined;
   if (!row) throw new Error("rate limit statement returned no row");
-  const estimate = slidingEstimate(
-    Number(row.previous),
-    Number(row.current),
-    Number(row.elapsed),
-    w,
-  );
+  return slidingEstimate(Number(row.previous), Number(row.current), Number(row.elapsed), w);
+}
+
+export async function limit(key: string, rule: RateRule): Promise<void> {
+  const estimate = await bump(key, rule.windowSeconds);
   if (estimate > rule.max) {
     const action = key.split(":")[0] ?? key;
     console.warn("[rate-limit]", action);
     throw new RateLimitError(action);
   }
+}
+
+/**
+ * Counts an attempt without refusing it (7.5, decision 6): Kerbie's failed action checks, which
+ * decide the reply rather than stop the request. Returns the sliding count, this one included.
+ */
+export async function countAttempt(key: string, windowSeconds: number): Promise<number> {
+  return bump(key, windowSeconds);
+}
+
+/** Forgets a key's attempts: a success starts the count again */
+export async function clearAttempts(key: string): Promise<void> {
+  await getDb().execute(sql`delete from rate_limits where key = ${key}`);
 }
 
 /** Expands any valid IPv6 text to its eight 16-bit groups. */
