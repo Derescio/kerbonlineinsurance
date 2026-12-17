@@ -420,7 +420,7 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     // 7. The model, up to 3 steps, the last one text only (7.4, decision 7)
     const result = streamText({
       model: deps.model ?? call.model,
-      instructions: call.instructions,
+      instructions: call.system,
       messages: await convertToModelMessages(parsed.messages),
       tools: call.tools,
       stopWhen: call.stopWhen,

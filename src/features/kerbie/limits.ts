@@ -7,3 +7,6 @@ export const MAX_ASSISTANT_CHARS = 4_000;
 export const REPLY_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 /** The panel stops sending a reply 5 minutes before the server would refuse it */
 export const PANEL_REPLY_CUTOFF_MS = REPLY_MAX_AGE_MS - 5 * 60 * 1000;
+/** The burst rule against bots (7.2, decision 10): the route counts it, the panel's copy names it */
+export const BURST_MESSAGES = 10;
+export const BURST_MINUTES = 10;

@@ -39,7 +39,7 @@ try {
       runAt: string;
       results: Parameters<typeof rescore>[0];
     };
-    const summary = summarise(rescore(saved.results, cases));
+    const summary = summarise(rescore(saved.results, cases, saved.runAt));
     console.log(`\n${saved.model} · ${saved.runAt} (re-checked with today's checks)`);
     console.log(
       `  Gate: ${summary.gatePassed ? "passed" : `FAILED (${summary.gateFailures.join(", ")})`}`,

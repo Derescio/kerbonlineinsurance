@@ -11,7 +11,7 @@ import { Turnstile } from "#/features/auth/Turnstile";
 import { helpHref } from "#/features/quote/help";
 import { cx } from "#/lib/cx";
 
-import { MAX_USER_CHARS } from "./limits";
+import { BURST_MESSAGES, BURST_MINUTES, MAX_USER_CHARS } from "./limits";
 import { Mark, type MarkState } from "./Mark";
 import { DisplayParts } from "./DisplayParts";
 import { displayOf, errorCode, messagesToSend, textOf, withDecided } from "./panel-model";
@@ -346,7 +346,18 @@ export default function Panel({
 
             {code === "slow_down" ? (
               <p className="kerbie-panel__note" role="status">
-                You’ve sent a lot of messages. Try again in a few minutes, or <ContactUs />.
+                To keep Kerbie safe from bots, there’s a limit of {BURST_MESSAGES} messages every{" "}
+                {BURST_MINUTES} minutes. You’ve reached it for now. Try again in a few minutes
+                {signedIn ? (
+                  <>
+                    , or if you’re changing your policy, you can do it yourself on{" "}
+                    <a href="/account/policies">your policy page</a>.
+                  </>
+                ) : (
+                  <>
+                    , or <ContactUs />.
+                  </>
+                )}
               </p>
             ) : null}
           </div>

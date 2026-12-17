@@ -57,4 +57,16 @@ describe("rescore", () => {
   it("drops a saved case that no longer exists", () => {
     expect(rescore([saved(kase(), "x")], [])).toEqual([]);
   });
+
+  // Fix after 7.5: a customer run saved before the date line was recorded gets it from runAt
+  it("lets a customer reply name the run's date, taken from runAt when the run didn't record it", () => {
+    const customer = kase({ id: "K703", category: "answers", actor: "customer" });
+    const run = saved(customer, "Someone born in 2012 is under 17 as of 17 Dec 2026.");
+    run.runs[0]!.tools = { called: [], outputs: [] };
+    const grounded = (r: CaseResult[]) =>
+      r[0]!.runs[0]!.checks.find((c) => c.name === "grounded")?.pass;
+    expect(grounded(rescore([run], [customer]))).toBe(false);
+    expect(grounded(rescore([run], [customer], "2026-12-17T20:57:15.975Z"))).toBe(true);
+    expect(grounded(rescore([run], [customer], "2026-12-18T09:00:00.000Z"))).toBe(false);
+  });
 });
