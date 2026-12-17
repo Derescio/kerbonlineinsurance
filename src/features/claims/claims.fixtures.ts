@@ -29,6 +29,8 @@ export const homeOption: ClaimPolicyOption = {
 
 export const centre: ClaimsCentre = {
   eligiblePolicies: [carOption, homeOption],
+  nextStartsOn: null,
+  hasPolicies: true,
   drafts: [
     {
       reference: "KRB-C-04821",

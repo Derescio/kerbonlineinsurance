@@ -414,6 +414,33 @@ describe("the reads", () => {
     expect(centre.past.map((c) => c.status).sort()).toEqual(["declined", "settled"]);
   });
 
+  // Fix after 6.4: with nothing to claim on, the centre says why
+  it("getMyClaimsCentre gives the earliest start of a bought policy not started yet, and whether there are any policies", async () => {
+    const { actor, customerId } = await customer();
+    expect(await getMyClaimsCentre(actor, {})).toMatchObject({
+      nextStartsOn: null,
+      hasPolicies: false,
+    });
+    await coverNow(customerId, "car", { startsOn: dayOffset(-400), endsOn: dayOffset(-35) });
+    expect(await getMyClaimsCentre(actor, {})).toMatchObject({
+      eligiblePolicies: [],
+      nextStartsOn: null,
+      hasPolicies: true,
+    });
+    await coverNow(customerId, "home", { startsOn: dayOffset(9), endsOn: dayOffset(370) });
+    await coverNow(customerId, "car", { startsOn: dayOffset(3), endsOn: dayOffset(368) });
+    // Cancelled before it started: never claimable, so it doesn't count
+    await coverNow(customerId, "car", {
+      status: "cancelled",
+      cancelledAt: new Date(),
+      startsOn: dayOffset(2),
+      endsOn: dayOffset(367),
+    });
+    const centre = await getMyClaimsCentre(actor, {});
+    expect(centre.eligiblePolicies).toEqual([]);
+    expect(centre.nextStartsOn).toBe(dayOffset(3));
+  });
+
   it("getMyClaimDraft returns the draft, says submitted for a sent claim, and hides others'", async () => {
     const { actor, customerId } = await customer();
     const car = await coverNow(customerId);
