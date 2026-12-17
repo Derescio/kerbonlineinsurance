@@ -2,11 +2,11 @@ import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { closeDb } from "#/server/db/client";
-import { aiUsage } from "#/server/db/schema";
+import { aiUsage, kerbieTopics } from "#/server/db/schema";
 import { env } from "#/test/auth";
 import { getOwnerDb, truncateAll } from "#/test/db";
 
-import { usageReport } from "./ai-usage-report";
+import { topicReport, usageReport } from "./ai-usage-report";
 
 // What `vp run kerbie:usage` prints (7.3, decision 14): per London day, from ai_usage only
 
@@ -51,6 +51,8 @@ describe("usageReport", () => {
         { ...turn, day, page: "/_site/reviews" },
         // Outside the window
         { ...turn, day: "2020-01-01" },
+        // A label's call (7.4b): its cost, never a turn
+        { ...turn, day, task: "topic", model: "claude-haiku-5-5", costMicros: 50, ttftMs: null },
       ]);
 
     const [report] = await usageReport(1);
@@ -58,6 +60,7 @@ describe("usageReport", () => {
       day,
       turns: 4,
       costMicros: 10_000,
+      labellingMicros: 50,
       avgCostMicros: 2_500,
       outcomes: { ok: 3, length: 0, aborted: 1, error: 0 },
       dontKnowRate: 0.25,
@@ -75,5 +78,23 @@ describe("usageReport", () => {
 
   it("an empty window is an empty list", async () => {
     expect(await usageReport(7)).toEqual([]);
+  });
+});
+
+// The week's questions per topic (7.4b, decision 8)
+describe("topicReport", () => {
+  it("counts each topic with how often Kerbie answered and handed off, most asked first", async () => {
+    await getOwnerDb()
+      .insert(kerbieTopics)
+      .values([
+        { actor: "guest", topic: "travel", answered: false, handedOff: true },
+        { actor: "guest", topic: "travel", answered: false, handedOff: false },
+        { actor: "customer", topic: "excess", answered: true, handedOff: false },
+        { actor: "guest", topic: "excess", answered: true, handedOff: false, day: "2020-01-01" },
+      ]);
+    expect(await topicReport(7)).toEqual([
+      { topic: "travel", questions: 2, answeredRate: 0, handedOffRate: 0.5 },
+      { topic: "excess", questions: 1, answeredRate: 1, handedOffRate: 0 },
+    ]);
   });
 });

@@ -69,11 +69,25 @@ try {
     console.log(
       `  outcomes: ok ${ok}, length ${length}, aborted ${aborted}, error ${error} · don't know ${pct(row.dontKnowRate)} · contact us ${pct(row.handoffRate)}`,
     );
+    console.log(`  topic labels cost ${usd(row.labellingMicros)}`);
     for (const page of row.topPages) {
       console.log(
         `  ${String(page.turns).padStart(5)}  ${(page.page ?? "(no page)").padEnd(40)} don't know ${pct(page.dontKnowRate)}`,
       );
     }
+  }
+
+  // What people asked about (7.4b): anonymous counts, the labels Phase 9's promotions view reads
+  const topics = await runner.import<typeof import("../src/server/kerbie/topics.ts")>(
+    "/src/server/kerbie/topics.ts",
+  );
+  const counts = await report.topicReport(7);
+  console.log(`
+Topics, last 7 days${counts.length ? "" : ": none labelled"}`);
+  for (const count of counts) {
+    console.log(
+      `  ${String(count.questions).padStart(5)}  ${topics.TOPIC_LABELS[count.topic].padEnd(24)} answered ${pct(count.answeredRate)} · contact us ${pct(count.handedOffRate)}`,
+    );
   }
 
   const { dailyCapMicros } = await settings.getKerbieSettings();
