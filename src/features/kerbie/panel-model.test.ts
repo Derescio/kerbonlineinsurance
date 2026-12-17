@@ -2,7 +2,7 @@ import type { UIMessage } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { KerbieDataPart } from "./display";
-import { chipsFor, displayOf, errorCode, messagesToSend, textOf } from "./panel-model";
+import { chipsFor, displayOf, errorCode, messagesToSend, textOf, withDecided } from "./panel-model";
 
 // What the panel sends (7.2, decisions 8 and 20): the last 10 messages that can be sent, each with
 // one text part. A reply without a signature (stopped, failed) or near the 2-hour limit stays on
@@ -145,5 +145,25 @@ describe("display parts (7.4, decision 13)", () => {
 
   it("the same chip from two steps shows once", () => {
     expect(chipsFor([policies, policies], "KRB-731044 renews soon.")).toEqual([chip("KRB-731044")]);
+  });
+});
+
+// A tapped confirm card's result stays with its part, so a reload shows it (7.5, decision 9)
+describe("withDecided", () => {
+  it("writes the result onto that card's part only", () => {
+    const card = (actionId: string) => ({
+      type: "data-kerbie" as const,
+      id: actionId,
+      data: { tool: "addDriver", display: { kind: "action", actionId } },
+    });
+    const messages = [
+      { id: "m1", role: "assistant" as const, parts: [card("a1"), card("a2")] },
+      { id: "m2", role: "assistant" as const, parts: [card("a1")] },
+    ] as unknown as UIMessage[];
+    const decided = { result: "cancelled" as const, at: 5 };
+    const after = withDecided(messages, "m1", "a1", decided);
+    expect((after[0]!.parts[0] as { data: { decided?: unknown } }).data.decided).toEqual(decided);
+    expect((after[0]!.parts[1] as { data: { decided?: unknown } }).data.decided).toBeUndefined();
+    expect((after[1]!.parts[0] as { data: { decided?: unknown } }).data.decided).toBeUndefined();
   });
 });

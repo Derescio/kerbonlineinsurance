@@ -14,7 +14,7 @@ import { cx } from "#/lib/cx";
 import { MAX_USER_CHARS } from "./limits";
 import { Mark, type MarkState } from "./Mark";
 import { DisplayParts } from "./DisplayParts";
-import { displayOf, errorCode, messagesToSend, textOf } from "./panel-model";
+import { displayOf, errorCode, messagesToSend, textOf, withDecided } from "./panel-model";
 import { Reply } from "./Reply";
 import { loadThread, saveThread, tabStorage } from "./thread-store";
 
@@ -122,10 +122,11 @@ export default function Panel({
   // The account, never the first name: two Janes in one tab don't share a thread
   const owner = ownerId;
   const [stored] = useState(() => loadThread(tabStorage(), owner));
-  const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
-    transport,
-    messages: stored,
-  });
+  const { messages, setMessages, sendMessage, regenerate, stop, status, error, clearError } =
+    useChat({
+      transport,
+      messages: stored,
+    });
   // Saved once a reply has finished or failed, never mid-stream
   useEffect(() => {
     if (status === "ready" || status === "error") saveThread(tabStorage(), owner, messages);
@@ -298,6 +299,9 @@ export default function Panel({
                     parts={displayOf(message)}
                     replyText={text}
                     done={!(last && busy) && !cutOff}
+                    onDecided={(actionId, decided) =>
+                      setMessages((all) => withDecided(all, message.id, actionId, decided))
+                    }
                   />
                 </div>
               );
