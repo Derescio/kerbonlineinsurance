@@ -1131,6 +1131,18 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       user_id: "hash",
     },
   },
+  // What Kerbie questions were about (7.4b, decision 6): anonymous demand counts, copied for the
+  // promotions view. No column names a person, so every one is kept
+  kerbie_topics: {
+    grain: "one Kerbie question's topic, with whether Kerbie answered it",
+    primaryKey: ["id"],
+    changeColumn: "created_at",
+    kind: "append-only",
+    copied: true,
+    columns: {
+      ...keep("id", "created_at", "day", "actor", "topic", "answered", "handed_off", "page"),
+    },
+  },
   // Kerbie's spend ledger (7.3): reservations and spend per subject per day, operational only
   ai_spend: {
     grain: "one subject's (or the global) Kerbie spend on one London day",

@@ -2,7 +2,7 @@ import type { LanguageModelUsage } from "ai";
 
 import type { TurnUsage } from "#/server/data/ai-spend";
 
-import { costUsd } from "./config";
+import { KERBIE_TOPICS, TOPIC_RESERVE_MICROS, costUsd } from "./config";
 import { toMicros } from "./cost";
 import { replySignals } from "./signals";
 
@@ -50,8 +50,11 @@ function outcome(end: TurnEnd): TurnUsage["outcome"] {
 
 export function turnUsage(end: TurnEnd, context: TurnContext): TurnUsage {
   const use = tokens(end.usage);
-  // No usage reported: charge the worst case it reserved, so the cap never under-counts
-  const costMicros = end.usage ? toMicros(costUsd(context.model, use)) : context.reservedMicros;
+  // No usage reported: charge the worst case it reserved, so the cap never under-counts. The
+  // reservation's topic share isn't the chat's: a turn with no label is never billed for one (7.4b)
+  const costMicros = end.usage
+    ? toMicros(costUsd(context.model, use))
+    : Math.max(0, context.reservedMicros - TOPIC_RESERVE_MICROS);
   return {
     userId: context.userId,
     actor: context.actor,
@@ -69,5 +72,42 @@ export function turnUsage(end: TurnEnd, context: TurnContext): TurnUsage {
     outcome: outcome(end),
     page: context.page,
     ...replySignals(end.text),
+  };
+}
+
+/**
+ * The labelling call's ai_usage row (7.4b, decision 7): task `topic`, on Haiku, with no reservation
+ * of its own (the chat row carries it). A failed call is charged the topic reserve, since a timed-out
+ * call may still bill tokens; the mock costs nothing.
+ */
+export function topicUsage(
+  label: { usage: LanguageModelUsage | null; failed: boolean },
+  context: Pick<TurnContext, "userId" | "actor" | "page">,
+  latencyMs: number,
+): TurnUsage {
+  const use = tokens(label.usage);
+  return {
+    task: "topic",
+    userId: context.userId,
+    actor: context.actor,
+    model: KERBIE_TOPICS.model,
+    inputTokens: use.noCache,
+    cacheReadTokens: use.cacheRead,
+    cacheWriteTokens: use.cacheWrite,
+    outputTokens: use.output,
+    steps: 1,
+    tools: [],
+    ttftMs: null,
+    latencyMs,
+    costMicros: label.failed
+      ? TOPIC_RESERVE_MICROS
+      : label.usage
+        ? toMicros(costUsd(KERBIE_TOPICS.model, use))
+        : 0,
+    reservedMicros: 0,
+    outcome: label.failed ? "error" : "ok",
+    page: context.page,
+    dontKnow: false,
+    handoff: false,
   };
 }

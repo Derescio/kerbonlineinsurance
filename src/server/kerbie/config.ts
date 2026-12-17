@@ -19,6 +19,23 @@ export const KERBIE_CHAT = {
   maxOutputTokens: 600,
 } as const satisfies ChatSettings;
 
+/**
+ * Labels each finished question with a topic (7.4b, decision 3): a short, fixed-format answer,
+ * so the cheap model (cost rule 5; the topics eval confirms it)
+ */
+export const KERBIE_TOPICS = {
+  model: "claude-haiku-5-5",
+  thinking: "disabled",
+  maxOutputTokens: 20,
+  timeoutMs: 5_000,
+} as const;
+
+/**
+ * Reserved with each turn for its label (7.4b, decision 7): the topics eval measured about $0.0001 a
+ * label on Haiku (16 Dec 2026), so $0.001 leaves the caps unovershootable. A failed label is charged this much.
+ */
+export const TOPIC_RESERVE_MICROS = 1_000;
+
 /** Each chat model's way of turning thinking off (Sonnet 5.5 refuses "disabled") */
 const THINKING_OFF: Readonly<Record<string, ChatSettings["thinking"]>> = {
   "claude-sonnet-5-5": "between_tools",

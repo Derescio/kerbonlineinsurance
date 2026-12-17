@@ -2,9 +2,11 @@ import { sql } from "drizzle-orm";
 
 import { getDb } from "#/server/db/client";
 import type { Db } from "#/server/db/client";
+import type { KerbieTopic } from "#/server/db/schema/values";
 
 // What `vp run kerbie:usage` prints (7.3, decision 14): per London day, from ai_usage only, so
 // it's counts and ids, never text. Read-only; cost.md's "measure, don't guess" reads from here.
+// Turns are `chat` rows; a `topic` row is the label's call (7.4b), counted as its cost only.
 
 export interface UsageDay {
   day: string;
@@ -19,6 +21,8 @@ export interface UsageDay {
   outcomes: { ok: number; length: number; aborted: number; error: number };
   dontKnowRate: number;
   handoffRate: number;
+  /** What labelling the day's questions cost (7.4b): `topic` rows, which aren't turns */
+  labellingMicros: number;
   /** The 10 pages with the most turns that day */
   topPages: { page: string | null; turns: number; dontKnowRate: number }[];
 }
@@ -50,7 +54,7 @@ interface PageRow extends Record<string, unknown> {
 /** The last `days` London days, today included, newest first; days with no turns are left out */
 export async function usageReport(days: number, db: Db = getDb()): Promise<UsageDay[]> {
   const since = sql`((now() at time zone 'Europe/London'))::date - ${days - 1}::int`;
-  const [dayRows, pageRows] = await Promise.all([
+  const [dayRows, pageRows, labelRows] = await Promise.all([
     db.execute<DayRow>(sql`
       select day::text as day,
         count(*)::int as turns,
@@ -66,14 +70,19 @@ export async function usageReport(days: number, db: Db = getDb()): Promise<Usage
         count(*) filter (where outcome = 'error')::int as error,
         count(*) filter (where dont_know)::int as dont_know,
         count(*) filter (where handoff)::int as handoff
-      from ai_usage where day >= ${since}
+      from ai_usage where day >= ${since} and task = 'chat'
       group by day order by day desc
     `),
     db.execute<PageRow>(sql`
       select day::text as day, page, count(*)::int as turns,
         count(*) filter (where dont_know)::int as dont_know
-      from ai_usage where day >= ${since}
+      from ai_usage where day >= ${since} and task = 'chat'
       group by day, page order by day desc, turns desc, page
+    `),
+    db.execute<{ day: string; cost: string }>(sql`
+      select day::text as day, sum(cost_micros)::text as cost
+      from ai_usage where day >= ${since} and task = 'topic'
+      group by day
     `),
   ]);
   return dayRows.rows.map((row) => {
@@ -91,6 +100,7 @@ export async function usageReport(days: number, db: Db = getDb()): Promise<Usage
       outcomes: { ok: row.ok, length: row.length, aborted: row.aborted, error: row.error },
       dontKnowRate: row.dont_know / row.turns,
       handoffRate: row.handoff / row.turns,
+      labellingMicros: Number(labelRows.rows.find((label) => label.day === row.day)?.cost ?? 0),
       topPages: pageRows.rows
         .filter((page) => page.day === row.day)
         .slice(0, 10)
@@ -101,4 +111,34 @@ export async function usageReport(days: number, db: Db = getDb()): Promise<Usage
         })),
     };
   });
+}
+
+export interface TopicCount {
+  topic: KerbieTopic;
+  questions: number;
+  answeredRate: number;
+  handedOffRate: number;
+}
+
+/** The last `days` London days' questions per topic, most asked first (7.4b, decision 8) */
+export async function topicReport(days: number, db: Db = getDb()): Promise<TopicCount[]> {
+  const since = sql`((now() at time zone 'Europe/London'))::date - ${days - 1}::int`;
+  const result = await db.execute<{
+    topic: KerbieTopic;
+    questions: number;
+    answered: number;
+    handed_off: number;
+  }>(sql`
+    select topic, count(*)::int as questions,
+      count(*) filter (where answered)::int as answered,
+      count(*) filter (where handed_off)::int as handed_off
+    from kerbie_topics where day >= ${since}
+    group by topic order by questions desc, topic
+  `);
+  return result.rows.map((row) => ({
+    topic: row.topic,
+    questions: row.questions,
+    answeredRate: row.answered / row.questions,
+    handedOffRate: row.handed_off / row.questions,
+  }));
 }

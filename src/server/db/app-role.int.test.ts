@@ -29,6 +29,8 @@ const EXPECTED_GRANTS: Record<string, readonly Privilege[]> = {
   ai_usage: ALL,
   // Kerbie's proposals (7.5): the default grants, like policy_changes
   kerbie_actions: ALL,
+  // Kerbie's topic labels (7.4b): only added to and read
+  kerbie_topics: ["INSERT", "SELECT"],
   auth_rate_limits: ALL,
   bundles: ALL,
   businesses: ALL,
