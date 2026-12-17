@@ -794,6 +794,7 @@ describe("read tools (7.4)", () => {
     documents: async () => ({ policies: [listItem(CAR_POLICY)], today: FIXTURE_TODAY }),
     claims: async () => CLAIMS,
     reviews: async () => ({ summary: REVIEW_SUMMARY, quotes: QUOTES }),
+    propose: async () => ({ model: {}, display: null }),
   };
 
   const usage = {
@@ -913,17 +914,21 @@ describe("read tools (7.4)", () => {
     expect(calls[0]!.tools).toEqual(["getReviewSummary"]);
   });
 
-  it("a customer's request offers the four tools in name order", async () => {
+  it("a customer's request offers the read and action tools in name order (7.4, 7.5)", async () => {
     await signedIn();
     const { model, calls } = stepped([answer("Hello.")]);
     await (
       await handleChat(chat({ messages: [user("Hi")] }), deps({ model, getActor: customer }))
     ).text();
     expect(calls[0]!.tools).toEqual([
+      "addDriver",
+      "changeAddons",
+      "changeAddress",
       "getMyClaims",
       "getMyDocuments",
       "getMyPolicies",
       "getReviewSummary",
+      "removeDriver",
     ]);
   });
 

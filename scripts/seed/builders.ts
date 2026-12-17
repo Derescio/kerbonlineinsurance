@@ -729,6 +729,39 @@ export class SeedBuilder {
           updatedAt: changedAt,
         });
       }
+      // Every 12th car policy, six on, was offered breakdown cover by Kerbie's confirm card and
+      // cancelled it (7.5); SEEDED_KERBIE_ACTIONS (write.ts) adds the card's row
+      if (
+        item.product === "car" &&
+        this.policyNumber % 12 === 6 &&
+        !item.addons.some((a) => a.addon === "breakdown_uk")
+      ) {
+        const newAnnual = row.annualPremiumPence + 3_120;
+        const changedAt = new Date(at.getTime() + 3 * 60 * 60 * 1000);
+        this.plan.policyChanges.push({
+          id: uuidv7At(changedAt, rng.fork(`kerbie-change:${id}`)),
+          policyId: id,
+          customerId: quote.customer.id,
+          kind: "cover",
+          request: {
+            kind: "cover",
+            coverLevel: row.coverLevel,
+            addons: [...item.addons.map((a) => a.addon), "breakdown_uk"].sort(),
+            voluntaryExcessPence: item.voluntaryExcessPence,
+          },
+          fromVersion: 1,
+          oldAnnualPence: row.annualPremiumPence,
+          newAnnualPence: newAnnual,
+          priceBeforePence: row.annualPremiumPence,
+          priceAfterPence: newAnnual,
+          outcome: "quoted",
+          settlement: plan === "monthly" ? "instalments" : "charge",
+          amountPence: newAnnual - row.annualPremiumPence,
+          status: "abandoned",
+          createdAt: changedAt,
+          updatedAt: changedAt,
+        });
+      }
       this.event(
         "policy.bought",
         at,
