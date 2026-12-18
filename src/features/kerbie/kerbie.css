@@ -534,3 +534,9 @@
 .kerbie-panel .kerbie-card__actions a.kb-btn {
   text-decoration: none;
 }
+/* The panel's link colour (above) outranks .kb-btn--primary, which left "Continue to payment"
+   green on green; a button-styled link keeps the button's text colour */
+.kerbie-panel a.kb-btn--primary,
+.kerbie-panel a.kb-btn--primary:hover {
+  color: var(--fg-on-primary);
+}
