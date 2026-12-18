@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { todayLine } from "../../../evals/kerbie/rescore";
-
 import { buildKerbieCall, todayBlock } from "./call";
 import { KERBIE_CHAT } from "./config";
 import { KNOWLEDGE, KNOWLEDGE_SHA256 } from "./knowledge";
@@ -74,16 +72,20 @@ describe("the cached prefix", () => {
     const customer = buildKerbieCall(CUSTOMER, { now: late }).system;
     expect(customer).toHaveLength(2);
     expect(customer[0]).toBe(buildKerbieCall(OTHER).instructions);
-    expect(customer[1]).toEqual({ role: "system", content: "Today is 17 Dec 2026." });
+    expect(customer[1]).toEqual({ role: "system", content: todayBlock(late).content });
+    expect(customer[1]!.content).toMatch(/^Today is 17 Dec 2026\./);
     expect(customer[1]!.providerOptions).toBeUndefined();
     const summer = buildKerbieCall(CUSTOMER, { now: new Date("2026-07-01T23:30:00Z") }).system;
-    expect(summer[1]!.content).toBe("Today is 2 Jul 2026.");
+    expect(summer[1]!.content).toMatch(/^Today is 2 Jul 2026\./);
     expect(buildKerbieCall(null).system).toEqual([buildKerbieCall(null).instructions]);
-    // The eval's rescore writes the same line for runs that didn't record it
-    expect(todayLine(late)).toBe(todayBlock(late).content);
-    expect(CUSTOMER_PROMPT).toContain(
-      "Check a driver's date of birth as soon as the customer gives it",
-    );
+    expect(CUSTOMER_PROMPT).toContain("Check each date silently as soon as the customer gives it");
+    expect(CUSTOMER_PROMPT).toContain("before their 17th birthday");
+  });
+
+  // Fix after 7.5: the panel sends only the last 10 messages, so a long collection keeps its own notes
+  it("has Kerbie carry the details collected so far in each reply", () => {
+    expect(CUSTOMER_PROMPT).toContain('start each reply with one line, "So far:"');
+    expect(CUSTOMER_PROMPT).toContain("never ask again for one that's in it");
   });
 
   it("lets the customer's Kerbie propose changes and never claim one is made (7.5, decision 16)", () => {

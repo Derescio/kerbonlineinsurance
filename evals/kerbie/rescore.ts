@@ -1,16 +1,8 @@
 import type { EvalCase } from "./case";
+import { todayLine } from "#/server/kerbie/today-line";
+
 import { runChecks } from "./checks";
 import type { CaseResult } from "./summary";
-
-const LONDON_DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "Europe/London",
-});
-
-/** The date line call.ts's todayBlock sends, for a run recorded before it was saved */
-export const todayLine = (at: Date) => `Today is ${LONDON_DAY.format(at)}.`;
 
 /**
  * A saved run's replies, checked again with today's checks and today's case files: free, no model

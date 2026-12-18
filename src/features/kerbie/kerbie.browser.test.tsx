@@ -439,7 +439,7 @@ describe("the Kerbie panel", () => {
     await expect
       .element(
         page.getByText(
-          /To keep Kerbie safe from bots, there’s a limit of 10 messages every 10 minutes/,
+          /To keep Kerbie safe from bots, there’s a limit of 20 messages every 10 minutes/,
         ),
       )
       .toBeVisible();
@@ -522,7 +522,7 @@ describe("the Kerbie panel", () => {
     await openPanel();
     await page.getByRole("button", { name: "Pass the check" }).click();
     await ask("First");
-    await expect.element(page.getByText(/limit of 10 messages every 10 minutes/)).toBeVisible();
+    await expect.element(page.getByText(/limit of 20 messages every 10 minutes/)).toBeVisible();
     await ask("Second");
     await expect.element(page.getByText("Fine.")).toBeVisible();
     expect(sent[1]!.turnstileToken).toBe("turnstile-token");
