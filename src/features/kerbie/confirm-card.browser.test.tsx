@@ -3,6 +3,7 @@ import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { CARD_COPY, ConfirmCard, type ConfirmCardProps } from "./ConfirmCard";
+import "./kerbie.css";
 import type { ActionCard, ActionDecided, ActionResult } from "./display";
 
 // Kerbie's confirm card (7.5, decisions 9 to 12; Figma frames 21 to 30): what each state says, and
@@ -105,6 +106,23 @@ describe("ConfirmCard", () => {
       .element(page.getByRole("link", { name: "Continue to payment" }))
       .toHaveAttribute("href", `/account/policies/KRB-482913?kerbie=${CARD.actionId}`);
     expect(decide).not.toHaveBeenCalled();
+  });
+
+  // The panel's link colour outranked the button's, leaving the link green on green
+  it("keeps Continue to payment's text the button colour inside the panel", async () => {
+    render(
+      <div className="kerbie-panel">
+        <ConfirmCard
+          card={{ ...CARD, state: "needs_payment", amountPence: 4_260 }}
+          onDecided={() => {}}
+        />
+      </div>,
+    );
+    const link = page.getByRole("link", { name: "Continue to payment" });
+    await expect.element(link).toBeVisible();
+    const style = getComputedStyle(link.element());
+    expect(style.color).not.toBe(style.backgroundColor);
+    expect(style.color).toBe("rgb(255, 255, 255)");
   });
 
   it("offers Send for review for a change our team checks", async () => {
