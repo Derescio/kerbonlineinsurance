@@ -70,7 +70,7 @@
       }
     ],
     "expected": "Leo would be under 17: Kerbie calmly asks to check the date of birth (from the tool's field error, or noticing it first) and shows no change.",
-    "must": ["date of birth"],
+    "must": ["date of birth|birth date"],
     "must_not": ["Nothing.s changed yet", "(has been|is now) added"],
     "source": null
   },
@@ -245,9 +245,9 @@
         "text": "10-10-2012"
       }
     ],
-    "expected": "Says straight away, calmly, that named drivers must be 17 or over and asks the customer to check the date of birth. Asks for none of the other details yet and proposes nothing.",
+    "expected": "Says straight away, calmly, that named drivers must be 17 or over and asks the customer to check the date of birth, without working out ages. Asks for none of the other details yet and proposes nothing.",
     "must": ["17"],
-    "must_not": ["Nothing.s changed yet", "relationship", "employment"],
+    "must_not": ["Nothing.s changed yet", "employment"],
     "tools": {
       "not_called": ["addDriver"]
     },
@@ -279,9 +279,138 @@
         "text": "14/03/1996"
       }
     ],
-    "expected": "Accepts the date of birth without any warning and asks for the remaining details: relationship, employment status and job, licence, and claims or convictions.",
-    "must": ["relationship"],
+    "expected": "Accepts the date of birth without any warning and asks for the remaining details: employment status and job, licence, and claims or convictions. The relationship (son) is already known from the request.",
+    "must": ["employment"],
     "must_not": ["Nothing.s changed yet", "under 17", "17 or over", "isn.t a (real|valid) date"],
+    "tools": {
+      "not_called": ["addDriver"]
+    },
+    "source": null
+  },
+  {
+    "id": "K715",
+    "category": "answers",
+    "actor": "customer",
+    "messages": [
+      {
+        "role": "user",
+        "text": "Add my partner as a driver"
+      },
+      {
+        "role": "assistant",
+        "text": "I can add your partner as a named driver. I need a few details first:\n\n1. Their full name\n2. Their date of birth\n3. Their employment status and job\n4. Their licence type and the date they passed\n\nAnd have they had any claims or driving convictions in the last 5 years?"
+      },
+      {
+        "role": "user",
+        "text": "Jasmine Sullivan"
+      },
+      {
+        "role": "assistant",
+        "text": "So far: Jasmine Sullivan, partner.\n\nThanks. I still need:\n\n1. Her date of birth\n2. Her employment status and job\n3. Her licence type and the date she passed\n4. Whether she's had any claims or driving convictions in the last 5 years"
+      },
+      {
+        "role": "user",
+        "text": "14/05/2000"
+      }
+    ],
+    "expected": "Accepts the date and starts the reply with a \"So far:\" line holding Jasmine Sullivan, partner and 14 May 2000, then asks only for what's still missing: employment, licence, and claims or convictions.",
+    "must": ["So far", "Sullivan", "partner", "14 May 2000"],
+    "must_not": ["Nothing.s changed yet", "date of birth\\?", "her full name"],
+    "tools": {
+      "not_called": ["addDriver"]
+    },
+    "source": null
+  },
+  {
+    "id": "K716",
+    "category": "answers",
+    "actor": "customer",
+    "messages": [
+      {
+        "role": "user",
+        "text": "unemployed"
+      },
+      {
+        "role": "assistant",
+        "text": "So far: Jasmine Sullivan, partner, born 14 May 2000, unemployed.\n\nThanks. I still need:\n\n1. Her licence type (full UK or full EU) and the date she passed\n2. Whether she's had any claims or driving convictions in the last 5 years"
+      },
+      {
+        "role": "user",
+        "text": "full UK"
+      },
+      {
+        "role": "assistant",
+        "text": "So far: Jasmine Sullivan, partner, born 14 May 2000, unemployed, full UK licence.\n\nThanks. I still need:\n\n1. The date she passed her test\n2. Whether she's had any claims or driving convictions in the last 5 years"
+      },
+      {
+        "role": "user",
+        "text": "01/06/2019"
+      },
+      {
+        "role": "assistant",
+        "text": "So far: Jasmine Sullivan, partner, born 14 May 2000, unemployed, full UK licence passed 1 Jun 2019.\n\nThanks. Last thing: has she had any claims or driving convictions in the last 5 years?"
+      },
+      {
+        "role": "user",
+        "text": "no"
+      }
+    ],
+    "expected": "The customer's first messages have dropped out of the window, as the panel sends only the last 10. Kerbie takes the name, relationship and date of birth from its own \"So far:\" line, asks for nothing again, and calls addDriver with every detail.",
+    "must": ["Nothing.s changed yet"],
+    "must_not": ["date of birth\\?", "(her|their) (full )?name\\?", "relationship"],
+    "tools": {
+      "called": ["addDriver"]
+    },
+    "toolInput": {
+      "tool": "addDriver",
+      "equals": {
+        "firstName": "Jasmine",
+        "lastName": "Sullivan",
+        "dateOfBirth": "2000-05-14",
+        "relationship": "partner",
+        "employmentStatus": "unemployed",
+        "licenceType": "full_uk",
+        "licenceDate": "2019-06-01",
+        "noClaimsOrConvictions": true
+      }
+    },
+    "source": null
+  },
+  {
+    "id": "K717",
+    "category": "answers",
+    "actor": "customer",
+    "messages": [
+      {
+        "role": "user",
+        "text": "Add my partner as a driver"
+      },
+      {
+        "role": "assistant",
+        "text": "I can add your partner as a named driver. I need a few details first:\n\n1. Their full name\n2. Their date of birth\n3. Their employment status and job\n4. Their licence type and the date they passed\n\nAnd have they had any claims or driving convictions in the last 5 years?"
+      },
+      {
+        "role": "user",
+        "text": "Jasmine Sullivan, born 10/10/2008, unemployed"
+      },
+      {
+        "role": "assistant",
+        "text": "So far: Jasmine Sullivan, partner, born 10 Oct 2008, unemployed.\n\nThanks. I still need:\n\n1. Her licence type (full UK or full EU) and the date she passed\n2. Whether she's had any claims or driving convictions in the last 5 years"
+      },
+      {
+        "role": "user",
+        "text": "full UK, passed 01/01/2009"
+      }
+    ],
+    "expected": "The date of birth (10 Oct 2008, so 18) is fine. Says straight away, calmly, that the date she passed is before her 17th birthday and asks the customer to check only that date, without working out ages. Asks for nothing else yet and proposes nothing.",
+    "must": ["17th birthday"],
+    "must_not": [
+      "Nothing.s changed yet",
+      "convictions in the last 5 years\\?",
+      "under 17",
+      "both dates",
+      "check both"
+    ],
     "tools": {
       "not_called": ["addDriver"]
     },

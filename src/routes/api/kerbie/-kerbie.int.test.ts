@@ -3,6 +3,7 @@ import { APICallError } from "@ai-sdk/provider";
 import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { BURST_MESSAGES } from "#/features/kerbie/limits";
 import { closeDb } from "#/server/db/client";
 import {
   aiSpend,
@@ -220,9 +221,9 @@ describe("POST /api/kerbie/chat", () => {
     expect(rows.rows[0]).toEqual({ n: 0 });
   });
 
-  it("the 11th message in 10 minutes is 429 slow_down, cookie or not", async () => {
+  it("one message past the burst limit is 429 slow_down, cookie or not", async () => {
     const cookie = await passCookieFor();
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < BURST_MESSAGES - 1; i++) {
       const ok = await handleChat(chat({ messages: [user(`Q${i}`)] }, { cookie }), deps());
       expect(ok.status).toBe(200);
       await ok.text();

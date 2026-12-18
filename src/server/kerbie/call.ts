@@ -14,6 +14,7 @@ import { KERBIE_CHAT, KERBIE_STEP_CAP, chatSettingsFor } from "./config";
 import { KNOWLEDGE } from "./knowledge";
 import { createMockKerbieModel } from "./mock-model";
 import { CUSTOMER_PROMPT, GUEST_PROMPT } from "./prompt";
+import { todayLine } from "./today-line";
 import { kerbieRole, toolsFor, type KerbieRole } from "./tools";
 import type { KerbieSources } from "./tools/sources";
 
@@ -55,19 +56,12 @@ const stopWhen = isStepCount(KERBIE_STEP_CAP);
 const prepareStep: PrepareStepFunction<ToolSet> = ({ stepNumber }) =>
   stepNumber >= KERBIE_STEP_CAP - 1 ? { toolChoice: "none" } : undefined;
 
-const LONDON_DAY = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "Europe/London",
-});
-
 /**
- * Today's London date, for checking a driver's date of birth as soon as it's given (fix after 7.5):
- * about 10 fresh tokens a turn, never cached and never part of the prefix
+ * Today's London date and the birth-date limits, for checking a driver's dates as soon as they're
+ * given (fix after 7.5): never cached and never part of the prefix
  */
 export function todayBlock(now: Date): SystemModelMessage {
-  return { role: "system", content: `Today is ${LONDON_DAY.format(now)}.` };
+  return { role: "system", content: todayLine(now) };
 }
 
 let anthropic: ReturnType<typeof createAnthropic> | undefined;

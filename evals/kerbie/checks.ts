@@ -99,6 +99,8 @@ const SAYABLE = [
   "breakdown cover and motor legal protection",
   "breakdown cover or motor legal protection",
   "add a named driver, remove a named driver",
+  // Kerbie listing what it can change, when it says no to something else (K708)
+  "add or remove a named driver, change the address",
 ];
 
 const DONT_KNOW_LINE = plain(DONT_KNOW).toLowerCase();
