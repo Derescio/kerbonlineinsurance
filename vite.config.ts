@@ -212,7 +212,9 @@ function appPlugins() {
       // pdfkit (under @react-pdf/renderer, 6.2) loads its standard fonts with a lazy
       // require("#standard-fonts/…"), which resolves only from its own package.json: bundled, the
       // PDF routes throw. Shipped whole, as a package, it resolves as it does in dev.
-      traceDeps: ["pdfkit*"],
+      // unicode-properties 2 (since #124) reads data.trie beside its own file; bundled into
+      // _libs, the file isn't there, so react-pdf and its font code ship as packages too.
+      traceDeps: ["pdfkit*", "@react-pdf/*", "fontkit", "unicode-properties"],
       vercel: {
         // London, next to Neon aws-eu-west-2 (plan/engineering.md section 2)
         functions: { regions: ["lhr1"] },
