@@ -1,6 +1,6 @@
 # 7.6 Kerbie models per role, with a fallback
 
-**Status:** draft, 18 Dec 2026. Waiting for Damion's approval.
+**Status:** done (built 19 Dec 2026). Approved by Damion, 18 Dec 2026. Plan: [06-kerbie-models-plan.md](06-kerbie-models-plan.md). Results: [eval-models-7.6.md](eval-models-7.6.md).
 **Phase:** 07-kerbie
 
 ## Goal
