@@ -12,13 +12,16 @@ import { clientIp, getTurnstileVerifier } from "#/server/security/turnstile";
 
 import { buildKerbieCall } from "./call";
 import {
-  KERBIE_CHAT,
   KERBIE_LIMITS,
   KERBIE_STEP_CAP,
   PREFIX_TOKENS_MAX,
   TOOL_RESULT_TOKENS_MAX,
   TOPIC_RESERVE_MICROS,
+  roleModels,
 } from "./config";
+
+// Until 7.6 Task 4 wires each role's models through the route
+const KERBIE_CHAT = roleModels("guest").main;
 import { worstCaseMicros } from "./cost";
 import { displayParts } from "./display-parts";
 import { MAX_BODY_BYTES, parseChatRequest } from "./request";

@@ -13,7 +13,8 @@ if (!process.env.ANTHROPIC_API_KEY) {
 
 const { createAnthropic } = await import("@ai-sdk/anthropic");
 const { streamText } = await import("ai");
-const { KERBIE_CHAT } = await import("../src/server/kerbie/config.ts");
+const { roleModels } = await import("../src/server/kerbie/config.ts");
+const KERBIE_CHAT = roleModels("guest").main;
 
 let lastBody: { thinking?: unknown; output_config?: unknown } | undefined;
 const anthropic = createAnthropic({

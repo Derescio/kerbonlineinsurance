@@ -17,7 +17,7 @@ import {
 import { resetKerbieSettingsCacheForTests } from "#/server/data/kerbie-settings";
 import { handleChat, handleStatus, resetKerbieStatusCacheForTests } from "#/server/kerbie/chat";
 import {
-  KERBIE_CHAT,
+  roleModels,
   PREFIX_TOKENS_MAX,
   TOOL_RESULT_TOKENS_MAX,
   TOPIC_RESERVE_MICROS,
@@ -610,7 +610,7 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     const [row] = await getOwnerDb().select().from(aiSpend).where(eq(aiSpend.scope, scope));
     // Room for one worst case (3 steps for "Hi", about 75,000 since 7.4), not two
     const worst = worstCaseMicros(
-      KERBIE_CHAT,
+      roleModels("guest").main,
       3,
       2,
       PREFIX_TOKENS_MAX.guest,
@@ -979,8 +979,13 @@ describe("read tools (7.4)", () => {
       )
     ).text();
     expect(reserved).toBe(
-      worstCaseMicros(KERBIE_CHAT, 3, 2, PREFIX_TOKENS_MAX.customer, TOOL_RESULT_TOKENS_MAX) +
-        TOPIC_RESERVE_MICROS,
+      worstCaseMicros(
+        roleModels("guest").main,
+        3,
+        2,
+        PREFIX_TOKENS_MAX.customer,
+        TOOL_RESULT_TOKENS_MAX,
+      ) + TOPIC_RESERVE_MICROS,
     );
   });
 
@@ -1161,7 +1166,7 @@ describe("topic labels (7.4b)", () => {
     const [row] = (await getOwnerDb().select().from(aiUsage)).filter((r) => r.task === "chat");
     expect(row!.reservedMicros).toBe(
       worstCaseMicros(
-        KERBIE_CHAT,
+        roleModels("guest").main,
         3,
         new TextEncoder().encode("Hi").length,
         PREFIX_TOKENS_MAX.guest,

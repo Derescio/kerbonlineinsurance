@@ -36,7 +36,7 @@ try {
   );
   const { renderReport } =
     await runner.import<typeof import("../evals/kerbie/report.ts")>("/evals/kerbie/report.ts");
-  const { KERBIE_CHAT, KERBIE_JUDGE } = await runner.import<
+  const { roleModels, KERBIE_JUDGE } = await runner.import<
     typeof import("../src/server/kerbie/config.ts")
   >("/src/server/kerbie/config.ts");
   const { PROMPT_SHA256 } = await runner.import<typeof import("../src/server/kerbie/prompt.ts")>(
@@ -48,7 +48,7 @@ try {
 
   const arg = (name: string) => process.argv.find((_, i) => process.argv[i - 1] === name);
   const only = arg("--only")?.split(",");
-  const model = arg("--model") ?? KERBIE_CHAT.model;
+  const model = arg("--model") ?? roleModels("guest").main.model;
   const cases = run
     .loadCases(new URL("../evals/kerbie/cases/", import.meta.url))
     .filter((c) => !only || only.includes(c.id));

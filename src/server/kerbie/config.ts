@@ -10,14 +10,32 @@ export interface ChatSettings {
   maxOutputTokens: number;
 }
 
-export const KERBIE_CHAT = {
+/** What every chat model shares: thinking differs per model (THINKING_OFF) */
+const CHAT_DEFAULTS = {
   provider: "anthropic",
-  model: "claude-sonnet-5-5",
-  // Thinking off: a guest question needs a clear answer, and thinking delays the first word
-  thinking: "between_tools",
   effort: "low",
   maxOutputTokens: 600,
-} as const satisfies ChatSettings;
+} as const;
+
+/**
+ * Each role's chat model (7.6, decisions 1 to 3, 5 and 7): the main model, the same-provider model
+ * that answers when the main one fails before its first chunk (or null for none), and the main
+ * model's own first-chunk limit (null: it falls back on errors only). A change here is a PR backed
+ * by an eval run (eval-models-7.6.md); there's no runtime router.
+ */
+export const KERBIE_MODELS = {
+  guest: { main: "claude-sonnet-5-5", fallback: null, firstChunkMs: null },
+  customer: { main: "claude-sonnet-5-5", fallback: null, firstChunkMs: null },
+} as const satisfies Record<
+  "guest" | "customer",
+  { main: string; fallback: string | null; firstChunkMs: number | null }
+>;
+
+export interface RoleModels {
+  main: ChatSettings;
+  fallback: ChatSettings | null;
+  firstChunkMs: number | null;
+}
 
 /**
  * Labels each finished question with a topic (7.4b, decision 3): a short, fixed-format answer,
@@ -37,16 +55,31 @@ export const KERBIE_TOPICS = {
 export const TOPIC_RESERVE_MICROS = 1_000;
 
 /** Each chat model's way of turning thinking off (Sonnet 5.5 refuses "disabled") */
-const THINKING_OFF: Readonly<Record<string, ChatSettings["thinking"]>> = {
+export const THINKING_OFF: Readonly<Record<string, ChatSettings["thinking"]>> = {
   "claude-sonnet-5-5": "between_tools",
   "claude-haiku-5-5": "disabled",
 };
 
-/** Kerbie's settings on another chat model, for the eval's `--model`; the route always uses KERBIE_CHAT */
+/** Kerbie's settings on a chat model */
 export function chatSettingsFor(model: string): ChatSettings {
   const thinking = THINKING_OFF[model];
   if (!thinking) throw new Error(`No chat settings for model ${model}`);
-  return { ...KERBIE_CHAT, model, thinking };
+  return { ...CHAT_DEFAULTS, model, thinking };
+}
+
+/**
+ * A role's models. The eval's `--model` overrides the main model, with no fallback and no timeout of
+ * its own: the eval measures one model (7.6, decision 9).
+ */
+export function roleModels(role: "guest" | "customer", override?: string): RoleModels {
+  if (override) return { main: chatSettingsFor(override), fallback: null, firstChunkMs: null };
+  const config: { main: string; fallback: string | null; firstChunkMs: number | null } =
+    KERBIE_MODELS[role];
+  return {
+    main: chatSettingsFor(config.main),
+    fallback: config.fallback ? chatSettingsFor(config.fallback) : null,
+    firstChunkMs: config.firstChunkMs,
+  };
 }
 
 /** Grades eval answers (7.2, decision 23). Advisory only, and never Kerbie's own model */
@@ -77,6 +110,19 @@ export interface TokenUse {
   cacheRead: number;
   cacheWrite: number;
   output: number;
+}
+
+/**
+ * The PRICES key for a model id a response reported: Anthropic may report a dated id
+ * (claude-sonnet-5-5-20261201), and the mock reports its own. Anything unknown is `otherwise`, the
+ * role's main model, so settling a turn never throws on a price (7.6, decision 6).
+ */
+export function modelKey(modelId: string, otherwise: string): string {
+  if (PRICES[modelId]) return modelId;
+  const match = Object.keys(PRICES)
+    .filter((key) => modelId.startsWith(`${key}-`))
+    .sort((a, b) => b.length - a.length)[0];
+  return match ?? otherwise;
 }
 
 export function costUsd(model: string, use: TokenUse): number {

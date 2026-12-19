@@ -10,7 +10,7 @@ import type {
 
 import type { Actor } from "#/server/auth/actor";
 
-import { KERBIE_CHAT, KERBIE_STEP_CAP, chatSettingsFor } from "./config";
+import { KERBIE_STEP_CAP, roleModels } from "./config";
 import { KNOWLEDGE } from "./knowledge";
 import { createMockKerbieModel } from "./mock-model";
 import { CUSTOMER_PROMPT, GUEST_PROMPT } from "./prompt";
@@ -73,14 +73,14 @@ function useMock(): boolean {
 export function buildKerbieCall(
   actor: Actor | null,
   /**
-   * The eval only: try another chat model (the route always uses KERBIE_CHAT), and read fixture
+   * The eval only: try another chat model (the route always uses the role's own), and read fixture
    * sources instead of the database. Tests also pass sources.
    */
   options: { model?: string; sources?: KerbieSources; headers?: Headers; now?: Date } = {},
 ): KerbieCall {
-  const chat = options.model ? chatSettingsFor(options.model) : KERBIE_CHAT;
-  anthropic ??= createAnthropic();
   const role = kerbieRole(actor);
+  const chat = roleModels(role, options.model).main;
+  anthropic ??= createAnthropic();
   return {
     role,
     model: useMock() ? createMockKerbieModel() : anthropic(chat.model),

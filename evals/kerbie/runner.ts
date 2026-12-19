@@ -3,7 +3,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { APICallError, streamText, type ModelMessage } from "ai";
 
 import { buildKerbieCall } from "#/server/kerbie/call";
-import { KERBIE_CHAT, costUsd, type TokenUse } from "#/server/kerbie/config";
+import { costUsd, roleModels, type TokenUse } from "#/server/kerbie/config";
+
+// Until 7.6 Task 5 runs each case on its role's model
+const KERBIE_CHAT = roleModels("guest").main;
 
 import { evalCase, type EvalCase } from "./case";
 import { runChecks, type ToolContext } from "./checks";
