@@ -316,7 +316,7 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       if (settledOnce) return;
       settledOnce = true;
       const usage = turnUsage(end, {
-        model: KERBIE_CHAT.model,
+        mainModel: KERBIE_CHAT.model,
         reservedMicros: reservation.reservedMicros,
         userId: actor?.userId ?? null,
         actor: actorKind(actor),

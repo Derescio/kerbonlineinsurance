@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { PREFIX_TOKENS_MAX, PRICES, chatSettingsFor, costUsd } from "./config";
-import { toMicros, worstCaseMicros } from "./cost";
+import { toMicros, turnReserveMicros, worstCaseMicros } from "./cost";
 
 // The spend cap's arithmetic (7.3, decisions 8 and 9): integer micro-dollars, rounded up, and a
 // worst case no real turn can exceed.
@@ -56,5 +56,44 @@ describe("worstCaseMicros", () => {
         expect(toMicros(costUsd(model, use))).toBeLessThanOrEqual(worst);
       }
     }
+  });
+});
+
+// 7.6, decision 6: a turn that may fall back reserves the dearer model's worst case
+describe("turnReserveMicros", () => {
+  const HAIKU = chatSettingsFor("claude-haiku-5-5");
+
+  it("is the larger of the two models' worst cases", () => {
+    const sonnetWorst = worstCaseMicros(SONNET, 3, 2_000, PREFIX_TOKENS_MAX.guest, 2_000);
+    expect(
+      turnReserveMicros(
+        { main: SONNET, fallback: HAIKU, firstChunkMs: null },
+        3,
+        2_000,
+        PREFIX_TOKENS_MAX.guest,
+        2_000,
+      ),
+    ).toBe(sonnetWorst);
+    expect(
+      turnReserveMicros(
+        { main: HAIKU, fallback: SONNET, firstChunkMs: null },
+        3,
+        2_000,
+        PREFIX_TOKENS_MAX.guest,
+        2_000,
+      ),
+    ).toBe(sonnetWorst);
+  });
+
+  it("with no fallback is the main model's worst case", () => {
+    expect(
+      turnReserveMicros(
+        { main: HAIKU, fallback: null, firstChunkMs: null },
+        3,
+        2_000,
+        PREFIX_TOKENS_MAX.guest,
+        2_000,
+      ),
+    ).toBe(worstCaseMicros(HAIKU, 3, 2_000, PREFIX_TOKENS_MAX.guest, 2_000));
   });
 });

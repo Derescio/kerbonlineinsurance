@@ -2,7 +2,7 @@ import type { LanguageModelUsage } from "ai";
 
 import type { TurnUsage } from "#/server/data/ai-spend";
 
-import { KERBIE_TOPICS, TOPIC_RESERVE_MICROS, costUsd } from "./config";
+import { KERBIE_TOPICS, TOPIC_RESERVE_MICROS, costUsd, modelKey } from "./config";
 import { toMicros } from "./cost";
 import { replySignals } from "./signals";
 
@@ -17,10 +17,28 @@ export interface TurnEnd {
   aborted: boolean;
   errored: boolean;
   text: string;
+  /**
+   * Each finished step's model and usage (7.6, decision 6): a step may be answered by the role's
+   * fallback model, so each is costed at its own price. Unset: the whole turn at the main model.
+   */
+  stepModels?: readonly StepModel[];
+}
+
+export interface StepModel {
+  modelId: string;
+  usage: LanguageModelUsage;
+}
+
+/** The SDK's steps as StepModels: a wrapped step's modelId names the model that answered */
+export function stepModelsOf(
+  steps: readonly { response: { modelId: string }; usage: LanguageModelUsage }[],
+): StepModel[] {
+  return steps.map((step) => ({ modelId: step.response.modelId, usage: step.usage }));
 }
 
 export interface TurnContext {
-  model: string;
+  /** The role's configured main model: what an unknown or missing step model is costed at */
+  mainModel: string;
   reservedMicros: number;
   userId: string | null;
   actor: TurnUsage["actor"];
@@ -50,15 +68,25 @@ function outcome(end: TurnEnd): TurnUsage["outcome"] {
 
 export function turnUsage(end: TurnEnd, context: TurnContext): TurnUsage {
   const use = tokens(end.usage);
+  const main = context.mainModel;
+  const steps = (end.stepModels ?? []).map((step) => ({
+    model: modelKey(step.modelId, main),
+    usage: step.usage,
+  }));
   // No usage reported: charge the worst case it reserved, so the cap never under-counts. The
   // reservation's topic share isn't the chat's: a turn with no label is never billed for one (7.4b)
-  const costMicros = end.usage
-    ? toMicros(costUsd(context.model, use))
-    : Math.max(0, context.reservedMicros - TOPIC_RESERVE_MICROS);
+  const costMicros =
+    steps.length > 0
+      ? steps.reduce((sum, step) => sum + toMicros(costUsd(step.model, tokens(step.usage))), 0)
+      : end.usage
+        ? toMicros(costUsd(main, use))
+        : Math.max(0, context.reservedMicros - TOPIC_RESERVE_MICROS);
   return {
     userId: context.userId,
     actor: context.actor,
-    model: context.model,
+    // The last step's model; a fallback on any step is recorded (7.6, decision 8)
+    model: steps.at(-1)?.model ?? main,
+    fellBack: steps.some((step) => step.model !== main),
     inputTokens: use.noCache,
     cacheReadTokens: use.cacheRead,
     cacheWriteTokens: use.cacheWrite,
