@@ -474,7 +474,7 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     expect(rows[0]).toMatchObject({
       actor: "guest",
       task: "chat",
-      model: "claude-sonnet-5-5",
+      model: KERBIE_MODELS.guest.main,
       outcome: "ok",
       page: "/_site/reviews",
       steps: 1,

@@ -24,7 +24,11 @@ const CHAT_DEFAULTS = {
  * by an eval run (eval-models-7.6.md); there's no runtime router.
  */
 export const KERBIE_MODELS = {
-  guest: { main: "claude-sonnet-5-5", fallback: null, firstChunkMs: null },
+  // eval-models-7.6.md: Haiku passes the guest bar at about 1/20 of Sonnet's cost; Sonnet, which
+  // also passes, answers if Haiku fails before its first chunk or is silent for 4 s
+  guest: { main: "claude-haiku-5-5", fallback: "claude-sonnet-5-5", firstChunkMs: 4_000 },
+  // Haiku fails the customer bar (injection, grounding, answers 75%): Sonnet, and no fallback, so a
+  // provider failure is the panel's honest error and retry (decision 3)
   customer: { main: "claude-sonnet-5-5", fallback: null, firstChunkMs: null },
 } as const satisfies Record<
   "guest" | "customer",
