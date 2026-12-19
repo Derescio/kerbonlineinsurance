@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { buildKerbieCall, todayBlock } from "./call";
 import { KERBIE_MODELS, roleModels } from "./config";
+import { isFallbackModel } from "./fallback-model";
 import { KNOWLEDGE, KNOWLEDGE_SHA256 } from "./knowledge";
 import { CUSTOMER_PROMPT, DONT_KNOW, GUEST_PROMPT, PROMPT_SHA256 } from "./prompt";
 
@@ -113,6 +114,27 @@ describe("buildKerbieCall", () => {
         effort: roleModels("guest").main.effort,
       },
     });
+  });
+
+  // 7.6, decisions 1 and 5
+  it("each role gets its configured main model", () => {
+    expect(buildKerbieCall(null).models.main.model).toBe(KERBIE_MODELS.guest.main);
+    expect(buildKerbieCall(CUSTOMER).models.main.model).toBe(KERBIE_MODELS.customer.main);
+  });
+
+  it("a role with a fallback gets the wrapper, one without gets the bare model", () => {
+    for (const actor of [null, CUSTOMER]) {
+      const call = buildKerbieCall(actor);
+      const model = call.model as { modelId: string };
+      expect(model.modelId).toBe(call.models.main.model);
+      expect(isFallbackModel(call.model)).toBe(call.models.fallback !== null);
+    }
+  });
+
+  it("the eval's model is never wrapped", () => {
+    const call = buildKerbieCall(null, { model: "claude-haiku-5-5" });
+    expect(call.models.fallback).toBeNull();
+    expect(isFallbackModel(call.model)).toBe(false);
   });
 
   it("gives guests the review tool and customers the account and action tools too (7.4, 7.5)", () => {

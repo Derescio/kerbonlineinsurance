@@ -1,0 +1,1 @@
+ALTER TABLE "ai_usage" ADD COLUMN "fell_back" boolean DEFAULT false NOT NULL;

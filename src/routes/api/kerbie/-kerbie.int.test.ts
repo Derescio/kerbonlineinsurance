@@ -17,12 +17,16 @@ import {
 import { resetKerbieSettingsCacheForTests } from "#/server/data/kerbie-settings";
 import { handleChat, handleStatus, resetKerbieStatusCacheForTests } from "#/server/kerbie/chat";
 import {
+  KERBIE_MODELS,
+  PRICES,
+  THINKING_OFF,
   roleModels,
   PREFIX_TOKENS_MAX,
   TOOL_RESULT_TOKENS_MAX,
   TOPIC_RESERVE_MICROS,
 } from "#/server/kerbie/config";
-import { worstCaseMicros } from "#/server/kerbie/cost";
+import { turnReserveMicros } from "#/server/kerbie/cost";
+import { createFallbackModel } from "#/server/kerbie/fallback-model";
 import { DONT_KNOW } from "#/server/kerbie/prompt";
 import {
   CAR_POLICY,
@@ -501,6 +505,80 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     expect(await spend("user:user-1")).toMatchObject({ turns: 1, reservedMicros: 0 });
   });
 
+  // 7.6, decision 5 (phase.md: "provider error → the fallback model answers")
+  const overloaded = () =>
+    new APICallError({ message: "Overloaded", url: "x", requestBodyValues: {}, statusCode: 529 });
+  const otherModel = Object.keys(PRICES).find(
+    (id) => id !== KERBIE_MODELS.guest.main && THINKING_OFF[id],
+  )!;
+  const fallingBack = (fallback: LanguageModelV4) =>
+    createFallbackModel({
+      main: scripted([{ type: "error", error: overloaded() }]),
+      mainId: KERBIE_MODELS.guest.main,
+      fallback,
+      fallbackId: otherModel,
+      fallbackThinking: THINKING_OFF[otherModel]!,
+      firstChunkMs: null,
+      log: () => {},
+    });
+
+  it("provider error → the fallback model answers, and the row says so", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    const response = await handleChat(
+      chat({ messages: [user("What's an excess?")] }, { cookie }),
+      deps({ model: fallingBack(createMockKerbieModel({ delayMs: 0 })) }),
+    );
+    expect(response.status).toBe(200);
+    const text = (await chunks(response))
+      .flatMap((c) => (c.type === "text-delta" ? [c.delta as string] : []))
+      .join("");
+    expect(text).toBe(MOCK_REPLY);
+    await settled();
+    const [row] = (await getOwnerDb().select().from(aiUsage)).filter((r) => r.task === "chat");
+    expect(row).toMatchObject({ fellBack: true, model: otherModel, outcome: "ok" });
+  });
+
+  it("both models fail → 502, settled once, nothing billed", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    await getOwnerDb().delete(aiSpend);
+    const response = await handleChat(
+      chat({ messages: [user("What's an excess?")] }, { cookie }),
+      deps({ model: fallingBack(scripted([{ type: "error", error: overloaded() }])) }),
+    );
+    expect(response.status).toBe(502);
+    await settled();
+    const rows = (await getOwnerDb().select().from(aiUsage)).filter((r) => r.task === "chat");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ outcome: "error", costMicros: 0, fellBack: false });
+    expect(await spend(await guestScope())).toMatchObject({ reservedMicros: 0, spentMicros: 0 });
+  });
+
+  it("a guest's row records the guest model and a customer's the customer model", async () => {
+    const cookie = await passCookieFor();
+    await settled();
+    await getOwnerDb().delete(aiUsage);
+    await getOwnerDb()
+      .insert(users)
+      .values({ id: "user-1", name: "Maya Patel", email: "maya@example.com" })
+      .onConflictDoNothing();
+    await (await handleChat(chat({ messages: [user("Hi")] }, { cookie }), deps())).text();
+    await (await handleChat(chat({ messages: [user("Hi")] }), deps({ getActor: customer }))).text();
+    await settled();
+    const rows = (await getOwnerDb().select().from(aiUsage)).filter((r) => r.task === "chat");
+    expect(rows.find((r) => r.actor === "guest")).toMatchObject({
+      model: KERBIE_MODELS.guest.main,
+      fellBack: false,
+    });
+    expect(rows.find((r) => r.actor === "customer")).toMatchObject({
+      model: KERBIE_MODELS.customer.main,
+      fellBack: false,
+    });
+  });
+
   it("the row holds no message text and nothing is logged with it", async () => {
     const cookie = await passCookieFor();
     const logs: unknown[] = [];
@@ -609,8 +687,8 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     const scope = await guestScope();
     const [row] = await getOwnerDb().select().from(aiSpend).where(eq(aiSpend.scope, scope));
     // Room for one worst case (3 steps for "Hi", about 75,000 since 7.4), not two
-    const worst = worstCaseMicros(
-      roleModels("guest").main,
+    const worst = turnReserveMicros(
+      roleModels("guest"),
       3,
       2,
       PREFIX_TOKENS_MAX.guest,
@@ -979,8 +1057,8 @@ describe("read tools (7.4)", () => {
       )
     ).text();
     expect(reserved).toBe(
-      worstCaseMicros(
-        roleModels("guest").main,
+      turnReserveMicros(
+        roleModels("customer"),
         3,
         2,
         PREFIX_TOKENS_MAX.customer,
@@ -1165,8 +1243,8 @@ describe("topic labels (7.4b)", () => {
     await settled();
     const [row] = (await getOwnerDb().select().from(aiUsage)).filter((r) => r.task === "chat");
     expect(row!.reservedMicros).toBe(
-      worstCaseMicros(
-        roleModels("guest").main,
+      turnReserveMicros(
+        roleModels("guest"),
         3,
         new TextEncoder().encode("Hi").length,
         PREFIX_TOKENS_MAX.guest,

@@ -17,18 +17,14 @@ import {
   PREFIX_TOKENS_MAX,
   TOOL_RESULT_TOKENS_MAX,
   TOPIC_RESERVE_MICROS,
-  roleModels,
 } from "./config";
-
-// Until 7.6 Task 4 wires each role's models through the route
-const KERBIE_CHAT = roleModels("guest").main;
-import { worstCaseMicros } from "./cost";
+import { turnReserveMicros } from "./cost";
 import { displayParts } from "./display-parts";
 import { MAX_BODY_BYTES, parseChatRequest } from "./request";
 import { PASS_COOKIE, issuePass, passCookie, signReply, verifyPass } from "./signing";
 import type { KerbieSources } from "./tools/sources";
 import { labelTopic, topicContext } from "./topics";
-import { topicUsage, turnUsage } from "./usage";
+import { stepModelsOf, topicUsage, turnUsage } from "./usage";
 import type { TurnEnd } from "./usage";
 
 // POST /api/kerbie/chat and GET /api/kerbie/status (7.2, decisions 6 to 13; 7.3, decision 10). The
@@ -294,8 +290,9 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       subject,
       // The turn's worst case, and its topic label's (7.4b, decision 7)
       amountMicros:
-        worstCaseMicros(
-          KERBIE_CHAT,
+        turnReserveMicros(
+          // The dearer of the role's main and fallback models (7.6, decision 6)
+          call.models,
           KERBIE_STEP_CAP,
           textBytes(parsed.messages),
           PREFIX_TOKENS_MAX[call.role],
@@ -316,7 +313,7 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       if (settledOnce) return;
       settledOnce = true;
       const usage = turnUsage(end, {
-        mainModel: KERBIE_CHAT.model,
+        mainModel: call.models.main.model,
         reservedMicros: reservation.reservedMicros,
         userId: actor?.userId ?? null,
         actor: actorKind(actor),
@@ -409,13 +406,14 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     };
     // Steps that finished: a later step's error still bills the earlier ones (7.4 checkpoint
     // review: a tool step, then a provider error, used to settle as nothing billed)
-    const finishedSteps: { usage: LanguageModelUsage }[] = [];
+    const finishedSteps: { response: { modelId: string }; usage: LanguageModelUsage }[] = [];
     settleOnFailure = () => {
       if (finishedSteps.length > 0) {
         settle({
           ...failedEnd(false),
           usage: sumSteps(finishedSteps),
           steps: finishedSteps.length,
+          stepModels: stepModelsOf(finishedSteps),
         });
       } else settle(errored ? nothingBilled : failedEnd(false));
     };
@@ -429,8 +427,9 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       stopWhen: call.stopWhen,
       prepareStep: call.prepareStep,
       providerOptions: call.providerOptions,
-      maxOutputTokens: KERBIE_CHAT.maxOutputTokens,
-      maxRetries: 1,
+      maxOutputTokens: call.models.main.maxOutputTokens,
+      // The fallback wrapper's main-then-fallback is the one retry (7.6, decision 7)
+      maxRetries: 0,
       timeout: { firstChunkMs: 8_000, totalMs: 30_000 },
       abortSignal: request.signal,
       onChunk: ({ chunk }) => {
@@ -451,9 +450,15 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
           aborted: false,
           errored,
           text: event.text,
+          stepModels: stepModelsOf(event.steps),
         }),
       onAbort: (event) =>
-        settle({ ...failedEnd(true), usage: sumSteps(event.steps), steps: event.steps.length }),
+        settle({
+          ...failedEnd(true),
+          usage: sumSteps(event.steps),
+          steps: event.steps.length,
+          stepModels: stepModelsOf(event.steps),
+        }),
       onError: ({ error }) => {
         logFailure(error);
         errored = true;

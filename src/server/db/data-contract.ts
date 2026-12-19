@@ -1127,6 +1127,8 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
         "page",
         "dont_know",
         "handoff",
+        // 7.6, decision 8
+        "fell_back",
       ),
       user_id: "hash",
     },

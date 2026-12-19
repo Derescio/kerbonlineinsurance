@@ -148,6 +148,8 @@ export const aiUsage = pgTable(
     page: text(),
     dontKnow: boolean().notNull(),
     handoff: boolean().notNull(),
+    // A step was answered by the role's fallback model (7.6, decision 8); `model` is the last step's
+    fellBack: boolean().notNull().default(false),
   },
   (t) => [
     index("ai_usage_user_day_idx").on(t.userId, t.day),
