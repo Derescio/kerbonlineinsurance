@@ -239,6 +239,40 @@ describe("createFallbackModel", () => {
     expect(fallback.doStreamCalls).toHaveLength(0);
   });
 
+  // Checkpoint review: once the reply has started, the request's abort still reaches the main call
+  it("relays the request's abort to the main call after the first content chunk", async () => {
+    const request = new AbortController();
+    const main = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: streamOf(
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "text-start", id: "t" },
+            { type: "text-delta", id: "t", delta: "Hi" },
+          ],
+          200,
+        ),
+      }),
+    });
+    const { model } = wrap(main, answering("never"));
+    const { stream } = await model.doStream({ ...OPTIONS, abortSignal: request.signal });
+    request.abort();
+    expect(main.doStreamCalls[0]!.abortSignal?.aborted).toBe(true);
+    await stream.cancel();
+  });
+
+  it("aborts the main call when its stream is cancelled", async () => {
+    const main = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: streamOf(answer("Hi").slice(0, 3), 200),
+      }),
+    });
+    const { model } = wrap(main, answering("never"));
+    const { stream } = await model.doStream(OPTIONS);
+    await stream.cancel();
+    expect(main.doStreamCalls[0]!.abortSignal?.aborted).toBe(true);
+  });
+
   it("passes the fallback's own failure through", async () => {
     const { model } = wrap(rejecting(apiError(529)), rejecting(apiError(503)));
     await expect(model.doStream(OPTIONS)).rejects.toMatchObject({ statusCode: 503 });

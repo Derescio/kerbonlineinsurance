@@ -20,6 +20,7 @@ import {
 } from "./config";
 import { turnReserveMicros } from "./cost";
 import { displayParts } from "./display-parts";
+import { isFallbackModel } from "./fallback-model";
 import { MAX_BODY_BYTES, parseChatRequest } from "./request";
 import { PASS_COOKIE, issuePass, passCookie, signReply, verifyPass } from "./signing";
 import type { KerbieSources } from "./tools/sources";
@@ -419,8 +420,9 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
     };
 
     // 7. The model, up to 3 steps, the last one text only (7.4, decision 7)
+    const model = deps.model ?? call.model;
     const result = streamText({
-      model: deps.model ?? call.model,
+      model,
       instructions: call.system,
       messages: await convertToModelMessages(parsed.messages),
       tools: call.tools,
@@ -428,8 +430,9 @@ export async function handleChat(request: Request, deps: ChatDeps = {}): Promise
       prepareStep: call.prepareStep,
       providerOptions: call.providerOptions,
       maxOutputTokens: call.models.main.maxOutputTokens,
-      // The fallback wrapper's main-then-fallback is the one retry (7.6, decision 7)
-      maxRetries: 0,
+      // With a fallback, its main-then-fallback is the one retry (7.6, decision 7); without one,
+      // the SDK's single retry stays (checkpoint review)
+      maxRetries: isFallbackModel(model) ? 0 : 1,
       timeout: { firstChunkMs: 8_000, totalMs: 30_000 },
       abortSignal: request.signal,
       onChunk: ({ chunk }) => {

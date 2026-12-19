@@ -87,8 +87,8 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
       },
       providerOptions: call.providerOptions,
       maxOutputTokens: call.models.main.maxOutputTokens,
-      // As the route: the fallback wrapper is its one retry, and the eval has none (7.6)
-      maxRetries: 0,
+      // As the route for an unwrapped model: the SDK's one retry (7.6 checkpoint review)
+      maxRetries: 1,
       timeout: { firstChunkMs: 8_000, totalMs: 30_000 },
     });
     for await (const chunk of result.textStream) {

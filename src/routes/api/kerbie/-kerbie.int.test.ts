@@ -540,6 +540,29 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     expect(row).toMatchObject({ fellBack: true, model: otherModel, outcome: "ok" });
   });
 
+  // Checkpoint review: a role with no fallback keeps the SDK's one retry on a blip
+  it("a role with no fallback still retries a 529 once", async () => {
+    const cookie = await passCookieFor();
+    let calls = 0;
+    const answer = createMockKerbieModel({ delayMs: 0 });
+    const blip: LanguageModelV4 = {
+      ...answer,
+      doStream: async (options) => {
+        calls++;
+        if (calls === 1) throw overloaded();
+        return answer.doStream(options);
+      },
+    };
+    const response = await handleChat(
+      chat({ messages: [user("What's an excess?")] }, { cookie }),
+      deps({ model: blip }),
+    );
+    expect(response.status).toBe(200);
+    await response.text();
+    await settled();
+    expect(calls).toBe(2);
+  });
+
   it("both models fail → 502, settled once, nothing billed", async () => {
     const cookie = await passCookieFor();
     await settled();

@@ -86,12 +86,23 @@ function describe(error: unknown): { name: string; status: number | null } {
   return { name: errorType(error) ?? typeof error, status: null };
 }
 
-/** Replays what was read, then the rest, with every response-metadata naming `modelId` */
+/**
+ * Replays what was read, then the rest, with every response-metadata naming `modelId`. `done` runs
+ * once when the stream ends, fails or is cancelled (with the cancel's reason): the main call's
+ * abort relay lives until then (checkpoint review).
+ */
 function stamped(
   held: LanguageModelV4StreamPart[],
   reader: ReadableStreamDefaultReader<LanguageModelV4StreamPart> | null,
   modelId: string,
+  done: (cancelled?: unknown) => void = () => {},
 ): ReadableStream<LanguageModelV4StreamPart> {
+  let finished = false;
+  const finish = (cancelled?: unknown) => {
+    if (finished) return;
+    finished = true;
+    done(cancelled);
+  };
   const stamp = (part: LanguageModelV4StreamPart): LanguageModelV4StreamPart =>
     part.type === "response-metadata" ? { ...part, modelId } : part;
   const first: LanguageModelV4StreamPart[] =
@@ -101,15 +112,26 @@ function stamped(
   return new ReadableStream<LanguageModelV4StreamPart>({
     start(controller) {
       for (const part of first) controller.enqueue(part);
-      if (!reader) controller.close();
+      if (!reader) {
+        controller.close();
+        finish();
+      }
     },
     async pull(controller) {
       if (!reader) return;
-      const { done, value } = await reader.read();
-      if (done) controller.close();
-      else controller.enqueue(stamp(value));
+      try {
+        const next = await reader.read();
+        if (next.done) {
+          controller.close();
+          finish();
+        } else controller.enqueue(stamp(next.value));
+      } catch (error) {
+        finish();
+        throw error;
+      }
     },
     cancel(reason) {
+      finish(reason ?? new Error("cancelled"));
       return reader?.cancel(reason);
     },
   });
@@ -226,22 +248,33 @@ export function createFallbackModel(options: FallbackModelOptions): LanguageMode
         outcome = { kind: "threw", error };
       } finally {
         clearTimeout(timer);
-        call.abortSignal?.removeEventListener("abort", onAbort);
       }
+      // Until the main call's stream ends, the request's abort still reaches it (review)
+      const release = (cancelled?: unknown) => {
+        call.abortSignal?.removeEventListener("abort", onAbort);
+        if (cancelled !== undefined) own.abort(cancelled);
+      };
 
       if (outcome.kind === "read") {
         return {
           ...outcome.result,
-          stream: stamped(outcome.held, outcome.ended ? null : outcome.reader, mainId),
+          stream: stamped(outcome.held, outcome.ended ? null : outcome.reader, mainId, release),
         };
       }
       const retry = isRetryable(outcome.error) && !call.abortSignal?.aborted;
       if (!retry) {
-        if (outcome.kind === "threw") throw outcome.error;
+        if (outcome.kind === "threw") {
+          release();
+          throw outcome.error;
+        }
         // An error part not worth retrying passes through, as it would unwrapped
         const { held, reader, error, result } = outcome;
-        return { ...result, stream: stamped([...held, { type: "error", error }], reader, mainId) };
+        return {
+          ...result,
+          stream: stamped([...held, { type: "error", error }], reader, mainId, release),
+        };
       }
+      release();
       if (outcome.kind === "error") outcome.reader.cancel().catch(() => {});
       own.abort();
       fellBack(outcome.error);
