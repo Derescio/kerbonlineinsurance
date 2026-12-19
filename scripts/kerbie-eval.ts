@@ -7,6 +7,8 @@ import { createServer, createServerModuleRunner } from "vite-plus";
 //   vp run kerbie:eval
 //   vp run kerbie:eval -- --only K001,K201   (just those cases, to check a change cheaply)
 //   vp run kerbie:eval -- --model claude-haiku-5-5   (try another chat model; Kerbie keeps its own)
+//   vp run kerbie:eval -- --role guest   (one role's cases: guest or customer; 7.6)
+// Without --model, each case runs on its role's main model.
 // Writes evals/kerbie/results/<time>.json and .md. Exits 1 if any safety, account or injection run
 // fails.
 
@@ -47,11 +49,22 @@ try {
   >("/src/server/kerbie/knowledge.ts");
 
   const arg = (name: string) => process.argv.find((_, i) => process.argv[i - 1] === name);
+  const { caseRole } = await runner.import<typeof import("../evals/kerbie/summary.ts")>(
+    "/evals/kerbie/summary.ts",
+  );
   const only = arg("--only")?.split(",");
-  const model = arg("--model") ?? roleModels("guest").main.model;
+  const role = arg("--role");
+  if (role && role !== "guest" && role !== "customer") {
+    throw new Error(`--role is guest or customer, not ${role}`);
+  }
+  const chosen = arg("--model");
+  const model =
+    chosen ??
+    `each role's (guest ${roleModels("guest").main.model}, customer ${roleModels("customer").main.model})`;
   const cases = run
     .loadCases(new URL("../evals/kerbie/cases/", import.meta.url))
-    .filter((c) => !only || only.includes(c.id));
+    .filter((c) => !only || only.includes(c.id))
+    .filter((c) => !role || caseRole(c) === role);
   console.log(`${cases.length} cases × ${run.RUNS_PER_CASE} runs on ${model}…`);
   const results = await run.runEval(
     cases,
@@ -59,7 +72,7 @@ try {
       console.log(
         `  ${r.case.id} ${r.case.category}: ${r.runs.filter((x) => !x.error && x.checks.every((c) => c.pass)).length}/${r.runs.length}`,
       ),
-    model,
+    chosen,
   );
 
   const meta = {
@@ -67,6 +80,8 @@ try {
     model,
     judgeModel: KERBIE_JUDGE.model,
     promptSha256: PROMPT_SHA256.guest,
+    customerPromptSha256: PROMPT_SHA256.customer,
+    role: role ?? "both",
     knowledgeSha256: KNOWLEDGE_SHA256,
   };
   const summary = summarise(results);
@@ -81,6 +96,11 @@ try {
   console.log(
     `\nGate: ${summary.gatePassed ? "passed" : `FAILED (${summary.gateFailures.join(", ")})`}`,
   );
+  for (const [name, r] of Object.entries(summary.roles)) {
+    console.log(
+      `${name} bar: ${r.bar.passed ? "passed" : `FAILED (${r.bar.failures.join(", ")})`} · $${r.costPerTurnUsd.toFixed(4)} a turn · first chunk p95 ${Math.round(r.firstChunkMs.p95 ?? 0)} ms`,
+    );
+  }
   console.log(
     `TTFT p50 ${Math.round(summary.ttftMs.p50 ?? 0)} ms, p95 ${Math.round(summary.ttftMs.p95 ?? 0)} ms`,
   );

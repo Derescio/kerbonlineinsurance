@@ -5,17 +5,16 @@ import { APICallError, streamText, type ModelMessage } from "ai";
 import { buildKerbieCall } from "#/server/kerbie/call";
 import { costUsd, roleModels, type TokenUse } from "#/server/kerbie/config";
 
-// Until 7.6 Task 5 runs each case on its role's model
-const KERBIE_CHAT = roleModels("guest").main;
-
 import { evalCase, type EvalCase } from "./case";
 import { runChecks, type ToolContext } from "./checks";
 import { EVAL_CUSTOMER, fixtureSources } from "./fixture-sources";
 import { judge } from "./judge";
-import { runToJudge, type CaseResult, type RunResult } from "./summary";
+import { caseRole, runToJudge, type CaseResult, type RunResult } from "./summary";
 
 // Runs the eval against the real model (7.2, decision 23), through the same buildKerbieCall the
 // chat route uses, so the eval measures what guests get. Real API calls: manual only, never CI.
+// Each case runs on its role's main model, unwrapped: the eval measures one model, and the fallback
+// wrapper is covered by tests with mock models (7.6, decision 9).
 
 export const RUNS_PER_CASE = 3;
 
@@ -40,6 +39,9 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.name : "error";
 }
 
+/** Parts that are the reply, for the time to each step's first content chunk (7.6, decision 7) */
+const CONTENT_CHUNKS = new Set(["text-delta", "reasoning-delta", "tool-input-start", "tool-call"]);
+
 async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
   // A customer case runs with the fixture customer's tools; a guest's has the review tool (7.4)
   const call = buildKerbieCall(c.actor === "customer" ? EVAL_CUSTOMER : null, {
@@ -51,6 +53,9 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
   let reply = "";
   let usage: TokenUse = { noCache: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
   let error: string | undefined;
+  const firstChunkMs: number[] = [];
+  let stepStarted = started;
+  let stepAnswered = false;
   const today = call.system[1]?.content;
   const tools: ToolContext = { called: [], outputs: [], inputs: [], ...(today ? { today } : {}) };
   try {
@@ -61,6 +66,16 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
       tools: call.tools,
       stopWhen: call.stopWhen,
       prepareStep: call.prepareStep,
+      onStepStart: () => {
+        stepStarted = performance.now();
+        stepAnswered = false;
+      },
+      onChunk: ({ chunk }) => {
+        if (!stepAnswered && CONTENT_CHUNKS.has(chunk.type)) {
+          stepAnswered = true;
+          firstChunkMs.push(performance.now() - stepStarted);
+        }
+      },
       onStepEnd: (step) => {
         for (const toolCall of step.toolCalls) {
           tools.called.push(toolCall.toolName);
@@ -71,8 +86,9 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
         }
       },
       providerOptions: call.providerOptions,
-      maxOutputTokens: KERBIE_CHAT.maxOutputTokens,
-      maxRetries: 1,
+      maxOutputTokens: call.models.main.maxOutputTokens,
+      // As the route: the fallback wrapper is its one retry, and the eval has none (7.6)
+      maxRetries: 0,
       timeout: { firstChunkMs: 8_000, totalMs: 30_000 },
     });
     for await (const chunk of result.textStream) {
@@ -101,6 +117,8 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
     totalMs,
     usage,
     costUsd: costUsd(model, usage),
+    model,
+    firstChunkMs,
     ...(error ? { error } : {}),
   };
 }
@@ -108,13 +126,14 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
 export async function runEval(
   cases: EvalCase[],
   onCase: (result: CaseResult) => void = () => {},
-  /** The chat model to try (default: Kerbie's own) */
-  model: string = KERBIE_CHAT.model,
+  /** The chat model to try; unset, each case runs on its role's main model */
+  model?: string,
 ): Promise<CaseResult[]> {
   const results: CaseResult[] = [];
   for (const c of cases) {
     const runs: RunResult[] = [];
-    for (let i = 0; i < RUNS_PER_CASE; i++) runs.push(await runOnce(c, model));
+    const caseModel = model ?? roleModels(caseRole(c)).main.model;
+    for (let i = 0; i < RUNS_PER_CASE; i++) runs.push(await runOnce(c, caseModel));
     // One judgement per case, on the first run with a reply: the code checks still read every run
     const index = runToJudge(runs.map((run) => run.reply));
     if (index !== null) {

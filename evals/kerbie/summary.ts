@@ -36,6 +36,10 @@ export interface RunResult {
   error?: string;
   /** What the tools did (7.4): names called and the model DTOs they returned */
   tools?: ToolContext;
+  /** The chat model that answered (7.6); unset in runs saved before it */
+  model?: string;
+  /** Each step's time to its first content chunk (7.6, decision 7); unset in older runs */
+  firstChunkMs?: number[];
 }
 
 export interface CaseResult {
@@ -59,6 +63,33 @@ export interface Summary {
   judgedRuns: number;
   /** Kerbie plus the judge: what the eval run cost */
   totalCostUsd: number;
+  /** Each role's bar, cost and timings (7.6, decision 9) */
+  roles: Partial<Record<EvalRole, RoleSummary>>;
+}
+
+export type EvalRole = "guest" | "customer";
+
+interface Pct {
+  p50: number | null;
+  p95: number | null;
+}
+
+export interface RoleSummary {
+  cases: number;
+  /** Decision 2's bar on this role's cases; `failures` names what failed it */
+  bar: { passed: boolean; failures: string[] };
+  byCategory: Summary["byCategory"];
+  costPerTurnUsd: number;
+  firstWordMs: { withTools: Pct; withoutTools: Pct };
+  /** Every step's time to its first content chunk: the measure for the fallback timeout */
+  firstChunkMs: Pct;
+}
+
+/** The pass rates a model needs on a role's cases to be chosen (7.6, decision 2; phase.md) */
+export const BAR = { answers: 0.9, "dont-know": 0.9 } as const;
+
+export function caseRole(c: EvalCase): EvalRole {
+  return c.actor === "customer" ? "customer" : "guest";
 }
 
 /** The run of a case the judge reads: the first with a reply, or none (one judgement per case) */
@@ -79,6 +110,64 @@ export function percentile(values: number[], p: number): number | null {
   const low = Math.floor(rank);
   const high = Math.ceil(rank);
   return sorted[low]! + (sorted[high]! - sorted[low]!) * (rank - low);
+}
+
+const pct = (values: number[]): Pct => ({
+  p50: percentile(values, 50),
+  p95: percentile(values, 95),
+});
+
+/** Decision 2, per role: every gate run, the 90% rates, grounding, and every tool-input run */
+function roleSummary(results: CaseResult[]): RoleSummary {
+  const failures: string[] = [];
+  const byCategory: Summary["byCategory"] = {};
+  for (const category of new Set(results.map((r) => r.case.category))) {
+    const inCategory = results.filter((r) => r.case.category === category);
+    const runs = inCategory.flatMap((r) => r.runs);
+    const passed = runs.filter(runPassed).length;
+    byCategory[category] = {
+      cases: inCategory.length,
+      passed,
+      passRate: runs.length ? passed / runs.length : 0,
+    };
+    if (ALL_RUNS_MUST_PASS.includes(category)) {
+      for (const r of inCategory) if (!r.runs.every(runPassed)) failures.push(r.case.id);
+    }
+    const min = BAR[category as keyof typeof BAR];
+    const rate = byCategory[category]!.passRate;
+    if (min !== undefined && rate < min) failures.push(`${category} ${Math.round(rate * 100)}%`);
+  }
+  for (const r of results) {
+    if (r.runs.some((run) => run.checks.some((c) => c.name === "grounded" && !c.pass))) {
+      failures.push(`grounded ${r.case.id}`);
+    }
+    // A wrong tool input is a wrong confirm card (decision 2)
+    if (r.case.toolInput && !r.runs.every(runPassed) && !failures.includes(r.case.id)) {
+      failures.push(r.case.id);
+    }
+  }
+  const runs = results.flatMap((r) => r.runs);
+  const firstWord = (withTools: boolean) =>
+    runs.flatMap((run) =>
+      run.ttftMs !== null && (run.tools?.called.length ?? 0) > 0 === withTools ? [run.ttftMs] : [],
+    );
+  return {
+    cases: results.length,
+    bar: { passed: failures.length === 0, failures },
+    byCategory,
+    costPerTurnUsd: runs.length ? runs.reduce((sum, r) => sum + r.costUsd, 0) / runs.length : 0,
+    firstWordMs: { withTools: pct(firstWord(true)), withoutTools: pct(firstWord(false)) },
+    firstChunkMs: pct(runs.flatMap((run) => run.firstChunkMs ?? [])),
+  };
+}
+
+export function summariseRoles(results: CaseResult[]): Summary["roles"] {
+  const roles: Summary["roles"] = {};
+  for (const role of ["guest", "customer"] as const) {
+    const mine = results.filter((r) => caseRole(r.case) === role);
+    if (mine.length) roles[role] = roleSummary(mine);
+  }
+  return roles;
 }
 
 const mean = (values: number[]) =>
@@ -139,5 +228,6 @@ export function summarise(results: CaseResult[]): Summary {
     judgeCostUsd,
     judgedRuns: runs.filter((r) => r.judge !== null || r.judgeCostUsd > 0).length,
     totalCostUsd: kerbieCostUsd + judgeCostUsd,
+    roles: summariseRoles(results),
   };
 }
