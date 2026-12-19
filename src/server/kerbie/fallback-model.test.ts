@@ -220,6 +220,25 @@ describe("createFallbackModel", () => {
     expect(log.mock.calls[0]![0]).toMatchObject({ name: "FirstChunkTimeout", status: null });
   });
 
+  // Final review: a text-start carries no words, so a main that stalls after it still falls back
+  it("falls back when the main stalls after text-start, before any words", async () => {
+    const main = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: streamOf(
+          [
+            { type: "stream-start", warnings: [] },
+            { type: "text-start", id: "t" },
+          ],
+          500,
+        ),
+      }),
+    });
+    const { model } = wrap(main, answering("From the fallback"), { firstChunkMs: 50 });
+    const parts = await read((await model.doStream(OPTIONS)).stream);
+    expect(textOf(parts)).toBe("From the fallback");
+    expect(main.doStreamCalls[0]!.abortSignal?.aborted).toBe(true);
+  });
+
   it("doesn't fall back when the request itself is aborted", async () => {
     const request = new AbortController();
     const main = new MockLanguageModelV4({

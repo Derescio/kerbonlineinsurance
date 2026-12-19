@@ -34,7 +34,13 @@ Notes:
 | Guest | Haiku 5.5 | Sonnet 5.5 | 4 s | Both pass. Haiku is the cheaper, at about 1/20 of the cost per turn and a third of the time to the first word. Sonnet is the next to pass, so it's the fallback. |
 | Customer | Sonnet 5.5 | none | none | Sonnet is the only model that passes. With no fallback, a provider failure shows the panel's error and retry (decision 3), and the SDK keeps its one retry. |
 
-**The guest's 4 s limit** (decision 7): `max(4 s, 2 × 564 ms)` = 4 s, the first chunk p95 on Haiku across every step. That leaves the fallback 4 s of the route's 8 s, which is over the 3 s minimum.
+**The guest's 4 s limit** (decision 7): `max(4 s, 2 × 564 ms)` = 4 s, from Haiku's first chunk p95 across every step. These were steps without tools only: guests' review-tool steps weren't in this run, so `kerbie:usage` is where to watch it.
+
+**How the two timers fit** (corrected after the final review): decision 7 assumed the 4 s came out of the route's 8 s. It doesn't:
+- The SDK starts its 8 s first-chunk timer only once the model's `doStream` has returned. The wrapper returns only after the main model's first content, or the fallback's first part.
+- So after a 4 s timeout, the fallback gets a full 8 s for its first output. Its connection is bounded only by the route's 30 s total.
+- A guest whose Haiku call stalls waits about 4 s more than with no fallback, and is never cut off earlier.
+- The "≥ 3 s left for the fallback" rule therefore always holds. A later change to `firstChunkMs` only needs the 4 s floor and a total that fits in 30 s.
 
 **What a guest turn reserves:** the dearer of the two models' worst cases, which is Sonnet's, the same as before 7.6. So the caps allow the same number of guest messages; only the real cost per message drops.
 

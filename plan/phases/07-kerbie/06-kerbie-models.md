@@ -176,6 +176,8 @@ Damion chose **A** on 18 Dec 2026.
    - If that leaves the fallback less than 3 s of the 8 s, the role has no first-chunk timeout of its own. Its fallback then starts only on errors.
    - The value per role goes in `KERBIE_MODELS`. *(My call: a healthy turn should never trip it.)*
 
+   **Corrected after the build (final review, 19 Dec 2026):** the route's 8 s isn't shared. The SDK starts it only once the wrapper's `doStream` returns, which is after the main model's first content or the fallback's first part. The fallback always gets its own 8 s within the 30 s total, so the 3 s rule above can't bite. See eval-models-7.6.md.
+
 8. **Recording a fallback.**
    - **Migration 0045:** `ai_usage` gains `fell_back boolean not null default false`. `model` holds the model of the turn's last step.
    - **`kerbie:usage`** shows fallbacks per day.

@@ -43,8 +43,21 @@ const RETRYABLE_TYPES = new Set([
   "timeout_error",
 ]);
 
-/** Parts that aren't the reply: anything else is the first content chunk */
-const NOT_CONTENT = new Set(["stream-start", "response-metadata", "raw", "error", "finish"]);
+/**
+ * Parts that aren't the reply: anything else is the first content chunk. A block's start and end
+ * carry no words, so a main model that stalls after one still falls back (final review).
+ */
+const NOT_CONTENT = new Set([
+  "stream-start",
+  "response-metadata",
+  "raw",
+  "error",
+  "finish",
+  "text-start",
+  "text-end",
+  "reasoning-start",
+  "reasoning-end",
+]);
 
 class FirstChunkTimeout extends Error {
   override name = "FirstChunkTimeout";
