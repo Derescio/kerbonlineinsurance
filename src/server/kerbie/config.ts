@@ -147,8 +147,12 @@ export function costUsd(model: string, use: TokenUse): number {
  */
 export const KERBIE_LIMITS = {
   messagesPerDay: 50,
-  /** $0.25 a London day, in micro-dollars */
-  personalCapMicros: 250_000,
+  /**
+   * $0.75 a London day, in micro-dollars (7.6, decision 11; Damion, 20 Dec 2026). A customer turn
+   * reserves about $0.085 first, so $0.25 stopped a customer making changes after about 13 messages;
+   * 50 change-heavy turns cost about $0.74 with the reservation (eval-models-7.6.md)
+   */
+  personalCapMicros: 750_000,
 } as const;
 
 /**
