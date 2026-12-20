@@ -59,7 +59,7 @@ The targets are a first-token p95 under 1.5 s for a plain answer, and under 3 s 
 
 One slow evening isn't a reason to loosen a target. `kerbie:usage` shows the real p95 per day, so a later slice can change the target if Sonnet stays over it.
 
-## The personal cap and quota (decision 11): Damion decides
+## The personal cap and quota (decision 11)
 
 | | Per customer turn | 50 turns |
 |---|---|---|
@@ -82,4 +82,4 @@ One slow evening isn't a reason to loosen a target. `kerbie:usage` shows the rea
 
 **Guests:** they now cost about $0.0001 a turn on Haiku, so their usage is far inside either cap.
 
-The constant changes only with Damion's OK. It isn't changed in this slice.
+**Decided:** Damion agreed on 20 Dec 2026. `personalCapMicros` is now 750,000 ($0.75), and `messagesPerDay` stays at 50. It was changed in its own PR after 7.6.

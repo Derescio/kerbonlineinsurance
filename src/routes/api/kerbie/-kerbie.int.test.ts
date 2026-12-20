@@ -17,6 +17,7 @@ import {
 import { resetKerbieSettingsCacheForTests } from "#/server/data/kerbie-settings";
 import { handleChat, handleStatus, resetKerbieStatusCacheForTests } from "#/server/kerbie/chat";
 import {
+  KERBIE_LIMITS,
   KERBIE_MODELS,
   PRICES,
   THINKING_OFF,
@@ -675,7 +676,7 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     const scope = await guestScope();
     await getOwnerDb()
       .update(aiSpend)
-      .set({ spentMicros: 249_000 })
+      .set({ spentMicros: KERBIE_LIMITS.personalCapMicros - 1_000 })
       .where(eq(aiSpend.scope, scope));
     const model = createMockKerbieModel({ delayMs: 0 });
     const doStream = vi.spyOn(model, "doStream");
@@ -719,7 +720,7 @@ describe("usage, the quota and the spend caps (7.3)", () => {
     );
     await getOwnerDb()
       .update(aiSpend)
-      .set({ spentMicros: 250_000 - worst - 10_000 - row!.reservedMicros })
+      .set({ spentMicros: KERBIE_LIMITS.personalCapMicros - worst - 10_000 - row!.reservedMicros })
       .where(eq(aiSpend.scope, scope));
     const responses = await Promise.all(
       [1, 2].map(() => handleChat(chat({ messages: [user("Hi")] }, { cookie }), deps())),

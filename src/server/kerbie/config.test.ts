@@ -138,7 +138,8 @@ describe("Kerbie limits (7.3)", () => {
     ).toBeLessThan(PREFIX_TOKENS_MAX.customer);
   });
 
-  it("starts at 50 messages and $0.25 a day per subject", () => {
-    expect(KERBIE_LIMITS).toEqual({ messagesPerDay: 50, personalCapMicros: 250_000 });
+  // 7.6, decision 11 (Damion, 20 Dec 2026): $0.75, so the quota, not the cap, stops a normal customer
+  it("allows 50 messages and $0.75 a day per subject", () => {
+    expect(KERBIE_LIMITS).toEqual({ messagesPerDay: 50, personalCapMicros: 750_000 });
   });
 });
