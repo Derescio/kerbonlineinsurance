@@ -2,13 +2,16 @@ import { asSchema } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  KERBIE_CHAT,
   KERBIE_JUDGE,
   KERBIE_LIMITS,
+  KERBIE_MODELS,
   PREFIX_TOKENS_MAX,
   PRICES,
+  THINKING_OFF,
   chatSettingsFor,
   costUsd,
+  modelKey,
+  roleModels,
 } from "./config";
 import { KNOWLEDGE } from "./knowledge";
 import { CUSTOMER_PROMPT, GUEST_PROMPT } from "./prompt";
@@ -33,16 +36,47 @@ describe("Kerbie config", () => {
     ).toBe(2.5);
   });
 
-  it("there is exactly one chat model and it is claude-sonnet-5-5", () => {
-    expect(KERBIE_CHAT.model).toBe("claude-sonnet-5-5");
-    expect(KERBIE_CHAT.thinking).toBe("between_tools");
-    expect(KERBIE_CHAT.effort).toBe("low");
-    expect(KERBIE_CHAT.maxOutputTokens).toBe(600);
+  // 7.6, decision 1: a main model and an optional fallback per role, all in config
+  it("every model in KERBIE_MODELS has a thinking setting and a price", () => {
+    for (const { main, fallback } of Object.values(KERBIE_MODELS)) {
+      for (const id of [main, ...(fallback ? [fallback] : [])]) {
+        expect(THINKING_OFF[id], id).toBeDefined();
+        expect(PRICES[id], id).toBeDefined();
+      }
+    }
+  });
+
+  it("roleModels gives each role its configured models, with effort low and 600 tokens", () => {
+    for (const role of ["guest", "customer"] as const) {
+      const models = roleModels(role);
+      const config = KERBIE_MODELS[role];
+      expect(models.main.model).toBe(config.main);
+      expect(models.main.effort).toBe("low");
+      expect(models.main.maxOutputTokens).toBe(600);
+      expect(models.fallback).toEqual(config.fallback ? chatSettingsFor(config.fallback) : null);
+      expect(models.firstChunkMs).toBe(config.firstChunkMs);
+    }
+  });
+
+  it("an override is the eval's: that model, no fallback, no timeout", () => {
+    expect(roleModels("customer", "claude-haiku-5-5")).toEqual({
+      main: chatSettingsFor("claude-haiku-5-5"),
+      fallback: null,
+      firstChunkMs: null,
+    });
+  });
+
+  it("modelKey finds the price key for a dated id and falls back otherwise", () => {
+    expect(modelKey("claude-sonnet-5-5", "x")).toBe("claude-sonnet-5-5");
+    expect(modelKey("claude-sonnet-5-5-20261201", "x")).toBe("claude-sonnet-5-5");
+    expect(modelKey("kerbie-mock", "claude-haiku-5-5")).toBe("claude-haiku-5-5");
+    expect(modelKey("claude-sonnet-5-50", "x")).toBe("x");
   });
 
   it("the judge is a different model, with its own prices", () => {
     expect(KERBIE_JUDGE.model).toBe("claude-opus-5-5");
-    expect(KERBIE_JUDGE.model).not.toBe(KERBIE_CHAT.model);
+    expect(KERBIE_JUDGE.model).not.toBe(KERBIE_MODELS.guest.main);
+    expect(KERBIE_JUDGE.model).not.toBe(KERBIE_MODELS.customer.main);
     expect(PRICES[KERBIE_JUDGE.model]).toEqual({
       input: 4,
       output: 20,
@@ -53,9 +87,14 @@ describe("Kerbie config", () => {
 
   // The eval can try another chat model without changing Kerbie's default
   it("gives each chat model its own way of turning thinking off", () => {
-    expect(chatSettingsFor("claude-sonnet-5-5")).toEqual(KERBIE_CHAT);
-    expect(chatSettingsFor("claude-haiku-5-5")).toEqual({
-      ...KERBIE_CHAT,
+    expect(chatSettingsFor("claude-sonnet-5-5")).toEqual({
+      provider: "anthropic",
+      model: "claude-sonnet-5-5",
+      thinking: "between_tools",
+      effort: "low",
+      maxOutputTokens: 600,
+    });
+    expect(chatSettingsFor("claude-haiku-5-5")).toMatchObject({
       model: "claude-haiku-5-5",
       thinking: "disabled",
     });

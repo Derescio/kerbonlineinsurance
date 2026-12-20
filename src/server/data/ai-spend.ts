@@ -103,6 +103,8 @@ export interface TurnUsage {
   page: string | null;
   dontKnow: boolean;
   handoff: boolean;
+  /** A step was answered by the role's fallback model (7.6, decision 8); unset is false */
+  fellBack?: boolean;
   /** Haiku labelling the question is a `topic` row (7.4b, decision 7); a turn is `chat` */
   task?: (typeof aiUsageTasks)[number];
 }

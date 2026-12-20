@@ -1,5 +1,5 @@
 import { costUsd } from "./config";
-import type { ChatSettings } from "./config";
+import type { ChatSettings, RoleModels } from "./config";
 
 // The spend cap's arithmetic (7.3, decisions 8 and 9). Money is integer micro-dollars (USD ×
 // 1,000,000), so sums in Postgres are exact.
@@ -34,4 +34,23 @@ export function worstCaseMicros(
     );
   }
   return total;
+}
+
+/**
+ * What a turn reserves (7.6, decision 6): any step may be answered by the role's fallback model, so
+ * the dearer of the two models' worst cases, and the caps still can't be overshot (7.3)
+ */
+export function turnReserveMicros(
+  models: RoleModels,
+  steps: number,
+  inputBytes: number,
+  prefixTokens: number,
+  toolResultTokens = 0,
+): number {
+  return Math.max(
+    worstCaseMicros(models.main, steps, inputBytes, prefixTokens, toolResultTokens),
+    models.fallback
+      ? worstCaseMicros(models.fallback, steps, inputBytes, prefixTokens, toolResultTokens)
+      : 0,
+  );
 }

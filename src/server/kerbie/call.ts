@@ -10,7 +10,8 @@ import type {
 
 import type { Actor } from "#/server/auth/actor";
 
-import { KERBIE_CHAT, KERBIE_STEP_CAP, chatSettingsFor } from "./config";
+import { KERBIE_STEP_CAP, roleModels, type RoleModels } from "./config";
+import { createFallbackModel } from "./fallback-model";
 import { KNOWLEDGE } from "./knowledge";
 import { createMockKerbieModel } from "./mock-model";
 import { CUSTOMER_PROMPT, GUEST_PROMPT } from "./prompt";
@@ -24,7 +25,12 @@ import type { KerbieSources } from "./tools/sources";
 
 export interface KerbieCall {
   role: KerbieRole;
+  /**
+   * The role's main model, wrapped with its fallback when it has one (7.6, decision 5). The route
+   * reserves and costs from `models`.
+   */
   model: LanguageModel;
+  models: RoleModels;
   /** The role's cached prefix: the same on every request of the role */
   instructions: SystemModelMessage;
   /**
@@ -70,20 +76,37 @@ function useMock(): boolean {
   return process.env.KERBIE_MOCK_MODEL === "1" && process.env.VERCEL_TARGET_ENV !== "production";
 }
 
+/** The provider's model for the role, inside the fallback wrapper when the role has a fallback */
+function modelFor(models: RoleModels, provider: ReturnType<typeof createAnthropic>): LanguageModel {
+  const main = provider(models.main.model);
+  if (!models.fallback) return main;
+  return createFallbackModel({
+    main,
+    mainId: models.main.model,
+    fallback: provider(models.fallback.model),
+    fallbackId: models.fallback.model,
+    fallbackThinking: models.fallback.thinking,
+    firstChunkMs: models.firstChunkMs,
+  });
+}
+
 export function buildKerbieCall(
   actor: Actor | null,
   /**
-   * The eval only: try another chat model (the route always uses KERBIE_CHAT), and read fixture
+   * The eval only: try another chat model (the route always uses the role's own), and read fixture
    * sources instead of the database. Tests also pass sources.
    */
   options: { model?: string; sources?: KerbieSources; headers?: Headers; now?: Date } = {},
 ): KerbieCall {
-  const chat = options.model ? chatSettingsFor(options.model) : KERBIE_CHAT;
-  anthropic ??= createAnthropic();
   const role = kerbieRole(actor);
+  const models = roleModels(role, options.model);
+  const chat = models.main;
+  anthropic ??= createAnthropic();
+  const provider = anthropic;
   return {
     role,
-    model: useMock() ? createMockKerbieModel() : anthropic(chat.model),
+    model: useMock() ? createMockKerbieModel() : modelFor(models, provider),
+    models,
     instructions: INSTRUCTIONS[role],
     system:
       role === "customer"

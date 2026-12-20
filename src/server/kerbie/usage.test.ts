@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { toMicros } from "./cost";
 import { KERBIE_TOPICS, TOPIC_RESERVE_MICROS, costUsd } from "./config";
 import { DONT_KNOW } from "./prompt";
-import { topicUsage, turnUsage } from "./usage";
+import { stepModelsOf, topicUsage, turnUsage } from "./usage";
 import type { TurnEnd } from "./usage";
 
 // Building a turn's ai_usage row from what the AI SDK reports (7.3, decisions 1, 4 and 9)
@@ -28,7 +28,7 @@ const end = (extra: Partial<TurnEnd> = {}): TurnEnd => ({
 
 const turn = (extra: Partial<TurnEnd> = {}) =>
   turnUsage(end(extra), {
-    model: "claude-sonnet-5-5",
+    mainModel: "claude-sonnet-5-5",
     reservedMicros: 18_750,
     userId: null,
     actor: "guest",
@@ -37,10 +37,57 @@ const turn = (extra: Partial<TurnEnd> = {}) =>
     latencyMs: 1_200,
   });
 
+const SONNET = "claude-sonnet-5-5";
+const HAIKU = "claude-haiku-5-5";
+const step = (modelId: string, noCache: number, output: number) => ({
+  response: { modelId },
+  usage: {
+    inputTokens: noCache,
+    inputTokenDetails: { noCacheTokens: noCache, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    outputTokens: output,
+    outputTokenDetails: { textTokens: output, reasoningTokens: 0 },
+    totalTokens: noCache + output,
+  },
+});
+const price = (model: string, noCache: number, output: number) =>
+  toMicros(costUsd(model, { noCache, cacheRead: 0, cacheWrite: 0, output }));
+
+// 7.6, decision 6: each step at the model that answered it; decision 8: a fallback is recorded
+describe("turnUsage per step", () => {
+  it("costs each step at its own model's price", () => {
+    const row = turn({
+      stepModels: stepModelsOf([step(SONNET, 1_000, 50), step(HAIKU, 2_000, 80)]),
+    });
+    expect(row.costMicros).toBe(price(SONNET, 1_000, 50) + price(HAIKU, 2_000, 80));
+    expect(row.model).toBe(HAIKU);
+    expect(row.fellBack).toBe(true);
+  });
+
+  it("a dated id costs at its model and isn't a fallback", () => {
+    const row = turn({ stepModels: stepModelsOf([step("claude-sonnet-5-5-20261201", 1_000, 50)]) });
+    expect(row.model).toBe(SONNET);
+    expect(row.fellBack).toBe(false);
+    expect(row.costMicros).toBe(price(SONNET, 1_000, 50));
+  });
+
+  it("the mock's turns cost at the role's main model", () => {
+    const row = turn({ stepModels: stepModelsOf([step("kerbie-mock", 20, 60)]) });
+    expect(row.model).toBe(SONNET);
+    expect(row.fellBack).toBe(false);
+    expect(row.costMicros).toBe(price(SONNET, 20, 60));
+  });
+
+  it("with no steps, the row names the main model and no fallback", () => {
+    const row = turn({ stepModels: [] });
+    expect(row.model).toBe(SONNET);
+    expect(row.fellBack).toBe(false);
+  });
+});
+
 describe("turnUsage", () => {
   it("records the tools that ran, sorted and once each (7.4, decision 8)", () => {
     const row = turnUsage(end(), {
-      model: "claude-sonnet-5-5",
+      mainModel: "claude-sonnet-5-5",
       reservedMicros: 18_750,
       userId: null,
       actor: "customer",

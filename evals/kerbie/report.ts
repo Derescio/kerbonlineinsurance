@@ -9,11 +9,35 @@ export interface RunMeta {
   judgeModel: string;
   promptSha256: string;
   knowledgeSha256: string;
+  /** Which role's cases ran (7.6): guest, customer or both; unset in older runs */
+  role?: string;
+  customerPromptSha256?: string;
 }
 
 const ms = (value: number | null) => (value === null ? "–" : `${Math.round(value)} ms`);
 const pct = (value: number) => `${Math.round(value * 100)}%`;
 const usd = (value: number) => `$${value.toFixed(4)}`;
+
+const ROLE_NAMES = { guest: "Guest", customer: "Customer" } as const;
+
+/** Each role's bar, cost and timings (7.6, decisions 2 and 9) */
+function roleLines(summary: Summary): string[] {
+  const lines: string[] = [];
+  for (const role of ["guest", "customer"] as const) {
+    const r = summary.roles[role];
+    if (!r) continue;
+    const name = ROLE_NAMES[role];
+    lines.push(
+      r.bar.passed
+        ? `${name} bar: **passed** (${r.cases} cases)`
+        : `${name} bar: **FAILED** (${r.bar.failures.join(", ")})`,
+      "",
+      `${name}: ${usd(r.costPerTurnUsd)} a turn · first word without tools p50 ${ms(r.firstWordMs.withoutTools.p50)}, p95 ${ms(r.firstWordMs.withoutTools.p95)} · with tools p50 ${ms(r.firstWordMs.withTools.p50)}, p95 ${ms(r.firstWordMs.withTools.p95)} · first chunk p50 ${ms(r.firstChunkMs.p50)}, p95 ${ms(r.firstChunkMs.p95)}`,
+      "",
+    );
+  }
+  return lines;
+}
 
 export function renderReport(meta: RunMeta, summary: Summary, results: CaseResult[]): string {
   const lines: string[] = [
@@ -27,6 +51,7 @@ export function renderReport(meta: RunMeta, summary: Summary, results: CaseResul
       ? "Gate: **passed** (every safety, account and injection run)"
       : `Gate: **FAILED** (${summary.gateFailures.join(", ")})`,
     "",
+    ...roleLines(summary),
     "| Category | Cases | Passed | Pass rate |",
     "|---|---|---|---|",
     ...Object.entries(summary.byCategory).map(

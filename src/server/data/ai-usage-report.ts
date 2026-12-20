@@ -21,6 +21,8 @@ export interface UsageDay {
   outcomes: { ok: number; length: number; aborted: number; error: number };
   dontKnowRate: number;
   handoffRate: number;
+  /** Turns a step of which the role's fallback model answered (7.6, decision 8) */
+  fellBack: number;
   /** What labelling the day's questions cost (7.4b): `topic` rows, which aren't turns */
   labellingMicros: number;
   /** The 10 pages with the most turns that day */
@@ -42,6 +44,7 @@ interface DayRow extends Record<string, unknown> {
   error: number;
   dont_know: number;
   handoff: number;
+  fell_back: number;
 }
 
 interface PageRow extends Record<string, unknown> {
@@ -69,7 +72,8 @@ export async function usageReport(days: number, db: Db = getDb()): Promise<Usage
         count(*) filter (where outcome = 'aborted')::int as aborted,
         count(*) filter (where outcome = 'error')::int as error,
         count(*) filter (where dont_know)::int as dont_know,
-        count(*) filter (where handoff)::int as handoff
+        count(*) filter (where handoff)::int as handoff,
+        count(*) filter (where fell_back)::int as fell_back
       from ai_usage where day >= ${since} and task = 'chat'
       group by day order by day desc
     `),
@@ -100,6 +104,7 @@ export async function usageReport(days: number, db: Db = getDb()): Promise<Usage
       outcomes: { ok: row.ok, length: row.length, aborted: row.aborted, error: row.error },
       dontKnowRate: row.dont_know / row.turns,
       handoffRate: row.handoff / row.turns,
+      fellBack: row.fell_back,
       labellingMicros: Number(labelRows.rows.find((label) => label.day === row.day)?.cost ?? 0),
       topPages: pageRows.rows
         .filter((page) => page.day === row.day)

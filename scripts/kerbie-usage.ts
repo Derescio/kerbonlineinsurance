@@ -67,7 +67,7 @@ try {
       `  cache read ${pct(row.cacheReadShare)} of input · first word p50 ${ms(row.ttftP50)}, p95 ${ms(row.ttftP95)}`,
     );
     console.log(
-      `  outcomes: ok ${ok}, length ${length}, aborted ${aborted}, error ${error} · don't know ${pct(row.dontKnowRate)} · contact us ${pct(row.handoffRate)}`,
+      `  outcomes: ok ${ok}, length ${length}, aborted ${aborted}, error ${error} · fallbacks ${row.fellBack} · don't know ${pct(row.dontKnowRate)} · contact us ${pct(row.handoffRate)}`,
     );
     console.log(`  topic labels cost ${usd(row.labellingMicros)}`);
     for (const page of row.topPages) {

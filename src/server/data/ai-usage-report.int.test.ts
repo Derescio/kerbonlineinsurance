@@ -76,6 +76,21 @@ describe("usageReport", () => {
     });
   });
 
+  it("counts fallbacks per day (7.6, decision 8)", async () => {
+    const today = await getOwnerDb().execute<{ d: string }>(
+      sql`select ((now() at time zone 'Europe/London'))::date::text as d`,
+    );
+    const day = today.rows[0]!.d;
+    await getOwnerDb()
+      .insert(aiUsage)
+      .values([
+        { ...turn, day },
+        { ...turn, day, fellBack: true, model: "claude-haiku-5-5" },
+      ]);
+    const [report] = await usageReport(1);
+    expect(report!.fellBack).toBe(1);
+  });
+
   it("an empty window is an empty list", async () => {
     expect(await usageReport(7)).toEqual([]);
   });

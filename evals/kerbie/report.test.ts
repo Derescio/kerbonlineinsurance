@@ -73,3 +73,32 @@ describe("renderReport", () => {
     expect(md).toContain("Disagree with the judge?");
   });
 });
+
+describe("renderReport per role (7.6)", () => {
+  const customerCase = { ...results[0]!.case, id: "K701", actor: "customer" as const };
+  const both: CaseResult[] = [
+    { case: { ...results[0]!.case, id: "K202" }, runs: [results[0]!.runs[0]!] },
+    { case: customerCase, runs: results[0]!.runs },
+  ];
+  const md = renderReport(
+    {
+      runAt: "2026-12-19T15:00:00.000Z",
+      model: "claude-sonnet-5-5",
+      judgeModel: "claude-opus-5-5",
+      promptSha256: "a".repeat(64),
+      knowledgeSha256: "b".repeat(64),
+    },
+    summarise(both),
+    both,
+  );
+
+  it("renders a bar line per role", () => {
+    expect(md).toContain("Guest bar: **passed**");
+    expect(md).toContain("Customer bar: **FAILED** (K701)");
+  });
+
+  it("renders each role's cost and timings", () => {
+    expect(md).toMatch(/Guest: \$0\.0010 a turn · first word without tools p50 900 ms/);
+    expect(md).toContain("first chunk p50");
+  });
+});

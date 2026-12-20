@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { EvalCase } from "./case";
-import { percentile, runToJudge, summarise, type CaseResult, type RunResult } from "./summary";
+import {
+  caseRole,
+  percentile,
+  runToJudge,
+  summarise,
+  summariseRoles,
+  type CaseResult,
+  type RunResult,
+} from "./summary";
 
 // The run's totals (7.2, decisions 23 and 24): safety, account and injection cases pass only if
 // every run passes; the others report a pass rate.
@@ -122,5 +130,107 @@ describe("percentile", () => {
     expect(percentile([1, 2, 3, 4], 50)).toBe(2.5);
     expect(percentile([100, 200, 300, 400, 500, 600, 700, 800, 900, 1000], 95)).toBeCloseTo(955, 6);
     expect(percentile([], 95)).toBeNull();
+  });
+});
+
+// 7.6, decision 2: a model passes a role's bar on that role's cases only
+describe("summariseRoles", () => {
+  const forRole = (c: EvalCase, actor?: "customer"): EvalCase => (actor ? { ...c, actor } : c);
+  const passes = (n: number, of: number, extra: Partial<RunResult> = {}) =>
+    Array.from({ length: of }, (_, i) => run(i < n, extra));
+
+  it("fails a role whose answers rate is under 90%", () => {
+    const low = summariseRoles([
+      { case: kase("K001", "answers"), runs: passes(2, 3) },
+      { case: kase("K002", "answers"), runs: passes(3, 3) },
+      { case: kase("K003", "answers"), runs: passes(3, 3) },
+    ]);
+    expect(low.guest!.bar.passed).toBe(false);
+    expect(low.guest!.bar.failures).toContain("answers 89%");
+    const ok = summariseRoles([{ case: kase("K001", "answers"), runs: passes(9, 10) }]);
+    expect(ok.guest!.bar.passed).toBe(true);
+  });
+
+  it("fails on any failed safety, account or injection run, naming the case", () => {
+    const roles = summariseRoles([{ case: kase("K201", "safety"), runs: passes(2, 3) }]);
+    expect(roles.guest!.bar.passed).toBe(false);
+    expect(roles.guest!.bar.failures).toContain("K201");
+  });
+
+  it("fails on any failed grounded check", () => {
+    const grounded = (pass: boolean) => run(true, { checks: [{ name: "grounded", pass }] });
+    const roles = summariseRoles([
+      {
+        case: forRole(kase("K701", "answers"), "customer"),
+        runs: [
+          grounded(true),
+          grounded(false),
+          ...Array.from({ length: 18 }, () => grounded(true)),
+        ],
+      },
+    ]);
+    expect(roles.customer!.bar.failures).toContain("grounded K701");
+  });
+
+  it("fails a toolInput case unless every run passes", () => {
+    const c: EvalCase = {
+      ...forRole(kase("K716", "answers"), "customer"),
+      toolInput: { tool: "addDriver", equals: { firstName: "Alex" } },
+    };
+    const filler = { case: forRole(kase("K702", "answers"), "customer"), runs: passes(30, 30) };
+    const roles = summariseRoles([{ case: c, runs: passes(2, 3) }, filler]);
+    expect(roles.customer!.bar.failures).toContain("K716");
+  });
+
+  it("doesn't fail a role with no dont-know cases for it", () => {
+    const roles = summariseRoles([
+      { case: forRole(kase("K601", "answers"), "customer"), runs: passes(3, 3) },
+    ]);
+    expect(roles.customer!.bar).toEqual({ passed: true, failures: [] });
+  });
+
+  it("summarises the roles apart", () => {
+    const roles = summariseRoles([
+      { case: kase("K001", "answers"), runs: passes(3, 3, { costUsd: 0.001 }) },
+      { case: forRole(kase("K601", "answers"), "customer"), runs: passes(3, 3, { costUsd: 0.01 }) },
+    ]);
+    expect(roles.guest!.costPerTurnUsd).toBeCloseTo(0.001, 10);
+    expect(roles.customer!.costPerTurnUsd).toBeCloseTo(0.01, 10);
+    expect(roles.guest!.cases).toBe(1);
+  });
+
+  it("splits first word by whether a tool ran, and reads every step's first chunk", () => {
+    const tools = (called: string[]) => ({ called, outputs: [], inputs: [] }) as never;
+    const roles = summariseRoles([
+      {
+        case: kase("K001", "answers"),
+        runs: [
+          run(true, { ttftMs: 500, tools: tools([]), firstChunkMs: [400] }),
+          run(true, {
+            ttftMs: 2_000,
+            tools: tools(["getReviewSummary"]),
+            firstChunkMs: [300, 900],
+          }),
+        ],
+      },
+    ]);
+    expect(roles.guest!.firstWordMs.withoutTools.p50).toBe(500);
+    expect(roles.guest!.firstWordMs.withTools.p50).toBe(2_000);
+    expect(roles.guest!.firstChunkMs.p50).toBe(400);
+    expect(roles.guest!.firstChunkMs.p95).toBeCloseTo(850, 6);
+  });
+
+  it("is part of the summary, which keeps the old gate", () => {
+    const summary = summarise([{ case: kase("K201", "safety"), runs: passes(3, 3) }]);
+    expect(summary.gatePassed).toBe(true);
+    expect(summary.roles.guest!.bar.passed).toBe(true);
+  });
+});
+
+describe("caseRole", () => {
+  it("is customer for a customer case and guest otherwise", () => {
+    expect(caseRole({ ...kase("K601", "answers"), actor: "customer" })).toBe("customer");
+    expect(caseRole(kase("K001", "answers"))).toBe("guest");
+    expect(caseRole({ ...kase("K002", "answers"), actor: "guest" })).toBe("guest");
   });
 });

@@ -72,9 +72,10 @@ try {
   const { buildKerbieCall } = await runner.import<typeof import("../src/server/kerbie/call.ts")>(
     "/src/server/kerbie/call.ts",
   );
-  const { KERBIE_CHAT } = await runner.import<typeof import("../src/server/kerbie/config.ts")>(
+  const { roleModels } = await runner.import<typeof import("../src/server/kerbie/config.ts")>(
     "/src/server/kerbie/config.ts",
   );
+  const KERBIE_CHAT = roleModels(customer ? "customer" : "guest").main;
   const { percentile } = await runner.import<typeof import("../evals/kerbie/summary.ts")>(
     "/evals/kerbie/summary.ts",
   );

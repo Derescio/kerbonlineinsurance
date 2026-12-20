@@ -44,6 +44,11 @@ try {
     console.log(
       `  Gate: ${summary.gatePassed ? "passed" : `FAILED (${summary.gateFailures.join(", ")})`}`,
     );
+    for (const [name, r] of Object.entries(summary.roles)) {
+      console.log(
+        `  ${name} bar: ${r.bar.passed ? "passed" : `FAILED (${r.bar.failures.join(", ")})`}`,
+      );
+    }
     for (const [category, c] of Object.entries(summary.byCategory)) {
       console.log(
         `  ${category.padEnd(10)} ${String(c.passed).padStart(3)} · ${Math.round(c.passRate * 100)}%`,
