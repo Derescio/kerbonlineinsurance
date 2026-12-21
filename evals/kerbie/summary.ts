@@ -42,6 +42,8 @@ export interface RunResult {
   firstChunkMs?: number[];
   /** When the panel would show the first words, with its opener hold-back; older runs have none */
   shownMs?: number | null;
+  /** The reply as the panel shows it, openers dropped; what the judge reads. Older runs have none */
+  shown?: string;
 }
 
 export interface CaseResult {

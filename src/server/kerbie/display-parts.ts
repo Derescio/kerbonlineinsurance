@@ -33,6 +33,17 @@ export function shownBeforeTool(text: string): boolean {
   return text.length > OPENER_HOLD_CHARS || /[.!?]["'’”)\]]*\s+\S|\n\s*\S/.test(text.trim());
 }
 
+/**
+ * The reply as the panel shows it, from each step's text: a step that called a tool loses its
+ * words unless they got past the hold-back. The eval judges this, not every word the model wrote.
+ */
+export function shownReply(steps: { text: string; calledTool: boolean }[]): string {
+  return steps
+    .filter(({ text, calledTool }) => text.trim() && (!calledTool || shownBeforeTool(text)))
+    .map(({ text }) => text)
+    .join("\n\n");
+}
+
 type TextChunk = Extract<UIMessageChunk, { type: "text-start" | "text-delta" | "text-end" }>;
 
 export function displayParts(
