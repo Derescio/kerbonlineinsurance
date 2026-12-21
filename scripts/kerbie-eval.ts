@@ -96,9 +96,11 @@ try {
   console.log(
     `\nGate: ${summary.gatePassed ? "passed" : `FAILED (${summary.gateFailures.join(", ")})`}`,
   );
+  // A role with no runs of a kind (guests with tools) has no time, not 0 ms
+  const shownP50 = (value: number | null) => (value === null ? "–" : `${Math.round(value)} ms`);
   for (const [name, r] of Object.entries(summary.roles)) {
     console.log(
-      `${name} bar: ${r.bar.passed ? "passed" : `FAILED (${r.bar.failures.join(", ")})`} · $${r.costPerTurnUsd.toFixed(4)} a turn · first chunk p95 ${Math.round(r.firstChunkMs.p95 ?? 0)} ms · shown p50 without tools ${Math.round(r.firstShownMs.withoutTools.p50 ?? 0)} ms, with ${Math.round(r.firstShownMs.withTools.p50 ?? 0)} ms`,
+      `${name} bar: ${r.bar.passed ? "passed" : `FAILED (${r.bar.failures.join(", ")})`} · $${r.costPerTurnUsd.toFixed(4)} a turn · first chunk p95 ${Math.round(r.firstChunkMs.p95 ?? 0)} ms · shown p50 without tools ${shownP50(r.firstShownMs.withoutTools.p50)}, with ${shownP50(r.firstShownMs.withTools.p50)}`,
     );
   }
   console.log(
