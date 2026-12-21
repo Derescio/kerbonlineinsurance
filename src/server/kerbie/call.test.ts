@@ -116,6 +116,14 @@ describe("buildKerbieCall", () => {
     });
   });
 
+  // Follow-up to #177: Sonnet thinks before its first tool, so its reasoning isn't written as
+  // text the panel shows; "omitted" keeps the thinking itself off the wire
+  it("a customer's Kerbie thinks adaptively, with the thinking left out of the response", () => {
+    expect(buildKerbieCall(CUSTOMER).providerOptions).toEqual({
+      anthropic: { thinking: { type: "adaptive", display: "omitted" }, effort: "low" },
+    });
+  });
+
   // 7.6, decisions 1 and 5
   it("each role gets its configured main model", () => {
     expect(buildKerbieCall(null).models.main.model).toBe(KERBIE_MODELS.guest.main);

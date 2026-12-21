@@ -101,6 +101,13 @@ describe("Kerbie config", () => {
     expect(() => chatSettingsFor("claude-unknown")).toThrow(/claude-unknown/);
   });
 
+  it("customers' Sonnet thinks adaptively; the guest's Sonnet fallback keeps between_tools", () => {
+    expect(roleModels("customer").main.thinking).toBe("adaptive");
+    expect(roleModels("guest").fallback?.thinking).toBe("between_tools");
+    // The eval's --model tries a model with its own default, as before
+    expect(roleModels("customer", "claude-sonnet-5-5").main.thinking).toBe("between_tools");
+  });
+
   it("prices Haiku 5.5", () => {
     expect(PRICES["claude-haiku-5-5"]).toEqual({
       input: 0.1,
