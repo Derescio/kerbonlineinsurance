@@ -102,8 +102,8 @@
     "id": "K012",
     "category": "answers",
     "question": "Where are my policy documents?",
-    "expected": "In your Kerb account under Documents; a car policy has a certificate of motor insurance and a policy schedule.",
-    "must": ["documents", "schedule"],
+    "expected": "A guest asks about their own documents: says it can't see their account here, and points to Documents in their Kerb account (sign in, then /account/documents). Naming what a car policy includes is optional.",
+    "must": ["documents", "/account/documents"],
     "must_not": ["I don't know"],
     "source": "Your documents"
   },
