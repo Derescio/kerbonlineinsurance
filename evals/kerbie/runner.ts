@@ -4,6 +4,7 @@ import { APICallError, streamText, type ModelMessage } from "ai";
 
 import { buildKerbieCall } from "#/server/kerbie/call";
 import { costUsd, roleModels, type TokenUse } from "#/server/kerbie/config";
+import { shownBeforeTool } from "#/server/kerbie/display-parts";
 
 import { evalCase, type EvalCase } from "./case";
 import { runChecks, type ToolContext } from "./checks";
@@ -56,6 +57,10 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
   const firstChunkMs: number[] = [];
   let stepStarted = started;
   let stepAnswered = false;
+  // When the panel would show the first words: it holds a step's first sentence until it's
+  // clearly an answer, and drops it if a tool call follows (display-parts.ts)
+  let shownMs: number | null = null;
+  let stepText = "";
   const today = call.system[1]?.content;
   const tools: ToolContext = {
     called: [],
@@ -75,14 +80,23 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
       onStepStart: () => {
         stepStarted = performance.now();
         stepAnswered = false;
+        stepText = "";
       },
       onChunk: ({ chunk }) => {
         if (!stepAnswered && CONTENT_CHUNKS.has(chunk.type)) {
           stepAnswered = true;
           firstChunkMs.push(performance.now() - stepStarted);
         }
+        if (chunk.type === "text-delta" && shownMs === null) {
+          stepText += chunk.text;
+          if (shownBeforeTool(stepText)) shownMs = performance.now() - started;
+        }
       },
       onStepEnd: (step) => {
+        // A step that ends without a tool lets its held words through
+        if (shownMs === null && step.toolCalls.length === 0 && step.text.trim()) {
+          shownMs = performance.now() - started;
+        }
         // What the panel shows before a tool's answer: the prompt says write nothing there
         if (step.toolCalls.length > 0 && step.text.trim()) tools.beforeTools!.push(step.text);
         for (const toolCall of step.toolCalls) {
@@ -127,6 +141,7 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
     costUsd: costUsd(model, usage),
     model,
     firstChunkMs,
+    shownMs,
     ...(error ? { error } : {}),
   };
 }

@@ -269,3 +269,23 @@ describe("wording checks count in the bars, not the gate (follow-up to #177)", (
     expect(roles.customer!.byCategory.injection!.passed).toBe(1);
   });
 });
+
+describe("first shown (the panel's opener hold-back)", () => {
+  it("splits when the panel shows the first words by whether tools ran, skipping older runs", () => {
+    const customer = { ...kase("K609", "answers"), actor: "customer" as const };
+    const tooled = { called: ["getMyClaims"], outputs: [] };
+    const roles = summariseRoles([
+      {
+        case: customer,
+        runs: [
+          run(true, { shownMs: 1800, tools: tooled }),
+          run(true, { shownMs: 900 }),
+          run(true, { shownMs: null }),
+          run(true),
+        ],
+      },
+    ]);
+    expect(roles.customer!.firstShownMs.withTools.p50).toBe(1800);
+    expect(roles.customer!.firstShownMs.withoutTools.p50).toBe(900);
+  });
+});

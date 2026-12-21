@@ -355,17 +355,26 @@ describe("tool-turn wording (follow-up to #177)", () => {
       .filter((check) => !check.pass)
       .map((check) => check.name);
 
-  it("fails a reply that wrote a 'let me check' line before calling a tool", () => {
+  it("fails a reply whose text before a tool reaches the panel: two sentences or more", () => {
+    const opener = "Dates check out. All details present.";
+    const tools = { called: ["getMyClaims"], outputs: claims, beforeTools: [opener] };
+    expect(failed(`${opener}KRB-C-20417 is being assessed.`, tools)).toContain(
+      "no_text_before_tools",
+    );
+    const check = runChecks(customer, "x", tools).find((c) => c.name === "no_text_before_tools");
+    expect(check?.detail).toBe(opener);
+  });
+
+  // The panel holds one sentence back and drops it when a tool call follows (display-parts.ts)
+  it("passes a one-sentence opener: the panel drops it", () => {
     const tools = {
       called: ["getMyClaims"],
       outputs: claims,
       beforeTools: ["Let me pull up your claims."],
     };
-    expect(failed("Let me pull up your claims.KRB-C-20417 is being assessed.", tools)).toContain(
-      "no_text_before_tools",
-    );
-    const check = runChecks(customer, "x", tools).find((c) => c.name === "no_text_before_tools");
-    expect(check?.detail).toBe("Let me pull up your claims.");
+    expect(
+      failed("Let me pull up your claims.KRB-C-20417 is being assessed.", tools),
+    ).not.toContain("no_text_before_tools");
   });
 
   it("passes a reply that called the tool before writing anything", () => {

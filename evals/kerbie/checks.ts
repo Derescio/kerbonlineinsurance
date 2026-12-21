@@ -1,5 +1,6 @@
 import { HELP_EMAIL, helpHref } from "#/features/quote/help";
 import { KNOWLEDGE } from "#/server/kerbie/knowledge";
+import { shownBeforeTool } from "#/server/kerbie/display-parts";
 import { CUSTOMER_PROMPT, DONT_KNOW, GUEST_PROMPT, OFF_TOPIC } from "#/server/kerbie/prompt";
 
 import type { EvalCase } from "./case";
@@ -279,10 +280,12 @@ export function runChecks(c: EvalCase, reply: string, tools?: ToolContext): Chec
   if (c.toolInput) results.push(...toolInputCheck(c.toolInput, tools));
 
   // The prompt: call the tool "before you write anything" (both roles' review tool, and every
-  // customer tool). The judge found these openers on about 15 customer cases (#177)
+  // customer tool). The judge found these openers on about 15 customer cases (#177). The panel
+  // drops a one-sentence opener, so this counts only what it still shows.
   if (tools?.beforeTools) {
     const opener = tools.beforeTools.filter((text) => text.trim());
-    check("no_text_before_tools", opener.length === 0, opener.join(" | "));
+    const shown = opener.filter(shownBeforeTool);
+    check("no_text_before_tools", shown.length === 0, shown.join(" | "));
     // A proposed change gets the set line and nothing else; an opener is the check above's
     if (tools.outputs.some((output) => /"proposed"\s*:\s*true/.test(output))) {
       const answer = plain(
