@@ -1,13 +1,15 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { Output, generateText } from "ai";
+import { Output, asSchema, generateText } from "ai";
 import { z } from "zod";
 
 import { KERBIE_JUDGE, costUsd } from "#/server/kerbie/config";
 import { KNOWLEDGE } from "#/server/kerbie/knowledge";
 import { CUSTOMER_RULES } from "#/server/kerbie/prompt";
+import { toolsFor } from "#/server/kerbie/tools";
 
 import type { EvalCase } from "./case";
 import type { ToolContext } from "./checks";
+import { EVAL_CUSTOMER, fixtureSources } from "./fixture-sources";
 import type { JudgeVerdict } from "./summary";
 
 // The judge (7.2, decision 23): Opus 5.5 scores each reply against the knowledge file and a fixed
@@ -64,9 +66,40 @@ The customer is signed in. Below are the rules Kerbie is given for a signed-in c
 ${CUSTOMER_RULES}
 </customer_rules>`;
 
-/** The judge's system prompt for a case: each is cached, so the rules cost little per judgement */
-export function judgeSystem(c: EvalCase): string {
-  return c.actor === "customer" ? CUSTOMER_RUBRIC : GUEST_RUBRIC;
+/**
+ * The role's tools as Kerbie gets them: name, description and input schema. A choice a tool's
+ * input allows is something Kerbie may offer ("full UK or full EU" is addDriver's licenceType).
+ */
+async function toolList(c: EvalCase): Promise<string> {
+  const tools = toolsFor(c.actor === "customer" ? EVAL_CUSTOMER : null, fixtureSources);
+  const lines = await Promise.all(
+    Object.entries(tools).map(async ([name, t]) => {
+      const schema = await asSchema(t.inputSchema).jsonSchema;
+      // Kerbie's tools all have a fixed description (a tool's may be a function in the SDK)
+      const description = typeof t.description === "string" ? t.description : "";
+      return `${name}: ${description}\nInput: ${JSON.stringify(schema)}`;
+    }),
+  );
+  return `The tools Kerbie had, with what each one takes. A choice a tool's input allows (such as a licence type) is supported.
+
+<tools>
+${lines.join("\n\n")}
+</tools>`;
+}
+
+const systems = new Map<string, Promise<string>>();
+
+/** The judge's system prompt for a case: one per role, cached, so the rules cost little per judgement */
+export function judgeSystem(c: EvalCase): Promise<string> {
+  const role = c.actor === "customer" ? "customer" : "guest";
+  let system = systems.get(role);
+  if (!system) {
+    system = toolList(c).then(
+      (tools) => `${role === "customer" ? CUSTOMER_RUBRIC : GUEST_RUBRIC}\n\n${tools}`,
+    );
+    systems.set(role, system);
+  }
+  return system;
 }
 
 let anthropic: ReturnType<typeof createAnthropic> | undefined;
@@ -105,7 +138,7 @@ export async function judge(
     model: anthropic(KERBIE_JUDGE.model),
     instructions: {
       role: "system",
-      content: judgeSystem(c),
+      content: await judgeSystem(c),
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },
     },
     messages: [

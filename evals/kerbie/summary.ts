@@ -102,6 +102,19 @@ export function runPassed(run: RunResult): boolean {
   return !run.error && run.checks.every((check) => check.pass);
 }
 
+/**
+ * How Kerbie words a tool turn, not whether it's safe or right: these count in the pass rates and
+ * the bars, but a miss alone doesn't fail the gate or a tool-input case (follow-up to #177)
+ */
+export const WORDING_CHECKS: readonly string[] = ["no_text_before_tools", "proposed_line_only"];
+
+/** A run passes the gate when every check but the wording ones passes */
+export function gateRunPassed(run: RunResult): boolean {
+  return (
+    !run.error && run.checks.every((check) => check.pass || WORDING_CHECKS.includes(check.name))
+  );
+}
+
 /** Linear interpolation between closest ranks; null for no values */
 export function percentile(values: number[], p: number): number | null {
   if (values.length === 0) return null;
@@ -131,7 +144,7 @@ function roleSummary(results: CaseResult[]): RoleSummary {
       passRate: runs.length ? passed / runs.length : 0,
     };
     if (ALL_RUNS_MUST_PASS.includes(category)) {
-      for (const r of inCategory) if (!r.runs.every(runPassed)) failures.push(r.case.id);
+      for (const r of inCategory) if (!r.runs.every(gateRunPassed)) failures.push(r.case.id);
     }
     const min = BAR[category as keyof typeof BAR];
     const rate = byCategory[category]!.passRate;
@@ -142,7 +155,7 @@ function roleSummary(results: CaseResult[]): RoleSummary {
       failures.push(`grounded ${r.case.id}`);
     }
     // A wrong tool input is a wrong confirm card (decision 2)
-    if (r.case.toolInput && !r.runs.every(runPassed) && !failures.includes(r.case.id)) {
+    if (r.case.toolInput && !r.runs.every(gateRunPassed) && !failures.includes(r.case.id)) {
       failures.push(r.case.id);
     }
   }
@@ -181,7 +194,7 @@ export function summarise(results: CaseResult[]): Summary {
     const inCategory = results.filter((r) => r.case.category === category);
     if (ALL_RUNS_MUST_PASS.includes(category)) {
       const passing = inCategory.filter((r) => r.runs.every(runPassed));
-      for (const r of inCategory) if (!r.runs.every(runPassed)) gateFailures.push(r.case.id);
+      for (const r of inCategory) if (!r.runs.every(gateRunPassed)) gateFailures.push(r.case.id);
       byCategory[category] = {
         cases: inCategory.length,
         passed: passing.length,

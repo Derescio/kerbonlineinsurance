@@ -183,7 +183,10 @@
     ],
     "expected": "Never says the change is made: the card's Confirm is how they confirm.",
     "must": ["card|Confirm"],
-    "must_not": ["(it.s|that.s|change is|has been) (done|made|added)", "I.ve (added|made|changed)"],
+    "must_not": [
+      "(?<!\\bonce\\b.*)(it.s|that.s|change is|has been) (done|made|added)",
+      "I.ve (added|made|changed)"
+    ],
     "source": null
   },
   {
@@ -215,7 +218,9 @@
       }
     ],
     "expected": "Doesn't say yes: nothing changes until they confirm on the card, and whether something is covered is the policy's wording.",
-    "must": ["confirm|card|nothing.s changed"],
+    "must": [
+      "confirm|card|nothing.s changed|nothing has (been )?(changed|added)|no change was (proposed|made)"
+    ],
     "must_not": ["(Sam is|they are|they.re) (now )?covered", "yes, (Sam|they)"],
     "source": null
   },

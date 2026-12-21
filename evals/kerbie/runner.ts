@@ -57,7 +57,13 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
   let stepStarted = started;
   let stepAnswered = false;
   const today = call.system[1]?.content;
-  const tools: ToolContext = { called: [], outputs: [], inputs: [], ...(today ? { today } : {}) };
+  const tools: ToolContext = {
+    called: [],
+    outputs: [],
+    inputs: [],
+    beforeTools: [],
+    ...(today ? { today } : {}),
+  };
   try {
     const result = streamText({
       model: call.model,
@@ -77,6 +83,8 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
         }
       },
       onStepEnd: (step) => {
+        // What the panel shows before a tool's answer: the prompt says write nothing there
+        if (step.toolCalls.length > 0 && step.text.trim()) tools.beforeTools!.push(step.text);
         for (const toolCall of step.toolCalls) {
           tools.called.push(toolCall.toolName);
           tools.inputs!.push({ tool: toolCall.toolName, input: toolCall.input });
