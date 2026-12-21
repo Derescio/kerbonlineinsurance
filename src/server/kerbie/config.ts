@@ -9,7 +9,7 @@ export interface ChatSettings {
    * "adaptive" where a role asks for it in KERBIE_MODELS
    */
   thinking: "between_tools" | "disabled" | "adaptive";
-  effort: "low";
+  effort: "low" | "medium";
   maxOutputTokens: number;
 }
 
@@ -39,6 +39,9 @@ export const KERBIE_MODELS = {
     fallback: null,
     firstChunkMs: null,
     mainThinking: "adaptive",
+    // At low effort, adaptive thinking almost never thought (output tokens unchanged, 20 of 66 tool
+    // runs still opened with text): medium so it does
+    mainEffort: "medium",
   },
 } as const satisfies Record<
   "guest" | "customer",
@@ -48,6 +51,8 @@ export const KERBIE_MODELS = {
     firstChunkMs: number | null;
     /** The main model's thinking, when not its THINKING_OFF default */
     mainThinking?: ChatSettings["thinking"];
+    /** The main model's effort, when not the chat default */
+    mainEffort?: ChatSettings["effort"];
   }
 >;
 
@@ -98,10 +103,15 @@ export function roleModels(role: "guest" | "customer", override?: string): RoleM
     fallback: string | null;
     firstChunkMs: number | null;
     mainThinking?: ChatSettings["thinking"];
+    mainEffort?: ChatSettings["effort"];
   } = KERBIE_MODELS[role];
   const main = chatSettingsFor(config.main);
   return {
-    main: config.mainThinking ? { ...main, thinking: config.mainThinking } : main,
+    main: {
+      ...main,
+      ...(config.mainThinking ? { thinking: config.mainThinking } : {}),
+      ...(config.mainEffort ? { effort: config.mainEffort } : {}),
+    },
     fallback: config.fallback ? chatSettingsFor(config.fallback) : null,
     firstChunkMs: config.firstChunkMs,
   };

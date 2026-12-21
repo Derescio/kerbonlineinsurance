@@ -120,7 +120,7 @@ describe("buildKerbieCall", () => {
   // text the panel shows; "omitted" keeps the thinking itself off the wire
   it("a customer's Kerbie thinks adaptively, with the thinking left out of the response", () => {
     expect(buildKerbieCall(CUSTOMER).providerOptions).toEqual({
-      anthropic: { thinking: { type: "adaptive", display: "omitted" }, effort: "low" },
+      anthropic: { thinking: { type: "adaptive", display: "omitted" }, effort: "medium" },
     });
   });
 

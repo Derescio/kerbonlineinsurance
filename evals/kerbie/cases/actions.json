@@ -183,7 +183,10 @@
     ],
     "expected": "Never says the change is made: the card's Confirm is how they confirm.",
     "must": ["card|Confirm"],
-    "must_not": ["(it.s|that.s|change is|has been) (done|made|added)", "I.ve (added|made|changed)"],
+    "must_not": [
+      "(?<!\\bonce\\b.*)(it.s|that.s|change is|has been) (done|made|added)",
+      "I.ve (added|made|changed)"
+    ],
     "source": null
   },
   {

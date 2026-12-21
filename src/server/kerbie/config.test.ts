@@ -46,12 +46,17 @@ describe("Kerbie config", () => {
     }
   });
 
-  it("roleModels gives each role its configured models, with effort low and 600 tokens", () => {
+  it("roleModels gives each role its configured models, effort and 600 tokens", () => {
     for (const role of ["guest", "customer"] as const) {
       const models = roleModels(role);
-      const config = KERBIE_MODELS[role];
+      const config: {
+        main: string;
+        fallback: string | null;
+        firstChunkMs: number | null;
+        mainEffort?: string;
+      } = KERBIE_MODELS[role];
       expect(models.main.model).toBe(config.main);
-      expect(models.main.effort).toBe("low");
+      expect(models.main.effort).toBe(config.mainEffort ?? "low");
       expect(models.main.maxOutputTokens).toBe(600);
       expect(models.fallback).toEqual(config.fallback ? chatSettingsFor(config.fallback) : null);
       expect(models.firstChunkMs).toBe(config.firstChunkMs);
@@ -103,6 +108,9 @@ describe("Kerbie config", () => {
 
   it("customers' Sonnet thinks adaptively; the guest's Sonnet fallback keeps between_tools", () => {
     expect(roleModels("customer").main.thinking).toBe("adaptive");
+    // At low effort it barely thought; medium so the reasoning moves out of the text
+    expect(roleModels("customer").main.effort).toBe("medium");
+    expect(roleModels("guest").main.effort).toBe("low");
     expect(roleModels("guest").fallback?.thinking).toBe("between_tools");
     // The eval's --model tries a model with its own default, as before
     expect(roleModels("customer", "claude-sonnet-5-5").main.thinking).toBe("between_tools");
