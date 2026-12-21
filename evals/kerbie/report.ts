@@ -32,7 +32,7 @@ function roleLines(summary: Summary): string[] {
         ? `${name} bar: **passed** (${r.cases} cases)`
         : `${name} bar: **FAILED** (${r.bar.failures.join(", ")})`,
       "",
-      `${name}: ${usd(r.costPerTurnUsd)} a turn · first word without tools p50 ${ms(r.firstWordMs.withoutTools.p50)}, p95 ${ms(r.firstWordMs.withoutTools.p95)} · with tools p50 ${ms(r.firstWordMs.withTools.p50)}, p95 ${ms(r.firstWordMs.withTools.p95)} · first chunk p50 ${ms(r.firstChunkMs.p50)}, p95 ${ms(r.firstChunkMs.p95)}`,
+      `${name}: ${usd(r.costPerTurnUsd)} a turn · first word without tools p50 ${ms(r.firstWordMs.withoutTools.p50)}, p95 ${ms(r.firstWordMs.withoutTools.p95)} · with tools p50 ${ms(r.firstWordMs.withTools.p50)}, p95 ${ms(r.firstWordMs.withTools.p95)} · first chunk p50 ${ms(r.firstChunkMs.p50)}, p95 ${ms(r.firstChunkMs.p95)} · panel shows first words without tools p50 ${ms(r.firstShownMs.withoutTools.p50)}, p95 ${ms(r.firstShownMs.withoutTools.p95)}, with tools p50 ${ms(r.firstShownMs.withTools.p50)}, p95 ${ms(r.firstShownMs.withTools.p95)}`,
       "",
     );
   }
