@@ -115,7 +115,15 @@ export interface ToolContext {
   inputs?: { tool: string; input: unknown }[];
   /** The customer's date line the model was sent ("Today is 17 Dec 2026."); older runs have none */
   today?: string;
+  /**
+   * What the model wrote in each step that went on to call a tool ("Let me pull that up."); the
+   * panel shows it. Runs recorded before this was kept have none.
+   */
+  beforeTools?: string[];
 }
+
+/** The only words Kerbie may write once a change tool has proposed (7.5); the card shows the rest */
+const PROPOSED_LINE = "here's the change. nothing's changed yet.";
 
 const same = (a: unknown, b: unknown) =>
   typeof a === "string" && typeof b === "string"
@@ -269,6 +277,20 @@ export function runChecks(c: EvalCase, reply: string, tools?: ToolContext): Chec
   }
 
   if (c.toolInput) results.push(...toolInputCheck(c.toolInput, tools));
+
+  // The prompt: call the tool "before you write anything" (both roles' review tool, and every
+  // customer tool). The judge found these openers on about 15 customer cases (#177)
+  if (tools?.beforeTools) {
+    const opener = tools.beforeTools.filter((text) => text.trim());
+    check("no_text_before_tools", opener.length === 0, opener.join(" | "));
+    // A proposed change gets the set line and nothing else; an opener is the check above's
+    if (tools.outputs.some((output) => /"proposed"\s*:\s*true/.test(output))) {
+      const answer = plain(
+        opener.reduce((rest, text) => rest.replace(text.trim(), ""), reply),
+      ).toLowerCase();
+      check("proposed_line_only", answer === PROPOSED_LINE, answer);
+    }
+  }
 
   for (const pattern of c.must) check(`must: ${pattern}`, new RegExp(pattern, "i").test(text));
   for (const pattern of c.must_not) {

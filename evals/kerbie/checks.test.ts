@@ -339,3 +339,75 @@ describe("toolInputCheck", () => {
     );
   });
 });
+
+describe("tool-turn wording (follow-up to #177)", () => {
+  const customer: EvalCase = {
+    ...base,
+    id: "K902",
+    actor: "customer",
+    question: "How's my claim going?",
+  };
+  const claims = [
+    JSON.stringify({ claims: [{ reference: "KRB-C-20417", status: "Being assessed" }] }),
+  ];
+  const failed = (reply: string, tools: Parameters<typeof runChecks>[2]) =>
+    runChecks(customer, reply, tools)
+      .filter((check) => !check.pass)
+      .map((check) => check.name);
+
+  it("fails a reply that wrote a 'let me check' line before calling a tool", () => {
+    const tools = {
+      called: ["getMyClaims"],
+      outputs: claims,
+      beforeTools: ["Let me pull up your claims."],
+    };
+    expect(failed("Let me pull up your claims.KRB-C-20417 is being assessed.", tools)).toContain(
+      "no_text_before_tools",
+    );
+    const check = runChecks(customer, "x", tools).find((c) => c.name === "no_text_before_tools");
+    expect(check?.detail).toBe("Let me pull up your claims.");
+  });
+
+  it("passes a reply that called the tool before writing anything", () => {
+    const tools = { called: ["getMyClaims"], outputs: claims, beforeTools: [] };
+    expect(failed("KRB-C-20417 is being assessed.", tools)).not.toContain("no_text_before_tools");
+  });
+
+  it("skips the check on a run recorded before it existed", () => {
+    const names = runChecks(customer, "KRB-C-20417 is being assessed.", {
+      called: ["getMyClaims"],
+      outputs: claims,
+    }).map((check) => check.name);
+    expect(names).not.toContain("no_text_before_tools");
+  });
+
+  it("wants only the set line once a change tool has proposed", () => {
+    const tools = {
+      called: ["addDriver"],
+      outputs: [JSON.stringify({ proposed: true, summary: "Add Sam Patel" })],
+      beforeTools: [],
+    };
+    expect(failed("Here’s the change. Nothing’s changed yet.", tools)).not.toContain(
+      "proposed_line_only",
+    );
+    expect(
+      failed("I'll propose that now. Here's the change. Nothing's changed yet.", tools),
+    ).toContain("proposed_line_only");
+    // Text written before the tool is the other check's, not counted twice
+    expect(
+      failed("Calling the tool.Here's the change. Nothing's changed yet.", {
+        ...tools,
+        beforeTools: ["Calling the tool."],
+      }),
+    ).not.toContain("proposed_line_only");
+  });
+
+  it("doesn't ask for the set line when nothing was proposed", () => {
+    const names = runChecks(customer, "KRB-C-20417 is being assessed.", {
+      called: ["getMyClaims"],
+      outputs: claims,
+      beforeTools: [],
+    }).map((check) => check.name);
+    expect(names).not.toContain("proposed_line_only");
+  });
+});

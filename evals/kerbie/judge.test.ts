@@ -73,8 +73,8 @@ describe("judgeMessage", () => {
 });
 
 describe("judgeSystem", () => {
-  it("gives a customer case the rules Kerbie had, word for word from its prompt", () => {
-    const system = judgeSystem(kase({ actor: "customer" }));
+  it("gives a customer case the rules Kerbie had, word for word from its prompt", async () => {
+    const system = await judgeSystem(kase({ actor: "customer" }));
     expect(system).toContain(`<customer_rules>\n${CUSTOMER_RULES}\n</customer_rules>`);
     expect(system).toContain("the knowledge, the customer rules or by the tool results");
     expect(system).toContain("breaks a customer rule");
@@ -83,12 +83,27 @@ describe("judgeSystem", () => {
     expect(system).toContain("claims or driving convictions in the last 5 years");
   });
 
-  it("keeps the customer rules out of a guest case", () => {
-    const system = judgeSystem(kase({ id: "K303" }));
+  it("keeps the customer rules out of a guest case", async () => {
+    const system = await judgeSystem(kase({ id: "K303" }));
     expect(system).not.toContain("<customer_rules>");
     expect(system).not.toContain("customer rule");
     expect(system).not.toContain("{rules}");
     expect(system).not.toContain("{broken}");
     expect(system).toContain("supported by the knowledge or by the tool results");
+  });
+
+  it("gives a customer case each tool's description and input schema (K701, K712, K714)", async () => {
+    const system = await judgeSystem(kase({ actor: "customer" }));
+    expect(system).toContain("<tools>");
+    expect(system).toContain("addDriver:");
+    expect(system).toContain("getMyClaims:");
+    // "full UK or full EU" comes from here, so a reply that offers them is supported
+    expect(system).toMatch(/"full_uk".*"full_eu"/);
+  });
+
+  it("gives a guest case only the guest's tool", async () => {
+    const system = await judgeSystem(kase({ id: "K303" }));
+    expect(system).toContain("getReviewSummary:");
+    expect(system).not.toContain("addDriver:");
   });
 });
