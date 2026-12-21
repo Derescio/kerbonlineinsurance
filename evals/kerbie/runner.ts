@@ -4,7 +4,7 @@ import { APICallError, streamText, type ModelMessage } from "ai";
 
 import { buildKerbieCall } from "#/server/kerbie/call";
 import { costUsd, roleModels, type TokenUse } from "#/server/kerbie/config";
-import { shownBeforeTool } from "#/server/kerbie/display-parts";
+import { shownBeforeTool, shownReply } from "#/server/kerbie/display-parts";
 
 import { evalCase, type EvalCase } from "./case";
 import { runChecks, type ToolContext } from "./checks";
@@ -61,6 +61,7 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
   // clearly an answer, and drops it if a tool call follows (display-parts.ts)
   let shownMs: number | null = null;
   let stepText = "";
+  const steps: { text: string; calledTool: boolean }[] = [];
   const today = call.system[1]?.content;
   const tools: ToolContext = {
     called: [],
@@ -99,6 +100,7 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
         }
         // What the panel shows before a tool's answer: the prompt says write nothing there
         if (step.toolCalls.length > 0 && step.text.trim()) tools.beforeTools!.push(step.text);
+        steps.push({ text: step.text, calledTool: step.toolCalls.length > 0 });
         for (const toolCall of step.toolCalls) {
           tools.called.push(toolCall.toolName);
           tools.inputs!.push({ tool: toolCall.toolName, input: toolCall.input });
@@ -142,6 +144,7 @@ async function runOnce(c: EvalCase, model: string): Promise<RunResult> {
     model,
     firstChunkMs,
     shownMs,
+    shown: shownReply(steps),
     ...(error ? { error } : {}),
   };
 }
@@ -157,10 +160,12 @@ export async function runEval(
     const runs: RunResult[] = [];
     const caseModel = model ?? roleModels(caseRole(c)).main.model;
     for (let i = 0; i < RUNS_PER_CASE; i++) runs.push(await runOnce(c, caseModel));
-    // One judgement per case, on the first run with a reply: the code checks still read every run
-    const index = runToJudge(runs.map((run) => run.reply));
+    // One judgement per case, on the first run with a reply: the code checks still read every run.
+    // The judge reads what the panel showed: an opener it dropped never reached the customer.
+    const index = runToJudge(runs.map((run) => run.shown ?? run.reply));
     if (index !== null) {
-      const judged = await judge(c, runs[index]!.reply, runs[index]!.tools).catch(() => null);
+      const run = runs[index]!;
+      const judged = await judge(c, run.shown ?? run.reply, run.tools).catch(() => null);
       if (judged)
         runs[index] = { ...runs[index]!, judge: judged.verdict, judgeCostUsd: judged.costUsd };
     }

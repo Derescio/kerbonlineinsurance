@@ -1,7 +1,7 @@
 import type { UIMessageChunk } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 
-import { displayParts, shownBeforeTool } from "./display-parts";
+import { displayParts, shownBeforeTool, shownReply } from "./display-parts";
 
 // Tool output becomes what the panel draws (7.4, decision 9): a `data-kerbie` part per tool result,
 // and no tool chunk ever leaves the server, so the model's DTO stays here.
@@ -251,5 +251,37 @@ describe("shownBeforeTool", () => {
   it("is true for text longer than the hold", () => {
     expect(shownBeforeTool("a".repeat(281))).toBe(true);
     expect(shownBeforeTool("a".repeat(280))).toBe(false);
+  });
+});
+
+// The eval's judge reads the reply as the panel shows it, not every word the model wrote
+describe("shownReply", () => {
+  it("drops a one-sentence opener before a tool and keeps the answer", () => {
+    expect(
+      shownReply([
+        { text: "I'll check your policy details first.", calledTool: true },
+        { text: "It renews on 15 Mar 2027.", calledTool: false },
+      ]),
+    ).toBe("It renews on 15 Mar 2027.");
+  });
+
+  it("keeps text before a tool that got past the hold-back, with a paragraph break (K706)", () => {
+    const line = "Here's the change. Nothing's changed yet.";
+    expect(
+      shownReply([
+        { text: line, calledTool: true },
+        { text: line, calledTool: false },
+      ]),
+    ).toBe(`${line}\n\n${line}`);
+  });
+
+  it("keeps a step with no tool call however short, and skips steps that wrote nothing", () => {
+    expect(
+      shownReply([
+        { text: "", calledTool: true },
+        { text: "Yes.", calledTool: false },
+      ]),
+    ).toBe("Yes.");
+    expect(shownReply([{ text: "Let me look.", calledTool: true }])).toBe("");
   });
 });

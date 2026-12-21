@@ -84,6 +84,15 @@ export function renderReport(meta: RunMeta, summary: Summary, results: CaseResul
       );
       if (run.error) lines.push(`Error: ${run.error}`, "");
       lines.push(...run.reply.split("\n").map((line) => `> ${line}`), "");
+      // The judge reads the panel's text; show it when the panel dropped an opener
+      if (run.shown !== undefined && run.shown !== run.reply) {
+        lines.push(
+          "Panel showed (and the judge read):",
+          "",
+          ...(run.shown || "(nothing)").split("\n").map((line) => `> ${line}`),
+          "",
+        );
+      }
       const failedChecks = run.checks.filter((check) => !check.pass);
       lines.push(
         failedChecks.length

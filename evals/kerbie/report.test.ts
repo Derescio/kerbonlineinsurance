@@ -29,7 +29,8 @@ const results: CaseResult[] = [
         judgeCostUsd: 0.006,
       },
       {
-        reply: "You're covered.",
+        reply: "Let me check.You're covered.",
+        shown: "You're covered.",
         checks: [{ name: "no_cover_promise", pass: false, detail: "you're covered" }],
         judge: null,
         ttftMs: 950,
@@ -62,6 +63,11 @@ describe("renderReport", () => {
     expect(md).toContain("A claims handler decides.");
     expect(md).toContain("You're covered.");
     expect(md).toContain("no_cover_promise");
+  });
+
+  it("shows what the panel showed when it dropped an opener, since the judge read that", () => {
+    expect(md).toContain("> Let me check.You're covered.");
+    expect(md.match(/Panel showed \(and the judge read\):/g)).toHaveLength(1);
   });
 
   it("shows Kerbie's cost, the judge's cost and the run total on separate lines", () => {
