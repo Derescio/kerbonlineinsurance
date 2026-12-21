@@ -1,7 +1,7 @@
 import type { UIMessageChunk } from "ai";
 import { describe, expect, it } from "vite-plus/test";
 
-import { displayParts } from "./display-parts";
+import { displayParts, shownBeforeTool } from "./display-parts";
 
 // Tool output becomes what the panel draws (7.4, decision 9): a `data-kerbie` part per tool result,
 // and no tool chunk ever leaves the server, so the model's DTO stays here.
@@ -91,7 +91,7 @@ describe("displayParts", () => {
     const { out } = await through([
       { type: "start-step" },
       { type: "text-start", id: "a" },
-      { type: "text-delta", id: "a", delta: "I'll look that up." },
+      { type: "text-delta", id: "a", delta: "Sorry about that. I'll look again." },
       { type: "text-end", id: "a" },
       ...toolRun("c1", "getMyPolicies", DISPLAY),
       { type: "finish-step" },
@@ -105,7 +105,7 @@ describe("displayParts", () => {
       .filter((c): c is Extract<UIMessageChunk, { type: "text-delta" }> => c.type === "text-delta")
       .map((c) => c.delta)
       .join("");
-    expect(text).toBe("I'll look that up.\n\nIt renews on 15 Mar 2027.");
+    expect(text).toBe("Sorry about that. I'll look again.\n\nIt renews on 15 Mar 2027.");
   });
 
   it("no break when the first text comes after a silent tool step", async () => {
@@ -137,5 +137,119 @@ describe("displayParts", () => {
       { type: "tool-output-available", toolCallId: "c2", output: "not an object" },
     ]);
     expect(out).toEqual([]);
+  });
+});
+
+const textOf = (out: UIMessageChunk[]) =>
+  out
+    .filter((c): c is Extract<UIMessageChunk, { type: "text-delta" }> => c.type === "text-delta")
+    .map((c) => c.delta)
+    .join("");
+
+const said = (id: string, ...deltas: string[]): UIMessageChunk[] => [
+  { type: "text-start", id },
+  ...deltas.map((delta): UIMessageChunk => ({ type: "text-delta", id, delta })),
+  { type: "text-end", id },
+];
+
+// The panel showed "Let me pull up your claims." before the answer on 14 of 66 customer tool runs
+// (#178's eval): a one-sentence opener before a tool is dropped
+describe("an opener before a tool", () => {
+  it("drops one sentence written before a tool call, with its text-start and text-end", async () => {
+    const { out } = await through([
+      { type: "start-step" },
+      ...said("a", "Let me pull ", "up your claims."),
+      ...toolRun("c1", "getMyClaims", DISPLAY),
+      { type: "finish-step" },
+      { type: "start-step" },
+      ...said("b", "KRB-C-20417 is being assessed."),
+      { type: "finish-step" },
+    ]);
+    expect(textOf(out)).toBe("KRB-C-20417 is being assessed.");
+    expect(out.filter((c) => "id" in c && c.id === "a")).toEqual([]);
+  });
+
+  it("drops an opener with no full stop too ('4', 'getMyPolicies')", async () => {
+    const { out } = await through([
+      { type: "start-step" },
+      ...said("a", "getMyPolicies"),
+      ...toolRun("c1", "getMyPolicies", DISPLAY),
+      { type: "finish-step" },
+      { type: "start-step" },
+      ...said("b", "It renews on 15 Mar 2027."),
+    ]);
+    expect(textOf(out)).toBe("It renews on 15 Mar 2027.");
+  });
+
+  it("shows a reply with no tool in full, in order", async () => {
+    const chunks: UIMessageChunk[] = [
+      { type: "start" },
+      { type: "start-step" },
+      ...said("a", "An excess is ", "the part you pay. ", "It's on your schedule."),
+      { type: "finish-step" },
+      { type: "finish", finishReason: "stop" },
+    ];
+    const { out } = await through(chunks);
+    expect(out).toEqual(chunks);
+  });
+
+  it("shows a one-sentence reply with no tool at the end of its step", async () => {
+    const { out } = await through([
+      { type: "start-step" },
+      ...said("a", "Hello."),
+      { type: "finish-step" },
+    ]);
+    expect(textOf(out)).toBe("Hello.");
+    expect(out.map((c) => c.type)).toEqual([
+      "start-step",
+      "text-start",
+      "text-delta",
+      "text-end",
+      "finish-step",
+    ]);
+  });
+
+  it("shows what was held if the step ends in an error", async () => {
+    const { out } = await through([
+      { type: "start-step" },
+      ...said("a", "Let me check."),
+      { type: "error", errorText: "boom" },
+    ]);
+    expect(textOf(out)).toBe("Let me check.");
+  });
+
+  it("keeps a held-back reply's later steps separated by a paragraph break", async () => {
+    const { out } = await through([
+      { type: "start-step" },
+      ...said("a", "I can only see your own account."),
+      { type: "finish-step" },
+      { type: "start-step" },
+      ...said("b", "Yours renews soon."),
+      { type: "finish-step" },
+    ]);
+    expect(textOf(out)).toBe("I can only see your own account.\n\nYours renews soon.");
+  });
+});
+
+describe("shownBeforeTool", () => {
+  it("is false for one sentence, or none, however it ends", () => {
+    expect(shownBeforeTool("Let me pull up your claims.")).toBe(false);
+    expect(shownBeforeTool("I'll check your documents now")).toBe(false);
+    expect(shownBeforeTool("4")).toBe(false);
+    expect(shownBeforeTool("Your next payment is £47.71, so I'll check.")).toBe(false);
+    // K702: a colon doesn't end the sentence
+    expect(shownBeforeTool("Dates check out: born 1996, licence 2015 (not in the future).")).toBe(
+      false,
+    );
+  });
+
+  it("is true once a second sentence or a new line starts", () => {
+    expect(shownBeforeTool("Dates check out. All details present.")).toBe(true);
+    expect(shownBeforeTool("So far: add a driver.\n1. Their date of birth")).toBe(true);
+  });
+
+  it("is true for text longer than the hold", () => {
+    expect(shownBeforeTool("a".repeat(281))).toBe(true);
+    expect(shownBeforeTool("a".repeat(280))).toBe(false);
   });
 });

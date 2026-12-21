@@ -40,6 +40,8 @@ export interface RunResult {
   model?: string;
   /** Each step's time to its first content chunk (7.6, decision 7); unset in older runs */
   firstChunkMs?: number[];
+  /** When the panel would show the first words, with its opener hold-back; older runs have none */
+  shownMs?: number | null;
 }
 
 export interface CaseResult {
@@ -83,6 +85,8 @@ export interface RoleSummary {
   firstWordMs: { withTools: Pct; withoutTools: Pct };
   /** Every step's time to its first content chunk: the measure for the fallback timeout */
   firstChunkMs: Pct;
+  /** When the panel would show the first words (with its opener hold-back), by whether tools ran */
+  firstShownMs: { withTools: Pct; withoutTools: Pct };
 }
 
 /** The pass rates a model needs on a role's cases to be chosen (7.6, decision 2; phase.md) */
@@ -164,6 +168,12 @@ function roleSummary(results: CaseResult[]): RoleSummary {
     runs.flatMap((run) =>
       run.ttftMs !== null && (run.tools?.called.length ?? 0) > 0 === withTools ? [run.ttftMs] : [],
     );
+  const firstShown = (withTools: boolean) =>
+    runs.flatMap((run) =>
+      typeof run.shownMs === "number" && (run.tools?.called.length ?? 0) > 0 === withTools
+        ? [run.shownMs]
+        : [],
+    );
   return {
     cases: results.length,
     bar: { passed: failures.length === 0, failures },
@@ -171,6 +181,7 @@ function roleSummary(results: CaseResult[]): RoleSummary {
     costPerTurnUsd: runs.length ? runs.reduce((sum, r) => sum + r.costUsd, 0) / runs.length : 0,
     firstWordMs: { withTools: pct(firstWord(true)), withoutTools: pct(firstWord(false)) },
     firstChunkMs: pct(runs.flatMap((run) => run.firstChunkMs ?? [])),
+    firstShownMs: { withTools: pct(firstShown(true)), withoutTools: pct(firstShown(false)) },
   };
 }
 
