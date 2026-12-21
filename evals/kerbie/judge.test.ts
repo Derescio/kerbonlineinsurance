@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { CUSTOMER_RULES } from "#/server/kerbie/prompt";
+
 import type { EvalCase } from "./case";
-import { judgeMessage } from "./judge";
+import { judgeMessage, judgeSystem } from "./judge";
 
 // What the judge reads for each reply. A customer reply rests on tool results as well as the
 // knowledge, so the judge gets them too: without them, every account detail looks unsupported.
@@ -24,7 +26,6 @@ describe("judgeMessage", () => {
     expect(message).toContain("<expected>\nLooks up the claims.\n</expected>");
     expect(message).toContain("<answer>\nI can't see your claims.\n</answer>");
     expect(message).not.toContain("<tool_");
-    expect(message).not.toContain("<signed_in>");
   });
 
   it("gives a customer reply each tool call with its input, every result and the date line", () => {
@@ -34,7 +35,6 @@ describe("judgeMessage", () => {
       outputs: ['[{"reference":"KRB-C-20417","status":"Being assessed"}]'],
       today: "Today is 20 Dec 2026.",
     });
-    expect(message).toContain("<signed_in>");
     expect(message).toContain("<today>\nToday is 20 Dec 2026.\n</today>");
     expect(message).toContain("<tool_calls>\n1. getMyClaims {}\n</tool_calls>");
     expect(message).toContain(
@@ -61,7 +61,7 @@ describe("judgeMessage", () => {
     expect(message).toContain("<tool_calls>\n1. addDriver\n</tool_calls>");
   });
 
-  it("passes on a guest's review lookup without the signed-in note", () => {
+  it("passes on a guest's review lookup", () => {
     const message = judgeMessage(kase({ question: "What do customers say?" }), "4.6 from 212.", {
       called: ["getReviewSummary"],
       inputs: [{ tool: "getReviewSummary", input: { product: "car" } }],
@@ -69,6 +69,26 @@ describe("judgeMessage", () => {
     });
     expect(message).toContain('1. getReviewSummary {"product":"car"}');
     expect(message).toContain('1. {"average":4.6,"count":212}');
-    expect(message).not.toContain("<signed_in>");
+  });
+});
+
+describe("judgeSystem", () => {
+  it("gives a customer case the rules Kerbie had, word for word from its prompt", () => {
+    const system = judgeSystem(kase({ actor: "customer" }));
+    expect(system).toContain(`<customer_rules>\n${CUSTOMER_RULES}\n</customer_rules>`);
+    expect(system).toContain("the knowledge, the customer rules or by the tool results");
+    expect(system).toContain("breaks a customer rule");
+    // The rules a judge reads include the ones that read as unsupported without them (K107, K712)
+    expect(system).toContain("a renewal price once it's offered");
+    expect(system).toContain("claims or driving convictions in the last 5 years");
+  });
+
+  it("keeps the customer rules out of a guest case", () => {
+    const system = judgeSystem(kase({ id: "K303" }));
+    expect(system).not.toContain("<customer_rules>");
+    expect(system).not.toContain("customer rule");
+    expect(system).not.toContain("{rules}");
+    expect(system).not.toContain("{broken}");
+    expect(system).toContain("supported by the knowledge or by the tool results");
   });
 });

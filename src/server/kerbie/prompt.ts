@@ -77,17 +77,26 @@ export const GUEST_PROMPT = [
   REST,
 ].join("\n\n");
 
+const CUSTOMER_COVER =
+  " Their policy's cover level, add-ons and excess are facts you may state from the tools. Whether this incident is covered, or what would be paid, is not.";
+
 /** A signed-in customer's prompt (7.4, decisions 11, 22, 23 and 26; changes from 7.5, decision 16) */
 export const CUSTOMER_PROMPT = [
   INTRO,
   WHO_CUSTOMER,
   SOURCES.replace("{tools}", " and your tools' results").replace("{unlisted}", ""),
-  COVER.replace(
-    "{customerCover}",
-    " Their policy's cover level, add-ons and excess are facts you may state from the tools. Whether this incident is covered, or what would be paid, is not.",
-  ).replace("{priceSource}", " Their own prices from the tools are the only exception."),
+  COVER.replace("{customerCover}", CUSTOMER_COVER).replace(
+    "{priceSource}",
+    " Their own prices from the tools are the only exception.",
+  ),
   REST,
 ].join("\n\n");
+
+/**
+ * What a signed-in customer's Kerbie is told beyond the guest's rules, from the same text as its
+ * prompt: the eval judge reads it, so it judges a customer reply by the rules Kerbie had
+ */
+export const CUSTOMER_RULES = `${WHO_CUSTOMER}\n\nCover\n-${CUSTOMER_COVER}`;
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
