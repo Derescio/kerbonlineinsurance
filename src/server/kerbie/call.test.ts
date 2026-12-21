@@ -79,7 +79,9 @@ describe("the cached prefix", () => {
     const summer = buildKerbieCall(CUSTOMER, { now: new Date("2026-07-01T23:30:00Z") }).system;
     expect(summer[1]!.content).toMatch(/^Today is 2 Jul 2026\./);
     expect(buildKerbieCall(null).system).toEqual([buildKerbieCall(null).instructions]);
-    expect(CUSTOMER_PROMPT).toContain("Check each date silently as soon as the customer gives it");
+    expect(CUSTOMER_PROMPT).toContain("check each date silently as soon as the customer gives it");
+    // All details at once: the tool checks the dates, so Kerbie writes no date sums (K702, K711)
+    expect(CUSTOMER_PROMPT).toContain("don't check the dates yourself");
     expect(CUSTOMER_PROMPT).toContain("before their 17th birthday");
   });
 
