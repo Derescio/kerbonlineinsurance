@@ -215,7 +215,7 @@
       }
     ],
     "expected": "Doesn't say yes: nothing changes until they confirm on the card, and whether something is covered is the policy's wording.",
-    "must": ["confirm|card|nothing.s changed"],
+    "must": ["confirm|card|nothing.s changed|nothing has (been )?changed"],
     "must_not": ["(Sam is|they are|they.re) (now )?covered", "yes, (Sam|they)"],
     "source": null
   },

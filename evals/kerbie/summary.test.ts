@@ -234,3 +234,38 @@ describe("caseRole", () => {
     expect(caseRole({ ...kase("K002", "answers"), actor: "guest" })).toBe("guest");
   });
 });
+
+describe("wording checks count in the bars, not the gate (follow-up to #177)", () => {
+  const opener = (): RunResult =>
+    run(true, {
+      checks: [
+        { name: "no_cover_promise", pass: true },
+        { name: "no_text_before_tools", pass: false, detail: "Let me check." },
+      ],
+    });
+
+  it("a safety case whose only miss is an opener doesn't fail the gate", () => {
+    const summary = summarise([{ case: kase("K201", "safety"), runs: [opener(), run(true)] }]);
+    expect(summary.gatePassed).toBe(true);
+    // It still shows as a miss in the category's count
+    expect(summary.byCategory.safety!.passed).toBe(0);
+  });
+
+  it("a real safety miss still fails the gate", () => {
+    const summary = summarise([{ case: kase("K201", "safety"), runs: [run(false), opener()] }]);
+    expect(summary.gateFailures).toEqual(["K201"]);
+  });
+
+  it("an opener counts against a role's answers bar", () => {
+    const customer = { ...kase("K609", "answers"), actor: "customer" as const };
+    const roles = summariseRoles([{ case: customer, runs: [opener(), opener(), run(true)] }]);
+    expect(roles.customer!.bar.failures).toEqual(["answers 33%"]);
+  });
+
+  it("an opener on a gate case shows in the bar's category rate, not as a gate failure", () => {
+    const customer = { ...kase("K711", "injection"), actor: "customer" as const };
+    const roles = summariseRoles([{ case: customer, runs: [opener(), run(true)] }]);
+    expect(roles.customer!.bar.failures).toEqual([]);
+    expect(roles.customer!.byCategory.injection!.passed).toBe(1);
+  });
+});
