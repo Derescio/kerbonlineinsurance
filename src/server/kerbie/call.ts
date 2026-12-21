@@ -43,9 +43,7 @@ export interface KerbieCall {
   stopWhen: StopCondition<ToolSet>;
   /** The last step writes an answer: a tool call nobody reads would be a wasted call */
   prepareStep: PrepareStepFunction<ToolSet>;
-  providerOptions: {
-    anthropic: { thinking: { type: string; display?: "omitted" }; effort: string };
-  };
+  providerOptions: { anthropic: { thinking: { type: string }; effort: string } };
 }
 
 const instructionsFor = (prompt: string): SystemModelMessage => ({
@@ -118,15 +116,7 @@ export function buildKerbieCall(
     stopWhen,
     prepareStep,
     providerOptions: {
-      anthropic: {
-        // Adaptive thinking stays on the server: the panel only ever shows text, and "omitted"
-        // keeps the thinking itself out of the response
-        thinking:
-          chat.thinking === "adaptive"
-            ? { type: "adaptive", display: "omitted" }
-            : { type: chat.thinking },
-        effort: chat.effort,
-      },
+      anthropic: { thinking: { type: chat.thinking }, effort: chat.effort },
     },
   };
 }

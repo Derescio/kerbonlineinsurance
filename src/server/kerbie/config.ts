@@ -4,12 +4,9 @@
 export interface ChatSettings {
   provider: "anthropic";
   model: string;
-  /**
-   * How this model thinks: off by default (models differ in how, and the wrong value is a 400), or
-   * "adaptive" where a role asks for it in KERBIE_MODELS
-   */
-  thinking: "between_tools" | "disabled" | "adaptive";
-  effort: "low" | "medium";
+  /** How this model turns thinking off: models differ, and the wrong value is a 400 */
+  thinking: "between_tools" | "disabled";
+  effort: "low";
   maxOutputTokens: number;
 }
 
@@ -31,29 +28,11 @@ export const KERBIE_MODELS = {
   // also passes, answers if Haiku fails before its first chunk or is silent for 4 s
   guest: { main: "claude-haiku-5-5", fallback: "claude-sonnet-5-5", firstChunkMs: 4_000 },
   // Haiku fails the customer bar (injection, grounding, answers 75%): Sonnet, and no fallback, so a
-  // provider failure is the panel's honest error and retry (decision 3). It thinks adaptively:
-  // between_tools left it no thinking before the first tool, so it reasoned in text the panel
-  // showed ("Dates check out: born 1996…") on 19 of 66 tool runs (follow-up to #177)
-  customer: {
-    main: "claude-sonnet-5-5",
-    fallback: null,
-    firstChunkMs: null,
-    mainThinking: "adaptive",
-    // At low effort, adaptive thinking almost never thought (output tokens unchanged, 20 of 66 tool
-    // runs still opened with text): medium so it does
-    mainEffort: "medium",
-  },
+  // provider failure is the panel's honest error and retry (decision 3)
+  customer: { main: "claude-sonnet-5-5", fallback: null, firstChunkMs: null },
 } as const satisfies Record<
   "guest" | "customer",
-  {
-    main: string;
-    fallback: string | null;
-    firstChunkMs: number | null;
-    /** The main model's thinking, when not its THINKING_OFF default */
-    mainThinking?: ChatSettings["thinking"];
-    /** The main model's effort, when not the chat default */
-    mainEffort?: ChatSettings["effort"];
-  }
+  { main: string; fallback: string | null; firstChunkMs: number | null }
 >;
 
 export interface RoleModels {
@@ -98,20 +77,10 @@ export function chatSettingsFor(model: string): ChatSettings {
  */
 export function roleModels(role: "guest" | "customer", override?: string): RoleModels {
   if (override) return { main: chatSettingsFor(override), fallback: null, firstChunkMs: null };
-  const config: {
-    main: string;
-    fallback: string | null;
-    firstChunkMs: number | null;
-    mainThinking?: ChatSettings["thinking"];
-    mainEffort?: ChatSettings["effort"];
-  } = KERBIE_MODELS[role];
-  const main = chatSettingsFor(config.main);
+  const config: { main: string; fallback: string | null; firstChunkMs: number | null } =
+    KERBIE_MODELS[role];
   return {
-    main: {
-      ...main,
-      ...(config.mainThinking ? { thinking: config.mainThinking } : {}),
-      ...(config.mainEffort ? { effort: config.mainEffort } : {}),
-    },
+    main: chatSettingsFor(config.main),
     fallback: config.fallback ? chatSettingsFor(config.fallback) : null,
     firstChunkMs: config.firstChunkMs,
   };
