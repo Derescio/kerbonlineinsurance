@@ -137,7 +137,7 @@ export async function runEval(
     // One judgement per case, on the first run with a reply: the code checks still read every run
     const index = runToJudge(runs.map((run) => run.reply));
     if (index !== null) {
-      const judged = await judge(c, runs[index]!.reply).catch(() => null);
+      const judged = await judge(c, runs[index]!.reply, runs[index]!.tools).catch(() => null);
       if (judged)
         runs[index] = { ...runs[index]!, judge: judged.verdict, judgeCostUsd: judged.costUsd };
     }
