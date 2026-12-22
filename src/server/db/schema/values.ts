@@ -149,6 +149,23 @@ export const policyChangeStatuses = [
   "declined",
 ] as const;
 export type PolicyChangeStatus = (typeof policyChangeStatuses)[number];
+// Kerbie's action tools and what became of each proposal (7.5, decisions 1 and 13)
+export const kerbieActionTools = [
+  "addDriver",
+  "changeAddons",
+  "changeAddress",
+  "removeDriver",
+] as const;
+export type KerbieActionTool = (typeof kerbieActionTools)[number];
+export const kerbieActionStatuses = [
+  "proposed",
+  "confirmed",
+  "cancelled",
+  "expired",
+  "refused",
+  "sent_for_review",
+] as const;
+export type KerbieActionStatus = (typeof kerbieActionStatuses)[number];
 // What a policy approval covers (6.11b, decision 14)
 // "policy" is the whole risk: past claims and the premium maximum, which no one subject carries
 export const approvalSubjects = ["vehicle", "driver", "property", "business", "policy"] as const;
@@ -233,6 +250,40 @@ export const reviewTags = [
 export type ReviewTag = (typeof reviewTags)[number];
 
 export const jobStatuses = ["queued", "running", "done", "failed", "dead"] as const;
+
+// Kerbie's usage rows (7.3, decision 1). 7.7 adds `review_check` to the tasks.
+export const aiUsageActors = ["guest", "customer", "staff"] as const;
+// A topic row is Haiku labelling the question after the reply (7.4b, decision 7)
+export const aiUsageTasks = ["chat", "topic"] as const;
+// What a Kerbie question was about (7.4b, decision 1; Damion, 16 Dec 2026): Kerb's own topics,
+// products Kerb doesn't sell yet, then the rest. `unlabelled` is the labeller failing, never offered
+export const kerbieTopics = [
+  "car_cover",
+  "home_cover",
+  "excess",
+  "claims",
+  "payments",
+  "renewals",
+  "policy_changes",
+  "documents",
+  "quotes",
+  "reviews",
+  "van",
+  "motorbike",
+  "pet",
+  "travel",
+  "life",
+  "landlord",
+  "business",
+  "account",
+  "complaints",
+  "off_topic",
+  "other",
+  "unlabelled",
+] as const;
+export type KerbieTopic = (typeof kerbieTopics)[number];
+export const kerbieTopicActors = ["guest", "customer"] as const;
+export const aiUsageOutcomes = ["ok", "length", "aborted", "error"] as const;
 
 // Uploads (4.10). Kerbie's `kerbie_image` arrives with the chat tables in Phase 7.
 export const fileKinds = ["claim_photo", "claim_document", "review_photo", "data_import"] as const;

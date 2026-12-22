@@ -8,6 +8,7 @@ import { MenuButton, type MenuItem } from "#/components/navigation/MenuButton";
 
 import { logOutHome } from "../auth/log-out";
 import { DemoStrip } from "../auth/parts";
+import { Launcher } from "../kerbie/Launcher";
 import { ClosureBanner } from "./ClosureBanner";
 
 // The account header (6.1, decision 1; Figma Acct / Header 181:3310, Overview 258:3608): every
@@ -41,10 +42,19 @@ function initialsOf(name: string): string {
 
 export function AccountShell({
   name,
+  userId,
   current,
+  tint = null,
   children,
 }: {
   name: string;
+  /**
+   * The signed-in account: Kerbie's thread belongs to it (7.4, decision 28). A page without it
+   * (settings loads no session summary) has Kerbie ask the session hint as it opens.
+   */
+  userId?: string;
+  /** A car or home policy page tints Kerbie (7.4, decision 15) */
+  tint?: "car" | "home" | null;
   /** The tab to mark as the current page; none on pages without a tab (settings) */
   current?: AccountTab;
   children: ReactNode;
@@ -102,6 +112,14 @@ export function AccountShell({
       <main id="main" tabIndex={-1} className="site-container account__body">
         {children}
       </main>
+      {/* Kerbie (7.2): general answers only until 7.4; calm on claim pages, where calm beats tint */}
+      <Launcher
+        calm={current === "claims"}
+        tint={tint}
+        signedInName={name.trim().split(/\s+/)[0] || null}
+        ownerId={userId ?? null}
+        askSession={userId === undefined}
+      />
     </div>
   );
 }

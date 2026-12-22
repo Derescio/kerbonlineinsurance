@@ -1,0 +1,542 @@
+/* Kerbie: the launcher, the panel and the mark (7.2, from the 7.1 frames in section 399:26698).
+   Tokens only, no new colours. Calm (claim pages): stone mark and bar, no spring. */
+
+/* The mark (187:2857) */
+.kerbie-mark {
+  display: inline-block;
+  flex: none;
+  width: 22px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--marker-400);
+  transition:
+    width var(--dur-base) var(--ease-spring),
+    height var(--dur-base) var(--ease-spring);
+}
+.kerbie-mark[data-state="listening"] {
+  width: 18px;
+}
+.kerbie-mark[data-state="thinking"] {
+  width: 10px;
+  animation: kerbie-pulse 1.1s var(--ease-in-out) infinite;
+}
+.kerbie-mark[data-state="answering"] {
+  width: 28px;
+  height: 12px;
+}
+.kerbie-mark[data-state="calm"] {
+  background: var(--stone-300);
+  transition: none;
+}
+@keyframes kerbie-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* The launcher (399:26702 to 399:26707) */
+.kerbie-launcher {
+  position: fixed;
+  right: var(--space-6);
+  /* Above the cookie bar while it covers the corner (ConsentBanner sets the clearance) */
+  bottom: calc(var(--space-6) + var(--consent-bar-clearance, 0px));
+  z-index: var(--z-sticky);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--bg-inverse);
+  color: var(--fg-inverse);
+  font: var(--weight-semibold) var(--text-body-s) / 1 var(--font-body);
+  box-shadow: var(--shadow-2);
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    bottom var(--dur-base) var(--ease-out);
+}
+.kerbie-launcher[hidden] {
+  display: none;
+}
+.kerbie-launcher:hover {
+  transform: translateY(-2px);
+}
+.kerbie-launcher:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.kerbie-launcher--calm:hover {
+  transform: none;
+}
+
+/* The panel: 400 × up to 640, 24 px from the corner (399:26709) */
+.kerbie-panel {
+  position: fixed;
+  right: var(--space-6);
+  bottom: var(--space-6);
+  z-index: var(--z-dialog);
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  height: min(640px, calc(100dvh - 2 * var(--space-6)));
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  transform-origin: bottom right;
+  animation: kerbie-open 200ms var(--ease-out);
+}
+@keyframes kerbie-open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.kerbie-panel__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-1);
+}
+.kerbie-panel--calm .kerbie-panel__header {
+  background: var(--stone-50);
+}
+.kerbie-panel__title {
+  margin: 0;
+  font: var(--weight-semibold) var(--text-body-l) / 1.2 var(--font-display);
+}
+.kerbie-panel__chip {
+  margin-left: auto;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--bg-sunken);
+  color: var(--fg-2);
+  font-size: var(--text-caption);
+}
+
+.kerbie-panel__log {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--text-body-s);
+  line-height: var(--lh-body-s);
+}
+.kerbie-panel__greeting {
+  margin: 0;
+}
+.kerbie-panel__alert,
+.kerbie-panel__limit {
+  margin: var(--space-3) var(--space-4) 0;
+}
+.kerbie-panel__signin {
+  display: inline-flex;
+  margin-top: var(--space-2);
+}
+
+.kerbie-panel__suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.kerbie-chip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.kerbie-chip:hover {
+  background: var(--bg-surface-hover);
+}
+.kerbie-chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Messages: the customer's in evergreen bubbles on the right, Kerbie's as plain text on the left */
+.kerbie-msg {
+  margin: 0;
+  animation: kerbie-in 150ms var(--ease-out);
+}
+@keyframes kerbie-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.kerbie-msg--user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--action-primary);
+  color: var(--fg-on-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.kerbie-msg--kerbie p,
+.kerbie-msg--kerbie ul,
+.kerbie-msg--kerbie ol {
+  margin: 0 0 var(--space-2);
+}
+.kerbie-msg--kerbie > :last-child,
+.kerbie-msg--kerbie > :last-child > :last-child {
+  margin-bottom: 0;
+}
+.kerbie-msg--kerbie ul,
+.kerbie-msg--kerbie ol {
+  padding-left: var(--space-5);
+}
+.kerbie-msg--kerbie a,
+.kerbie-panel a,
+.kerbie-link {
+  color: var(--fg-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.kerbie-msg--faded {
+  opacity: 0.55;
+}
+.kerbie-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+.kerbie-panel__error {
+  margin: 0;
+  color: var(--danger);
+}
+.kerbie-panel__note {
+  margin: 0;
+  color: var(--fg-2);
+}
+
+/* The bot check (399:26712): in the DOM from the start, so an invisible widget can run */
+.kerbie-botcheck {
+  display: grid;
+  gap: var(--space-2);
+}
+.kerbie-botcheck--shown {
+  padding: var(--space-3);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+.kerbie-botcheck p {
+  margin: 0;
+}
+
+.kerbie-jump {
+  align-self: center;
+  margin: calc(-1 * var(--space-10)) 0 var(--space-2);
+  position: relative;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-1);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+/* The composer */
+.kerbie-composer {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+}
+.kerbie-composer__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  font: inherit;
+  font-size: var(--text-body-s);
+}
+.kerbie-composer__input:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.kerbie-composer__input:disabled {
+  background: var(--bg-sunken);
+}
+.kerbie-stop {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-1);
+  border-radius: 2px;
+  background: currentColor;
+}
+.kerbie-panel__footer {
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-3);
+  color: var(--fg-3);
+  font-size: var(--text-caption);
+  line-height: var(--lh-caption);
+}
+
+/* The unavailable state (399:26728): the kill switch and, from 7.3, the spend cap */
+.kerbie-panel__unavailable {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  text-align: center;
+  font-size: var(--text-body-s);
+}
+.kerbie-panel__unavailable p {
+  margin: 0;
+}
+.kerbie-panel__unavailable-title {
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-body);
+}
+
+/* Mobile: a full-screen sheet that slides up (399:26710), the launcher 16 px from the edges */
+@media (max-width: 640px) {
+  .kerbie-launcher {
+    right: var(--space-4);
+    bottom: calc(var(--space-4) + var(--consent-bar-clearance, 0px));
+  }
+  .kerbie-panel {
+    inset: 0;
+    width: auto;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    animation: kerbie-sheet 280ms var(--ease-out);
+  }
+  .kerbie-composer {
+    padding-bottom: var(--space-1);
+  }
+}
+@keyframes kerbie-sheet {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* Calm and reduced motion: no spring, no slide (399:31926) */
+.kerbie-panel--calm,
+.kerbie-panel--calm .kerbie-msg {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kerbie-launcher,
+  .kerbie-panel,
+  .kerbie-msg,
+  .kerbie-mark {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* The panel takes focus only when it has no composer; no ring on the whole panel */
+.kerbie-panel:focus {
+  outline: none;
+}
+
+/* What the tools show under a reply (7.4; Figma 399:26717 source chip, 399:26718 documents,
+   399:26720 reviews summary) */
+.kerbie-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.kerbie-panel a.kerbie-source {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--fg-2);
+  font-size: 13px;
+  line-height: 18px;
+  text-decoration: none;
+}
+.kerbie-panel a.kerbie-source:hover {
+  background: var(--bg-surface-hover);
+}
+.kerbie-docs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.kerbie-docs__title {
+  margin: 0 0 var(--space-1);
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.kerbie-docs__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kerbie-panel a.kerbie-docs__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+  text-decoration: none;
+}
+.kerbie-panel a.kerbie-docs__row:hover {
+  background: var(--bg-surface-hover);
+}
+.kerbie-docs__icon {
+  flex: none;
+  color: var(--fg-brand);
+}
+.kerbie-docs__main {
+  display: flex;
+  flex-direction: column;
+}
+.kerbie-docs__name {
+  font-weight: 600;
+}
+.kerbie-docs__meta {
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.kerbie-quotes {
+  --review-star: #d4af37;
+  --review-star-empty: var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.kerbie-quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--border-2);
+}
+.kerbie-quote__text {
+  margin: 0;
+  color: var(--fg-1);
+  font-style: italic;
+}
+.kerbie-quote__who {
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.kerbie-quotes .review-stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.kerbie-quotes .review-stars__star {
+  fill: none;
+  stroke: var(--review-star-empty);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.kerbie-quotes .review-stars__star--on {
+  fill: var(--review-star);
+  stroke: var(--review-star);
+}
+
+/* Tints (7.4, decision 15; Figma 187:2931): the mark takes the product's colour on its policy
+   page. Car is Kerb's own marker lime; home is amber. Calm pages never get a tint. */
+.kerbie-launcher--home .kerbie-mark,
+.kerbie-panel--home .kerbie-mark:not([data-state="calm"]) {
+  background: var(--amber-400);
+}
+
+/* The confirm card (7.5, decision 9; Figma frames 21 to 30): a bordered card in the car tint's
+   accent, the server's checked details, then the two buttons or the outcome in their place. */
+.kerbie-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-1);
+  border-top: 3px solid var(--marker-400);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--fg-1);
+}
+.kerbie-card--muted {
+  opacity: 0.7;
+}
+.kerbie-card p,
+.kerbie-card ul {
+  margin: 0;
+}
+.kerbie-card__title {
+  font-weight: 600;
+}
+.kerbie-card__policy,
+.kerbie-card__note {
+  color: var(--fg-2);
+  font-size: 13px;
+}
+.kerbie-card__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+  list-style: none;
+}
+.kerbie-card__price {
+  font-weight: 600;
+}
+.kerbie-card__error {
+  color: var(--danger);
+  font-size: 13px;
+}
+.kerbie-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.kerbie-panel a.kerbie-card__link {
+  display: inline-block;
+  margin-top: var(--space-1);
+}
+.kerbie-panel .kerbie-card__actions a.kb-btn {
+  text-decoration: none;
+}
+/* The panel's link colour (above) outranks .kb-btn--primary, which left "Continue to payment"
+   green on green; a button-styled link keeps the button's text colour */
+.kerbie-panel a.kb-btn--primary,
+.kerbie-panel a.kb-btn--primary:hover {
+  color: var(--fg-on-primary);
+}

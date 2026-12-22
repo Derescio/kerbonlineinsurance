@@ -288,6 +288,41 @@
       "when": 1796955020643,
       "tag": "0040_quote_acquisition",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797275886445,
+      "tag": "0041_kerbie_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797304700640,
+      "tag": "0042_ai_usage",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797475023946,
+      "tag": "0043_kerbie_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797484250106,
+      "tag": "0044_kerbie_topics",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797706902732,
+      "tag": "0045_ai_usage_fell_back",
+      "breakpoints": true
     }
   ]
 }

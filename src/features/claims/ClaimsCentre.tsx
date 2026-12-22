@@ -101,8 +101,16 @@ export function ClaimsCentre({ centre, saved }: { centre: Centre; saved: SavedNo
               <span>Start a new claim</span>
               <Icon name="arrow-right" size={18} />
             </a>
-          ) : (
+          ) : centre.nextStartsOn ? (
+            <p className="claims__ended">
+              Your policy starts on {longDay(centre.nextStartsOn)}. You can make a claim from then.
+            </p>
+          ) : centre.hasPolicies ? (
             <p className="claims__ended">To claim on a policy that has ended, call us.</p>
+          ) : (
+            <p className="claims__ended">
+              You need a Kerb policy to make a claim. <a href="/quote">Get a quote</a>
+            </p>
           )}
         </div>
 

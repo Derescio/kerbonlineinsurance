@@ -90,6 +90,7 @@ const TABLES: readonly (readonly [Exclude<keyof SeedPlan, "users" | "audit">, Pg
   ["notifications", schema.notifications],
   ["events", schema.events],
   ["accountClosures", schema.accountClosures],
+  ["kerbieTopics", schema.kerbieTopics],
 ];
 
 const CHUNK = 500;
@@ -138,6 +139,30 @@ update policies p set loading_percent = a.loading_percent
 from (select distinct on (policy_id) policy_id, loading_percent from policy_approvals
   order by policy_id, created_at desc, id desc) a
 where a.policy_id = p.id;
+`;
+
+// Kerbie's proposals (7.5): the seeded add-on changes (builders.ts) came through its confirm card
+// and were cancelled there. A cover-level change isn't one Kerbie can make, so it has no row.
+const SEEDED_KERBIE_ACTIONS = `
+insert into kerbie_actions (customer_id, user_id, policy_id, tool, kind, change_id, status,
+  created_at, decided_at, updated_at)
+select pc.customer_id, c.user_id, pc.policy_id,
+  case pc.kind
+    when 'driver_added' then 'addDriver'
+    when 'driver_removed' then 'removeDriver'
+    when 'address' then 'changeAddress'
+    else 'changeAddons'
+  end,
+  pc.kind, pc.id,
+  case pc.status when 'applied' then 'confirmed' when 'priced' then 'proposed' else 'cancelled' end,
+  pc.created_at,
+  case when pc.status = 'priced' then null else coalesce(pc.applied_at, pc.updated_at) end,
+  pc.updated_at
+from policy_changes pc
+join customers c on c.id = pc.customer_id
+where pc.kind = 'cover'
+  and pc.request->'addons' @> '["breakdown_uk"]'::jsonb
+  and pc.status in ('applied', 'abandoned', 'priced');
 `;
 
 /** 0027's version-1 backfill, between its markers */
@@ -311,6 +336,7 @@ export async function seedDatabase(db: Db, opts: SeedOptions): Promise<SeedResul
     // A seeded decision's id is the database's, so this is SQL after the inserts. Driver rules need
     // a driver row the seed doesn't pick out, so they're left out.
     await tx.execute(sql.raw(SEEDED_APPROVALS));
+    await tx.execute(sql.raw(SEEDED_KERBIE_ACTIONS));
 
     await writeAudit(tx, plan, staff, opts.keys, now);
 

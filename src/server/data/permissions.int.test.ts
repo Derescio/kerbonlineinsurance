@@ -84,6 +84,8 @@ const cases: Case[] = [
     owner: "A",
   },
   { read: data.getMyOpenClaimsSummary, input: () => ({}), owner: null },
+  // Kerbie's getMyClaims (7.4): the signed-in customer's own sent claims
+  { read: data.listMyClaimsForKerbie, input: () => ({}), owner: null },
   {
     read: data.getMyReviewPage,
     input: (w) => ({ reference: w.records.policyA.reference }),
@@ -592,6 +594,8 @@ const modules = import.meta.glob(
     "!./multi-policy-rows.ts",
     "!./policy-version-rows.ts",
     "!./policy-change-rows.ts",
+    // Kerbie's action rows, inside the propose and decide transactions (7.5)
+    "!./kerbie-action-rows.ts",
     "!./renewal-rows.ts",
     "!./notification-rows.ts",
     "!./claim-staff-rows.ts",
@@ -612,6 +616,13 @@ const modules = import.meta.glob(
     // What `vp run marketing:files` reads (6.14): no actor, a local script behind the seed's host
     // guard (scripts/marketing-files.ts)
     "!./marketing-fact-rows.ts",
+    // Kerbie's kill switch (7.2): no actor; the chat and status routes read it before anything
+    // else, for guests too, and only `vp run kerbie:switch` writes it
+    "!./kerbie-settings.ts",
+    // Kerbie's spend ledger and usage report (7.3): no actor; the chat route reserves and settles
+    // for guests too, and the report is `vp run kerbie:usage`'s
+    "!./ai-spend.ts",
+    "!./ai-usage-report.ts",
   ],
   {
     eager: true,

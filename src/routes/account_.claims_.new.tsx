@@ -43,7 +43,7 @@ export const Route = createFileRoute("/account_/claims_/new")({
 function NewClaim() {
   const { summary, policies, preselected } = Route.useLoaderData();
   return (
-    <AccountShell name={summary.displayName} current="claims">
+    <AccountShell name={summary.displayName} userId={summary.user.id} current="claims">
       <IncidentStep
         policies={policies}
         preselected={preselected}

@@ -20,7 +20,7 @@ Every push and PR runs `vp check`, `vp test` and `vp build` on GitHub Actions, w
 
 ## Out of scope
 
-- Migration drift check (added in 4.1), e2e (3.4), Lighthouse (8.7), Kerbie eval (7.6).
+- Migration drift check (added in 4.1), e2e (3.4), Lighthouse (8.8), Kerbie eval (7.6).
 - Branch protection (1.6).
 - Vite Task cache across runs. It only caches `vp run` tasks (not direct `vp check`/`vp build`), is marked experimental, and our build takes under a second, so restore/save would cost more than it saves. Revisit if CI gets slow.
 

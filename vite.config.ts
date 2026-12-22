@@ -132,7 +132,7 @@ const config = defineConfig({
         test: {
           name: "unit",
           environment: "node",
-          include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "scripts/**/*.test.ts", "evals/**/*.test.ts"],
           exclude: ["src/**/*.int.test.ts", "scripts/**/*.int.test.ts"],
         },
       },
@@ -170,6 +170,11 @@ const config = defineConfig({
             "react-dom/client",
             "lucide-react",
             "vitest-browser-react",
+            // Kerbie's panel loads these lazily (7.2); found mid-run, a re-optimise would load a
+            // second React
+            "@ai-sdk/react",
+            "ai",
+            "react-markdown",
           ],
           // Server-only: reached through server-function modules (src/features/account/closure.ts)
           // that every component test mocks. Pre-bundling it needs the Start plugin's virtual
@@ -207,7 +212,9 @@ function appPlugins() {
       // pdfkit (under @react-pdf/renderer, 6.2) loads its standard fonts with a lazy
       // require("#standard-fonts/…"), which resolves only from its own package.json: bundled, the
       // PDF routes throw. Shipped whole, as a package, it resolves as it does in dev.
-      traceDeps: ["pdfkit*"],
+      // unicode-properties 2 (since #124) reads data.trie beside its own file; bundled into
+      // _libs, the file isn't there, so react-pdf and its font code ship as packages too.
+      traceDeps: ["pdfkit*", "@react-pdf/*", "fontkit", "unicode-properties"],
       vercel: {
         // London, next to Neon aws-eu-west-2 (plan/engineering.md section 2)
         functions: { regions: ["lhr1"] },

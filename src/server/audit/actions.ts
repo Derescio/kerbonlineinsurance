@@ -191,6 +191,18 @@ export const AUDIT_ACTIONS = {
     entityType: "import_batch",
     description: "A staff member withdrew a month of imported marketing data",
   },
+  "kerbie.switched": {
+    entityType: "kerbie_settings",
+    description: "Kerbie was switched on or off (the kill switch)",
+  },
+  "kerbie.cap_changed": {
+    entityType: "kerbie_settings",
+    description: "Kerbie's global daily spend cap was changed",
+  },
+  "kerbie.action_decided": {
+    entityType: "policy",
+    description: "A customer confirmed or cancelled a change Kerbie proposed on a confirm card",
+  },
   "audit.verified": {
     entityType: "audit_log",
     description: "An admin checked the audit log hadn't been tampered with",

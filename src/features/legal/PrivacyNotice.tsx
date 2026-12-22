@@ -5,7 +5,7 @@ import { CLOSURE_WINDOW_DAYS, PRIVACY_EMAIL, RETENTION } from "#/server/account/
 // content: the page is CDN-cached (src/routes/_site/privacy.tsx).
 
 /** Bump when the copy changes */
-export const PRIVACY_LAST_UPDATED = "9 November 2026";
+export const PRIVACY_LAST_UPDATED = "16 December 2026";
 
 const processors = [
   { name: "Vercel", does: "Hosts the website.", where: "Global network" },
@@ -21,6 +21,11 @@ const processors = [
     name: "Cloudflare (Turnstile)",
     does: "Checks that a form is being filled in by a person.",
     where: "Global network",
+  },
+  {
+    name: "Anthropic",
+    does: "Runs Kerbie, our AI assistant. Gets your messages, and when you’re signed in, the policy, document and claim details Kerbie looks up to answer. It doesn’t keep them to train its models.",
+    where: "United States",
   },
 ];
 

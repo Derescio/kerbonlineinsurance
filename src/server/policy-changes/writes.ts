@@ -141,6 +141,101 @@ function reviewable(
   };
 }
 
+/** Price a change inside the caller's transaction (7.5): the dialog's write and Kerbie's tool */
+export async function priceChangeIn(
+  tx: Tx,
+  actor: Actor,
+  { reference, change }: { reference: string; change: PolicyChangeRequest },
+  today: string,
+): Promise<PriceChangeResult> {
+  if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+  const policyId = await myPolicyId(tx, reference, actor.customerId);
+  if (!policyId) throw new AuthzError("NOT_FOUND");
+  const stored = await loadPolicyForChange(tx, policyId);
+  if (!stored) return { status: "refused", message: CANT_CHANGE_ONLINE };
+  if (change.kind === "cancellation") {
+    const quoted = await quoteCancellation(tx, stored, change, today);
+    if ("refused" in quoted) return { status: "refused", message: quoted.refused };
+    const { quote, facts, line } = quoted;
+    const settlement = quote.refundPence > 0 ? "refund" : "none";
+    const changeId = await insertPolicyChange(tx, {
+      policyId: stored.policy.id,
+      customerId: stored.policy.customerId,
+      kind: "cancellation",
+      // The day it really ends: today in cooling-off, whatever was asked
+      request: { ...change, endsOn: quote.endsOn },
+      fromVersion: stored.policy.version,
+      oldAnnualPence: stored.policy.annualPremiumPence,
+      newAnnualPence: stored.policy.annualPremiumPence,
+      priceBeforePence: facts.priceAfterPence,
+      priceAfterPence: facts.priceAfterPence,
+      outcome: "quoted",
+      settlement,
+      amountPence: quote.refundPence,
+    });
+    return {
+      status: "priced",
+      changeId,
+      priceLine: line,
+      settlement,
+      amountPence: quote.refundPence,
+      homeWarning: null,
+      levels: [],
+      addons: [],
+      cancellation: quote,
+    };
+  }
+  const tables = await getRatingTables(tx, stored.ratingVersionId);
+  const notNow = ineligible(stored, today);
+  if (notNow) return { status: "refused", message: notNow };
+  const resolved = await resolveChange(tx, change);
+  if ("refused" in resolved) return { status: "refused", message: resolved.refused };
+  const refusal = await refusedChange(tx, stored, resolved, tables, today);
+  if (refusal) return { status: "refused", message: refusal };
+  if (changesNothing(stored, resolved)) {
+    return {
+      status: "unchanged",
+      levels: resolved.kind === "cover" ? coverLevelLines(stored, resolved, tables, today) : [],
+      addons: change.kind === "cover" ? offeredAddons(stored, tables, today) : [],
+    };
+  }
+
+  const priced = priceChange(stored, resolved, tables, today);
+  if (priced.outcome !== "quoted") {
+    await recordRefused(tx, stored, change, priced);
+    return reviewable(priced) ?? { status: "refused", message: CANT_CHANGE_ONLINE };
+  }
+  const changeId = await insertPolicyChange(tx, {
+    policyId: stored.policy.id,
+    customerId: stored.policy.customerId,
+    kind: change.kind,
+    request: change,
+    fromVersion: stored.policy.version,
+    oldAnnualPence: priced.oldAnnualPence,
+    newAnnualPence: priced.newAnnualPence,
+    priceBeforePence: priced.before.totalPence,
+    priceAfterPence: priced.after.totalPence,
+    outcome: "quoted",
+    settlement: priced.settlement,
+    amountPence: priced.amountPence,
+  });
+  const home =
+    change.kind === "address"
+      ? await activeHomeAddressLine(tx, stored.policy.customerId, today)
+      : null;
+  return {
+    status: "priced",
+    changeId,
+    priceLine: priced.priceLine,
+    settlement: priced.settlement,
+    amountPence: priced.amountPence,
+    homeWarning: home ? homeWarning(home) : null,
+    levels: resolved.kind === "cover" ? coverLevelLines(stored, resolved, tables, today) : [],
+    addons: change.kind === "cover" ? offeredAddons(stored, tables, today) : [],
+    cancellation: null,
+  };
+}
+
 async function price(
   actor: Actor | null,
   raw: WriteEnvelope,
@@ -152,96 +247,130 @@ async function price(
   const write = defineWrite<{ reference: string; change: PolicyChangeRequest }, PriceChangeResult>(
     z.object({ reference: policyReference, change: policyChangeSchema(today) }),
     { limit: { action: "policy.change_price", rule: POLICY_CHANGE_PRICE_RULE } },
-    async (actor, { reference, change }, tx) => {
-      if (!actor.customerId) throw new AuthzError("NOT_FOUND");
-      const policyId = await myPolicyId(tx, reference, actor.customerId);
-      if (!policyId) throw new AuthzError("NOT_FOUND");
-      const stored = await loadPolicyForChange(tx, policyId);
-      if (!stored) return { status: "refused", message: CANT_CHANGE_ONLINE };
-      if (change.kind === "cancellation") {
-        const quoted = await quoteCancellation(tx, stored, change, today);
-        if ("refused" in quoted) return { status: "refused", message: quoted.refused };
-        const { quote, facts, line } = quoted;
-        const settlement = quote.refundPence > 0 ? "refund" : "none";
-        const changeId = await insertPolicyChange(tx, {
-          policyId: stored.policy.id,
-          customerId: stored.policy.customerId,
-          kind: "cancellation",
-          // The day it really ends: today in cooling-off, whatever was asked
-          request: { ...change, endsOn: quote.endsOn },
-          fromVersion: stored.policy.version,
-          oldAnnualPence: stored.policy.annualPremiumPence,
-          newAnnualPence: stored.policy.annualPremiumPence,
-          priceBeforePence: facts.priceAfterPence,
-          priceAfterPence: facts.priceAfterPence,
-          outcome: "quoted",
-          settlement,
-          amountPence: quote.refundPence,
-        });
-        return {
-          status: "priced",
-          changeId,
-          priceLine: line,
-          settlement,
-          amountPence: quote.refundPence,
-          homeWarning: null,
-          levels: [],
-          addons: [],
-          cancellation: quote,
-        };
-      }
-      const tables = await getRatingTables(tx, stored.ratingVersionId);
-      const notNow = ineligible(stored, today);
-      if (notNow) return { status: "refused", message: notNow };
-      const resolved = await resolveChange(tx, change);
-      if ("refused" in resolved) return { status: "refused", message: resolved.refused };
-      const refusal = await refusedChange(tx, stored, resolved, tables, today);
-      if (refusal) return { status: "refused", message: refusal };
-      if (changesNothing(stored, resolved)) {
-        return {
-          status: "unchanged",
-          levels: resolved.kind === "cover" ? coverLevelLines(stored, resolved, tables, today) : [],
-          addons: change.kind === "cover" ? offeredAddons(stored, tables, today) : [],
-        };
-      }
-
-      const priced = priceChange(stored, resolved, tables, today);
-      if (priced.outcome !== "quoted") {
-        await recordRefused(tx, stored, change, priced);
-        return reviewable(priced) ?? { status: "refused", message: CANT_CHANGE_ONLINE };
-      }
-      const changeId = await insertPolicyChange(tx, {
-        policyId: stored.policy.id,
-        customerId: stored.policy.customerId,
-        kind: change.kind,
-        request: change,
-        fromVersion: stored.policy.version,
-        oldAnnualPence: priced.oldAnnualPence,
-        newAnnualPence: priced.newAnnualPence,
-        priceBeforePence: priced.before.totalPence,
-        priceAfterPence: priced.after.totalPence,
-        outcome: "quoted",
-        settlement: priced.settlement,
-        amountPence: priced.amountPence,
-      });
-      const home =
-        change.kind === "address"
-          ? await activeHomeAddressLine(tx, stored.policy.customerId, today)
-          : null;
-      return {
-        status: "priced",
-        changeId,
-        priceLine: priced.priceLine,
-        settlement: priced.settlement,
-        amountPence: priced.amountPence,
-        homeWarning: home ? homeWarning(home) : null,
-        levels: resolved.kind === "cover" ? coverLevelLines(stored, resolved, tables, today) : [],
-        addons: change.kind === "cover" ? offeredAddons(stored, tables, today) : [],
-        cancellation: null,
-      };
-    },
+    (actor, input, tx) => priceChangeIn(tx, actor, input, today),
   );
   return write(actor, raw, ctx);
+}
+
+/**
+ * Confirm a priced change inside the caller's transaction (7.5): the dialog's write and
+ * confirmKerbieAction. The change email's job is returned, to send once the caller commits.
+ */
+export async function confirmChangeIn(
+  tx: Tx,
+  actor: Actor,
+  changeId: string,
+  deps: { now: Date; stripe?: StripeClient },
+): Promise<{ result: ConfirmChangeResult; emailJobId: number | null }> {
+  const { now } = deps;
+  const today = todayIso(now);
+  let emailJobId: number | null = null;
+  const result = await (async (): Promise<ConfirmChangeResult> => {
+    if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+    const row = await lockMyPolicyChange(tx, changeId, actor.customerId);
+    if (!row) throw new AuthzError("NOT_FOUND");
+    if (row.status === "applied") return { status: "applied" };
+    if (row.kind === "cancellation" && row.status === "scheduled") {
+      return { status: "scheduled", endsOn: (row.request as CancellationChange).endsOn };
+    }
+    if (row.status !== "priced") return { status: "refused", message: CHANGE_GONE };
+
+    const stored = await loadPolicyForChange(tx, row.policyId);
+    if (row.kind === "cancellation") {
+      const change = row.request as CancellationChange;
+      const quoted = stored ? await quoteCancellation(tx, stored, change, today) : null;
+      if (!stored || !quoted || "refused" in quoted) {
+        await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
+        const message = quoted && "refused" in quoted ? quoted.refused : CANT_CHANGE_ONLINE;
+        return { status: "refused", message };
+      }
+      const { quote, facts, line } = quoted;
+      // Quoted again under the policy's lock: a refund or day that moved is shown again
+      if (
+        stored.policy.version !== row.fromVersion ||
+        quote.refundPence !== row.amountPence ||
+        quote.endsOn !== change.endsOn
+      ) {
+        await updatePolicyChange(tx, changeId, {
+          status: "abandoned",
+          failureReason: "price_changed",
+        });
+        return { status: "refused", message: PRICE_CHANGED, priceLine: line };
+      }
+      const input = { stored, change, quote, changeId, actor, now };
+      if (!quote.coolingOff) {
+        emailJobId = await scheduleCancellation(tx, input);
+        return { status: "scheduled", endsOn: quote.endsOn };
+      }
+      ({ emailJobId } = await cancelPolicy(tx, input));
+      await settleCancellation(tx, changeId, stored, quote, facts.priceAfterPence, {
+        stripe: deps.stripe ?? getStripe(),
+        now,
+      });
+      return { status: "applied" };
+    }
+    // The stored request is resolved again: a catalogue row can be withdrawn since it was priced
+    const resolved = await resolveChange(tx, row.request as PolicyChangeRequest);
+    const change = "refused" in resolved ? null : resolved;
+    const tables = stored ? await getRatingTables(tx, stored.ratingVersionId) : null;
+    const refusal =
+      stored && tables && change
+        ? (ineligible(stored, today) ?? (await refusedChange(tx, stored, change, tables, today)))
+        : CANT_CHANGE_ONLINE;
+    if (!stored || !tables || !change || refusal) {
+      await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
+      return { status: "refused", message: refusal ?? CANT_CHANGE_ONLINE };
+    }
+
+    // Priced again under the policy's lock: anything that moved since the dialog's price is
+    // refused with today's line (decision 14). An approved referral prices with its approval.
+    const underwriting = await underwritingFor(tx, row.approvedChangeId, stored.policy, today);
+    if (underwriting === "gone") {
+      await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
+      return { status: "refused", message: CHANGE_GONE };
+    }
+    const priced = priceChange(stored, change, tables, today, underwriting);
+    if (priced.outcome !== "quoted") {
+      await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
+      return { status: "refused", message: CANT_CHANGE_ONLINE };
+    }
+    if (
+      stored.policy.version !== row.fromVersion ||
+      priced.newAnnualPence !== row.newAnnualPence ||
+      priced.amountPence !== row.amountPence ||
+      priced.settlement !== row.settlement
+    ) {
+      await updatePolicyChange(tx, changeId, {
+        status: "abandoned",
+        failureReason: "price_changed",
+      });
+      return { status: "refused", message: PRICE_CHANGED, priceLine: priced.priceLine };
+    }
+
+    // One change waits for its top-up at a time (decision 7): the dialog offers to finish it
+    const open = await openChangeFor(tx, stored.policy.id);
+    if (open && open.id !== changeId) {
+      await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "waiting" });
+      return { status: "refused", message: CHANGE_WAITING };
+    }
+    const settleDeps = { stripe: deps.stripe ?? getStripe(), now };
+    if (priced.settlement === "charge") {
+      const { clientSecret } = await startTopUp(tx, changeId, stored, change, priced, settleDeps);
+      return { status: "pay", clientSecret };
+    }
+    ({ emailJobId } = await changePolicy(tx, {
+      stored,
+      change,
+      priced,
+      changeId,
+      actor,
+      now,
+      approvedChangeId: row.approvedChangeId,
+    }));
+    await settleApplied(tx, changeId, stored, priced, settleDeps);
+    return { status: "applied" };
+  })();
+  return { result, emailJobId };
 }
 
 async function confirm(
@@ -251,121 +380,41 @@ async function confirm(
   deps: PolicyChangeDeps = {},
 ): Promise<WriteResult<ConfirmChangeResult>> {
   const now = deps.now ?? new Date();
-  const today = todayIso(now);
   let emailJobId: number | null = null;
   const write = defineWrite<{ changeId: string }, ConfirmChangeResult>(
     z.object({ changeId: z.uuid() }),
     { idempotent: { action: "policy.change_confirm" } },
     async (actor, { changeId }, tx) => {
-      if (!actor.customerId) throw new AuthzError("NOT_FOUND");
-      const row = await lockMyPolicyChange(tx, changeId, actor.customerId);
-      if (!row) throw new AuthzError("NOT_FOUND");
-      if (row.status === "applied") return { status: "applied" };
-      if (row.kind === "cancellation" && row.status === "scheduled") {
-        return { status: "scheduled", endsOn: (row.request as CancellationChange).endsOn };
-      }
-      if (row.status !== "priced") return { status: "refused", message: CHANGE_GONE };
-
-      const stored = await loadPolicyForChange(tx, row.policyId);
-      if (row.kind === "cancellation") {
-        const change = row.request as CancellationChange;
-        const quoted = stored ? await quoteCancellation(tx, stored, change, today) : null;
-        if (!stored || !quoted || "refused" in quoted) {
-          await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
-          const message = quoted && "refused" in quoted ? quoted.refused : CANT_CHANGE_ONLINE;
-          return { status: "refused", message };
-        }
-        const { quote, facts, line } = quoted;
-        // Quoted again under the policy's lock: a refund or day that moved is shown again
-        if (
-          stored.policy.version !== row.fromVersion ||
-          quote.refundPence !== row.amountPence ||
-          quote.endsOn !== change.endsOn
-        ) {
-          await updatePolicyChange(tx, changeId, {
-            status: "abandoned",
-            failureReason: "price_changed",
-          });
-          return { status: "refused", message: PRICE_CHANGED, priceLine: line };
-        }
-        const input = { stored, change, quote, changeId, actor, now };
-        if (!quote.coolingOff) {
-          emailJobId = await scheduleCancellation(tx, input);
-          return { status: "scheduled", endsOn: quote.endsOn };
-        }
-        ({ emailJobId } = await cancelPolicy(tx, input));
-        await settleCancellation(tx, changeId, stored, quote, facts.priceAfterPence, {
-          stripe: deps.stripe ?? getStripe(),
-          now,
-        });
-        return { status: "applied" };
-      }
-      // The stored request is resolved again: a catalogue row can be withdrawn since it was priced
-      const resolved = await resolveChange(tx, row.request as PolicyChangeRequest);
-      const change = "refused" in resolved ? null : resolved;
-      const tables = stored ? await getRatingTables(tx, stored.ratingVersionId) : null;
-      const refusal =
-        stored && tables && change
-          ? (ineligible(stored, today) ?? (await refusedChange(tx, stored, change, tables, today)))
-          : CANT_CHANGE_ONLINE;
-      if (!stored || !tables || !change || refusal) {
-        await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
-        return { status: "refused", message: refusal ?? CANT_CHANGE_ONLINE };
-      }
-
-      // Priced again under the policy's lock: anything that moved since the dialog's price is
-      // refused with today's line (decision 14). An approved referral prices with its approval.
-      const underwriting = await underwritingFor(tx, row.approvedChangeId, stored.policy, today);
-      if (underwriting === "gone") {
-        await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
-        return { status: "refused", message: CHANGE_GONE };
-      }
-      const priced = priceChange(stored, change, tables, today, underwriting);
-      if (priced.outcome !== "quoted") {
-        await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "refused" });
-        return { status: "refused", message: CANT_CHANGE_ONLINE };
-      }
-      if (
-        stored.policy.version !== row.fromVersion ||
-        priced.newAnnualPence !== row.newAnnualPence ||
-        priced.amountPence !== row.amountPence ||
-        priced.settlement !== row.settlement
-      ) {
-        await updatePolicyChange(tx, changeId, {
-          status: "abandoned",
-          failureReason: "price_changed",
-        });
-        return { status: "refused", message: PRICE_CHANGED, priceLine: priced.priceLine };
-      }
-
-      // One change waits for its top-up at a time (decision 7): the dialog offers to finish it
-      const open = await openChangeFor(tx, stored.policy.id);
-      if (open && open.id !== changeId) {
-        await updatePolicyChange(tx, changeId, { status: "abandoned", failureReason: "waiting" });
-        return { status: "refused", message: CHANGE_WAITING };
-      }
-      const settleDeps = { stripe: deps.stripe ?? getStripe(), now };
-      if (priced.settlement === "charge") {
-        const { clientSecret } = await startTopUp(tx, changeId, stored, change, priced, settleDeps);
-        return { status: "pay", clientSecret };
-      }
-      ({ emailJobId } = await changePolicy(tx, {
-        stored,
-        change,
-        priced,
-        changeId,
-        actor,
-        now,
-        approvedChangeId: row.approvedChangeId,
-      }));
-      await settleApplied(tx, changeId, stored, priced, settleDeps);
-      return { status: "applied" };
+      const out = await confirmChangeIn(tx, actor, changeId, { now, stripe: deps.stripe });
+      emailJobId = out.emailJobId;
+      return out.result;
     },
   );
   const result = await write(actor, raw, ctx);
   // After the commit, so the email never goes for a change that rolled back
   if (result.ok) sendChangeEmail(emailJobId, deps.jobs);
   return result;
+}
+
+/** Abandon a priced change, or one waiting for its top-up, inside the caller's transaction (7.5) */
+export async function abandonChangeIn(
+  tx: Tx,
+  actor: Actor,
+  changeId: string,
+  deps: { stripe?: StripeClient } = {},
+): Promise<{ status: "abandoned" }> {
+  if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+  const row = await lockMyPolicyChange(tx, changeId, actor.customerId);
+  if (!row) throw new AuthzError("NOT_FOUND");
+  // A top-up Stripe already has paid stays waiting: its webhook applies the change
+  if (row.status === "awaiting_payment" && row.stripeSessionId) {
+    const at = await expireAtStripe(deps.stripe ?? getStripe(), row.stripeSessionId);
+    if (at === "complete") return { status: "abandoned" };
+  }
+  if (row.status === "priced" || row.status === "awaiting_payment") {
+    await updatePolicyChange(tx, changeId, { status: "abandoned" });
+  }
+  return { status: "abandoned" };
 }
 
 async function abandon(
@@ -377,20 +426,7 @@ async function abandon(
   const write = defineWrite<{ changeId: string }, { status: "abandoned" }>(
     z.object({ changeId: z.uuid() }),
     {},
-    async (actor, { changeId }, tx) => {
-      if (!actor.customerId) throw new AuthzError("NOT_FOUND");
-      const row = await lockMyPolicyChange(tx, changeId, actor.customerId);
-      if (!row) throw new AuthzError("NOT_FOUND");
-      // A top-up Stripe already has paid stays waiting: its webhook applies the change
-      if (row.status === "awaiting_payment" && row.stripeSessionId) {
-        const at = await expireAtStripe(deps.stripe ?? getStripe(), row.stripeSessionId);
-        if (at === "complete") return { status: "abandoned" };
-      }
-      if (row.status === "priced" || row.status === "awaiting_payment") {
-        await updatePolicyChange(tx, changeId, { status: "abandoned" });
-      }
-      return { status: "abandoned" };
-    },
+    (actor, { changeId }, tx) => abandonChangeIn(tx, actor, changeId, deps),
   );
   return write(actor, raw, ctx);
 }
@@ -441,6 +477,70 @@ export type SendForReviewResult =
  * Send for review (6.11b, decision 2): the change is priced again under the policy's lock and, if
  * only the change itself still refers, waits in the referral queue with the rater's decision.
  */
+/** Send a referred change for review inside the caller's transaction (7.5) */
+export async function sendForReviewIn(
+  tx: Tx,
+  actor: Actor,
+  { reference, change }: { reference: string; change: PolicyChangeRequest },
+  today: string,
+): Promise<SendForReviewResult> {
+  if (!actor.customerId) throw new AuthzError("NOT_FOUND");
+  const policyId = await myPolicyId(tx, reference, actor.customerId);
+  if (!policyId) throw new AuthzError("NOT_FOUND");
+  const stored = await loadPolicyForChange(tx, policyId);
+  if (!stored || change.kind === "cancellation") {
+    return { status: "refused", message: CANT_CHANGE_ONLINE };
+  }
+  const tables = await getRatingTables(tx, stored.ratingVersionId);
+  const notNow = ineligible(stored, today);
+  if (notNow) return { status: "refused", message: notNow };
+  const resolved = await resolveChange(tx, change);
+  if ("refused" in resolved) return { status: "refused", message: resolved.refused };
+  const refusal = await refusedChange(tx, stored, resolved, tables, today);
+  if (refusal) return { status: "refused", message: refusal };
+  if (changesNothing(stored, resolved)) {
+    return { status: "refused", message: CANT_CHANGE_ONLINE };
+  }
+  const priced = priceChange(stored, resolved, tables, today);
+  if (priced.outcome === "quoted" || !reviewable(priced) || !priced.reasonCode) {
+    return { status: "refused", message: CANT_CHANGE_ONLINE };
+  }
+  // An approval not confirmed in time no longer holds the place (checkpoint review 2)
+  await expireApproval(tx, stored, today);
+  if (await waitingChangeFor(tx, stored.policy.id)) {
+    return { status: "refused", message: ONE_WAITING };
+  }
+  const changeId = await insertPolicyChange(tx, {
+    policyId: stored.policy.id,
+    customerId: stored.policy.customerId,
+    kind: change.kind,
+    request: change,
+    fromVersion: stored.policy.version,
+    oldAnnualPence: stored.policy.annualPremiumPence,
+    newAnnualPence: stored.policy.annualPremiumPence,
+    priceBeforePence: 0,
+    priceAfterPence: 0,
+    outcome: "referred",
+    reasonCode: priced.reasonCode,
+    settlement: "none",
+    amountPence: 0,
+    status: "referred",
+  });
+  // The rater's decision, as a referred quote item has one (decided_by null)
+  await insertChangeDecision(tx, {
+    policyChangeId: changeId,
+    outcome: "referred",
+    reasonCode: priced.reasonCode,
+  });
+  await audit(tx, {
+    actor,
+    action: "policy.change_referred",
+    entityId: stored.policy.id,
+    changes: { change_id: changeId, kind: change.kind, reason_code: priced.reasonCode },
+  });
+  return { status: "sent", changeId };
+}
+
 async function sendForReview(
   actor: Actor | null,
   raw: WriteEnvelope,
@@ -455,63 +555,7 @@ async function sendForReview(
   >(
     z.object({ reference: policyReference, change: policyChangeSchema(today) }),
     { idempotent: { action: "policy.change_review" } },
-    async (actor, { reference, change }, tx) => {
-      if (!actor.customerId) throw new AuthzError("NOT_FOUND");
-      const policyId = await myPolicyId(tx, reference, actor.customerId);
-      if (!policyId) throw new AuthzError("NOT_FOUND");
-      const stored = await loadPolicyForChange(tx, policyId);
-      if (!stored || change.kind === "cancellation") {
-        return { status: "refused", message: CANT_CHANGE_ONLINE };
-      }
-      const tables = await getRatingTables(tx, stored.ratingVersionId);
-      const notNow = ineligible(stored, today);
-      if (notNow) return { status: "refused", message: notNow };
-      const resolved = await resolveChange(tx, change);
-      if ("refused" in resolved) return { status: "refused", message: resolved.refused };
-      const refusal = await refusedChange(tx, stored, resolved, tables, today);
-      if (refusal) return { status: "refused", message: refusal };
-      if (changesNothing(stored, resolved)) {
-        return { status: "refused", message: CANT_CHANGE_ONLINE };
-      }
-      const priced = priceChange(stored, resolved, tables, today);
-      if (priced.outcome === "quoted" || !reviewable(priced) || !priced.reasonCode) {
-        return { status: "refused", message: CANT_CHANGE_ONLINE };
-      }
-      // An approval not confirmed in time no longer holds the place (checkpoint review 2)
-      await expireApproval(tx, stored, today);
-      if (await waitingChangeFor(tx, stored.policy.id)) {
-        return { status: "refused", message: ONE_WAITING };
-      }
-      const changeId = await insertPolicyChange(tx, {
-        policyId: stored.policy.id,
-        customerId: stored.policy.customerId,
-        kind: change.kind,
-        request: change,
-        fromVersion: stored.policy.version,
-        oldAnnualPence: stored.policy.annualPremiumPence,
-        newAnnualPence: stored.policy.annualPremiumPence,
-        priceBeforePence: 0,
-        priceAfterPence: 0,
-        outcome: "referred",
-        reasonCode: priced.reasonCode,
-        settlement: "none",
-        amountPence: 0,
-        status: "referred",
-      });
-      // The rater's decision, as a referred quote item has one (decided_by null)
-      await insertChangeDecision(tx, {
-        policyChangeId: changeId,
-        outcome: "referred",
-        reasonCode: priced.reasonCode,
-      });
-      await audit(tx, {
-        actor,
-        action: "policy.change_referred",
-        entityId: stored.policy.id,
-        changes: { change_id: changeId, kind: change.kind, reason_code: priced.reasonCode },
-      });
-      return { status: "sent", changeId };
-    },
+    (actor, input, tx) => sendForReviewIn(tx, actor, input, today),
   );
   return write(actor, raw, ctx);
 }

@@ -22,6 +22,15 @@ const EXPECTED_GRANTS: Record<string, readonly Privilege[]> = {
   audit_log: ["INSERT", "SELECT"],
   // The postcodes.io cache is only added to (5.2)
   postcode_areas: ["INSERT", "SELECT"],
+  // Kerbie's kill switch (7.2): read by the routes, flipped by the script; never deleted
+  kerbie_settings: ["INSERT", "SELECT", "UPDATE"],
+  // Kerbie's usage and spend ledger (7.3): closure nulls ai_usage.user_id, housekeeping deletes old rows
+  ai_spend: ALL,
+  ai_usage: ALL,
+  // Kerbie's proposals (7.5): the default grants, like policy_changes
+  kerbie_actions: ALL,
+  // Kerbie's topic labels (7.4b): only added to and read
+  kerbie_topics: ["INSERT", "SELECT"],
   auth_rate_limits: ALL,
   bundles: ALL,
   businesses: ALL,

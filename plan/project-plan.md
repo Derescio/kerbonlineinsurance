@@ -116,14 +116,14 @@ Plan for a launch spike from day one. A broken or paused demo while the video is
 | Service | Risk under a spike | Plan |
 |---|---|---|
 | **Vercel Pro** | Function and bandwidth usage beyond what Pro includes is billed. | Spend limit and alerts set in phase 1. Static assets and the landing page cached at the edge; server functions only where data is needed. |
-| **Neon** | Free plan limits. | Damion's call: he creates the Neon project and supplies the connection string (phase 4), and isn't worried about the free tier. Use the pooled connection string. Upgrade only if 8.6 shows a need. |
+| **Neon** | Free plan limits. | Damion's call: he creates the Neon project and supplies the connection string (phase 4), and isn't worried about the free tier. Use the pooled connection string. Upgrade only if 8.3 shows a need. |
 | **Resend** | The free plan's monthly email cap (Damion's figure: 200/month) can run out during a spike. | Damion's call: hitting the cap means the promotion worked, so upgrade then. **Verification is required** (4.4b, Damion, 4 Nov 2026; it was soft in 4.4): an email-and-password user can't log in until they confirm, so while the cap is hit or Resend is down, new email sign-ups can't get in. Google sign-in still works, and resends are limited to 3 per 15 minutes to save the allowance. If sending fails, the user sees a friendly message instead of an error. |
 | **AI (Anthropic/OpenAI)** | Every Kerbie message costs money, and a spike multiplies it. | Per-guest and per-user daily limits, a global daily spend cap with a canned fallback (phase 7), and provider-side spend limits in each console. |
-| **Cloudflare R2** | Storage and operation counts grow with uploads. Egress is free. | Images are resized to at most 2048 px WebP before upload, with per-kind count limits; a cleanup cron removes abandoned and old Kerbie images. Check the current free-tier limits in 8.6, and set a Cloudflare billing alert. |
-| **PostHog** | Event volume beyond the free tier during a spike. | Billing limit set in the PostHog dashboard; events sampled or autocapture trimmed if needed. Checked in 8.6. |
+| **Cloudflare R2** | Storage and operation counts grow with uploads. Egress is free. | Images are resized to at most 2048 px WebP before upload, with per-kind count limits; a cleanup cron removes abandoned and old Kerbie images. Check the current free-tier limits in 8.3, and set a Cloudflare billing alert. |
+| **PostHog** | Event volume beyond the free tier during a spike. | Billing limit set in the PostHog dashboard; events sampled or autocapture trimmed if needed. Checked in 8.3. |
 | **Abuse** | Bots hitting sign-up, the quote API or Kerbie. | Rate limits on sign-up, quote save and chat. Vercel Firewall/bot protection on, from the Pro dashboard. |
 
-Check the limits in this table against each service's current pricing page in slice 8.6. Free and paid tiers change.
+Check the limits in this table against each service's current pricing page in slice 8.3. Free and paid tiers change.
 
 ## Constraints
 

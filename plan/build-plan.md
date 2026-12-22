@@ -89,26 +89,27 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 
 ## 7. Kerbie · `s7-kerbie` · [phase](phases/07-kerbie/phase.md)
 
-- [ ] 7.1 **Kerbie UI designed in Figma**: bottom-right launcher, glyph avatar (no mascot), says it's an AI, hands off to "contact us"
-- [ ] 7.2 **Chat route + panel, guest mode**
-- [ ] 7.3 **Storage, usage logging, limits and spend cap**
-- [ ] 7.4 **Read tools** for signed-in users (including `getMyDocuments`), plus `getReviewSummary` for everyone
-- [ ] 7.5 **Action tools + confirm cards + audit**
-- [ ] 7.6 **Model comparison per task** → defaults chosen
-- [ ] 7.7 **Review auto-check**: AI screens new reviews and their photos; clean ones publish, flagged or uncertain ones go to the queue
-- [ ] 7.8 **Photos to Kerbie**: attach button, AI vision, "start a claim with this photo" action, eval cases
+- [x] 7.1 **Kerbie UI designed in Figma**: bottom-right launcher, glyph avatar (no mascot), says it's an AI, hands off to "contact us"
+- [x] 7.2 **Chat route + panel, guest mode**
+- [x] 7.3 **Usage logging, quota and spend caps** (no stored conversations)
+- [x] 7.4 **Read tools** for signed-in users (including `getMyDocuments`), plus `getReviewSummary` for everyone
+- [x] 7.4b **Topic labels**: a cheap model labels each question from a fixed list after the reply (no text stored), for Phase 9's promotions view
+- [x] 7.5 **Action tools + confirm cards + audit**
+- [x] 7.6 **Model comparison per task** → defaults chosen
+- [x] ~~7.7 **Review auto-check**: AI screens new reviews and their photos; clean ones publish, flagged or uncertain ones go to the queue~~ dropped (Damion, 21 Dec 2026)
+- [x] ~~7.8 **Photos to Kerbie**: attach button, AI vision, "start a claim with this photo" action, eval cases~~ dropped (Damion, 21 Dec 2026)
 
 ## 8. Launch · `s8-launch` · [phase](phases/08-launch/phase.md)
 
-- [ ] 8.1 **Error, empty and loading states**
-- [ ] 8.2 **Accessibility pass**
-- [ ] 8.3 **Meta, OG image, favicon** (favicon already added in 1.3; maybe an SVG version)
-- [ ] 8.4 **Final deploy + link in the UI/UX video description**
+- [ ] 8.1 **Security review**: OWASP-style checklist, headers scan, dependency audit, secret-rotation dry run, permission tests green, audit chain verifies on `prod`; decide on a separate Postgres role without `UPDATE`/`DELETE` on the audit tables (optional)
+- [ ] 8.2 **Backups, restore drill and runbook**: nightly `pg_dump` to the `kerb-backups` R2 bucket (14 days), restore drill into a Neon branch, `plan/runbook.md`
+- [ ] 8.3 **Launch readiness**: check current service limits, upgrade where needed, spend caps and alerts everywhere, load test (decides on Redis)
+- [ ] 8.4 **Meta, OG image, favicon** (favicon already added in 1.3; maybe an SVG version)
 - [ ] 8.5 **Website video script + shot list**
-- [ ] 8.6 **Launch readiness**: check current service limits, upgrade where needed, spend caps and alerts everywhere, load test (decides on Redis)
-- [ ] 8.7 **Performance budgets in CI**: Lighthouse CI on previews, Speed Insights on production
-- [ ] 8.8 **Backups, restore drill and runbook**: nightly `pg_dump` to the `kerb-backups` R2 bucket (14 days), restore drill into a Neon branch, `plan/runbook.md`
-- [ ] 8.9 **Security review**: OWASP-style checklist, headers scan, dependency audit, secret-rotation dry run, permission tests green, audit chain verifies on `prod`; decide on a separate Postgres role without `UPDATE`/`DELETE` on the audit tables (optional)
+- [ ] 8.6 **Accessibility pass**
+- [ ] 8.7 **Error, empty and loading states**
+- [ ] 8.8 **Performance budgets in CI**: Lighthouse CI on previews, Speed Insights on production
+- [ ] 8.9 **Final deploy + link in the UI/UX video description**
 
 ## 9. Data platform · `s9-data` · [phase](phases/09-data/phase.md)
 

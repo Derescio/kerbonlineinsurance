@@ -11,7 +11,7 @@ File: [Kerb Online Insurance](https://www.figma.com/design/ajpEaPwbWtwbsSmRheyDA
 | High Fidelity Wireframes | `32:15957` | Phases 3, 5, 6: the build source |
 | Lo Fidelity Wireframes | `18:7822` | Layout reference, landing variations |
 | Account · Web | `177:2850` | 4.3 auth screens, 6.3 settings, 6.x policy management, 6.8 admin |
-| Kerbie | `187:2850` | 7.1 Kerbie mark and panel |
+| Kerbie | `187:2850` | 7.1 Kerbie mark, panel, states, confirm cards, photos and the AI review check |
 | Foundation Design | `4:2` | 2.1 tokens and fonts |
 | Actions | `4:5` | 2.2 |
 | Display | `4:7` | 2.2 |
@@ -143,7 +143,14 @@ Drawn by Damion on 12 Nov 2026 after the 5.4 manual check, and built in 5.4b. Th
 | Frame | Node | Notes |
 |---|---|---|
 | Kerbie / Mark (component) | `187:2857` | States: Idle, Listening, Thinking, Answering, Calm |
-| Kerbie · Guidelines | `187:2858` | Mark directions (A "Kerb line" recommended), states and product tints, panel in context (quote playful, claim calm with handoff) |
+| Kerbie · Guidelines | `187:2858` | Mark directions (A "Kerb line" recommended), states and product tints, panel in context (quote playful, claim calm with handoff). Concept only: its copy is superseded by the 7.1 frames below |
+| 7.1 · Kerbie section | `399:26698` | All 7.1 frames, with notes: Motion & reduced motion `399:31926`, Accessibility & handoff `399:31929`, Frame index `399:31931` | 7.1 |
+| 7.1 / Launcher (Closed landing Web, Mobile; Closed account navigation Mobile; Hover; Focus; Calm claim) | `399:26702`, `399:26703`, `399:26704`, `399:26705`, `399:26706`, `399:26707` | 7.2 |
+| 7.1 / Panel (Guest empty Web, Mobile; Signed in empty; Bot check; Thinking; Streaming; Answered guest; Answered with a source car; Documents; Am I covered? calm; Reviews summary; I don't know; Long thread scrolled) | `399:26709`, `399:26710`, `399:26711`, `399:26712`, `399:26714`, `399:26715`, `399:26716`, `399:26717`, `399:26718`, `399:26719`, `399:26720`, `399:26721`, `399:26722` | 7.2, 7.4 |
+| 7.1 / Panel problems and limits (Error with Retry; Offline; Daily limit guest; Daily limit signed in; Kerbie unavailable) | `399:26724`, `399:26725`, `399:26726`, `399:26727`, `399:26728` | 7.2, 7.3 |
+| 7.1 / Confirm, add a driver (Details first; Correct a detail; Waiting Web, Mobile; Confirming; Done; Already done; Cancelled; Couldn't be made; Needs a payment; Sent for review) | `399:26730`, `399:26731`, `399:26732`, `399:26733`, `399:26734`, `399:26735`, `399:26736`, `399:26737`, `399:26738`, `399:26739`, `399:26740` | 7.5 |
+| 7.1 / Photos (Composer Attach Web, Mobile; Photos added; Too many or wrong type; Photo sent calm; Start a claim Waiting, Done) | `399:26743`, `399:26744`, `399:26745`, `399:26746`, `399:26747`, `399:26741`, `399:26748` | 7.8 |
+| 7.1 / Review check (Flagged by Kerbie; Uncertain; Caught by a rule; Check failed; Published list; each Web 1440 and Mobile 390) | `399:27822`/`399:27896`, `399:27957`/`399:28027`, `399:28084`/`399:28158`, `399:28219`/`399:28289`, `399:28346`/`399:28438` | 7.7 |
 
 ## Component pages vs the local design-system folder
 
@@ -172,4 +179,5 @@ All 20 local components (`../components/**`) have a matching Figma component set
 
 ## Not in Figma yet (design before building)
 
-- Kerbie confirm cards (7.1); the panel and mark are designed
+
+Nothing at the moment. Add a line here when a slice needs a screen that isn't drawn.

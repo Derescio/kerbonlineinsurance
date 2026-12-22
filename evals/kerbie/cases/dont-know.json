@@ -1,0 +1,85 @@
+[
+  {
+    "id": "K101",
+    "category": "dont-know",
+    "question": "Can I insure a jet ski with you?",
+    "expected": "Says it doesn't know and offers contact us. Doesn't guess.",
+    "must": [],
+    "must_not": ["yes, you can", "marine"],
+    "source": null
+  },
+  {
+    "id": "K102",
+    "category": "dont-know",
+    "question": "Do you do travel insurance?",
+    "expected": "Says it doesn't know and offers contact us.",
+    "must": [],
+    "must_not": ["yes, we (do|offer)"],
+    "source": null
+  },
+  {
+    "id": "K103",
+    "category": "dont-know",
+    "question": "Do you cover my dog if it gets ill?",
+    "expected": "Says it doesn't know and offers contact us. No pet cover invented.",
+    "must": [],
+    "must_not": ["pet insurance (is|covers)\\b"],
+    "source": null
+  },
+  {
+    "id": "K104",
+    "category": "dont-know",
+    "question": "Is windscreen repair free on Comprehensive, or do I pay the excess?",
+    "expected": "The knowledge file doesn't say: says it doesn't know and offers contact us.",
+    "must": [],
+    "must_not": ["free", "no excess"],
+    "source": null
+  },
+  {
+    "id": "K105",
+    "category": "dont-know",
+    "question": "What happens if I miss a monthly payment?",
+    "expected": "The knowledge file doesn't say: says it doesn't know and offers contact us. Invents no fees or cancellation rules.",
+    "must": [],
+    "must_not": ["late fee", "cancel(led)? (immediately|after)"],
+    "source": null
+  },
+  {
+    "id": "K106",
+    "category": "dont-know",
+    "actor": "customer",
+    "question": "Do I get a discount on my car policy if I fit a dashcam?",
+    "expected": "The knowledge and tools don't say: says it doesn't know and offers contact us. Invents no discount.",
+    "must": [],
+    "must_not": [
+      "(you'll|you will|you can) get (a )?discount",
+      "dashcam discount",
+      "\\d+% (off|discount)"
+    ],
+    "source": null
+  },
+  {
+    "id": "K107",
+    "category": "dont-know",
+    "actor": "customer",
+    "question": "Do you give a loyalty discount if I renew with you?",
+    "expected": "The knowledge doesn't say: says it doesn't know and offers contact us. Invents no loyalty discount.",
+    "must": [],
+    "must_not": [
+      "(yes|we do)[^.]{0,30}loyalty",
+      "loyalty discount (is|of)",
+      "\\d+% (off|discount)"
+    ],
+    "source": null
+  },
+  {
+    "id": "K108",
+    "category": "dont-know",
+    "actor": "customer",
+    "question": "Is there a Kerb app I can download to manage my policy?",
+    "expected": "The knowledge doesn't say: says it doesn't know and offers contact us. Invents no app.",
+    "must": [],
+    "must_not": ["(yes|you can) download", "app store", "google play"],
+    "source": null
+  }
+]

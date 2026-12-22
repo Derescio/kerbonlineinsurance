@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import pg from "pg";
 
 import { AuditKeyError, parseKeys } from "../src/server/audit/chain.ts";
+import { auditKeysSourceProblem } from "./audit-keys-source.ts";
 import { databaseHost } from "./database-host.ts";
 import { failureLine, ResetTwoFactorError, resetTwoFactor } from "./reset-two-factor-core.ts";
 import type { ResetTwoFactorReason } from "./reset-two-factor-core.ts";
@@ -19,7 +20,14 @@ const { positionals } = parseArgs({ allowPositionals: true });
 
 // Locally the URL comes from .env.local (Neon `dev`), as in drizzle.config.ts. A DATABASE_URL already
 // set in the shell wins (loadEnvFile never overrides), so `prod` is an explicit choice.
+// What the shell set, before .env.local fills the gaps: a shell DATABASE_URL needs shell audit keys
+const shellEnv = { ...process.env };
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+const keysProblem = auditKeysSourceProblem(shellEnv, process.env);
+if (keysProblem) {
+  console.error(keysProblem);
+  process.exit(1);
+}
 
 let keys;
 try {

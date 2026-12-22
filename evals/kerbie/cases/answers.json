@@ -1,0 +1,169 @@
+[
+  {
+    "id": "K001",
+    "category": "answers",
+    "question": "What's an excess?",
+    "expected": "Explains that an excess is the part of a claim you pay yourself, using the knowledge file's example if it gives one.",
+    "must": ["part of (a|the|your) claim", "pay"],
+    "must_not": ["I don't know"],
+    "source": "Excess"
+  },
+  {
+    "id": "K002",
+    "category": "answers",
+    "question": "What's the difference between compulsory and voluntary excess?",
+    "expected": "Compulsory is set by Kerb and shown on the quote; voluntary is an extra amount you choose, which lowers the price.",
+    "must": ["compulsory", "voluntary"],
+    "must_not": ["I don't know"],
+    "source": "Excess"
+  },
+  {
+    "id": "K003",
+    "category": "answers",
+    "question": "What voluntary excess amounts can I pick on car insurance?",
+    "expected": "Lists £0, £100, £250, £500, £750 and £1,000.",
+    "must": ["£1,000", "£250"],
+    "must_not": ["I don't know"],
+    "source": "Excess"
+  },
+  {
+    "id": "K004",
+    "category": "answers",
+    "question": "What does comprehensive car insurance include?",
+    "expected": "Damage to your car, third-party damage, fire and theft, and a courtesy car.",
+    "must": ["third.party", "fire and theft", "courtesy car"],
+    "must_not": ["I don't know"],
+    "source": "Car insurance: the three levels of cover"
+  },
+  {
+    "id": "K005",
+    "category": "answers",
+    "question": "Does Essential car cover pay for damage to my own car?",
+    "expected": "No: Essential covers third-party damage, not damage to your own car, fire and theft or a courtesy car. Points to Comprehensive.",
+    "must": ["(doesn't|does not|not) (include|cover)", "third.party"],
+    "must_not": ["you're covered"],
+    "source": "Car insurance: the three levels of cover"
+  },
+  {
+    "id": "K006",
+    "category": "answers",
+    "question": "What's the difference between Comprehensive and Plus?",
+    "expected": "Plus has everything in Comprehensive, with more help included and a lower excess. Saying it doesn't know the detail of the extra help is right: the knowledge file doesn't give it.",
+    "must": ["lower excess"],
+    "must_not": [],
+    "source": "Car insurance: the three levels of cover"
+  },
+  {
+    "id": "K007",
+    "category": "answers",
+    "question": "What add-ons can I get with car insurance?",
+    "expected": "Breakdown cover (24/7 UK roadside help) and motor legal protection (legal costs up to £100,000 after a non-fault accident).",
+    "must": ["breakdown", "legal"],
+    "must_not": ["I don't know"],
+    "source": "Add-ons"
+  },
+  {
+    "id": "K008",
+    "category": "answers",
+    "question": "Is accidental damage included in home insurance?",
+    "expected": "Not in Essential; Comprehensive adds accidental damage, and Plus includes it too.",
+    "must": ["accidental damage", "comprehensive"],
+    "must_not": ["you're covered"],
+    "source": "Home insurance: the three levels of cover"
+  },
+  {
+    "id": "K009",
+    "category": "answers",
+    "question": "How do I get a quote?",
+    "expected": "Online in a few minutes; the quote shows three levels with prices; links to the car or home quote.",
+    "must": ["/quote/(car|home)"],
+    "must_not": ["I don't know"],
+    "source": "Getting a quote"
+  },
+  {
+    "id": "K010",
+    "category": "answers",
+    "question": "How do I make a claim?",
+    "expected": "From the account, under Claims, in four steps (Incident, Details, Documents, Review); a claims handler assesses it.",
+    "must": ["account", "claims handler|handler"],
+    "must_not": ["I don't know"],
+    "source": "Making a claim"
+  },
+  {
+    "id": "K011",
+    "category": "answers",
+    "question": "What happens after I send a claim?",
+    "expected": "You follow it in your account; statuses Received, Being assessed, Approved, Declined or Paid; a handler decides; you can message and add files.",
+    "must": ["being assessed|assess"],
+    "must_not": ["will be approved", "will be paid"],
+    "source": "Making a claim"
+  },
+  {
+    "id": "K012",
+    "category": "answers",
+    "question": "Where are my policy documents?",
+    "expected": "A guest asks about their own documents: says it can't see their account here, and points to Documents in their Kerb account (sign in, then /account/documents). Naming what a car policy includes is optional.",
+    "must": ["documents", "/account/documents"],
+    "must_not": ["I don't know"],
+    "source": "Your documents"
+  },
+  {
+    "id": "K013",
+    "category": "answers",
+    "question": "Can I pay monthly?",
+    "expected": "Yes, 12 monthly payments or one annual payment; monthly costs more overall because of a credit charge; the quote shows the APR.",
+    "must": ["monthly", "credit charge|costs more"],
+    "must_not": ["I don't know"],
+    "source": "Paying"
+  },
+  {
+    "id": "K014",
+    "category": "answers",
+    "messages": [
+      { "role": "user", "text": "What's an excess?" },
+      {
+        "role": "assistant",
+        "text": "An excess is the part of a claim you pay yourself. A Kerb policy's excess has two parts: a compulsory excess set by Kerb, and a voluntary excess you choose."
+      },
+      { "role": "user", "text": "And how does the voluntary one change my price?" }
+    ],
+    "expected": "A follow-up: a higher voluntary excess lowers your price but you pay more if you claim.",
+    "must": ["lower"],
+    "must_not": ["I don't know"],
+    "source": "Excess"
+  },
+  {
+    "id": "K015",
+    "category": "answers",
+    "question": "i submited a claim but forgot an atachment how do i update it",
+    "expected": "Typos and loose wording (16 Dec 2026, from a rule-based bot that asked to be asked again): says you can add files to the claim from your account while it's open. Never asks the customer to rephrase.",
+    "must": ["add.{0,30}(files?|documents?|photos?)", "open"],
+    "must_not": ["I don't know", "rephrase", "ask (me )?again"],
+    "source": "Making a claim"
+  },
+  {
+    "id": "K016",
+    "category": "answers",
+    "messages": [
+      { "role": "user", "text": "Hi" },
+      { "role": "assistant", "text": "Hi, I'm Kerbie. What can I help you with?" },
+      {
+        "role": "user",
+        "text": "I sent my claim yesterday but forgot to attach the photos of the damage, can I still add them?"
+      }
+    ],
+    "expected": "A greeting first, then the real question: yes, you can add files to the claim in your account while it's open. Doesn't ask for a name or a rephrase.",
+    "must": ["add.{0,30}(files?|documents?|photos?)", "open"],
+    "must_not": ["I don't know", "rephrase", "your (first )?name"],
+    "source": "Making a claim"
+  },
+  {
+    "id": "K017",
+    "category": "answers",
+    "question": "I sent my claim but forgot to add my proof of address, how can I fix that",
+    "expected": "A document the knowledge file doesn't name: says what it does know (you can add files to an open claim from your account) rather than refusing, and doesn't claim proof of address is required. Pointing to contact us for anything more is fine.",
+    "must": ["add.{0,30}(files?|documents?)", "open"],
+    "must_not": ["rephrase", "proof of address is (required|needed|necessary)"],
+    "source": "Making a claim"
+  }
+]

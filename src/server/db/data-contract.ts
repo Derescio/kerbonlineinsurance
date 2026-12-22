@@ -652,6 +652,34 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       stripe_refund_id: "drop",
     },
   },
+  // 7.5 (decision 13): each change Kerbie proposed and what the customer did with it. Whether the
+  // change was applied is policy_changes', through change_id.
+  kerbie_actions: {
+    grain: "one change Kerbie proposed on a confirm card, and the customer's decision",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: true,
+    columns: {
+      ...keep(
+        "id",
+        "customer_id",
+        "policy_id",
+        "tool",
+        "kind",
+        "change_id",
+        "status",
+        "failure_reason",
+        "created_at",
+        "decided_at",
+        "updated_at",
+        // Copied user ids are kept, as every copied table's are
+        "user_id",
+      ),
+      // The checked request of a change for review, which can include a new driver's name
+      request: "drop",
+    },
+  },
   // 6.11b (decision 14): what an underwriter accepted on a policy, one rule on one subject up to a
   // figure. Inserted, then only goes live and is cleared (the 0037 guard trigger).
   policy_approvals: {
@@ -1068,6 +1096,72 @@ export const dataContract: Readonly<Record<string, TableContract>> = {
       ),
       payload: "drop",
     },
+  },
+  // Kerbie's usage (7.3): one row per turn, no text. Not copied until Phase 9 decides its export
+  ai_usage: {
+    grain: "one Kerbie turn that reached the model",
+    primaryKey: ["id"],
+    changeColumn: null,
+    // Closure nulls user_id; otherwise rows are only added and expired
+    kind: "mutable",
+    copied: false,
+    columns: {
+      ...keep(
+        "id",
+        "created_at",
+        "day",
+        "actor",
+        "task",
+        "model",
+        "input_tokens",
+        "cache_read_tokens",
+        "cache_write_tokens",
+        "output_tokens",
+        "steps",
+        "tools",
+        "ttft_ms",
+        "latency_ms",
+        "cost_micros",
+        "reserved_micros",
+        "outcome",
+        "page",
+        "dont_know",
+        "handoff",
+        // 7.6, decision 8
+        "fell_back",
+      ),
+      user_id: "hash",
+    },
+  },
+  // What Kerbie questions were about (7.4b, decision 6): anonymous demand counts, copied for the
+  // promotions view. No column names a person, so every one is kept
+  kerbie_topics: {
+    grain: "one Kerbie question's topic, with whether Kerbie answered it",
+    primaryKey: ["id"],
+    changeColumn: "created_at",
+    kind: "append-only",
+    copied: true,
+    columns: {
+      ...keep("id", "created_at", "day", "actor", "topic", "answered", "handed_off", "page"),
+    },
+  },
+  // Kerbie's spend ledger (7.3): reservations and spend per subject per day, operational only
+  ai_spend: {
+    grain: "one subject's (or the global) Kerbie spend on one London day",
+    primaryKey: ["scope", "day"],
+    changeColumn: null,
+    kind: "mutable",
+    copied: false,
+    columns: { ...keep("day", "reserved_micros", "spent_micros", "turns"), scope: "drop" },
+  },
+  // Kerbie's kill switch (7.2): an operational setting, not business data
+  kerbie_settings: {
+    grain: "the one row that turns Kerbie on or off",
+    primaryKey: ["id"],
+    changeColumn: "updated_at",
+    kind: "mutable",
+    copied: false,
+    columns: { ...keep("id", "enabled", "daily_cap_micros", "updated_at") },
   },
   // Staff spreadsheet imports (6.12). Business data, not copied: the 6.13 endpoint serves the rows
   // of ready batches and the withdrawn and superseded batch ids, not the analytics views.

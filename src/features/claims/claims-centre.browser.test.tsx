@@ -111,6 +111,27 @@ describe("ClaimsCentre", () => {
       .not.toBeInTheDocument();
   });
 
+  // Fix after 6.4: a policy bought for tomorrow isn't one that has ended
+  it("with a policy that hasn't started yet, says when claims open instead", async () => {
+    await show({ ...centre, eligiblePolicies: [], drafts: [], nextStartsOn: "2026-12-18" });
+    await expect
+      .element(page.getByText("Your policy starts on 18 Dec 2026. You can make a claim from then."))
+      .toBeVisible();
+    await expect.element(page.getByText(/has ended/)).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("link", { name: "Start a new claim" }))
+      .not.toBeInTheDocument();
+  });
+
+  it("with no policy at all, offers a quote", async () => {
+    await show({ ...centre, eligiblePolicies: [], drafts: [], hasPolicies: false });
+    await expect.element(page.getByText(/You need a Kerb policy to make a claim/)).toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Get a quote" }))
+      .toHaveAttribute("href", "/quote");
+    await expect.element(page.getByText(/has ended/)).not.toBeInTheDocument();
+  });
+
   it("Continue your claim links to documents for a complete draft and to what-happened otherwise (6.5)", async () => {
     const complete = { ...centre.drafts[0]!, detailsComplete: true };
     const partial = { ...centre.drafts[0]!, reference: "KRB-C-00007", detailsComplete: false };

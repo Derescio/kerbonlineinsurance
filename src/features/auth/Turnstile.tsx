@@ -17,6 +17,7 @@ interface TurnstileApi {
       theme: "light";
       size: "flexible";
       language: "en-GB";
+      appearance: "always" | "interaction-only";
     },
   ) => string;
   reset: (widgetId: string) => void;
@@ -55,11 +56,14 @@ export const turnstileSiteKey = import.meta.env.VITE_PUBLIC_TURNSTILE_SITE_KEY a
 export function Turnstile({
   onToken,
   resetKey,
+  appearance = "always",
 }: {
   /** The token once the check passes; null when it expires or fails */
   onToken: (token: string | null) => void;
   /** Change it to get a fresh token: each one works once, so a failed submit needs a new one */
   resetKey?: number;
+  /** "interaction-only" stays invisible unless Cloudflare needs a tap (Kerbie, 7.2) */
+  appearance?: "always" | "interaction-only";
 }) {
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<{ api: TurnstileApi; id: string } | null>(null);
@@ -80,6 +84,7 @@ export function Turnstile({
           theme: "light",
           size: "flexible",
           language: "en-GB",
+          appearance,
         });
         widget.current = { api, id };
       })

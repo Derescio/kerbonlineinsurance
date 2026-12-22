@@ -27,6 +27,8 @@ import {
   policies,
   quotes,
   rateLimits,
+  aiSpend,
+  aiUsage,
   reviews,
   sessions,
   staffMembers,
@@ -375,6 +377,10 @@ export async function closeAccountRows(tx: Tx, userId: string): Promise<void> {
   // id is never read as a LIKE pattern
   const suffix = `:user:${userId}`;
   await tx.delete(rateLimits).where(sql`right(${rateLimits.key}, ${suffix.length}) = ${suffix}`);
+  // Kerbie (7.3, decision 12): the usage counts stay for the business totals, unlinked from the
+  // person; their spend rows go (an exact scope, never a pattern)
+  await tx.update(aiUsage).set({ userId: null }).where(eq(aiUsage.userId, userId));
+  await tx.delete(aiSpend).where(eq(aiSpend.scope, `user:${userId}`));
   await tx.delete(notifications).where(eq(notifications.userId, userId));
 
   const customerId = await customerIdOf(tx, userId);
