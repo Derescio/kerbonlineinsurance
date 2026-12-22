@@ -460,7 +460,6 @@ Built in 4.11 ([11-background-jobs.md](phases/04-data-auth/11-background-jobs.md
   - `account.closures`, `uploads.cleanup`, `housekeeping.expired_rows`, `audit.anchor`
 - **Jobs to come, as new handlers:**
   - claim status emails
-  - review AI check (7.7)
   - Kerbie thread summaries
   - analytics events (server-side funnel milestones only; product analytics is PostHog, §13)
 
