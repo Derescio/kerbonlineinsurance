@@ -66,7 +66,9 @@ const right: InsuranceType[] = [
 
 /**
  * Insurance types (Figma 62:2137 web, 88:2348 tablet, 88:2616 mobile). Native <details>, so each
- * item opens by keyboard and without JS. Car starts open.
+ * item opens by keyboard and without JS. Car starts open. They share a `name`, so the browser keeps
+ * one open at a time across both columns: opening one closes the rest (older browsers that don't
+ * support it let several stay open, which still works).
  */
 export function InsuranceTypes() {
   return (
@@ -94,7 +96,7 @@ export function InsuranceTypes() {
 
 function InsuranceItem({ type }: { type: InsuranceType }) {
   return (
-    <details className="kinds__item" open={type.id === "car" || undefined}>
+    <details className="kinds__item" name="insurance-types" open={type.id === "car" || undefined}>
       <summary className="kinds__summary">
         <Icon name={type.icon} size={24} />
         <span className="kinds__label">{type.label}</span>
