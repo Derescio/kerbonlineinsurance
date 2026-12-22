@@ -6,15 +6,18 @@ Built with [Vite+](https://viteplus.dev) and [TanStack Start](https://tanstack.c
 
 ## Status
 
-Live at https://kerbonlineinsurance.vercel.app. 32 of 76 slices done.
+Live at https://kerbonlineinsurance.vercel.app. 74 of 92 slices done.
 
-| Phase            |                                                                                                                          | Tag                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------ |
-| 1. Setup         | done                                                                                                                     | `s1-setup`         |
-| 2. Design system | done                                                                                                                     | `s2-Design-System` |
-| 3. Landing       | done: landing page from Figma, cookie consent, PostHog analytics and the first A/B test                                  | `s3-landing`       |
-| 4. Data and auth | done: Postgres and migrations, accounts with Google and 2FA, permissions, an audit chain, uploads to R2, background jobs | `s4-Data-Auth`     |
-| 5. Quote         | next                                                                                                                     |                    |
+| Phase                 |                                                                                                                                          | Tag                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| 1. Setup              | done                                                                                                                                     | `s1-setup`          |
+| 2. Design system      | done                                                                                                                                     | `s2-Design-System`  |
+| 3. Landing            | done: landing page from Figma, cookie consent, PostHog analytics and the first A/B test                                                  | `s3-landing`        |
+| 4. Data and auth      | done: Postgres and migrations, accounts with Google and 2FA, permissions, an audit chain, uploads to R2, background jobs                 | `s4-Data-Auth`      |
+| 5. Quote              | done: the car and home quote journey from Figma, priced by a tested `priceQuote()`, a car and home bundle, paid with Stripe in test mode | `s5-quote`          |
+| 6. Account and claims | done: dashboard, policy changes, renewals and cancellation, claims with a live tracker, reviews, staff tools, spreadsheet imports        | `s6-account-claims` |
+| 7. Kerbie             | done: the AI assistant, answering guests and signed-in customers, making confirmed policy changes, with spend caps and a model per role  | `s7-kerbie`         |
+| 8. Launch             | next                                                                                                                                     |                     |
 
 Progress per slice is in [plan/build-plan.md](plan/build-plan.md).
 
