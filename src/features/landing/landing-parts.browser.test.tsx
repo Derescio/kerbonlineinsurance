@@ -129,6 +129,19 @@ describe("InsuranceTypes", () => {
       .toHaveAttribute("href", "/quote?type=home");
   });
 
+  it("keeps one type open at a time, across both columns", async () => {
+    const { container } = await render(<InsuranceTypes />);
+    const openLabels = () =>
+      [...container.querySelectorAll("details[open] summary")].map((s) => s.textContent);
+    await page.getByText("Home insurance").click();
+    await expect.poll(openLabels).toEqual(["Home insurance"]);
+    await page.getByText("Pet insurance").click();
+    await expect.poll(openLabels).toEqual(["Pet insurance"]);
+    // Closing the open one leaves none open
+    await page.getByText("Pet insurance").click();
+    await expect.poll(openLabels).toEqual([]);
+  });
+
   it("gives every type one quote link with its own type", async () => {
     const { container } = await render(<InsuranceTypes />);
     const hrefs = [...container.querySelectorAll("details a")].map((a) => a.getAttribute("href"));
