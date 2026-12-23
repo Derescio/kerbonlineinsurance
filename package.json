@@ -27,6 +27,7 @@
     "jobs:daily": "node scripts/jobs.ts daily",
     "uploads:check-r2": "node scripts/r2-check.ts",
     "audit:verify": "node scripts/audit-verify.ts",
+    "e2e:guard": "node scripts/e2e-production-guard.ts",
     "db:test:up": "docker compose up -d --wait",
     "db:test:down": "docker compose down",
     "kerbie:live-check": "node scripts/kerbie-live-check.ts",

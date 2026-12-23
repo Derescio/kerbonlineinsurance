@@ -90,6 +90,25 @@ afterAll(async () => {
 });
 
 describe("saveCarQuoteFor", () => {
+  it("never reuses another customer's quote: a save naming it makes the caller's own (8.1a)", async () => {
+    const a = await makeUser();
+    const b = await makeUser();
+    const theirs = await save(a.id, await golf());
+    if (theirs.status !== "saved") throw new Error("A's quote didn't save");
+    const before = await getDb().select().from(quotes).where(eq(quotes.id, theirs.quoteId));
+
+    const journey = await golf();
+    const mine = await withTx(getDb(), (tx) =>
+      saveCarQuoteFor(tx, b.id, { journey, now: NOW, reuseQuoteId: theirs.quoteId }),
+    );
+
+    expect(mine.status).toBe("saved");
+    if (mine.status === "saved") expect(mine.quoteId).not.toBe(theirs.quoteId);
+    expect(await getDb().select().from(quotes).where(eq(quotes.id, theirs.quoteId))).toEqual(
+      before,
+    );
+  });
+
   it("makes the customer from About you at the first save, and keeps it unchanged after", async () => {
     const user = await makeUser();
     const first = await save(user.id, await golf());

@@ -226,6 +226,7 @@ Uploads in four places: claim damage photos, claim documents (PDF), review photo
   - 7 days, refreshed with use, with a 5-minute cookie cache
   - "sign out everywhere"; all other sessions revoked on password change
   - staff actions need a fresh code (`requireFresh`)
+  - a Google sign-in only creates an ordinary Kerb session: Kerb keeps no session with Google and calls no Google API afterwards, so logging out of Google leaves the Kerb session, and logging out of Kerb leaves Google's (8.1a)
 - **Rate limits:** Better Auth's limiter backed by the database (serverless has no shared memory) on sign-in, sign-up, reset and 2FA, plus the Vercel Firewall rules.
 - **Origins:** `trustedOrigins` per environment: the production URL; the staging URL; on Preview the deploy URL plus `https://kerbonlineinsurance-*-damion-wilsons-projects.vercel.app` (this project's previews only, never every `*.vercel.app`); `http://localhost:3000` locally.
 - **Env vars (per environment):** `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (unset on Preview), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OAUTH_PROXY_SECRET` (Staging and Preview, same value), `RESEND_API_KEY`, `EMAIL_FROM`, `VITE_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`.
@@ -425,7 +426,7 @@ Permission tests (Vitest integration tests, `*.int.test.ts`, against the test da
   - **Every server function uses `userMiddleware`, `permissionMiddleware` or `actorMiddleware`, or must not throw.** Access is decided there, before any input is read. The session and staff-access reads (`getSessionUser`, `getAccountSummary`, `getStaffAccess`) use none, so they return a value for a guest instead of throwing.
   - **Writes use no zod `inputValidator`.** `defineWrite` validates after the access check and returns a `ValidationFailure` with per-field messages, so a guest gets `UNAUTHENTICATED` and not a validation error.
   - **Validation failures and rejections are returned, not thrown, and not logged.** They are normal outcomes. The rate-limit refusal is logged with `console.warn` (the action name only).
-- **Pre-launch review (8.1):** an OWASP-style checklist, a headers scan, a dependency audit, a secret-rotation dry run, and the permission tests (§7) green.
+- **Pre-launch review (8.1):** a full review against OWASP ASVS 5.0.0 (Levels 1 and 2, plus chosen Level 3) and the OWASP Top 10 for LLM Applications, every result recorded with its evidence in `src/features/security/` and checked by a test ([spec](phases/08-launch/01-security-review.md)). Scans and run records are in `security/`.
 
 ## 10. Rate limiting
 

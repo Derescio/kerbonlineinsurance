@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 import { expectNoSeriousAxeViolations } from "./axe";
 import { expectCdnCached } from "./cdn-cache";

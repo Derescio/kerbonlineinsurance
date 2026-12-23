@@ -31,7 +31,14 @@ import { fakeStripe } from "#/test/stripe-fake";
 import { resolveActor, type Actor } from "#/server/auth/actor";
 import { getMyPolicy } from "#/server/data/policies";
 
-import { confirmMyPolicyChange, priceMyPolicyChange, type PriceChangeResult } from "./writes";
+import {
+  abandonMyPolicyChange,
+  confirmMyPolicyChange,
+  keepMyPolicy,
+  priceMyApprovedChange,
+  priceMyPolicyChange,
+  type PriceChangeResult,
+} from "./writes";
 
 // Pricing and applying a change to a car policy (6.3b, decisions 2, 4, 6 to 9, 11 to 13). The
 // policy is bought on car v1 on 11 Nov 2026; a car v2 that prices everything higher is active by
@@ -404,6 +411,32 @@ describe("what isn't changed online", () => {
         deps,
       ),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("treats another customer's change as not found, and leaves it as it was (8.1a)", async () => {
+    const { actor, policy } = await monthlyPolicy();
+    const { changeId } = priced(
+      await price(actor, policy.reference, { kind: "driver_added", driver: ARJUN }),
+    );
+    const before = await getDb().select().from(policyChanges).where(eq(policyChanges.id, changeId));
+    const user = await makeUser();
+    await makeCustomer({ userId: user.id });
+    const stranger = (await resolveActor(getDb(), user.id))!;
+    const envelope = { input: { changeId }, idempotencyKey: randomUUID() };
+
+    for (const write of [
+      confirmMyPolicyChange,
+      abandonMyPolicyChange,
+      keepMyPolicy,
+      priceMyApprovedChange,
+    ]) {
+      await expect(write(stranger, envelope, ctx, deps), write.name).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+    }
+    expect(
+      await getDb().select().from(policyChanges).where(eq(policyChanges.id, changeId)),
+    ).toEqual(before);
   });
 
   // A home can be changed from 6.3c (home-price.int.test.ts); a business policy still can't
