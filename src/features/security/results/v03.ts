@@ -104,16 +104,17 @@ export const v03: RequirementResult[] = [
   },
   {
     id: "V3.4.3",
-    result: "pass",
-    note: "A strict, nonce-based Content-Security-Policy on every page: default-src 'self', object-src 'none', base-uri 'self', no 'unsafe-eval', and only named third parties (Stripe, Turnstile).",
+    result: "fail",
+    note: "A strict, nonce-based Content-Security-Policy on every page (default-src 'self', object-src 'none', no 'unsafe-eval', only named third parties), but base-uri is 'self' where ASVS asks for 'none'. Kerb never uses a <base> element.",
     evidence: [
       {
         kind: "test",
         path: "e2e/headers.spec.ts",
         contains: "the HTML's CSP is strict and nonce-based",
       },
-      { kind: "test", path: "e2e/fixtures.ts", contains: "CSP violations" },
+      { kind: "code", path: "src/server/security-headers.ts", contains: "\"base-uri 'self'\"" },
     ],
+    finding: "F-026",
   },
   {
     id: "V3.4.4",

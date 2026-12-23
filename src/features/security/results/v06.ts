@@ -424,9 +424,13 @@ export const v06: RequirementResult[] = [
   {
     id: "V6.8.2",
     result: "pass",
-    note: "Google sign-in uses the authorisation-code flow with PKCE: the ID token comes straight from Google's token endpoint over TLS, and Better Auth checks the state and code verifier.",
+    note: "Google sign-in uses the authorisation-code flow with a state value and PKCE: the ID token comes straight from Google's token endpoint over TLS, in exchange for a code only this browser's verifier can redeem.",
     evidence: [
-      { kind: "test", path: AUTH_TEST, contains: "a first sign-in with Google is a new user" },
+      {
+        kind: "test",
+        path: "src/server/auth/google-pkce.test.ts",
+        contains: "sends the state and a S256 PKCE challenge with the code flow",
+      },
     ],
   },
   { id: "V6.8.3", result: "not-applicable", note: "Kerb doesn't use SAML.", evidence: [] },

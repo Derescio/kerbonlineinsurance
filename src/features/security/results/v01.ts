@@ -232,12 +232,17 @@ export const v01: RequirementResult[] = [
   {
     id: "V1.5.2",
     result: "pass",
-    note: "Requests are JSON, validated by zod schemas before use. Server functions use TanStack Start's serialiser, which rebuilds only plain data types, and errors cross back with only a code, status and message.",
+    note: "Requests are JSON or TanStack Start's serialised form, which rebuilds data types only (objects, arrays, dates, maps and the like, never classes or functions). Every input then goes through a zod schema before use, and errors cross back as a code, status and message only.",
     evidence: [
       {
         kind: "code",
-        path: "src/start.ts",
-        contains: "serializationAdapters: [publicErrorAdapter]",
+        path: "src/server/data/define.ts",
+        contains: "parseInput(input, raw?.input)",
+      },
+      {
+        kind: "test",
+        path: "src/server/kerbie/request.test.ts",
+        contains: "unknown top-level and message fields are refused",
       },
     ],
   },

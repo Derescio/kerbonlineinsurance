@@ -73,13 +73,22 @@ export const v08: RequirementResult[] = [
   {
     id: "V8.2.3",
     result: "pass",
-    note: "Customers never see internal claim notes, every write's schema names exactly the fields it may change, and server-only fields can't be set from the browser.",
+    note: "Customers never see internal claim notes, server-only fields such as the 2FA stamp can't be set from the browser, and each write reads only the fields its zod schema names: zod drops any others before the write runs.",
     evidence: [
-      { kind: "test", path: SUITE, contains: "keeps internal notes off the customer's claim" },
+      {
+        kind: "test",
+        path: "src/server/data/permissions.int.test.ts",
+        contains: "keeps internal notes off the customer's claim",
+      },
       {
         kind: "test",
         path: "src/server/auth/auth.int.test.ts",
         contains: "the browser can't set two_factor_verified_at",
+      },
+      {
+        kind: "code",
+        path: "src/server/data/define.ts",
+        contains: "parseInput(input, raw?.input)",
       },
     ],
   },

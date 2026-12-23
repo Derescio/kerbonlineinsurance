@@ -20,24 +20,24 @@ export const v10: RequirementResult[] = [
   {
     id: "V10.1.2",
     result: "pass",
-    note: "Better Auth accepts a code only for a flow it started: the state it stored and the PKCE verifier must match.",
+    note: "Better Auth accepts a code only for a flow it started: the state it stored and the PKCE verifier must match, and it won't start a Google flow without a verifier.",
     evidence: [
       {
         kind: "test",
-        path: "src/server/auth/auth.int.test.ts",
-        contains: "a first sign-in with Google is a new user",
+        path: "src/server/auth/google-pkce.test.ts",
+        contains: "refuses to start without a PKCE code verifier",
       },
     ],
   },
   {
     id: "V10.2.1",
     result: "pass",
-    note: "The code flow is protected against forgery by a one-time state value and PKCE.",
+    note: "The code flow is protected against forgery by a one-time state value and a S256 PKCE challenge.",
     evidence: [
       {
         kind: "test",
-        path: "src/server/auth/auth.int.test.ts",
-        contains: "allows Connect Google from a session signed in as that user",
+        path: "src/server/auth/google-pkce.test.ts",
+        contains: "sends the state and a S256 PKCE challenge with the code flow",
       },
     ],
   },
@@ -65,12 +65,12 @@ export const v10: RequirementResult[] = [
   {
     id: "V10.5.1",
     result: "pass",
-    note: "The ID token comes straight from Google's token endpoint over TLS, in exchange for a one-time code bound to this browser's PKCE verifier, so it can't be replayed from elsewhere.",
+    note: "Kerb sends no nonce and relies on the code flow instead: the ID token comes straight from Google's token endpoint over TLS, in exchange for a one-time code bound to this browser's PKCE verifier, so a token can't be replayed into Kerb from elsewhere.",
     evidence: [
       {
         kind: "test",
-        path: "src/server/auth/auth.int.test.ts",
-        contains: "a first sign-in with Google is a new user",
+        path: "src/server/auth/google-pkce.test.ts",
+        contains: "sends the state and a S256 PKCE challenge with the code flow",
       },
     ],
   },

@@ -226,6 +226,7 @@ Uploads in four places: claim damage photos, claim documents (PDF), review photo
   - 7 days, refreshed with use, with a 5-minute cookie cache
   - "sign out everywhere"; all other sessions revoked on password change
   - staff actions need a fresh code (`requireFresh`)
+  - a Google sign-in only creates an ordinary Kerb session: Kerb keeps no session with Google and calls no Google API afterwards, so logging out of Google leaves the Kerb session, and logging out of Kerb leaves Google's (8.1a)
 - **Rate limits:** Better Auth's limiter backed by the database (serverless has no shared memory) on sign-in, sign-up, reset and 2FA, plus the Vercel Firewall rules.
 - **Origins:** `trustedOrigins` per environment: the production URL; the staging URL; on Preview the deploy URL plus `https://kerbonlineinsurance-*-damion-wilsons-projects.vercel.app` (this project's previews only, never every `*.vercel.app`); `http://localhost:3000` locally.
 - **Env vars (per environment):** `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (unset on Preview), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OAUTH_PROXY_SECRET` (Staging and Preview, same value), `RESEND_API_KEY`, `EMAIL_FROM`, `VITE_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`.

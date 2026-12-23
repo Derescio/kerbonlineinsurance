@@ -19,12 +19,12 @@ export const v07: RequirementResult[] = [
   {
     id: "V7.1.3",
     result: "pass",
-    note: "Google sign-in only ever creates an ordinary Kerb session; Kerb keeps no session with Google afterwards, and the linking rules are documented.",
+    note: "Google sign-in only ever creates an ordinary Kerb session: Kerb keeps no session with Google and calls no Google API afterwards, and the guide says so.",
     evidence: [
       {
         kind: "doc",
         path: "plan/engineering.md",
-        contains: "**Account linking** (4.4, decision 2)",
+        contains: "a Google sign-in only creates an ordinary Kerb session",
       },
     ],
   },
@@ -114,17 +114,19 @@ export const v07: RequirementResult[] = [
   {
     id: "V7.4.2",
     result: "pass",
-    note: "A deactivated staff member loses staff access on their next request, and a closed account's sessions stop resolving to a user.",
+    note: "Deactivating a staff member deletes every one of their sessions, and deleting an account deletes its sessions with it.",
     evidence: [
       {
         kind: "test",
-        path: "src/server/auth/actor.int.test.ts",
-        contains: "treats a deactivated staff member as not staff",
+        path: "src/server/data/staff-admin.int.test.ts",
+        contains:
+          "ends every session, returns only open claims with a bumped version and a note, and audits",
       },
       {
         kind: "test",
-        path: "src/server/auth/actor.int.test.ts",
-        contains: "returns null for a closed account and an Actor for one in its window",
+        path: "src/server/account/account.int.test.ts",
+        contains:
+          "deletes an account that abandoned a checkout (expired or refunded), its sessions with it",
       },
     ],
   },

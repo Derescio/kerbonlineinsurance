@@ -18,12 +18,12 @@ export const v02: RequirementResult[] = [
   {
     id: "V2.1.2",
     result: "pass",
-    note: "Rules across fields are written into the schemas and their specs: an incident date inside the policy's dates, a licence after the 17th birthday, chips that belong to the claim's product.",
+    note: "The specs write down the rules across fields (a licence not before the driver's 17th birthday, an incident inside the policy's dates, chips that belong to the claim's product), and tests pin them.",
     evidence: [
       {
-        kind: "test",
-        path: "src/features/quote/schemas/driver-steps.test.ts",
-        contains: "refuses a licence before the 17th birthday or in the future",
+        kind: "doc",
+        path: "plan/phases/05-quote/03-driver-steps.md",
+        contains: "not before the driver's 17th birthday",
       },
       {
         kind: "test",
@@ -34,8 +34,8 @@ export const v02: RequirementResult[] = [
   },
   {
     id: "V2.1.3",
-    result: "pass",
-    note: "Limits are documented and kept in one file: quote saves and payments per hour, reviews, uploads, Kerbie's burst limit, daily quota and spend cap, plus per-claim file counts.",
+    result: "fail",
+    note: "Limits exist for everything that costs something, per user or hashed IP (quote saves and payments, reviews, uploads, claim messages, sign-in and 2FA, Kerbie's burst, daily quota and global spend cap), but they're set next to each feature, and the guide lists only some of the numbers.",
     evidence: [
       { kind: "doc", path: "plan/engineering.md", contains: "## 10. Rate limiting" },
       {
@@ -44,6 +44,7 @@ export const v02: RequirementResult[] = [
         contains: "export const QUOTE_PAY_RULE",
       },
     ],
+    finding: "F-027",
   },
   {
     id: "V2.2.1",
