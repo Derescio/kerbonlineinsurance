@@ -239,6 +239,26 @@ describe("checkSecurityData", () => {
 });
 
 describe("the recorded results", () => {
+  it("cover every ASVS chapter and the LLM Top 10", () => {
+    const chapters = [...new Set(ASVS.map((item) => item.chapter))];
+    expect([...REVIEWED_CHAPTERS].sort()).toEqual([...chapters, "LLM"].sort());
+  });
+
+  it("map every Top 10:2025 risk", () => {
+    expect(TOP10.map((entry) => entry.id)).toEqual([
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+    ]);
+  });
+
   it("pass every check", () => {
     expect(checkSecurityData(real)).toEqual([]);
   });

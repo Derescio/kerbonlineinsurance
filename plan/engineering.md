@@ -426,7 +426,7 @@ Permission tests (Vitest integration tests, `*.int.test.ts`, against the test da
   - **Every server function uses `userMiddleware`, `permissionMiddleware` or `actorMiddleware`, or must not throw.** Access is decided there, before any input is read. The session and staff-access reads (`getSessionUser`, `getAccountSummary`, `getStaffAccess`) use none, so they return a value for a guest instead of throwing.
   - **Writes use no zod `inputValidator`.** `defineWrite` validates after the access check and returns a `ValidationFailure` with per-field messages, so a guest gets `UNAUTHENTICATED` and not a validation error.
   - **Validation failures and rejections are returned, not thrown, and not logged.** They are normal outcomes. The rate-limit refusal is logged with `console.warn` (the action name only).
-- **Pre-launch review (8.1):** an OWASP-style checklist, a headers scan, a dependency audit, a secret-rotation dry run, and the permission tests (§7) green.
+- **Pre-launch review (8.1):** a full review against OWASP ASVS 5.0.0 (Levels 1 and 2, plus chosen Level 3) and the OWASP Top 10 for LLM Applications, every result recorded with its evidence in `src/features/security/` and checked by a test ([spec](phases/08-launch/01-security-review.md)). Scans and run records are in `security/`.
 
 ## 10. Rate limiting
 

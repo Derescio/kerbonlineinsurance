@@ -49,8 +49,17 @@ export const REVIEWED_CHAPTERS: readonly string[] = [
   "V5",
   "V6",
   "V7",
+  "V8",
   "V9",
   "V10",
+  "V11",
+  "V12",
+  "V13",
+  "V14",
+  "V15",
+  "V16",
+  "V17",
+  "LLM",
 ];
 
 /** True until 8.1b closes: then no result may be `fail` */

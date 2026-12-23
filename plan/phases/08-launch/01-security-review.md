@@ -1,6 +1,6 @@
 # 8.1 Security review: OWASP ASVS 5.0 and the Top 10
 
-**Status:** spec, not approved (23 Dec 2026). Three slices: 8.1a review, 8.1b fixes, 8.1c the `/security` page.
+**Status:** approved by Damion, 23 Dec 2026. 8.1a done 23 Dec 2026 (259 requirements in scope: 157 pass, 58 not applicable, 44 fail across 33 findings, 4 medium and 29 low; LLM Top 10: 9 pass, 1 not applicable). 8.1b and 8.1c next.
 **Phase:** 08-launch
 
 ## Goal

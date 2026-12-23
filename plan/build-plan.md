@@ -101,7 +101,9 @@ Tick a slice when its PR is merged into `staging`. When a phase's last slice lan
 
 ## 8. Launch · `s8-launch` · [phase](phases/08-launch/phase.md)
 
-- [ ] 8.1 **Security review**: OWASP-style checklist, headers scan, dependency audit, secret-rotation dry run, permission tests green, audit chain verifies on `prod`; decide on a separate Postgres role without `UPDATE`/`DELETE` on the audit tables (optional)
+- [x] 8.1a **Security review** ([spec](phases/08-launch/01-security-review.md)): OWASP ASVS 5.0.0 and the LLM Top 10, every result with evidence; scanners in CI; 33 findings recorded
+- [ ] 8.1b **Security fixes**: each finding fixed with a test, or accepted with its reason
+- [ ] 8.1c **The `/security` page**: public, read from the results data
 - [ ] 8.2 **Backups, restore drill and runbook**: nightly `pg_dump` to the `kerb-backups` R2 bucket (14 days), restore drill into a Neon branch, `plan/runbook.md`
 - [ ] 8.3 **Launch readiness**: check current service limits, upgrade where needed, spend caps and alerts everywhere, load test (decides on Redis)
 - [ ] 8.4 **Meta, OG image, favicon** (favicon already added in 1.3; maybe an SVG version)
