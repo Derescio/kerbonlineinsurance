@@ -41,7 +41,7 @@ export const ASVS_RESULTS: readonly RequirementResult[] = [
 ];
 
 /** ASVS chapters (V1 … V17), plus "LLM", whose review is finished */
-export const REVIEWED_CHAPTERS: readonly string[] = [];
+export const REVIEWED_CHAPTERS: readonly string[] = ["V1", "V2", "V3", "V4", "V5"];
 
 /** True until 8.1b closes: then no result may be `fail` */
 export const ALLOW_FAIL = true;
