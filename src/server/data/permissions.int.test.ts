@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { asc, eq, inArray } from "drizzle-orm";
 import {
@@ -757,6 +758,79 @@ const staffOnlyWrites = new Set<unknown>([
   data.auditVerify,
 ]);
 
+/**
+ * Writes outside this folder with their own customer-to-customer test, keyed by "file name" under
+ * src/server/. The census below checks each test file still holds the title, so a pointer can't
+ * go stale. The quote saves look a reuseQuoteId up within the caller's own customer only.
+ */
+const coveredElsewhere: Record<string, { test: string; title: string }> = {
+  "quote/save.ts saveCarQuote": {
+    test: "src/server/quote/save.int.test.ts",
+    title: "never reuses another customer's quote",
+  },
+  "quote/save.ts saveHomeQuote": {
+    test: "src/server/quote/save.int.test.ts",
+    title: "never reuses another customer's quote",
+  },
+  "quote/save.ts saveBundleQuote": {
+    test: "src/server/quote/save.int.test.ts",
+    title: "never reuses another customer's quote",
+  },
+  "quote/checkout.ts startCheckout": {
+    test: "src/server/quote/checkout.int.test.ts",
+    title: "treats another customer's quote as not found",
+  },
+  "kerbie/actions/decide.ts confirmKerbieAction": {
+    test: "src/server/kerbie/actions/decide.int.test.ts",
+    title: "treats another customer's action as not found",
+  },
+  "policy-changes/writes.ts priceMyPolicyChange": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's policy as not found",
+  },
+  "policy-changes/writes.ts confirmMyPolicyChange": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's change as not found",
+  },
+  "policy-changes/writes.ts abandonMyPolicyChange": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's change as not found",
+  },
+  "policy-changes/writes.ts keepMyPolicy": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's change as not found",
+  },
+  "policy-changes/writes.ts priceMyApprovedChange": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's change as not found",
+  },
+  "policy-changes/writes.ts sendMyChangeForReview": {
+    test: "src/server/policy-changes/review.int.test.ts",
+    title: "another customer can't send one for this policy",
+  },
+  "policy-changes/writes.ts withdrawMyChange": {
+    test: "src/server/policy-changes/review.int.test.ts",
+    title: "another customer can't withdraw it",
+  },
+  "renewals/writes.ts saveMyRenewal": {
+    test: "src/server/renewals/writes.int.test.ts",
+    title: "refuses once the payment day has come, and another customer's policy",
+  },
+  "renewals/writes.ts payMyRenewal": {
+    test: "src/server/renewals/writes.int.test.ts",
+    title: "won't take another customer's payment for this policy's renewal",
+  },
+};
+
+/**
+ * Every server module, for the write census: a write defined anywhere under src/server/, not only
+ * in this folder, must be listed (8.1a final review)
+ */
+const serverModules = import.meta.glob(
+  ["../**/*.ts", "!../**/*.test.ts", "!../**/*.int.test.ts", "!../**/*.d.ts"],
+  { eager: true },
+) as Record<string, Record<string, unknown>>;
+
 /** Everything of customer A's a write could touch, to prove a refused write changed nothing */
 async function recordsOfA(w: World) {
   const db = getDb();
@@ -831,25 +905,33 @@ describe("customer to customer: writes", () => {
     },
   );
 
-  const writes = Object.entries(modules).flatMap(([file, exports]) =>
+  const writes = Object.entries(serverModules).flatMap(([file, exports]) =>
     Object.entries(exports)
       .filter(
         ([, value]) => typeof value === "function" && (value as { kind?: string }).kind === "write",
       )
-      .map(([name, write]) => ({ label: `${file} ${name}`, name, write })),
+      .map(([name, write]) => ({ label: `${file} ${name}`, file, name, write })),
   );
 
   it("finds the writes", () => {
     expect(writes.length).toBeGreaterThan(writeCases.length);
   });
 
+  it.each(Object.entries(coveredElsewhere))(
+    "%s's own cross-account test still exists",
+    (_, { test, title }) => {
+      expect(readFileSync(test, "utf8"), test).toContain(title);
+    },
+  );
+
   it.each(writes)(
     "$label has a cross-account case, or a reason it needs none",
-    ({ name, write }) => {
+    ({ file, name, write }) => {
       const covered =
         name.startsWith("staff") ||
         staffOnlyWrites.has(write) ||
         ownOnlyWrites.has(write) ||
+        `${file.replace(/^\.\.\//, "")} ${name}` in coveredElsewhere ||
         writeCases.some((c) => c.write === write);
       expect(covered, `${name} is missing from writeCases`).toBe(true);
     },
