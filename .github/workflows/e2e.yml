@@ -12,8 +12,13 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: "Deployment URL to test (preview or staging)"
+        description: "Deployment URL to test (preview, staging, or production with grep @readonly)"
         required: true
+        type: string
+      grep:
+        description: "Only tests matching this (production needs exactly @readonly)"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -30,6 +35,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The full suite signs up, buys and claims on whatever URL it's given, so production only
+      # ever runs the read-only specs (8.1a)
+      - name: Refuse a production run that isn't read-only
+        env:
+          URL: ${{ github.event.client_payload.url || inputs.url }}
+          GREP: ${{ inputs.grep }}
+        run: |
+          host="${URL#*://}"; host="${host%%/*}"
+          if [ "$host" = "kerbonlineinsurance.vercel.app" ] && [ "$GREP" != "@readonly" ]; then
+            echo "::error::Production runs are read-only: set grep to @readonly"
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The deployed commit, so the specs match the code under test (the run itself is from main)
@@ -72,6 +90,7 @@ jobs:
           # The 6.13 import endpoint's test key (its hash is in the deploy's env), so imports.spec.ts
           # pulls its rows through /api/data/v1/imports; the pull skips without it
           E2E_PIPELINE_KEY: ${{ secrets.E2E_PIPELINE_KEY }}
+          GREP: ${{ inputs.grep }}
           CI: "true"
         run: |
           if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
@@ -79,7 +98,7 @@ jobs:
             exit 1
           fi
           echo "Testing $BASE_URL"
-          vp exec playwright test
+          vp exec playwright test ${GREP:+--grep "$GREP"}
 
       - name: Upload Playwright report
         if: failure()
