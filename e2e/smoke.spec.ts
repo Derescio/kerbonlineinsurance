@@ -12,11 +12,7 @@ async function watchForProblems(page: Page) {
     if (msg.type() === "error") problems.push(`console: ${msg.text()}`);
   });
   page.on("pageerror", (error) => problems.push(`page: ${error.message}`));
-  await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (e) => {
-      console.error(`CSP violation: ${e.violatedDirective} ${e.blockedURI}`);
-    });
-  });
+  // CSP violations are caught for every test by the fixture in ./fixtures.ts (8.1a)
   return problems;
 }
 
