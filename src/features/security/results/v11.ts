@@ -71,7 +71,7 @@ export const v11: RequirementResult[] = [
   {
     id: "V11.3.2",
     result: "pass",
-    note: "Only approved authenticated ciphers: XChaCha20-Poly1305 for stored 2FA secrets and backup codes, AES-GCM over TLS.",
+    note: "Only approved authenticated encryption is used, XChaCha20-Poly1305 for stored 2FA secrets and backup codes and AES-GCM over TLS.",
     evidence: [
       { kind: "scan", path: "security/scans/2026-12-23-tls-production.txt", date: "2026-12-23" },
     ],
