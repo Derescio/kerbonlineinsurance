@@ -20,3 +20,7 @@ regexes = ['''^k3Jd9xQ2mP7vL0aR5tY8wE1nB4cZ6hF2$''']
 [[allowlists]]
 description = "Not secrets: a sessionStorage key name and Stripe idempotency keys in a test"
 regexes = ['''^kerb\.quote\.v1\.car\.withdrawn$''', '''^kerb-charge-in_month_3-\d$''']
+
+[[allowlists]]
+description = "8.1a: the V11.3.2 note once read 'authenticated ciphers: XChaCha20-Poly1305', which the generic rule takes for a key; reworded in the next commits"
+commits = ["36cc05637d548ad1ad3a2a5f491c40fccb152968"]
