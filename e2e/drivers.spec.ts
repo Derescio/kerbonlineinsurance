@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./fixtures";
 
 // The driver steps (5.3) and the price (5.4): from a confirmed demo car through About you, licence
 // and driving, claims and a 19-year-old named driver to the price. Runs against a deployed preview,

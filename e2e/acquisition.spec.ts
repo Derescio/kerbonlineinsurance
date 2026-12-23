@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 import { databaseUrl, quoteAcquisitions, quoteStartedProperties } from "./db";
 import { withCompleteJourney } from "./quote-journey";
