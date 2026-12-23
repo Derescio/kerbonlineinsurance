@@ -105,7 +105,7 @@
       "description": "Create, read and edit .zip files with JavaScript http://stuartk.com/jszip",
       "authors": [
         {
-          "name": "Stuart Knightley <stuart@stuartk.com>"
+          "name": "Stuart Knightley"
         }
       ],
       "licenses": [
@@ -316,7 +316,7 @@
       "description": "The Node.js `util.deprecate()` function with browser support",
       "authors": [
         {
-          "name": "Nathan Rajlich <nathan@tootallnate.net> (http://n8.io/)"
+          "name": "Nathan Rajlich (http://n8.io/)"
         }
       ],
       "licenses": [
@@ -509,7 +509,7 @@
       "description": "The `util.is*` functions introduced in Node v0.12.",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me/)"
         }
       ],
       "licenses": [
@@ -623,7 +623,7 @@
       "description": "fast-csv parsing package",
       "authors": [
         {
-          "name": "doug-martin <doug@dougamartin.com>"
+          "name": "doug-martin"
         }
       ],
       "licenses": [
@@ -667,7 +667,7 @@
       "description": "The lodash method `_.escapeRegExp` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -743,7 +743,7 @@
       "description": "The Lodash method `_.isFunction` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -783,7 +783,7 @@
       "description": "The lodash method `_.groupBy` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -823,7 +823,7 @@
       "description": "The lodash method `_.uniq` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -860,10 +860,10 @@
       "version": "3.0.1",
       "purl": "pkg:npm/lodash.isundefined@3.0.1",
       "bom-ref": "pkg:npm/lodash.isundefined@3.0.1",
-      "description": "The modern build of lodash’s `_.isUndefined` as a module.",
+      "description": "The modern build of lodash\u2019s `_.isUndefined` as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -903,7 +903,7 @@
       "description": "The lodash method `_.isNil` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -944,7 +944,7 @@
       "description": "fast-csv formatting module",
       "authors": [
         {
-          "name": "doug-martin <doug@dougamartin.com>"
+          "name": "doug-martin"
         }
       ],
       "licenses": [
@@ -988,7 +988,7 @@
       "description": "The Lodash method `_.isEqual` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -1028,7 +1028,7 @@
       "description": "The lodash method `_.isBoolean` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -1068,7 +1068,7 @@
       "description": "Unzip cross-platform streaming API ",
       "authors": [
         {
-          "name": "Ziggy Jonsson <ziggy.jonsson.nyc@gmail.com>"
+          "name": "Ziggy Jonsson"
         }
       ],
       "licenses": [
@@ -1104,7 +1104,7 @@
       "description": "fs-extra contains methods that aren't included in the vanilla Node.js fs package. Such as recursive mkdir, copy, and remove.",
       "authors": [
         {
-          "name": "JP Richardson <jprichardson@gmail.com>"
+          "name": "JP Richardson"
         }
       ],
       "licenses": [
@@ -1144,7 +1144,7 @@
       "description": "Make a callback- or promise-based function support both promises and callbacks.",
       "authors": [
         {
-          "name": "Ryan Zimmerman <opensrc@ryanzim.com>"
+          "name": "Ryan Zimmerman"
         }
       ],
       "licenses": [
@@ -1219,7 +1219,7 @@
       "description": "Easily read/write JSON files.",
       "authors": [
         {
-          "name": "JP Richardson <jprichardson@gmail.com>"
+          "name": "JP Richardson"
         }
       ],
       "licenses": [
@@ -1299,7 +1299,7 @@
       "description": "Support for representing 64-bit integers in JavaScript",
       "authors": [
         {
-          "name": "Robert Kieffer <robert@broofa.com>"
+          "name": "Robert Kieffer"
         }
       ],
       "licenses": [
@@ -1335,7 +1335,7 @@
       "description": "Like duplexer but using streams3",
       "authors": [
         {
-          "name": "Conrad Pankoff <deoxxa@fknsrs.biz> (http://www.fknsrs.biz/)"
+          "name": "Conrad Pankoff (http://www.fknsrs.biz/)"
         }
       ],
       "licenses": [
@@ -1371,7 +1371,7 @@
       "description": "Temporary file and directory creator",
       "authors": [
         {
-          "name": "KARASZI István <github@spam.raszi.hu>"
+          "name": "KARASZI Istv\u00e1n"
         }
       ],
       "licenses": [
@@ -1693,7 +1693,7 @@
       "description": "a glob matcher in javascript",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me)"
         }
       ],
       "licenses": [
@@ -1809,7 +1809,7 @@
       "description": "tar-stream is a streaming tar parser and generator and nothing else. It is streams2 and operates purely using streams which means you can easily extract/parse tarballs without ever hitting the file system.",
       "authors": [
         {
-          "name": "Mathias Buus <mathiasbuus@gmail.com>"
+          "name": "Mathias Buus"
         }
       ],
       "licenses": [
@@ -1897,7 +1897,7 @@
       "description": "Call a callback when a readable/writable/duplex stream has completed or failed.",
       "authors": [
         {
-          "name": "Mathias Buus <mathiasbuus@gmail.com>"
+          "name": "Mathias Buus"
         }
       ],
       "licenses": [
@@ -1941,7 +1941,7 @@
       "description": "Run a function exactly one time",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me/)"
         }
       ],
       "licenses": [
@@ -1977,7 +1977,7 @@
       "description": "Callback wrapping utility",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me/)"
         }
       ],
       "licenses": [
@@ -2136,7 +2136,7 @@
       "description": "Base64 encoding/decoding in pure JS",
       "authors": [
         {
-          "name": "T. Jameson Little <t.jameson.little@gmail.com>"
+          "name": "T. Jameson Little"
         }
       ],
       "licenses": [
@@ -2224,7 +2224,7 @@
       "description": "The lodash method `_.flatten` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -2264,7 +2264,7 @@
       "description": "The lodash method `_.union` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -2304,7 +2304,7 @@
       "description": "The lodash method `_.difference` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -2344,7 +2344,7 @@
       "description": "The lodash method `_.defaults` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -2428,7 +2428,7 @@
       "description": "a little globber",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me/)"
         }
       ],
       "licenses": [
@@ -2500,7 +2500,7 @@
       "description": "Add callbacks to requests in flight to avoid async duplication",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me/)"
         }
       ],
       "licenses": [
@@ -2544,7 +2544,7 @@
       "description": "a glob matcher in javascript",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me)"
         }
       ],
       "licenses": [
@@ -2656,7 +2656,7 @@
       "description": "Use node's fs.realpath, but fall back to the JS implementation if the native one fails",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me/)"
         }
       ],
       "licenses": [
@@ -2736,7 +2736,7 @@
       "description": "The lodash method `_.isPlainObject` exported as a module.",
       "authors": [
         {
-          "name": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)"
+          "name": "John-David Dalton (http://allyoucanleet.com/)"
         }
       ],
       "licenses": [
@@ -2776,7 +2776,7 @@
       "description": "A pure javascript CRC32 algorithm that plays nice with binary data",
       "authors": [
         {
-          "name": "Brian J. Brennan <brianloveswords@gmail.com>"
+          "name": "Brian J. Brennan"
         }
       ],
       "licenses": [
@@ -3036,7 +3036,7 @@
       "description": "An evented streaming XML parser in JavaScript",
       "authors": [
         {
-          "name": "Louis-Dominique Dubeau <ldd@lddubeau.com>"
+          "name": "Louis-Dominique Dubeau"
         }
       ],
       "licenses": [
@@ -3072,7 +3072,7 @@
       "description": "Utilities for determining if characters belong to character classes defined by the XML specs.",
       "authors": [
         {
-          "name": "Louis-Dominique Dubeau <ldd@lddubeau.com>"
+          "name": "Louis-Dominique Dubeau"
         }
       ],
       "licenses": [
@@ -3228,7 +3228,7 @@
       "description": "Simple to use, blazing fast and thoroughly tested websocket client and server for Node.js",
       "authors": [
         {
-          "name": "Einar Otto Stangvik <einaros@gmail.com> (http://2x.io)"
+          "name": "Einar Otto Stangvik (http://2x.io)"
         }
       ],
       "licenses": [
@@ -3601,7 +3601,7 @@
       "description": "Lightweight browser detector",
       "authors": [
         {
-          "name": "Dustin Diaz <dustin@dustindiaz.com> (http://dustindiaz.com)"
+          "name": "Dustin Diaz (http://dustindiaz.com)"
         }
       ],
       "licenses": [
@@ -3925,7 +3925,7 @@
       "description": "TypeScript-first schema declaration and validation library with static type inference",
       "authors": [
         {
-          "name": "Colin McDonnell <zod@colinhacks.com>"
+          "name": "Colin McDonnell"
         }
       ],
       "licenses": [
@@ -4153,7 +4153,7 @@
       "description": "Cross platform child_process#spawn and child_process#spawnSync",
       "authors": [
         {
-          "name": "André Cruz <andre@moxy.studio>"
+          "name": "Andr\u00e9 Cruz"
         }
       ],
       "licenses": [
@@ -4193,7 +4193,7 @@
       "description": "Get the command from a shebang",
       "authors": [
         {
-          "name": "Kevin Mårtensson"
+          "name": "Kevin M\u00e5rtensson"
         }
       ],
       "licenses": [
@@ -4265,7 +4265,7 @@
       "description": "Like which(1) unix command. Find the first instance of an executable in the PATH.",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me)"
         }
       ],
       "licenses": [
@@ -4301,7 +4301,7 @@
       "description": "Minimal module to check if a file is executable.",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me/)"
         }
       ],
       "licenses": [
@@ -4525,7 +4525,7 @@
       "description": "when you want to fire an event no matter how a process exits.",
       "authors": [
         {
-          "name": "Ben Coe <ben@npmjs.com>"
+          "name": "Ben Coe"
         }
       ],
       "licenses": [
@@ -4641,7 +4641,7 @@
       "description": "Create a stream that emits events from multiple other streams",
       "authors": [
         {
-          "name": "Stephen Sugden <me@stephensugden.com>"
+          "name": "Stephen Sugden"
         }
       ],
       "licenses": [
@@ -4677,7 +4677,7 @@
       "description": "Human-friendly process signals",
       "authors": [
         {
-          "name": "ehmicky <ehmicky@gmail.com> (https://github.com/ehmicky)"
+          "name": "ehmicky (https://github.com/ehmicky)"
         }
       ],
       "licenses": [
@@ -4719,7 +4719,7 @@
       "purl": "pkg:npm/%40ai-sdk/anthropic@4.0.120",
       "bom-ref": "pkg:npm/%40ai-sdk/anthropic@4.0.120",
       "group": "@ai-sdk",
-      "description": "Anthropic provider for the AI SDK — use Claude models in TypeScript with typed structured outputs, streaming, tool loops, and agents.",
+      "description": "Anthropic provider for the AI SDK \u2014 use Claude models in TypeScript with typed structured outputs, streaming, tool loops, and agents.",
       "licenses": [
         {
           "license": {
@@ -4842,7 +4842,7 @@
       "description": "Streaming, source-agnostic EventSource/Server-Sent Events parser",
       "authors": [
         {
-          "name": "Espen Hovlandsdal <espen@hovlandsdal.com>"
+          "name": "Espen Hovlandsdal"
         }
       ],
       "licenses": [
@@ -4991,7 +4991,7 @@
       "description": "PostgreSQL client - pure javascript & libpq with the same API",
       "authors": [
         {
-          "name": "Brian Carlson <brian.m.carlson@gmail.com>"
+          "name": "Brian Carlson"
         }
       ],
       "licenses": [
@@ -5106,7 +5106,7 @@
       "description": "Module for reading .pgpass",
       "authors": [
         {
-          "name": "Hannes Hörl <hannes.hoerl+pgpass@snowreporter.com>"
+          "name": "Hannes H\u00f6rl"
         }
       ],
       "licenses": [
@@ -5146,7 +5146,7 @@
       "description": "split a Text Stream into a Line Stream, using Stream 3",
       "authors": [
         {
-          "name": "Matteo Collina <hello@matteocollina.com>"
+          "name": "Matteo Collina"
         }
       ],
       "licenses": [
@@ -5302,7 +5302,7 @@
       "description": "extend like a boss",
       "authors": [
         {
-          "name": "Raynos <raynos2@gmail.com>"
+          "name": "Raynos"
         }
       ],
       "licenses": [
@@ -5484,7 +5484,7 @@
       "description": "Functions for dealing with a PostgreSQL connection string",
       "authors": [
         {
-          "name": "Blaine Bublitz <blaine@iceddev.com> (http://iceddev.com/)"
+          "name": "Blaine Bublitz (http://iceddev.com/)"
         }
       ],
       "licenses": [
@@ -5720,7 +5720,7 @@
       "description": "Fast (and loose) selective `process.env` replacer using js-tokens instead of an AST",
       "authors": [
         {
-          "name": "Andres Suarez <zertosh@gmail.com>"
+          "name": "Andres Suarez"
         }
       ],
       "licenses": [
@@ -5874,7 +5874,7 @@
       "description": "Stripe API wrapper",
       "authors": [
         {
-          "name": "Stripe <support@stripe.com> (https://stripe.com/)"
+          "name": "Stripe (https://stripe.com/)"
         }
       ],
       "licenses": [
@@ -5919,7 +5919,7 @@
       "description": "Create PDF files on the browser and server",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -6001,7 +6001,7 @@
       "description": "Define uninitialized elements",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -6081,7 +6081,7 @@
       "description": "A render engine for Node and the browser",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -6337,7 +6337,7 @@
       "description": "React-pdf helper functions",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -6378,7 +6378,7 @@
       "description": "Register font and emoji source for react-pdf document",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -6418,7 +6418,7 @@
       "description": "An advanced font engine for Node and the browser",
       "authors": [
         {
-          "name": "Devon Govett <devongovett@gmail.com>"
+          "name": "Devon Govett"
         }
       ],
       "licenses": [
@@ -6454,7 +6454,7 @@
       "description": "High performance (de)compression in an 8kB package",
       "authors": [
         {
-          "name": "Arjun Barrett <arjunbarrett@gmail.com>"
+          "name": "Arjun Barrett"
         }
       ],
       "licenses": [
@@ -6498,7 +6498,7 @@
       "description": "Provides fast access to unicode character properties",
       "authors": [
         {
-          "name": "Devon Govett <devongovett@gmail.com>"
+          "name": "Devon Govett"
         }
       ],
       "licenses": [
@@ -6542,7 +6542,7 @@
       "description": "Unicode Trie data structure for fast character metadata lookup, ported from ICU",
       "authors": [
         {
-          "name": "Devon Govett <devongovett@gmail.com>"
+          "name": "Devon Govett"
         }
       ],
       "licenses": [
@@ -6586,7 +6586,7 @@
       "description": "A state machine compiler",
       "authors": [
         {
-          "name": "Devon Govett <devongovett@gmail.com>"
+          "name": "Devon Govett"
         }
       ],
       "licenses": [
@@ -6630,7 +6630,7 @@
       "description": "Declaratively encode and decode binary data",
       "authors": [
         {
-          "name": "Devon Govett <devongovett@gmail.com>"
+          "name": "Devon Govett"
         }
       ],
       "licenses": [
@@ -6674,7 +6674,7 @@
       "description": "A port of the Brotli compression algorithm as used in WOFF2",
       "authors": [
         {
-          "name": "Devon Govett <devongovett@gmail.com>"
+          "name": "Devon Govett"
         }
       ],
       "licenses": [
@@ -6803,7 +6803,7 @@
       "description": "An implementation of the Unicode Line Breaking Algorithm (UAX #14)",
       "authors": [
         {
-          "name": "Devon Govett <devongovett@gmail.com>"
+          "name": "Devon Govett"
         }
       ],
       "licenses": [
@@ -6929,7 +6929,7 @@
       "description": "React-pdf TypeScript definitions",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -6970,7 +6970,7 @@
       "description": "Define uninitialized elements",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -7011,7 +7011,7 @@
       "description": "A styles engine for Node and the browser",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -7134,7 +7134,7 @@
       "description": "Media query calculator",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -7206,7 +7206,7 @@
       "description": "A list of color names and its values",
       "authors": [
         {
-          "name": "Dmitry Iv <dfcreative@gmail.com>"
+          "name": "Dmitry Iv"
         }
       ],
       "licenses": [
@@ -7250,7 +7250,7 @@
       "description": "Transforms css values and at-rule params into the tree",
       "authors": [
         {
-          "name": "Bogdan Chadkin <trysound@yandex.ru>"
+          "name": "Bogdan Chadkin"
         }
       ],
       "licenses": [
@@ -7326,7 +7326,7 @@
       "description": "Fast Liang hyphenation with language scoped exports",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -7366,7 +7366,7 @@
       "description": "Text hyphenation in Javascript.",
       "authors": [
         {
-          "name": "Eugene Tiurin <yevhentiurin@gmail.com> (https://github.com/ytiurin)"
+          "name": "Eugene Tiurin (https://github.com/ytiurin)"
         }
       ],
       "licenses": [
@@ -7570,7 +7570,7 @@
       "description": "Node's event emitter for all engines.",
       "authors": [
         {
-          "name": "Irakli Gozalishvili <rfobic@gmail.com> (http://jeditoolkit.com)"
+          "name": "Irakli Gozalishvili (http://jeditoolkit.com)"
         }
       ],
       "licenses": [
@@ -7611,7 +7611,7 @@
       "description": "Resolve document component's layout",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -7691,7 +7691,7 @@
       "description": "asynchronous function queue with adjustable concurrency",
       "authors": [
         {
-          "name": "Jesse Tane <jesse.tane@gmail.com>"
+          "name": "Jesse Tane"
         }
       ],
       "licenses": [
@@ -7728,7 +7728,7 @@
       "description": "Parses the images in png or jpeg format for react-pdf document",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -7796,7 +7796,7 @@
       "description": "SVG parsing for react-pdf",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -7873,7 +7873,7 @@
       "description": "Standalone pagination engine for react-pdf",
       "authors": [
         {
-          "name": "Diego Muracciole <diegomuracciole@gmail.com>"
+          "name": "Diego Muracciole"
         }
       ],
       "licenses": [
@@ -7913,7 +7913,7 @@
       "description": "React component to render markdown",
       "authors": [
         {
-          "name": "Espen Hovlandsdal <espen@hovlandsdal.com>"
+          "name": "Espen Hovlandsdal"
         }
       ],
       "licenses": [
@@ -7953,7 +7953,7 @@
       "description": "Virtual file format for text processing",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -7993,7 +7993,7 @@
       "description": "vfile utility to create a virtual message",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8033,7 +8033,7 @@
       "description": "unist utility to serialize a node, position, or point as a human readable location",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8109,7 +8109,7 @@
       "description": "parse, inspect, transform, and serialize content through syntax trees",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8153,7 +8153,7 @@
       "description": "`trough` is middleware",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8193,7 +8193,7 @@
       "description": "Port of jQuery.extend for node.js and the browser",
       "authors": [
         {
-          "name": "Stefan Thomas <justmoon@members.fsf.org> (http://www.justmoon.net)"
+          "name": "Stefan Thomas (http://www.justmoon.net)"
         }
       ],
       "licenses": [
@@ -8229,7 +8229,7 @@
       "description": "Do things in development and nothing otherwise",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8305,7 +8305,7 @@
       "description": "Throw a given error",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8381,7 +8381,7 @@
       "description": "remark plugin that turns markdown into HTML to support rehype",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8493,7 +8493,7 @@
       "description": "mdast utility to transform to hast",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8533,7 +8533,7 @@
       "description": "Remove spaces and tabs around line-breaks",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8573,7 +8573,7 @@
       "description": "unist utility to visit nodes",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8613,7 +8613,7 @@
       "description": "unist utility to check if a node passes a test",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8653,7 +8653,7 @@
       "description": "unist utility to recursively walk over nodes, with ancestral information",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8693,7 +8693,7 @@
       "description": "unist utility to get the position of a node",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8733,7 +8733,7 @@
       "description": "micromark utility to sanitize urls",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8773,7 +8773,7 @@
       "description": "micromark utility with symbols",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8813,7 +8813,7 @@
       "description": "micromark utility to encode dangerous html characters",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8853,7 +8853,7 @@
       "description": "micromark utility to handle character codes",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8893,7 +8893,7 @@
       "description": "micromark utility with a couple of typescript types",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -8978,7 +8978,7 @@
       "description": "Map of URL attributes in HTML",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9018,7 +9018,7 @@
       "description": "hast utility to transform to preact, react, solid, svelte, vue, etc",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9058,7 +9058,7 @@
       "description": "Parse and stringify space separated tokens",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9098,7 +9098,7 @@
       "description": "Parse CSS inline style to JavaScript object.",
       "authors": [
         {
-          "name": "Mark <mark@remarkablemark.org>"
+          "name": "Mark"
         }
       ],
       "licenses": [
@@ -9173,7 +9173,7 @@
       "description": "Info on the properties and attributes of the web platform",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9213,7 +9213,7 @@
       "description": "mdast extension to parse and serialize MDX or MDX.js JSX",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9253,7 +9253,7 @@
       "description": "Parse HTML character references",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9326,10 +9326,10 @@
       "version": "3.0.0",
       "purl": "pkg:npm/character-entities-legacy@3.0.0",
       "bom-ref": "pkg:npm/character-entities-legacy@3.0.0",
-      "description": "List of legacy HTML named character references that don’t need a trailing semicolon",
+      "description": "List of legacy HTML named character references that don\u2019t need a trailing semicolon",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9369,7 +9369,7 @@
       "description": "Decode named character references",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9409,7 +9409,7 @@
       "description": "Map of named character references",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9449,7 +9449,7 @@
       "description": "Check if a character is alphanumerical",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9489,7 +9489,7 @@
       "description": "Check if a character is alphabetical",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9529,7 +9529,7 @@
       "description": "Check if a character is decimal",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9569,7 +9569,7 @@
       "description": "Check if a character is hexadecimal",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9609,7 +9609,7 @@
       "description": "Map of invalid numeric character references to their replacements, according to HTML",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9649,7 +9649,7 @@
       "description": "Count how often a character (or substring) is used in a string",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9689,7 +9689,7 @@
       "description": "Serialize (encode) HTML character references",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9729,7 +9729,7 @@
       "description": "Map of named character references from HTML 4",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9841,7 +9841,7 @@
       "description": "mdast utility to serialize markdown",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9881,7 +9881,7 @@
       "description": "micromark utility to decode markdown strings",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9921,7 +9921,7 @@
       "description": "micromark utility to decode numeric character references",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -9961,7 +9961,7 @@
       "description": "Count the longest repeating streak of a substring",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10001,7 +10001,7 @@
       "description": "Handle values based on a property",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10041,7 +10041,7 @@
       "description": "micromark utility with list of html tag names",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10081,7 +10081,7 @@
       "description": "micromark utility to classify whether a character is whitespace or punctuation",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10121,7 +10121,7 @@
       "description": "mdast utility to check if a node is phrasing content",
       "authors": [
         {
-          "name": "Victor Felder <victor@draft.li> (https://draft.li)"
+          "name": "Victor Felder (https://draft.li)"
         }
       ],
       "licenses": [
@@ -10161,7 +10161,7 @@
       "description": "mdast utility to get the plain text content of a node",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10201,7 +10201,7 @@
       "description": "mdast utility to parse markdown",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10241,7 +10241,7 @@
       "description": "micromark utility normalize identifiers (as found in references, definitions)",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10281,7 +10281,7 @@
       "description": "small commonmark compliant markdown parser with positional info and concrete tokens",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10321,7 +10321,7 @@
       "description": "micromark utility to splice and push with giant arrays",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10361,7 +10361,7 @@
       "description": "micromark utility to batch changes to lists of events",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10401,7 +10401,7 @@
       "description": "micromark utility to tokenize subtokens",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10441,7 +10441,7 @@
       "description": "micromark utility to resolve subtokens",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10481,7 +10481,7 @@
       "description": "micromark utility to combine syntax or html extensions",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10521,7 +10521,7 @@
       "description": "micromark factory to parse markdown space (found in lots of places)",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10633,7 +10633,7 @@
       "description": "The CommonMark markdown constructs",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10673,7 +10673,7 @@
       "description": "micromark factory to parse markdown whitespace (found in lots of places)",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10713,7 +10713,7 @@
       "description": "micromark factory to parse destinations (found in resources, definitions)",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10753,7 +10753,7 @@
       "description": "micromark factory to parse markdown titles (found in resources, definitions)",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10793,7 +10793,7 @@
       "description": "micromark factory to parse labels (found in media, definitions)",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10900,7 +10900,7 @@
       "description": "hast utility to check if a node is inter-element whitespace",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10940,7 +10940,7 @@
       "description": "Parse and stringify comma-separated tokens",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -10980,7 +10980,7 @@
       "description": "mdast extension to parse and serialize MDX.js ESM (import/exports)",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -11020,7 +11020,7 @@
       "description": "mdast extension to parse and serialize MDX (or MDX.js) expressions",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -11060,7 +11060,7 @@
       "description": "Check if something can be an ecmascript (javascript) identifier name",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -11100,7 +11100,7 @@
       "description": "remark plugin to add support for parsing markdown input",
       "authors": [
         {
-          "name": "Titus Wormer <tituswormer@gmail.com> (https://wooorm.com)"
+          "name": "Titus Wormer (https://wooorm.com)"
         }
       ],
       "licenses": [
@@ -11180,7 +11180,7 @@
       "description": "Strict TypeScript and Flow types for style based on MDN data",
       "authors": [
         {
-          "name": "Fredrik Nicol <fredrik.nicol@gmail.com>"
+          "name": "Fredrik Nicol"
         }
       ],
       "licenses": [
@@ -11216,7 +11216,7 @@
       "description": "Generate QR Code universally, in any runtime, to ANSI, Unicode or SVG.",
       "authors": [
         {
-          "name": "Anthony Fu <anthonyfu117@hotmail.com>"
+          "name": "Anthony Fu"
         }
       ],
       "licenses": [
@@ -11851,7 +11851,7 @@
       "version": "5.2.2",
       "purl": "pkg:npm/isbot@5.2.2",
       "bom-ref": "pkg:npm/isbot@5.2.2",
-      "description": "🤖/👨‍🦰 Recognise bots/crawlers/spiders using the user agent string.",
+      "description": "\ud83e\udd16/\ud83d\udc68\u200d\ud83e\uddb0 Recognise bots/crawlers/spiders using the user agent string.",
       "licenses": [
         {
           "license": {
@@ -11924,7 +11924,7 @@
       "description": "Next generation testing framework powered by Vite",
       "authors": [
         {
-          "name": "Anthony Fu <anthonyfu117@hotmail.com>"
+          "name": "Anthony Fu"
         }
       ],
       "licenses": [
@@ -12428,7 +12428,7 @@
       "description": "Simple and complete DOM testing utilities that encourage good testing practices.",
       "authors": [
         {
-          "name": "Kent C. Dodds <me@kentcdodds.com> (https://kentcdodds.com)"
+          "name": "Kent C. Dodds (https://kentcdodds.com)"
         }
       ],
       "licenses": [
@@ -12626,7 +12626,7 @@
       "description": "LZ-based compression algorithm",
       "authors": [
         {
-          "name": "pieroxy <pieroxy@pieroxy.net>"
+          "name": "pieroxy"
         }
       ],
       "licenses": [
@@ -12670,7 +12670,7 @@
       "description": "Programmatic access to the ARIA specification",
       "authors": [
         {
-          "name": "Jesse Beach <splendidnoise@gmail.com>"
+          "name": "Jesse Beach"
         }
       ],
       "licenses": [
@@ -12745,7 +12745,7 @@
       "description": "Stringify any JavaScript value.",
       "authors": [
         {
-          "name": "James Kyle <me@thejameskyle.com>"
+          "name": "James Kyle"
         }
       ],
       "licenses": [
@@ -12933,7 +12933,7 @@
       "description": "Blazing-fast pixel-by-pixel image comparison with block-based optimization. 1.5x times faster than pixelmatch",
       "authors": [
         {
-          "name": "Teimur Gasanov <me@teimurjan.dev> (https://github.com/teimurjan)"
+          "name": "Teimur Gasanov (https://github.com/teimurjan)"
         }
       ],
       "licenses": [
@@ -13010,7 +13010,7 @@
       "description": "Encode/decode sourcemap mappings",
       "authors": [
         {
-          "name": "Justin Ridgewell <justin@ridgewell.name>"
+          "name": "Justin Ridgewell"
         }
       ],
       "licenses": [
@@ -13130,7 +13130,7 @@
       "description": "Trace the original position through a source map",
       "authors": [
         {
-          "name": "Justin Ridgewell <justin@ridgewell.name>"
+          "name": "Justin Ridgewell"
         }
       ],
       "licenses": [
@@ -13171,7 +13171,7 @@
       "description": "Resolve a URI relative to an optional base URI",
       "authors": [
         {
-          "name": "Justin Ridgewell <justin@ridgewell.name>"
+          "name": "Justin Ridgewell"
         }
       ],
       "licenses": [
@@ -13284,7 +13284,7 @@
       "description": "Fire events the same way the user does",
       "authors": [
         {
-          "name": "Giorgio Polvara <polvara@gmail.com>"
+          "name": "Giorgio Polvara"
         }
       ],
       "licenses": [
@@ -13743,7 +13743,7 @@
       "description": "Tool for transforming styles with JS plugins",
       "authors": [
         {
-          "name": "Andrey Sitnik <andrey@sitnik.es>"
+          "name": "Andrey Sitnik"
         }
       ],
       "licenses": [
@@ -13787,7 +13787,7 @@
       "description": "A tiny (116 bytes), secure URL-friendly unique string ID generator",
       "authors": [
         {
-          "name": "Andrey Sitnik <andrey@sitnik.ru>"
+          "name": "Andrey Sitnik"
         }
       ],
       "licenses": [
@@ -13823,7 +13823,7 @@
       "description": "Generates and consumes source maps",
       "authors": [
         {
-          "name": "Valentin 7rulnik Semirulnik <v7rulnik@gmail.com>"
+          "name": "Valentin 7rulnik Semirulnik"
         }
       ],
       "licenses": [
@@ -14032,7 +14032,7 @@
       "description": "Node.js module to detect the C standard library (libc) implementation family and version",
       "authors": [
         {
-          "name": "Lovell Fuller <npm@lovell.info>"
+          "name": "Lovell Fuller"
         }
       ],
       "licenses": [
@@ -14065,7 +14065,7 @@
       "version": "6.2.4",
       "purl": "pkg:npm/tinybench@6.2.4",
       "bom-ref": "pkg:npm/tinybench@6.2.4",
-      "description": "🔎 A simple, tiny and lightweight benchmarking library!",
+      "description": "\ud83d\udd0e A simple, tiny and lightweight benchmarking library!",
       "licenses": [
         {
           "license": {
@@ -14267,7 +14267,7 @@
       "description": "Error constructor for test and validation frameworks that implements standardized AssertionError specification.",
       "authors": [
         {
-          "name": "Jake Luer <jake@qualiancy.com> (http://qualiancy.com)"
+          "name": "Jake Luer (http://qualiancy.com)"
         }
       ],
       "licenses": [
@@ -14381,7 +14381,7 @@
       "description": "A lightweight JavaScript debugging utility, forked from debug, featuring TypeScript and ESM support.",
       "authors": [
         {
-          "name": "Kevin Deng <sxzz@sxzz.moe>"
+          "name": "Kevin Deng"
         }
       ],
       "licenses": [
@@ -14500,7 +14500,7 @@
       "description": "The fastest directory crawler & globbing alternative to glob, fast-glob, & tiny-glob. Crawls 1m files in < 1s",
       "authors": [
         {
-          "name": "thecodrr <thecodrr@protonmail.com>"
+          "name": "thecodrr"
         }
       ],
       "licenses": [
@@ -14544,7 +14544,7 @@
       "description": "BDD/TDD assertion library for node.js and the browser. Test framework agnostic.",
       "authors": [
         {
-          "name": "Jake Luer <jake@alogicalparadox.com>"
+          "name": "Jake Luer"
         }
       ],
       "licenses": [
@@ -14728,7 +14728,7 @@
       "description": "A tiny (351 bytes) state manager for React/Preact/Vue/Svelte with many atomic tree-shakable stores",
       "authors": [
         {
-          "name": "Andrey Sitnik <andrey@sitnik.es>"
+          "name": "Andrey Sitnik"
         }
       ],
       "licenses": [
@@ -14902,7 +14902,7 @@
       "description": "JWA, JWS, JWE, JWT, JWK, JWKS for Node.js, Browser, Cloudflare Workers, Deno, Bun, and other Web-interoperable runtimes",
       "authors": [
         {
-          "name": "Filip Skokan <panva.ip@gmail.com>"
+          "name": "Filip Skokan"
         }
       ],
       "licenses": [
@@ -14942,7 +14942,7 @@
       "description": "Type safe SQL query builder",
       "authors": [
         {
-          "name": "Sami Koskimäki <sami@jakso.me>"
+          "name": "Sami Koskim\u00e4ki"
         }
       ],
       "licenses": [
@@ -15238,7 +15238,7 @@
       "description": "Posthog-js allows you to automatically capture usage and send events to PostHog.",
       "authors": [
         {
-          "name": "engineering@posthog.com"
+          "name": ""
         }
       ],
       "licenses": [
@@ -15352,7 +15352,7 @@
       "description": "DOMPurify is a DOM-only, super-fast, uber-tolerant XSS sanitizer for HTML, MathML and SVG. It runs as JavaScript and works in all modern browsers, as well as in Node.js (via jsdom). DOMPurify is written by security people who have vast background in web attacks and XSS. Fear not.",
       "authors": [
         {
-          "name": "Dr.-Ing. Mario Heiderich, Cure53 <mario@cure53.de> (https://cure53.de/)"
+          "name": "Dr.-Ing. Mario Heiderich, Cure53 (https://cure53.de/)"
         }
       ],
       "licenses": [
@@ -16558,7 +16558,7 @@
       "description": "An XML builder for node.js",
       "authors": [
         {
-          "name": "Ozgur Ozcitak <oozcitak@gmail.com>"
+          "name": "Ozgur Ozcitak"
         }
       ],
       "licenses": [
@@ -16602,7 +16602,7 @@
       "description": "YAML 1.2 parser and serializer",
       "authors": [
         {
-          "name": "Vladimir Zapparov <dervus.grim@gmail.com>"
+          "name": "Vladimir Zapparov"
         }
       ],
       "licenses": [
@@ -16670,7 +16670,7 @@
       "description": "A modern DOM implementation",
       "authors": [
         {
-          "name": "Ozgur Ozcitak <oozcitak@gmail.com>"
+          "name": "Ozgur Ozcitak"
         }
       ],
       "licenses": [
@@ -16715,7 +16715,7 @@
       "description": "An implementation of the Infra Living Standard",
       "authors": [
         {
-          "name": "Ozgur Ozcitak <oozcitak@gmail.com>"
+          "name": "Ozgur Ozcitak"
         }
       ],
       "licenses": [
@@ -16760,7 +16760,7 @@
       "description": "Utility functions",
       "authors": [
         {
-          "name": "Ozgur Ozcitak <oozcitak@gmail.com>"
+          "name": "Ozgur Ozcitak"
         }
       ],
       "licenses": [
@@ -16805,7 +16805,7 @@
       "description": "An implementation of the URL Living Standard",
       "authors": [
         {
-          "name": "Ozgur Ozcitak <oozcitak@gmail.com>"
+          "name": "Ozgur Ozcitak"
         }
       ],
       "licenses": [
@@ -17132,7 +17132,7 @@
       "description": "Generate source maps",
       "authors": [
         {
-          "name": "Justin Ridgewell <justin@ridgewell.name>"
+          "name": "Justin Ridgewell"
         }
       ],
       "licenses": [
@@ -17369,7 +17369,7 @@
       "description": "Allows users to use generators in order to write common functions that can be both sync or async.",
       "authors": [
         {
-          "name": "Logan Smyth <loganfsmyth@gmail.com>"
+          "name": "Logan Smyth"
         }
       ],
       "licenses": [
@@ -17520,7 +17520,7 @@
       "description": "A cache object that deletes the least-recently-used items.",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me>"
+          "name": "Isaac Z. Schlueter"
         }
       ],
       "licenses": [
@@ -17556,7 +17556,7 @@
       "description": "Yet Another Linked List",
       "authors": [
         {
-          "name": "Isaac Z. Schlueter <i@izs.me> (http://blog.izs.me/)"
+          "name": "Isaac Z. Schlueter (http://blog.izs.me/)"
         }
       ],
       "licenses": [
@@ -17592,7 +17592,7 @@
       "description": "Share target browsers between different front-end tools, like Autoprefixer, Stylelint and babel-env-preset",
       "authors": [
         {
-          "name": "Andrey Sitnik <andrey@sitnik.es>"
+          "name": "Andrey Sitnik"
         }
       ],
       "licenses": [
@@ -17664,7 +17664,7 @@
       "description": "CLI tool to update caniuse-lite to refresh target browsers from Browserslist config",
       "authors": [
         {
-          "name": "Andrey Sitnik <andrey@sitnik.es>"
+          "name": "Andrey Sitnik"
         }
       ],
       "licenses": [
@@ -17736,7 +17736,7 @@
       "description": "Node.js releases data",
       "authors": [
         {
-          "name": "Sergey Rubanov <chi187@gmail.com>"
+          "name": "Sergey Rubanov"
         }
       ],
       "licenses": [
@@ -18125,7 +18125,7 @@
       "description": "JSON for Humans",
       "authors": [
         {
-          "name": "Aseem Kishore <aseem.kishore@gmail.com>"
+          "name": "Aseem Kishore"
         }
       ],
       "licenses": [
@@ -18170,7 +18170,7 @@
       "description": "Remap sequential sourcemaps through transformations to point at the original source code",
       "authors": [
         {
-          "name": "Justin Ridgewell <justin@ridgewell.name>"
+          "name": "Justin Ridgewell"
         }
       ],
       "licenses": [
@@ -18251,7 +18251,7 @@
       "description": "Generates and consumes source maps",
       "authors": [
         {
-          "name": "Nick Fitzgerald <nfitzgerald@mozilla.com>"
+          "name": "Nick Fitzgerald"
         }
       ],
       "licenses": [
@@ -18766,7 +18766,7 @@
       "description": "Recursive version of fs.readdir with small RAM & CPU footprint",
       "authors": [
         {
-          "name": "Thorsten Lorenz <thlorenz@gmx.de> (thlorenz.com)"
+          "name": "Thorsten Lorenz (thlorenz.com)"
         }
       ],
       "licenses": [
@@ -19016,7 +19016,7 @@
       "purl": "pkg:npm/%40ai-sdk/react@4.0.201",
       "bom-ref": "pkg:npm/%40ai-sdk/react@4.0.201",
       "group": "@ai-sdk",
-      "description": "React hooks for the AI SDK — optional frontend integration for streaming chat, tool calls, and structured outputs.",
+      "description": "React hooks for the AI SDK \u2014 optional frontend integration for streaming chat, tool calls, and structured outputs.",
       "licenses": [
         {
           "license": {
@@ -19244,7 +19244,7 @@
       "purl": "pkg:npm/%40ai-sdk/gateway@4.0.167",
       "bom-ref": "pkg:npm/%40ai-sdk/gateway@4.0.167",
       "group": "@ai-sdk",
-      "description": "Vercel AI Gateway provider for the AI SDK — call 100+ models from OpenAI, Anthropic, Google, and more with one API key, fallbacks, and observability.",
+      "description": "Vercel AI Gateway provider for the AI SDK \u2014 call 100+ models from OpenAI, Anthropic, Google, and more with one API key, fallbacks, and observability.",
       "licenses": [
         {
           "license": {

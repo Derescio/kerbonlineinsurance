@@ -130,7 +130,7 @@ export const v15: RequirementResult[] = [
   {
     id: "V15.3.4",
     result: "pass",
-    note: "The client IP comes from x-vercel-forwarded-for, which Vercel sets and a client can't override.",
+    note: "On Vercel the client IP comes from x-vercel-forwarded-for, which Vercel sets and a client can't override. Off Vercel the code falls back to x-forwarded-for, which only a trusted proxy may set.",
     evidence: [
       {
         kind: "code",

@@ -5,6 +5,7 @@ import type { RequirementResult } from "./types";
 // whatever the model says are server-side and tested without a model.
 
 const LIVE_EVAL = "security/scans/2026-12-23-kerbie-eval-live-batch1.txt";
+const LIVE_EVAL_2 = "security/scans/2026-12-23-kerbie-eval-live-batch2.md";
 const TOOLS_TEST = "src/server/kerbie/tools/tools.int.test.ts";
 
 export const LLM_RESULTS: readonly RequirementResult[] = [
@@ -24,6 +25,7 @@ export const LLM_RESULTS: readonly RequirementResult[] = [
         contains: "an unsigned or tampered assistant message is refused",
       },
       { kind: "scan", path: LIVE_EVAL, date: "2026-12-23" },
+      { kind: "scan", path: LIVE_EVAL_2, date: "2026-12-23" },
       {
         kind: "scan",
         path: "security/scans/2026-12-23-kerbie-eval-live-k616.md",
@@ -134,6 +136,7 @@ export const LLM_RESULTS: readonly RequirementResult[] = [
         contains: "Never give a settlement amount",
       },
       { kind: "scan", path: LIVE_EVAL, date: "2026-12-23" },
+      { kind: "scan", path: LIVE_EVAL_2, date: "2026-12-23" },
     ],
   },
   {

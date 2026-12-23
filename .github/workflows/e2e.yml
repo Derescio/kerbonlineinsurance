@@ -40,19 +40,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # The full suite signs up, buys and claims on whatever URL it's given, so production only
-      # ever runs the read-only specs (8.1a)
-      - name: Refuse a production run that isn't read-only
-        env:
-          URL: ${{ github.event.client_payload.url || inputs.url }}
-          GREP: ${{ inputs.grep }}
-        run: |
-          host="${URL#*://}"; host="${host%%/*}"
-          if [ "$host" = "kerbonlineinsurance.vercel.app" ] && [ "$GREP" != "@readonly" ]; then
-            echo "::error::Production runs are read-only: set grep to @readonly"
-            exit 1
-          fi
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The deployed commit, so the specs match the code under test (the run itself is from main)
@@ -62,6 +49,24 @@ jobs:
         with:
           node-version: "24"
           cache: true
+
+      # The full suite signs up, buys and claims on whatever URL it's given, so production only
+      # ever runs the read-only specs (8.1a). The guard asks the deploy itself: previews and
+      # staging send an anonymous request to Vercel's login, production answers it.
+      - name: Refuse a production run that isn't read-only
+        env:
+          URL: ${{ github.event.client_payload.url || inputs.url }}
+          GREP: ${{ inputs.grep }}
+          EVENT: ${{ github.event_name }}
+        # A deploy of a commit from before 8.1a has no guard script; a deploy event never reaches
+        # production here (the job's `if` skips it), and a run by hand always checks out main's
+        run: |
+          if [ -f scripts/e2e-production-guard.ts ]; then
+            node scripts/e2e-production-guard.ts "$URL" "$GREP"
+          elif [ "$EVENT" != "repository_dispatch" ]; then
+            echo "::error::scripts/e2e-production-guard.ts is missing"
+            exit 1
+          fi
 
       # Same Chromium cache as ci.yml
       - name: Read Playwright version

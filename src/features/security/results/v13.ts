@@ -137,14 +137,8 @@ export const v13: RequirementResult[] = [
   {
     id: "V13.4.3",
     result: "pass",
-    note: "No directory listings; ZAP's directory-browsing check passed on staging.",
-    evidence: [
-      {
-        kind: "scan",
-        path: "security/scans/2026-12-23-zap-baseline-staging.md",
-        date: "2026-12-23",
-      },
-    ],
+    note: "No directory listings: asset folders on production redirect and then 404, and none returns a listing.",
+    evidence: [{ kind: "scan", path: PROBE, date: "2026-12-23" }],
   },
   {
     id: "V13.4.4",

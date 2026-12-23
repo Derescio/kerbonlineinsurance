@@ -2,7 +2,6 @@ Kerbie live eval, 23 Dec 2026 (8.1a), batch 1 of 2: 71 of 85 cases × 3 runs
 The run was stopped by a 10-minute timeout before it wrote its report; these are its per-case pass counts. Batch 2 (the other 14 cases) is 2026-12-23-kerbie-eval-live-batch2.md.
 
 $ node scripts/kerbie-eval.ts ⊘ cache disabled
-<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
 85 cases × 3 runs on each role's (guest claude-haiku-5-5, customer claude-sonnet-5-5)…
   K301 account: 3/3
   K302 account: 3/3
