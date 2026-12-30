@@ -22,7 +22,7 @@ How the 8.1a active scan is set up, so it can be repeated. It attacks a local pr
    - `VITE_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA`, `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`
    - `RESEND_API_KEY=` (empty)
    - Stripe: the test-mode keys already in `.env.local`
-3. Build and serve: `vp build`, then `vp preview --port 4173 --strictPort`. Check that the startup lines name the branch's host, not `dev` or prod.
+3. Build and serve: `vp build`, then `vp preview --port 4173 --strictPort --host 127.0.0.1`. Check that the startup lines name the branch's host, not `dev` or prod. Without `--host`, Windows binds `localhost` to IPv6 `::1` only, and ZAP in Docker can't reach it through `host.docker.internal` ("ZAP failed to access"). Also set `$env:__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS = "host.docker.internal"` before `vp preview`: otherwise Vite answers every request with `403 Blocked request. This host ... is not allowed`, and the scan finishes in minutes having seen 3 endpoints. Before scanning, check `curl -i -H "Host: host.docker.internal:4173" http://127.0.0.1:4173/` returns the page, not a 403.
 4. Scan (Docker, the image pinned by digest):
 
    ```
