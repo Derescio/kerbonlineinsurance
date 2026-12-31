@@ -25,6 +25,14 @@ overrides:
   # Only exceljs's streaming WorkbookReader uses it; 6.12's imports read through xlsx.load (jszip)
   # and never extract to disk. Drop once an exceljs release depends on a patched unzipper.
   "exceljs>unzipper": ^0.12.5
+  # @vercel/functions 4.0.0 and @vitest/browser 5.1.2 pin ws 8.23.0 (GHSA-rx28-c24h-x234,
+  # GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525: frame-parsing DoS; fixed in
+  # 8.23.4). Drop once both depend on a patched ws.
+  "ws@8": ^8.23.4
+  # @tanstack/start-plugin-core → xmlbuilder2 pins js-yaml 4 below 4.3.3 (GHSA-2xrw-5p2q-h55j,
+  # uncontrolled resource consumption). Build-time only (sitemap XML). Drop once xmlbuilder2
+  # depends on a patched js-yaml.
+  "js-yaml@4": ^4.3.3
 auditConfig:
   ignoreGhsas:
     # picomatch ReDoS through attacker-supplied extglobs; no patched release (4.0.7 is the latest).
