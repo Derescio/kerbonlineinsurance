@@ -220,6 +220,11 @@
   margin: 0;
 }
 .site-footer__credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 2px;
+  vertical-align: bottom;
   color: inherit;
   font-weight: 500;
   text-decoration: underline;

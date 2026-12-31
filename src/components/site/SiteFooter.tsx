@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 
+import opsedMark from "#/assets/opsed-mark.svg";
 import { Wordmark } from "#/components/display/Wordmark";
 
 import { useConsent } from "./consent";
@@ -31,6 +32,8 @@ export function SiteFooter() {
           <p>
             Designed and built by{" "}
             <a href={creditHref} className="site-footer__credit" rel="noopener">
+              {/* Decorative: the link text names Opsed */}
+              <img src={opsedMark} alt="" width={18} height={16} />
               Opsed Solutions
             </a>
           </p>
