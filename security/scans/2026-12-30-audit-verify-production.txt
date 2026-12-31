@@ -1,0 +1,14 @@
+Production audit chain and anchors, 30 Dec 2026 (8.1a)
+
+Run by Damion with `vp run audit:verify`, with production's DATABASE_URL, AUDIT_HMAC_KEYS,
+AUDIT_HMAC_ACTIVE_VERSION and R2 settings set in the shell (.env.local stays on dev).
+The script prints row ids, anchor names and reasons, never a hash, a key or a row's content.
+The driver's sslmode deprecation warning is left out.
+
+Database: ep-curly-lab-…-pooler (production)
+Bucket: kerb-prod
+Known exception, row 4 (staff.added): auth:make-admin was run against prod with dev's audit keys from .env.local, so the row is signed with dev's v1 (11 Dec 2026). Rows 1 to 3 verify with prod's key.
+Chain OK: 8 rows. Anchors OK: 51.
+
+The first check of production's anchors. The 11 Dec run (4 rows) used kerb-dev's R2 settings,
+so it walked the chain but not the anchors. Row 4 is incident I-001.

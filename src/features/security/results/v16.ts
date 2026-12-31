@@ -167,6 +167,11 @@ export const v16: RequirementResult[] = [
         path: "src/server/audit/audit.int.test.ts",
         contains: "names the row after a deleted one as broken_link",
       },
+      {
+        kind: "scan",
+        path: "security/scans/2026-12-30-audit-verify-production.txt",
+        date: "2026-12-30",
+      },
     ],
   },
   {
