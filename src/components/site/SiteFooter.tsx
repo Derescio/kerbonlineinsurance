@@ -5,7 +5,13 @@ import { Wordmark } from "#/components/display/Wordmark";
 import { useConsent } from "./consent";
 import { cookiesLink, demoNotice, footerGroups, homeHref, type SiteLink } from "./links";
 
-/** Site footer: wordmark, four link columns and the demo line (Figma 54:2105, 88:2483, 88:2751). */
+/** Who made the site: the credit at the foot of every public page */
+export const creditHref = "https://www.opsedsolutions.com";
+
+/**
+ * Site footer: wordmark, four link columns, the demo line and the Opsed credit (Figma 54:2105,
+ * 88:2483, 88:2751).
+ */
 export function SiteFooter() {
   return (
     <footer className="site-footer">
@@ -20,7 +26,15 @@ export function SiteFooter() {
             ))}
           </div>
         </div>
-        <p className="site-footer__legal">{demoNotice}</p>
+        <div className="site-footer__legal">
+          <p>{demoNotice}</p>
+          <p>
+            Designed and built by{" "}
+            <a href={creditHref} className="site-footer__credit" rel="noopener">
+              Opsed Solutions
+            </a>
+          </p>
+        </div>
       </div>
     </footer>
   );
