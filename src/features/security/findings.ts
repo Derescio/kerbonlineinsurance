@@ -333,4 +333,36 @@ export const FINDINGS: readonly Finding[] = [
     status: "open",
     found: "2026-12-23",
   },
+  {
+    id: "F-034",
+    title:
+      "Rotating BETTER_AUTH_SECRET locks out every 2FA user: TOTP secrets can't be re-encrypted",
+    severity: "medium",
+    asvs: ["V11.2.2"],
+    top10: ["A04"],
+    llm: [],
+    status: "open",
+    found: "2026-12-31",
+  },
+  {
+    id: "F-035",
+    title:
+      "Better Auth's error log prints a failed query's parameters, including the session token",
+    severity: "medium",
+    asvs: ["V16.2.5"],
+    top10: ["A09"],
+    llm: [],
+    status: "open",
+    found: "2027-01-01",
+  },
+  {
+    id: "F-036",
+    title: "A refused email or Stripe call is logged as a bare Error, without the provider's code",
+    severity: "low",
+    asvs: ["V16.3.4"],
+    top10: ["A09"],
+    llm: [],
+    status: "open",
+    found: "2027-01-01",
+  },
 ];

@@ -1,6 +1,6 @@
 # 8.1 Security review: OWASP ASVS 5.0 and the Top 10
 
-**Status:** approved by Damion, 23 Dec 2026. 8.1a done 23 Dec 2026 (259 requirements in scope: 157 pass, 58 not applicable, 44 fail across 33 findings, 4 medium and 29 low; LLM Top 10: 9 pass, 1 not applicable). 8.1b and 8.1c next.
+**Status:** approved by Damion, 23 Dec 2026. 8.1a done 23 Dec 2026, with the rotation dry run added 1 Jan 2027 (259 requirements in scope: 154 pass, 58 not applicable, 47 fail across 36 findings, 6 medium and 30 low; LLM Top 10: 9 pass, 1 not applicable). 8.1b and 8.1c next.
 **Phase:** 08-launch
 
 ## Goal

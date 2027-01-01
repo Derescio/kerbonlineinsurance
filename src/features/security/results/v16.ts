@@ -71,8 +71,8 @@ export const v16: RequirementResult[] = [
   },
   {
     id: "V16.2.5",
-    result: "pass",
-    note: "Logs never hold emails, addresses, chat text, keys or database URLs; an IP is stored only as a keyed hash, and an audit failure is logged by its error name alone.",
+    result: "fail",
+    note: "Kerb's own logs never hold emails, addresses, chat text, keys or database URLs; an IP is stored only as a keyed hash, and an audit failure is logged by its error name alone. But Better Auth's own error logger prints a failed query with its parameters, so when the database refuses a session lookup the session token lands in the function logs (seen in the rotation dry run).",
     evidence: [
       {
         kind: "test",
@@ -85,7 +85,13 @@ export const v16: RequirementResult[] = [
         path: "src/server/uploads/cleanup.int.test.ts",
         contains: "one failing delete doesn't stop the others, and logs no key",
       },
+      {
+        kind: "doc",
+        path: "security/rotation-dry-run.md",
+        contains: "prints the failed query with its parameters",
+      },
     ],
+    finding: "F-035",
   },
   {
     id: "V16.3.1",
@@ -134,15 +140,21 @@ export const v16: RequirementResult[] = [
   },
   {
     id: "V16.3.4",
-    result: "pass",
-    note: "Unexpected errors are logged by name and Postgres code (never the message, which can hold data), and so are failures of Turnstile, email and the model.",
+    result: "fail",
+    note: "Unexpected errors are logged by name and Postgres code (never the message, which can hold data), and failures of Turnstile, email, Stripe and the model are logged. But a refused email or Stripe call is logged as a bare Error: the provider's code (Resend's validation_error, a Stripe authentication error) is in the dropped message, so a dead key can't be told from any other failure. The model's failures already log the status and request id.",
     evidence: [
       {
         kind: "code",
         path: "src/server/auth/middleware.ts",
         contains: 'console.error("[server fn]", logSafeError(error))',
       },
+      {
+        kind: "doc",
+        path: "security/rotation-dry-run.md",
+        contains: "logged as a bare `Error`",
+      },
     ],
+    finding: "F-036",
   },
   {
     id: "V16.4.1",

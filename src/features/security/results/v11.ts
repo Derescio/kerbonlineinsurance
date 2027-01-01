@@ -34,8 +34,8 @@ export const v11: RequirementResult[] = [
   },
   {
     id: "V11.2.2",
-    result: "pass",
-    note: "Keys and formats are versioned so they can change without breaking old data: each audit row records its key version, and Kerbie's keys carry a version in their derivation label.",
+    result: "fail",
+    note: "The audit keys and Kerbie's keys are versioned, so they can change without breaking old data (the rotation dry run proved the audit key's). But BETTER_AUTH_SECRET isn't: the 2FA secrets are encrypted with it and there's no way to re-encrypt them, so rotating it locks out every user with 2FA until each one is reset.",
     evidence: [
       {
         kind: "doc",
@@ -47,7 +47,13 @@ export const v11: RequirementResult[] = [
         path: "src/server/kerbie/signing.ts",
         contains: "info: encoder.encode(`kerb:kerbie:${purpose}:v1`)",
       },
+      {
+        kind: "doc",
+        path: "security/rotation-dry-run.md",
+        contains: "We couldn't check your code",
+      },
     ],
+    finding: "F-034",
   },
   {
     id: "V11.2.3",
