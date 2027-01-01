@@ -1,7 +1,16 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vite-plus/test";
 
 import { resolveActor, type Actor } from "#/server/auth/actor";
 import { closeDb, getDb } from "#/server/db/client";
@@ -41,9 +50,18 @@ import {
 
 // Referred policy changes in the staff queue (6.11b, decisions 6 to 9 and 18)
 
-beforeAll(() => setUpPolicyWorld());
+beforeAll(() => {
+  // Rating v2 takes effect on 1 Jan 2027, and these prices are v1's: pin a day v1 is in force,
+  // before the reference data loads (it picks the active version by today's date)
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
+  return setUpPolicyWorld();
+});
 beforeEach(() => resetPolicyWorld());
-afterAll(() => closeDb());
+afterAll(() => {
+  vi.useRealTimers();
+  return closeDb();
+});
 
 const db = () => getDb();
 const ctx = { headers: new Headers() };
@@ -209,6 +227,13 @@ describe("the change page", () => {
   });
 
   it("writes one referral.change_viewed per person per 15 minutes", async () => {
+    // The 15-minute window is compared with rows Postgres stamps with now(), which can't be
+    // pinned, so this one runs on the real clock
+    vi.useRealTimers();
+    onTestFinished(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
+    });
     const staff = await handler();
     const { changeId } = await sentChange();
     await staffGetChangeReferral(staff, { id: changeId });
