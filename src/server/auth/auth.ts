@@ -21,6 +21,7 @@ import { getAuthEnv, type AuthEnv } from "#/server/env";
 import { saveBundleQuoteFor, saveCarQuoteFor, saveHomeQuoteFor } from "#/server/quote/save";
 import { acquisitionInput, DIRECT } from "#/features/quote/acquisition";
 
+import { authLogger } from "./auth-logger";
 import { logSafeError } from "./errors";
 import { breachedPasswordCheck } from "./breached-password";
 import {
@@ -103,6 +104,8 @@ export function createAuth(deps: AuthDeps) {
     secret,
     trustedOrigins: urls.trustedOrigins,
     database: drizzleAdapter(db, { provider: "pg", usePlural: true }),
+    // Names and codes only: its default printed a failed query's params, a session token (F-035)
+    logger: authLogger,
 
     user: {
       additionalFields: {

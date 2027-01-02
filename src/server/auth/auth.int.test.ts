@@ -1,8 +1,11 @@
 import { eq, sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { COOKIES } from "#/features/legal/cookies";
-import { closeDb, getDb } from "#/server/db/client";
+import { closeDb, getDb, type Db } from "#/server/db/client";
+import * as schema from "#/server/db/schema";
 import { accounts, jobs, securityEvents, sessions, twoFactors, users } from "#/server/db/schema";
 import {
   enableTwoFactor,
@@ -19,7 +22,7 @@ import {
   signUp,
   type TestAuth,
 } from "#/test/auth";
-import { getOwnerDb, truncateAll } from "#/test/db";
+import { getOwnerDb, TEST_DATABASE_URL, truncateAll } from "#/test/db";
 import { totpNow } from "#/test/totp";
 
 import { BREACHED_PASSWORD_MESSAGE } from "./breached-password";
@@ -211,6 +214,34 @@ describe("Better Auth (4.4)", () => {
       const { user, cookie } = await signUpAndConfirm(auth);
       await post(auth, "/sign-out", {}, { cookie });
       expect((await events()).at(-1)).toMatchObject({ type: "sign_out", userId: user.id });
+    });
+  });
+
+  describe("logging (F-035, 8.1b)", () => {
+    it("a session lookup the database refuses logs no token", async () => {
+      const { cookie } = await signUpAndConfirm(makeAuth());
+      // The token cookie alone, so the lookup can't be answered from the cached session cookie
+      const tokenCookie = cookie.split("; ").find((part) => part.includes("session_token="))!;
+      const token = decodeURIComponent(tokenCookie.split("=")[1]!).split(".")[0]!;
+      // As in the rotation dry run: the database refuses the app's password (28P01)
+      const url = new URL(TEST_DATABASE_URL);
+      url.password = "not-the-password";
+      const pool = new Pool({ connectionString: url.toString(), max: 1 });
+      const refused = drizzle({ client: pool, schema, casing: "snake_case" }) as Db;
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      try {
+        await makeAuth({ db: refused })
+          .api.getSession({ headers: requestHeaders({ cookie: tokenCookie }) })
+          .catch(() => undefined);
+      } finally {
+        await pool.end();
+      }
+      const out = JSON.stringify([...error.mock.calls, ...warn.mock.calls]);
+      expect(out, "the refusal is still logged").toContain("28P01");
+      expect(out).not.toContain(token);
+      error.mockRestore();
+      warn.mockRestore();
     });
   });
 
