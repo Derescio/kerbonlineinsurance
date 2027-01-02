@@ -142,19 +142,54 @@ export function publicErrorFor(error: unknown): Error {
 }
 
 const SQLSTATE = /^[0-9A-Z]{5}$/;
+const STRIPE_TYPE = /^Stripe[A-Za-z]+Error$/;
+const STRIPE_CODE = /^[a-z_]{1,64}$/;
+const PROVIDER_CODE = /^[A-Za-z_:]{1,128}$/;
 
 /**
- * The only parts of an unexpected error that are safe to log: its class name and, when a Postgres
- * error sits in the cause chain, the SQLSTATE. Never the message (Drizzle puts query parameters
- * in it), the stack, `detail` (it holds the conflicting value) or `cause`.
+ * An outside service's own code for a failure, when it gave one (F-036, 8.1b): an error's
+ * `providerCode` (Resend's error name, set by the email sender), or a Stripe error's class and
+ * code, since Stripe names its errors plain "Error". Codes only: anything that isn't shaped like
+ * one is dropped.
  */
-export function logSafeError(error: unknown): { name: string; pgCode?: string } {
+function providerCodeOf(error: Error): string | undefined {
+  const { providerCode, type, code } = error as {
+    providerCode?: unknown;
+    type?: unknown;
+    code?: unknown;
+  };
+  let found: string | undefined;
+  if (typeof providerCode === "string") found = providerCode;
+  else if (typeof type === "string" && STRIPE_TYPE.test(type)) {
+    found = typeof code === "string" && STRIPE_CODE.test(code) ? `${type}:${code}` : type;
+  }
+  return found !== undefined && PROVIDER_CODE.test(found) ? found : undefined;
+}
+
+/**
+ * The only parts of an unexpected error that are safe to log: its class name, the SQLSTATE when a
+ * Postgres error sits in the cause chain, and an outside service's code (F-036). Never the message
+ * (Drizzle puts query parameters in it, Stripe part of the key), the stack, `detail` (it holds the
+ * conflicting value) or `cause`.
+ */
+export function logSafeError(error: unknown): {
+  name: string;
+  pgCode?: string;
+  providerCode?: string;
+} {
   if (!(error instanceof Error)) return { name: "non-error" };
+  let pgCode: string | undefined;
+  let providerCode: string | undefined;
   let current: unknown = error;
   for (let depth = 0; depth < 5 && current instanceof Error; depth++) {
     const code = (current as { code?: unknown }).code;
-    if (typeof code === "string" && SQLSTATE.test(code)) return { name: error.name, pgCode: code };
+    if (pgCode === undefined && typeof code === "string" && SQLSTATE.test(code)) pgCode = code;
+    providerCode ??= providerCodeOf(current);
     current = current.cause;
   }
-  return { name: error.name };
+  return {
+    name: error.name,
+    ...(pgCode ? { pgCode } : {}),
+    ...(providerCode ? { providerCode } : {}),
+  };
 }

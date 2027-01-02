@@ -34,6 +34,8 @@ export const DAILY_JOBS = [
   "uploads.cleanup",
   "housekeeping.expired_rows",
   "audit.anchor",
+  // Last, so it counts the day's other failures (8.1b, F-033)
+  "ops.error_digest",
 ] as const satisfies readonly JobType[];
 
 /** Queues today's jobs; returns how many were new (0 when today's are already queued) */

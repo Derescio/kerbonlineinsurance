@@ -29,6 +29,16 @@ describe("limit", () => {
     await expect(limit("a:2", DAY)).resolves.toBeUndefined();
   });
 
+  it("lets a preview go past max, up to max times the preview scale (8.1b)", async () => {
+    vi.stubEnv("VERCEL_TARGET_ENV", "preview");
+    try {
+      for (let i = 0; i < 4; i++) await limit("a:1", DAY);
+      await expect(limit("a:1", DAY)).resolves.toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("lets exactly max of 20 concurrent calls through", async () => {
     const results = await Promise.allSettled(
       Array.from({ length: 20 }, () => limit("a:1", { max: 10, windowSeconds: 86400 })),

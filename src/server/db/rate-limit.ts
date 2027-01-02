@@ -20,6 +20,19 @@ export interface RateRule {
   windowSeconds: number;
 }
 
+/**
+ * How much higher every limit is on a Vercel preview (8.1b). E2E sends every request from one
+ * GitHub runner's IP, so the real limits (5 sign-ups in 15 minutes, 60 quotes an hour) refused it
+ * part-way through the suite. Previews run against the dev database behind Vercel's login; staging,
+ * production and local runs keep the real limits, which the integration tests cover.
+ */
+export const PREVIEW_LIMIT_SCALE = 40;
+
+/** 40 on Vercel's `preview` target, exactly as Vercel sets it; 1 everywhere else */
+export function limitScale(target: string | undefined = process.env.VERCEL_TARGET_ENV): number {
+  return target === "preview" ? PREVIEW_LIMIT_SCALE : 1;
+}
+
 /** Previous window's count, weighted by how much of it still lies inside the sliding window. */
 export function slidingEstimate(
   previous: number,
@@ -52,7 +65,7 @@ async function bump(key: string, w: number): Promise<number> {
 
 export async function limit(key: string, rule: RateRule): Promise<void> {
   const estimate = await bump(key, rule.windowSeconds);
-  if (estimate > rule.max) {
+  if (estimate > rule.max * limitScale()) {
     const action = key.split(":")[0] ?? key;
     console.warn("[rate-limit]", action);
     throw new RateLimitError(action);

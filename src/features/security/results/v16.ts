@@ -8,14 +8,10 @@ const AUTH_TEST = "src/server/auth/auth.int.test.ts";
 export const v16: RequirementResult[] = [
   {
     id: "V16.1.1",
-    result: "fail",
-    note: "Kerb logs to three places (security_events and the audit log in Postgres, and Vercel's function logs), each described in the guide, but there's no single inventory of what's logged where, in which format and for how long.",
+    result: "fixed",
+    note: "Kerb logs to seven places (security_events, the audit log, ai_usage, kerbie_topics and jobs in Postgres, Vercel's function logs, and the daily failure digest), each listed in one inventory with what goes in, its format, who can read it and how long it's kept.",
     evidence: [
-      {
-        kind: "doc",
-        path: "plan/engineering.md",
-        contains: "**Errors and logs:** users see friendly messages.",
-      },
+      { kind: "doc", path: "security/logging.md", contains: "# What Kerb logs, and where" },
     ],
     finding: "F-031",
   },
@@ -46,13 +42,13 @@ export const v16: RequirementResult[] = [
   },
   {
     id: "V16.2.3",
-    result: "fail",
-    note: "Logs go only to the documented stores (Postgres and Vercel), but without the inventory in V16.1.1 that can't be checked against a list.",
+    result: "fixed",
+    note: "Logs go only to the stores in the inventory, which says nothing else receives them.",
     evidence: [
       {
         kind: "doc",
-        path: "plan/engineering.md",
-        contains: "**Errors and logs:** users see friendly messages.",
+        path: "security/logging.md",
+        contains: "Nothing else receives logs: if a new store is added, it's added here.",
       },
     ],
     finding: "F-031",
@@ -71,9 +67,19 @@ export const v16: RequirementResult[] = [
   },
   {
     id: "V16.2.5",
-    result: "fail",
-    note: "Kerb's own logs never hold emails, addresses, chat text, keys or database URLs; an IP is stored only as a keyed hash, and an audit failure is logged by its error name alone. But Better Auth's own error logger prints a failed query with its parameters, so when the database refuses a session lookup the session token lands in the function logs (seen in the rotation dry run).",
+    result: "fixed",
+    note: "Logs never hold emails, addresses, chat text, keys, tokens or database URLs; an IP is stored only as a keyed hash. Better Auth's own logger used to print a failed query with its parameters, so a session lookup the database refused put the session token in the logs (found in the rotation dry run); it now prints only an error's name and codes.",
     evidence: [
+      {
+        kind: "test",
+        path: "src/server/auth/auth.int.test.ts",
+        contains: "a session lookup the database refuses logs no token",
+      },
+      {
+        kind: "test",
+        path: "src/server/auth/auth-logger.test.ts",
+        contains: "prints the message and an error's name and SQLSTATE, never its params or cause",
+      },
       {
         kind: "test",
         path: AUTH_TEST,
@@ -84,11 +90,6 @@ export const v16: RequirementResult[] = [
         kind: "test",
         path: "src/server/uploads/cleanup.int.test.ts",
         contains: "one failing delete doesn't stop the others, and logs no key",
-      },
-      {
-        kind: "doc",
-        path: "security/rotation-dry-run.md",
-        contains: "prints the failed query with its parameters",
       },
     ],
     finding: "F-035",
@@ -126,22 +127,21 @@ export const v16: RequirementResult[] = [
   },
   {
     id: "V16.3.3",
-    result: "fail",
-    note: "The documented security events are recorded, and rate-limit refusals are logged, but validation failures aren't: they're returned as normal outcomes, so repeated attempts to slip past validation leave no trace.",
+    result: "fixed",
+    note: "The documented security events are recorded, rate-limit refusals are logged, and so is malformed input: a rejected write is logged with its action and the failing field paths, never their values, so repeated attempts to slip past validation show up.",
     evidence: [
       {
-        kind: "doc",
-        path: "plan/engineering.md",
-        contains:
-          "**Validation failures and rejections are returned, not thrown, and not logged.**",
+        kind: "test",
+        path: "src/server/data/define.int.test.ts",
+        contains: "logs a rejected write's field paths, never the values (F-032)",
       },
     ],
     finding: "F-032",
   },
   {
     id: "V16.3.4",
-    result: "fail",
-    note: "Unexpected errors are logged by name and Postgres code (never the message, which can hold data), and failures of Turnstile, email, Stripe and the model are logged. But a refused email or Stripe call is logged as a bare Error: the provider's code (Resend's validation_error, a Stripe authentication error) is in the dropped message, so a dead key can't be told from any other failure. The model's failures already log the status and request id.",
+    result: "fixed",
+    note: "Unexpected errors are logged by name and Postgres code (never the message, which can hold data), and failures of Turnstile, email, Stripe and the model are logged with the provider's own code (Resend's error name, Stripe's error type and code, the model's status), so a dead key shows as one.",
     evidence: [
       {
         kind: "code",
@@ -149,9 +149,14 @@ export const v16: RequirementResult[] = [
         contains: 'console.error("[server fn]", logSafeError(error))',
       },
       {
-        kind: "doc",
-        path: "security/rotation-dry-run.md",
-        contains: "logged as a bare `Error`",
+        kind: "test",
+        path: "src/server/auth/errors.test.ts",
+        contains: "keeps a Stripe error's type and code, never its message (F-036)",
+      },
+      {
+        kind: "test",
+        path: "src/server/email/send.test.ts",
+        contains: "throws an EmailProviderError carrying Resend's error name",
       },
     ],
     finding: "F-036",
@@ -188,9 +193,14 @@ export const v16: RequirementResult[] = [
   },
   {
     id: "V16.4.3",
-    result: "fail",
-    note: "Function logs are kept by Vercel, outside the app, and the audit chain's anchors are in R2, but logs aren't sent to a separate system that analyses them and raises alerts.",
+    result: "accepted",
+    note: "Function logs are kept by Vercel, outside the app, and the audit chain's anchors are in R2, but logs aren't sent to a separate system that analyses them: Vercel's log drains need a paid plan. Instead a daily job emails the operator when failed jobs or failed sign-ins jump.",
     evidence: [
+      {
+        kind: "test",
+        path: "src/server/jobs/error-digest.int.test.ts",
+        contains: "queues one email to OPS_ALERT_EMAIL with the counts only",
+      },
       {
         kind: "config",
         service: "vercel",

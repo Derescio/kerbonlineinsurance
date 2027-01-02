@@ -127,6 +127,24 @@ function notice(subject: string, heading: string, paragraphs: string[], after: s
   };
 }
 
+/** The operator's daily failure digest (8.1b, F-033): counts only, no user or error text */
+export function opsErrorDigestEmail(p: {
+  jobs: string;
+  jobsAverage: string;
+  signIns: string;
+  signInsAverage: string;
+}): EmailContent {
+  return notice(
+    "Kerb: failures up today",
+    "Failures are up today",
+    [
+      `Failed or dead jobs in the last 24 hours: ${p.jobs} (7-day daily average ${p.jobsAverage}).`,
+      `Failed sign-ins and 2FA attempts: ${p.signIns} (7-day daily average ${p.signInsAverage}).`,
+    ],
+    "Check the function logs in Vercel, and the jobs table for last_error.",
+  );
+}
+
 export function accountDeletedEmail(): EmailContent {
   return notice(
     "Your Kerb account has been deleted",

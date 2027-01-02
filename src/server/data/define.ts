@@ -113,6 +113,10 @@ export function defineWrite<P, O extends JsonValue>(
         message: parsed.ok ? CHECK_FIELDS : parsed.error.message,
         fields: Object.assign({}, ...failures.map((f) => f.fields)),
       };
+      // Malformed input is logged by field path, never its value, so repeated probing shows up
+      // (F-032, 8.1b). A Rejected from `run` is a business rule, not malformed input, and isn't.
+      const action = options.limit?.action ?? options.idempotent?.action ?? "write";
+      console.warn("[validation]", action, Object.keys(error.fields).join(","));
       return { ok: false, error };
     }
 

@@ -32,8 +32,8 @@ export interface RunCounts {
 
 /** "Error" or "DatabaseError (23505)": never a message, which can carry an address or a key */
 function safeError(error: unknown): string {
-  const { name, pgCode } = logSafeError(error);
-  return pgCode ? `${name} (${pgCode})` : name;
+  const { name, pgCode, providerCode } = logSafeError(error);
+  return `${name}${pgCode ? ` (${pgCode})` : ""}${providerCode ? ` [${providerCode}]` : ""}`;
 }
 
 async function execute(

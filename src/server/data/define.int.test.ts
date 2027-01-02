@@ -109,6 +109,47 @@ describe("defineWrite", () => {
     expect(await rows(jobs)).toBe(0);
   });
 
+  // F-032 (8.1b): a rejected input used to leave no trace, so repeated probing went unseen
+  it("logs a rejected write's field paths, never the values (F-032)", async () => {
+    const nested = defineWrite(
+      z.object({ drivers: z.array(z.object({ dateOfBirth: z.iso.date() })) }),
+      { idempotent: { action: "test.validate" } },
+      async () => ({ ok: true }),
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const result = await nested(
+        actor,
+        {
+          input: { drivers: [{ dateOfBirth: "not-a-date-SECRET" }] },
+          idempotencyKey: randomUUID(),
+        },
+        ctx,
+      );
+      expect(result.ok).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]).toEqual([
+        "[validation]",
+        "test.validate",
+        "drivers.0.dateOfBirth",
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("SECRET");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("doesn't log a rejection from the write's own rules", async () => {
+    const refusing = defineWrite(schema, {}, async () => rejected("Not today."));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      expect((await refusing(actor, { input: { title: "Car" } }, ctx)).ok).toBe(false);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("fails, rather than throws, when the envelope is missing", async () => {
     const result = await write(actor, undefined as never, ctx);
     expect(result.ok).toBe(false);

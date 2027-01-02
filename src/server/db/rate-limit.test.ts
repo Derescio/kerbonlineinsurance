@@ -2,7 +2,13 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Actor } from "#/server/auth/actor";
 
-import { rateLimitIp, rateLimitSubject, slidingEstimate } from "./rate-limit";
+import {
+  limitScale,
+  PREVIEW_LIMIT_SCALE,
+  rateLimitIp,
+  rateLimitSubject,
+  slidingEstimate,
+} from "./rate-limit";
 
 const SECRET = "test-secret-test-secret-test-secret-123";
 
@@ -75,4 +81,20 @@ describe("rateLimitSubject", () => {
   it("falls back to ip:unknown with no IP", async () => {
     expect(await rateLimitSubject(null, headersWith(), SECRET)).toBe("ip:unknown");
   });
+});
+
+// 8.1b: E2E sends every request from one GitHub runner's IP, which tripped the sign-up and
+// pricing limits on previews. Previews alone get higher limits; staging and production never do
+describe("limitScale", () => {
+  it("raises the limits on Vercel's preview target only", () => {
+    expect(PREVIEW_LIMIT_SCALE).toBe(40);
+    expect(limitScale("preview")).toBe(40);
+  });
+
+  it.each([["production"], ["staging"], [""], [undefined], ["Preview "]])(
+    "keeps the real limits for target %j",
+    (target) => {
+      expect(limitScale(target)).toBe(1);
+    },
+  );
 });

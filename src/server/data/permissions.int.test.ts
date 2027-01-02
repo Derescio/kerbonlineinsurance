@@ -586,7 +586,8 @@ describe("audit of staff views (4.5b)", () => {
 // helpers behind the quote save and the checkout (6.1b); policy-version-rows.ts and
 // policy-change-rows.ts are a policy's version and change rows behind 6.3b's protected writes;
 // renewal-rows.ts is a renewal quote's row helpers behind the renewals job and 6.3e's writes;
-// notification-rows.ts inserts the bell's rows inside other writes' transactions (6.6).
+// notification-rows.ts inserts the bell's rows inside other writes' transactions (6.6);
+// failure-counts.ts is the daily failure digest's counts, read only by its job (8.1b, F-033).
 const modules = import.meta.glob(
   [
     "./*.ts",
@@ -610,6 +611,7 @@ const modules = import.meta.glob(
     // Kerbie's action rows, inside the propose and decide transactions (7.5)
     "!./kerbie-action-rows.ts",
     "!./renewal-rows.ts",
+    "!./failure-counts.ts",
     "!./notification-rows.ts",
     "!./claim-staff-rows.ts",
     "!./review-rows.ts",
