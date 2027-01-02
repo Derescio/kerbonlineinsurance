@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { notFound, redirect } from "@tanstack/react-router";
 import { defaultSerovalPlugins, makeSerovalPlugin } from "@tanstack/react-router/ssr/client";
 import { fromCrossJSON, toCrossJSONAsync } from "seroval";
+import Stripe from "stripe";
 
 import {
   AuthzError,
@@ -125,6 +126,39 @@ describe("logSafeError", () => {
   it("ignores a code that is not a 5-character SQLSTATE", () => {
     const error = Object.assign(new Error("connect"), { code: "ECONNREFUSED" });
     expect(logSafeError(error)).toEqual({ name: "Error" });
+  });
+
+  // F-036 (8.1b): a refused Stripe call logged as a bare Error, so a dead key looked like any
+  // other failure. Stripe's errors are named "Error"; the class is in `type`, the reason in `code`
+  it("keeps a Stripe error's type and code, never its message (F-036)", () => {
+    const error = new Stripe.errors.StripeAuthenticationError({
+      message: "Invalid API Key provided: sk_test_123",
+      type: "invalid_request_error",
+      code: "api_key_expired",
+    });
+    const safe = logSafeError(error);
+    expect(safe).toEqual({
+      name: "Error",
+      providerCode: "StripeAuthenticationError:api_key_expired",
+    });
+    expect(JSON.stringify(safe)).not.toContain("sk_test_123");
+  });
+
+  it("keeps an error's own providerCode, through its cause chain (F-036)", () => {
+    const inner = Object.assign(new Error("API key is invalid"), {
+      providerCode: "validation_error",
+    });
+    expect(logSafeError(new Error("wrapped", { cause: inner }))).toEqual({
+      name: "Error",
+      providerCode: "validation_error",
+    });
+  });
+
+  it("drops a provider code that isn't a code (F-036)", () => {
+    const url = Object.assign(new Error("x"), { providerCode: "https://x.test/?k=1" });
+    const spaced = Object.assign(new Error("x"), { type: "Stripe bad value" });
+    expect(logSafeError(url)).toEqual({ name: "Error" });
+    expect(logSafeError(spaced)).toEqual({ name: "Error" });
   });
 });
 

@@ -33,6 +33,19 @@ export function withTimeout(send: SendEmail, ms: number = SEND_TIMEOUT_MS): Send
 }
 
 /**
+ * Resend refused a send. `providerCode` is its error name (e.g. `validation_error` for a dead key),
+ * which logSafeError keeps (F-036, 8.1b); Resend's message is dropped, since it can echo the input.
+ */
+export class EmailProviderError extends Error {
+  override name = "EmailProviderError";
+  readonly providerCode: string;
+  constructor(providerCode: string) {
+    super(`Resend refused the email: ${providerCode}`);
+    this.providerCode = providerCode;
+  }
+}
+
+/**
  * Sends through Resend from EMAIL_FROM (`Kerb <hello@kerb.opsedsolutions.com>`, 4.4 decision 1).
  * Throws on failure or timeout; callers run it after the response and log the error
  * (src/server/auth/auth.ts).
@@ -44,6 +57,6 @@ export function resendSender(apiKey: string, from: string): SendEmail {
       { from, to, subject, html, text },
       opts?.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined,
     );
-    if (error) throw new Error(`Resend refused the email: ${error.name}`);
+    if (error) throw new EmailProviderError(error.name);
   });
 }
