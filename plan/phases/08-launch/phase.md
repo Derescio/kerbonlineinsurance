@@ -16,7 +16,9 @@ Specced in full when this phase starts.
 
 | # | Slice | Status |
 |---|---|---|
-| 8.1 | Security review ([engineering.md §9](../../engineering.md#9-security)): OWASP-style checklist, security headers scan, `pnpm audit`, secret-rotation dry run, permission tests green, CSP has no violations | todo |
+| 8.1a | Security review ([spec](01-security-review.md)): every in-scope OWASP ASVS 5.0.0 requirement (Levels 1 and 2, plus chosen Level 3) and the LLM Top 10 recorded with evidence; scanners in CI (CodeQL, gitleaks, ZAP baseline on staging); CSP fixture on every E2E test; live headers check; customer-to-customer write suite; Kerbie injection cases; saved scans; rotation dry run; prod audit chain with anchors | done |
+| 8.1b | Security fixes ([spec](01-security-review.md#fixes-81b)): each 8.1a finding fixed with a test, or accepted by Damion with its reason | todo |
+| 8.1c | The `/security` page ([spec](01-security-review.md#the-page-81c)): public, Opsed talking to clients, read from the results data | todo |
 | 8.2 | Backups, restore drill and runbook ([engineering.md §12](../../engineering.md#12-backups-and-recovery)): nightly GitHub Action `pg_dump` of `prod` into the `kerb-backups` R2 bucket (own token, 14-day lifecycle rule, loud failure); check Neon's restore window; restore drill into a new Neon branch with a preview pointed at it (time it); write `plan/runbook.md` (site down, bad data, leaked key, AI spend spike, abuse wave) | todo |
 | 8.3 | Launch readiness: current limits for Vercel, Neon, Resend and AI checked; upgrades done where needed; spend caps and alerts on every service; load test of landing, quote and Kerbie; the result decides whether to add Redis. **From 4.5:** the load test also measures a signed-in page's database round trips (session lookup plus `resolveActor`, 3–4 indexed queries per request since 4.7 added the `account_closures` check); only if they show up, merge the session, actor and closure lookups into one query. Keep skipping the session cookie cache, so deactivation takes effect on the next request | todo |
 | 8.4 | Meta, OG image, favicon | todo |
@@ -44,7 +46,7 @@ Layers and tooling: [engineering.md §4](../../engineering.md#testing). This pha
 | Performance | Lighthouse CI budgets on previews (mobile LCP < 2.5 s, CLS < 0.1, landing JS < 150 KB gzip) | 8.8 | yes |
 | Load | Landing, quote and Kerbie (mock model) under the expected spike: no errors or pauses | 8.3 | yes |
 | Recovery | Restore drill: last night's export into a new Neon branch, a preview pointed at it, sign-in and data checked | 8.2 | yes |
-| Security | Permission suite green; headers scan; no CSP violations during a full E2E run (listen for `securitypolicyviolation`); `pnpm audit` clean | 8.1 | yes |
+| Security | The ASVS and LLM results pass their integrity tests; permission suite green, customer to customer included; headers check; no CSP violations on any E2E test; CodeQL, gitleaks and ZAP clean or triaged ([01-security-review.md](01-security-review.md)) | 8.1a–c | yes |
 | E2E | Full suite (smoke, quote, claim, review, Kerbie guest) plus axe against production after the final deploy | 8.9 | yes |
 | Manual | The live link opened on a real phone | 8.9 | yes |
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 // The car step (5.2): a demo plate fills the car in, an unknown plate goes the manual way, and a
 // postcode postcodes.io doesn't know goes back to the start. Runs against a deployed preview, so

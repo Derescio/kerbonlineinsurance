@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 // Accounts on a deploy (4.4, 4.4b): sign up → "Check your inbox" → logging in before confirming
 // is refused, and the account page's guard. Previews use Cloudflare's always-pass Turnstile test
