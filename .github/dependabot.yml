@@ -8,6 +8,13 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    # The PDFs embed these two static faces as WOFF (src/server/documents/fonts.ts): react-pdf's
+    # fontkit can't be trusted with WOFF2, and fontsource 6 ships WOFF2 only
+    ignore:
+      - dependency-name: "@fontsource/bricolage-grotesque"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@fontsource/instrument-sans"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
