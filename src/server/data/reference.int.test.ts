@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { afterAll, beforeEach, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { closeDb, getDb } from "#/server/db/client";
 import {
@@ -340,6 +340,12 @@ describe("reference data", () => {
   });
 
   describe("readers", () => {
+    // Rating v2 takes effect on 1 Jan 2027, and these expect v1 in force: pin a day it is
+    beforeAll(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
+    });
+    afterAll(() => vi.useRealTimers());
     it("memoises rating tables per version", async () => {
       await upsertReferenceData(owner(), sources());
       const active = await getActiveRatingVersion(getDb(), "car");

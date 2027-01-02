@@ -45,6 +45,10 @@ const save = (userId: string, journey: unknown) =>
 
 let warn: ReturnType<typeof vi.spyOn>;
 beforeAll(async () => {
+  // Rating v2 takes effect on 1 Jan 2027, and these prices are v1's: pin a day v1 is in force,
+  // before the reference data loads (it picks the active version by today's date)
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
   vi.stubEnv("BETTER_AUTH_SECRET", SECRET);
   vi.stubEnv("BETTER_AUTH_URL", "http://localhost:3000");
   vi.stubEnv("GOOGLE_CLIENT_ID", "test-client");
@@ -67,6 +71,7 @@ beforeEach(async () => {
 afterEach(() => warn.mockRestore());
 afterAll(async () => {
   vi.unstubAllEnvs();
+  vi.useRealTimers();
   await closeDb();
 });
 
