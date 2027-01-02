@@ -9,6 +9,7 @@ import { generateRandomString } from "better-auth/crypto";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 
 import { PASSWORD_MAX, PASSWORD_MIN } from "#/features/auth/schemas";
+import { limitScale } from "#/server/db/rate-limit";
 import { QUOTE_SAVE_RULE } from "#/server/data/rate-limit-rules";
 import { getDb, type Db } from "#/server/db/client";
 import { limit, rateLimitSubject } from "#/server/db/rate-limit";
@@ -32,6 +33,7 @@ import {
   removeUnverifiedPassword,
 } from "./linking";
 import { authUrls } from "./origins";
+import { authRateLimit } from "./rate-rules";
 import { kerbTwoFactor } from "./two-factor";
 import { LOCKOUT_AFTER, LOCKOUT_MS, TRUST_DEVICE_MAX_AGE_S } from "./two-factor-constants";
 import { recordSecurityEvent, userIdForEmail, type SecurityEventInput } from "./security-events";
@@ -192,18 +194,8 @@ export function createAuth(deps: AuthDeps) {
       enabled: deps.rateLimit ?? true,
       storage: "database",
       modelName: "authRateLimit",
-      window: 60,
-      max: 100,
-      // decision 4: 15-minute windows, matching frame 02b's "Wait 15 minutes"
-      customRules: {
-        "/sign-in/email": { window: 15 * 60, max: 10 },
-        "/sign-up/email": { window: 15 * 60, max: 5 },
-        "/request-password-reset": { window: 15 * 60, max: 3 },
-        "/send-verification-email": { window: 15 * 60, max: 3 },
-        // 4.6: the code check is the guess surface, so it gets the sign-in limit
-        "/two-factor/verify-totp": { window: 15 * 60, max: 10 },
-        "/two-factor/verify-backup-code": { window: 15 * 60, max: 10 },
-      },
+      // rate-rules.ts: 15-minute windows (decision 4), raised on previews only for E2E (8.1b)
+      ...authRateLimit(limitScale(env.VERCEL_TARGET_ENV)),
     },
 
     advanced: {
