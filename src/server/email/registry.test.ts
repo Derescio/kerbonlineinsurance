@@ -6,6 +6,10 @@ import { EMAIL_TEMPLATES, renderEmail, type EmailTemplate } from "./registry";
 
 const params = {
   name: "Maya Patel",
+  jobs: "12",
+  jobsAverage: "1.4",
+  signIns: "3",
+  signInsAverage: "2",
   url: "https://x/r",
   closesOn: "7 December 2026",
   claimReference: "KRB-C-90001",
@@ -50,6 +54,7 @@ describe("renderEmail", () => {
       "cover_lapsed",
       "cover_resumed",
       "existing_account",
+      "ops_error_digest",
       "payment_failed",
       "payment_refunded",
       "policy_cancelled",
@@ -274,6 +279,22 @@ describe("renderEmail", () => {
     expect(home.text).not.toContain("certificate");
     const car = renderEmail("renewal_confirmed", { ...base, hasCertificate: "yes" });
     expect(car.text).toContain("Your new certificate and schedule are on your policy page.");
+  });
+
+  it("gives the operator the failure counts and nothing about anyone (8.1b, F-033)", () => {
+    const email = renderEmail("ops_error_digest", {
+      jobs: "12",
+      jobsAverage: "1.4",
+      signIns: "3",
+      signInsAverage: "2",
+    });
+    expect(email.subject).toBe("Kerb: failures up today");
+    for (const part of [email.html, email.text]) {
+      expect(part).toContain(
+        "Failed or dead jobs in the last 24 hours: 12 (7-day daily average 1.4)",
+      );
+      expect(part).toContain("Failed sign-ins and 2FA attempts: 3 (7-day daily average 2)");
+    }
   });
 
   it("asks for the renewal payment, with the day cover ends (6.3e)", () => {

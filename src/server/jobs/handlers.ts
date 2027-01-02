@@ -11,6 +11,7 @@ import {
   scheduledCancellationsHandler,
 } from "./daily";
 import { emailHandler } from "./email";
+import { errorDigestHandler } from "./error-digest";
 import type { Handlers } from "./runner";
 
 // Which handler runs each job type (4.11). Each handler lives next to the code it drives, and is a
@@ -28,4 +29,5 @@ export const HANDLERS: Handlers = {
   "housekeeping.expired_rows": housekeepingHandler,
   "audit.anchor": anchorHandler,
   "imports.check": importsCheckHandler,
+  "ops.error_digest": errorDigestHandler,
 };

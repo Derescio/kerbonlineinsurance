@@ -16,7 +16,9 @@ export type JobType =
   | "housekeeping.expired_rows"
   | "audit.anchor"
   // Checks an uploaded import file (6.12)
-  | "imports.check";
+  | "imports.check"
+  // The operator's daily failure digest (8.1b, F-033)
+  | "ops.error_digest";
 
 export type { JobRow };
 export type JobStatus = (typeof jobStatuses)[number];
