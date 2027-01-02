@@ -5,7 +5,8 @@ import { authLogger } from "./auth-logger";
 // F-035 (8.1b): Better Auth logs a failed query with its parameters, so a session lookup the
 // database refuses put the session token in the function logs (rotation dry run, 1 Jan 2027)
 
-const TOKEN = "lI1rq03TlM8fghhhc2b6upeFTMLOoy80";
+// Made up: the shape of a session token, never a real one
+const TOKEN = "fake-session-token-for-f035";
 
 function drizzleError(): Error {
   const cause = Object.assign(new Error(`password authentication failed ${TOKEN}`), {

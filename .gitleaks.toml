@@ -24,3 +24,7 @@ regexes = ['''^kerb\.quote\.v1\.car\.withdrawn$''', '''^kerb-charge-in_month_3-\
 [[allowlists]]
 description = "8.1a: the V11.3.2 note once read 'authenticated ciphers: XChaCha20-Poly1305', which the generic rule takes for a key; reworded in the next commits"
 commits = ["36cc05637d548ad1ad3a2a5f491c40fccb152968"]
+
+[[allowlists]]
+description = "8.1b: the F-035 test first used a session token from the rotation dry run as sample data (a session on a deleted Neon branch, so it's dead); replaced with a made-up value in the next commits"
+commits = ["f41ac57228e225fd219167b2537f0a8850388d48"]
