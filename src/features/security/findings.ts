@@ -311,6 +311,7 @@ export const FINDINGS: readonly Finding[] = [
     top10: ["A09"],
     llm: [],
     status: "fixed",
+    fixedIn: "#200",
     found: "2026-12-23",
   },
   {
@@ -321,6 +322,7 @@ export const FINDINGS: readonly Finding[] = [
     top10: ["A09"],
     llm: [],
     status: "fixed",
+    fixedIn: "#200",
     found: "2026-12-23",
   },
   {
@@ -356,6 +358,7 @@ export const FINDINGS: readonly Finding[] = [
     top10: ["A09"],
     llm: [],
     status: "fixed",
+    fixedIn: "#200",
     found: "2027-01-01",
   },
   {
@@ -366,6 +369,7 @@ export const FINDINGS: readonly Finding[] = [
     top10: ["A09"],
     llm: [],
     status: "fixed",
+    fixedIn: "#200",
     found: "2027-01-01",
   },
 ];
