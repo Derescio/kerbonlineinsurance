@@ -203,14 +203,14 @@ importers:
         specifier: ^6.0.0
         version: 6.0.1
       '@fontsource/bricolage-grotesque':
-        specifier: ^5.3.2
-        version: 5.3.2
+        specifier: ^6.0.2
+        version: 6.0.2
       '@fontsource/ibm-plex-mono':
         specifier: ^6.0.1
         version: 6.0.2
       '@fontsource/instrument-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@react-pdf/renderer':
         specifier: ^4.9.2
         version: 4.9.2(react@19.3.1)
@@ -231,7 +231,7 @@ importers:
         version: 1.170.3(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.1.2))(esbuild@0.28.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(rolldown@1.2.15)
       '@vercel/functions':
         specifier: ^4.0.9
-        version: 4.0.10(@aws-sdk/credential-provider-web-identity@3.973.5)(ws@8.23.4)
+        version: 4.0.9(@aws-sdk/credential-provider-web-identity@3.973.5)(ws@8.23.4)
       ai:
         specifier: ^7.1.23
         version: 7.1.23(zod@4.6.7)
@@ -945,14 +945,14 @@ packages:
   '@fontsource-variable/instrument-sans@6.0.1':
     resolution: {integrity: sha512-ocgEPLQhB7DOhRef2dcpiYK53HbBRkQHb7FAEpQFsJYyzqiFUzeKQoynfO0wMUUlgY9iRV3blS8AzhKXQWXacA==}
 
-  '@fontsource/bricolage-grotesque@5.3.2':
-    resolution: {integrity: sha512-ia4eZsujU4HLVZ757OHCnggKmPxS2w1HBOqhen3EmSD32nzj7Wowteexg3yH4WJboK2pJhjDq8YXwVma5ao4iQ==}
+  '@fontsource/bricolage-grotesque@6.0.2':
+    resolution: {integrity: sha512-Y+zoxnFXmCU5qWZcONpGB7LunERYuAHVvlK3Us5MGA7hw1OkkLKmmET3R4BSmgRc1l/KFvwS8OXVE3ZPUi+lZQ==}
 
   '@fontsource/ibm-plex-mono@6.0.2':
     resolution: {integrity: sha512-V/9XUpu/iwziyfqqoXkUIaj5ZtlEqXOazKImPg9WSL2vlx4GK1zUhSgnquJuv8S4f+FGAl9YdQCBsa16OR0sig==}
 
-  '@fontsource/instrument-sans@5.3.1':
-    resolution: {integrity: sha512-7hsh0pFGn3jEAUkN5cxGUurdRQiUr/6RTdDbLMVpSk7Xj5gNnp2U81cwghtlzsb7cUJhZB5/ahVDzJhthaZcvg==}
+  '@fontsource/instrument-sans@6.0.0':
+    resolution: {integrity: sha512-5It9zpRdEV/Wajl2mVsX9aJtpxNJYbAnfTycJk6/I5lpE+V14A8ms9BLRYH9QgHUR2zXyCyP/WUrnkBylkKbtQ==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2026,8 +2026,8 @@ packages:
   '@vercel/cli-config@0.6.1':
     resolution: {integrity: sha512-2hW9CjHi0Ry+94F6BKIqVJg3s5X9Pe80AOHns3lNHaM3R/GLh5xVsOi0sY2uo97Vd6F50OmKaYKYt12BdMF5Ww==}
 
-  '@vercel/cli-config@0.6.6':
-    resolution: {integrity: sha512-0EThHc5czDZUj0b4Bs4x3kKFjYwFVhn+F8Una27b34AZAkRnUiS46+d6/gfqjXQuUUoiLqXKitVEVtbHeNtubg==}
+  '@vercel/cli-config@0.6.5':
+    resolution: {integrity: sha512-GS0Mln18EqcFyjwAJwIG7CE82KdPciv14o8Pp0n0PABBJUEpOrYhA7epVo2i6nIYM5kTnNmxga6gVQgNiXrUGQ==}
 
   '@vercel/cli-exec@2.0.2':
     resolution: {integrity: sha512-aHF6cO0yruJlX3qAQ3PvPMmOE089gIeWCMFmfqSXOpFPtBaHkh8Tdf2+k7dFDW8qzjWNpG9i7vFNrsYO2m8ywA==}
@@ -2037,8 +2037,8 @@ packages:
     resolution: {integrity: sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw==}
     engines: {node: '>= 22'}
 
-  '@vercel/functions@4.0.10':
-    resolution: {integrity: sha512-0KAVSXQTh1E0DtqMsiZg6Zq4q8GpRhtw/UJJvVbTIT2OuoFJ3tYWR0tKJh9EuZ4++uaJZOLHgr7o9iiGeJeznQ==}
+  '@vercel/functions@4.0.9':
+    resolution: {integrity: sha512-aZLsMzQkDYRDUT7Q0PEDWn0rU4V3mE4QjgwpsJjiqKHsv36KBl1IeUYzjFZ1N4XYS6lhVOTLnSFb92MgqDNeEg==}
     engines: {node: '>= 22'}
     peerDependencies:
       '@aws-sdk/credential-provider-web-identity': '*'
@@ -2049,12 +2049,12 @@ packages:
       ws:
         optional: true
 
-  '@vercel/oidc@6.0.10':
-    resolution: {integrity: sha512-WaxtP1mzQ02U7ltq3U/8HGZw7Aj4rfw/ecgLK5OD8oUv0qzqCYEs8aLWjSR75TO6vlFSQ92zGp4IB8KF3DsIBA==}
-    engines: {node: '>= 22'}
-
   '@vercel/oidc@6.0.4':
     resolution: {integrity: sha512-hB5/ECra9GkJ4hVlw4aAglLe5B6HTMBcRAJqGUmWD3SoEuSksrKwjajAmnWguNPxMMioMuXN2H6rFlahV4AcaQ==}
+    engines: {node: '>= 22'}
+
+  '@vercel/oidc@6.0.9':
+    resolution: {integrity: sha512-WbU6r7cwL5ZV75lRgZnUzNyF3tsFdBdWQ6+Hr/AMwEzElwEurwSJxEGPsxj4ANWsl+Qj8ag2f5Fhs65onN9NVw==}
     engines: {node: '>= 22'}
 
   '@vitejs/plugin-react@6.4.0':
@@ -4558,11 +4558,11 @@ snapshots:
 
   '@fontsource-variable/instrument-sans@6.0.1': {}
 
-  '@fontsource/bricolage-grotesque@5.3.2': {}
+  '@fontsource/bricolage-grotesque@6.0.2': {}
 
   '@fontsource/ibm-plex-mono@6.0.2': {}
 
-  '@fontsource/instrument-sans@5.3.1': {}
+  '@fontsource/instrument-sans@6.0.0': {}
 
   '@img/colour@1.1.0': {}
 
@@ -5451,7 +5451,7 @@ snapshots:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
 
-  '@vercel/cli-config@0.6.6':
+  '@vercel/cli-config@0.6.5':
     dependencies:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
@@ -5464,22 +5464,22 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/functions@4.0.10(@aws-sdk/credential-provider-web-identity@3.973.5)(ws@8.23.4)':
+  '@vercel/functions@4.0.9(@aws-sdk/credential-provider-web-identity@3.973.5)(ws@8.23.4)':
     dependencies:
-      '@vercel/oidc': 6.0.10
+      '@vercel/oidc': 6.0.9
     optionalDependencies:
       '@aws-sdk/credential-provider-web-identity': 3.973.5
       ws: 8.23.4
-
-  '@vercel/oidc@6.0.10':
-    dependencies:
-      '@vercel/cli-config': 0.6.6
-      '@vercel/cli-exec': 2.0.4
 
   '@vercel/oidc@6.0.4':
     dependencies:
       '@vercel/cli-config': 0.6.1
       '@vercel/cli-exec': 2.0.2
+
+  '@vercel/oidc@6.0.9':
+    dependencies:
+      '@vercel/cli-config': 0.6.5
+      '@vercel/cli-exec': 2.0.4
 
   '@vitejs/plugin-react@6.4.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@7.1.2))':
     dependencies:
