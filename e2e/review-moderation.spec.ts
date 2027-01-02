@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 import { totpNow } from "../src/test/totp";
 import { expectNoSeriousAxeViolations } from "./axe";

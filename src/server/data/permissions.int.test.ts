@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import {
   afterAll,
   afterEach,
@@ -17,7 +18,18 @@ import { AuthzError, type AuthzCode } from "#/server/auth/errors";
 import { closeDb, getDb } from "#/server/db/client";
 import { parseKeys } from "#/server/audit/chain";
 import { verifyAuditChain } from "#/server/audit/verify";
-import { auditLog, quoteItems, underwritingDecisions } from "#/server/db/schema";
+import {
+  auditLog,
+  claimEvents,
+  claims,
+  files,
+  notifications,
+  quoteItems,
+  reviews,
+  underwritingDecisions,
+} from "#/server/db/schema";
+import { setTurnstileVerifier } from "#/server/security/turnstile";
+import { env } from "#/test/auth";
 import { AuditConfigError } from "#/server/env";
 import { setObjectStore } from "#/server/uploads/store";
 import { MemoryObjectStore } from "#/server/uploads/store-memory";
@@ -28,7 +40,8 @@ import { makeQuote } from "#/test/factories";
 import { makePurchase } from "#/test/purchase";
 import { buildWorld, type World } from "#/test/world";
 
-import type { DataRead } from "./define";
+import type { DataRead, DataWrite } from "./define";
+import * as claimDrafts from "./claim-drafts";
 import * as data from "./index";
 import { clearReferenceCaches, getActiveRatingTables, upsertReferenceData } from "./reference";
 
@@ -655,3 +668,279 @@ describe("completeness", () => {
     },
   );
 });
+
+// Customer to customer (8.1a): every customer write, called as customer B with customer A's
+// reference or id, is NOT_FOUND and changes nothing of A's. Staff writes are refused by
+// permission (their own suites); `writeCases` must name every other write, or the completeness
+// test below fails.
+
+// oxlint-disable-next-line typescript/no-explicit-any
+type AnyWrite = DataWrite<any>;
+
+interface WriteCase {
+  write: AnyWrite;
+  input: (world: World, notificationA: string) => unknown;
+}
+
+const draftRef = (w: World) => w.records.draftClaimA.reference;
+const review = {
+  rating: 4,
+  tags: ["claims"],
+  title: "Sorted fast",
+  body: "Sent photos the same evening and paid in two weeks.",
+};
+
+const writeCases: WriteCase[] = [
+  {
+    write: claimDrafts.startMyClaim,
+    input: (w) => ({ policyReference: w.records.policyA.reference, incidentType: "collision" }),
+  },
+  {
+    write: claimDrafts.saveMyClaimIncident,
+    input: (w) => ({ reference: draftRef(w), version: 1, incidentType: "collision" }),
+  },
+  {
+    write: claimDrafts.saveMyClaimDetails,
+    input: (w) => ({
+      reference: draftRef(w),
+      version: 1,
+      mode: "draft",
+      chips: {},
+      policeAttended: false,
+      thirdParties: [],
+    }),
+  },
+  { write: claimDrafts.deleteMyClaimDraft, input: (w) => ({ reference: draftRef(w) }) },
+  {
+    write: claimDrafts.submitMyClaim,
+    input: (w) => ({ reference: draftRef(w), version: 1, declarationAccepted: true }),
+  },
+  {
+    write: data.sendMyClaimMessage,
+    input: (w) => ({ reference: w.records.claimA.reference, body: "Any news on my claim?" }),
+  },
+  {
+    write: data.markMyClaimSeen,
+    input: (w) => ({ reference: w.records.claimA.reference, upTo: new Date().toISOString() }),
+  },
+  {
+    write: data.createUpload,
+    input: (w) => ({
+      kind: "claim_photo",
+      parentId: w.records.draftClaimA.id,
+      mime: "image/webp",
+      sizeBytes: 900_000,
+      thumbSizeBytes: 30_000,
+      width: 2048,
+      height: 1536,
+    }),
+  },
+  { write: data.confirmUpload, input: (w) => ({ fileId: w.records.fileA.id }) },
+  { write: data.deleteMyFile, input: (w) => ({ fileId: w.records.fileA.id }) },
+  { write: data.markMyNotificationsRead, input: (_w, notificationA) => ({ ids: [notificationA] }) },
+  {
+    write: data.submitMyReview,
+    input: (w) => ({ ...review, reference: w.records.policyA.reference, turnstileToken: "tok" }),
+  },
+  {
+    write: data.updateMyReview,
+    input: (w) => ({ ...review, reference: w.records.policyA.reference, turnstileToken: "tok" }),
+  },
+];
+
+/** Writes that take no record of anyone's: they act on the signed-in customer alone */
+const ownOnlyWrites = new Set<unknown>([data.updateMyPhone]);
+
+/** Writes gated by a staff permission inside the write (their own suites attack them) */
+const staffOnlyWrites = new Set<unknown>([
+  data.createImportUpload,
+  data.confirmImportUpload,
+  data.auditVerify,
+]);
+
+/**
+ * Writes outside this folder with their own customer-to-customer test, keyed by "file name" under
+ * src/server/. The census below checks each test file still holds the title, so a pointer can't
+ * go stale. The quote saves look a reuseQuoteId up within the caller's own customer only.
+ */
+const coveredElsewhere: Record<string, { test: string; title: string }> = {
+  "quote/save.ts saveCarQuote": {
+    test: "src/server/quote/save.int.test.ts",
+    title: "never reuses another customer's quote",
+  },
+  "quote/save.ts saveHomeQuote": {
+    test: "src/server/quote/save.int.test.ts",
+    title: "never reuses another customer's quote",
+  },
+  "quote/save.ts saveBundleQuote": {
+    test: "src/server/quote/save.int.test.ts",
+    title: "never reuses another customer's quote",
+  },
+  "quote/checkout.ts startCheckout": {
+    test: "src/server/quote/checkout.int.test.ts",
+    title: "treats another customer's quote as not found",
+  },
+  "kerbie/actions/decide.ts confirmKerbieAction": {
+    test: "src/server/kerbie/actions/decide.int.test.ts",
+    title: "treats another customer's action as not found",
+  },
+  "policy-changes/writes.ts priceMyPolicyChange": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's policy as not found",
+  },
+  "policy-changes/writes.ts confirmMyPolicyChange": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's change as not found",
+  },
+  "policy-changes/writes.ts abandonMyPolicyChange": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's change as not found",
+  },
+  "policy-changes/writes.ts keepMyPolicy": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's change as not found",
+  },
+  "policy-changes/writes.ts priceMyApprovedChange": {
+    test: "src/server/policy-changes/change.int.test.ts",
+    title: "treats another customer's change as not found",
+  },
+  "policy-changes/writes.ts sendMyChangeForReview": {
+    test: "src/server/policy-changes/review.int.test.ts",
+    title: "another customer can't send one for this policy",
+  },
+  "policy-changes/writes.ts withdrawMyChange": {
+    test: "src/server/policy-changes/review.int.test.ts",
+    title: "another customer can't withdraw it",
+  },
+  "renewals/writes.ts saveMyRenewal": {
+    test: "src/server/renewals/writes.int.test.ts",
+    title: "refuses once the payment day has come, and another customer's policy",
+  },
+  "renewals/writes.ts payMyRenewal": {
+    test: "src/server/renewals/writes.int.test.ts",
+    title: "won't take another customer's payment for this policy's renewal",
+  },
+};
+
+/**
+ * Every server module, for the write census: a write defined anywhere under src/server/, not only
+ * in this folder, must be listed (8.1a final review)
+ */
+const serverModules = import.meta.glob(
+  ["../**/*.ts", "!../**/*.test.ts", "!../**/*.int.test.ts", "!../**/*.d.ts"],
+  { eager: true },
+) as Record<string, Record<string, unknown>>;
+
+/** Everything of customer A's a write could touch, to prove a refused write changed nothing */
+async function recordsOfA(w: World) {
+  const db = getDb();
+  const customerId = w.customerA!.customerId!;
+  const claimIds = [w.records.claimA.id, w.records.draftClaimA.id];
+  return JSON.stringify({
+    claims: await db
+      .select()
+      .from(claims)
+      .where(eq(claims.customerId, customerId))
+      .orderBy(asc(claims.id)),
+    events: await db
+      .select()
+      .from(claimEvents)
+      .where(inArray(claimEvents.claimId, claimIds))
+      .orderBy(asc(claimEvents.id)),
+    files: await db
+      .select()
+      .from(files)
+      .where(inArray(files.id, [w.records.fileA.id, w.records.reviewPhotoA.id]))
+      .orderBy(asc(files.id)),
+    reviews: await db.select().from(reviews).where(eq(reviews.customerId, customerId)),
+    notifications: await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, w.customerA!.userId)),
+  });
+}
+
+describe("customer to customer: writes", () => {
+  const writeCtx = { headers: new Headers({ "x-forwarded-for": "203.0.113.9" }) };
+  let notificationA: string;
+
+  beforeEach(async () => {
+    // rateLimitSubject reads its secret from the whole auth env; reviews check Turnstile
+    for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+    setTurnstileVerifier(async () => true);
+    const [row] = await getDb()
+      .insert(notifications)
+      .values({
+        userId: world.customerA!.userId,
+        type: "claim.updated",
+        title: "Update",
+        body: "Your claim moved on.",
+      })
+      .returning({ id: notifications.id });
+    notificationA = row!.id;
+  });
+  afterEach(() => setTurnstileVerifier(null));
+
+  it.each(writeCases.map((c) => ({ ...c, name: nameOf(c.write) })))(
+    "$name as customer B on A's record is NOT_FOUND and changes nothing",
+    async ({ write, input }) => {
+      const before = await recordsOfA(world);
+      const call = () =>
+        write(
+          world.customerB,
+          { input: input(world, notificationA), idempotencyKey: randomUUID() },
+          writeCtx,
+        );
+      const code = await codeOf(async () => {
+        const result = await call();
+        // A write that answers instead of throwing must not have done anything either
+        if (result.ok && write === data.markMyNotificationsRead) {
+          expect(result.data).toEqual({ marked: 0 });
+          throw new AuthzError("NOT_FOUND");
+        }
+        expect(result, "the write should refuse, not succeed or fail validation").toBeUndefined();
+      });
+      expect(code).toBe("NOT_FOUND");
+      expect(await recordsOfA(world)).toBe(before);
+    },
+  );
+
+  const writes = Object.entries(serverModules).flatMap(([file, exports]) =>
+    Object.entries(exports)
+      .filter(
+        ([, value]) => typeof value === "function" && (value as { kind?: string }).kind === "write",
+      )
+      .map(([name, write]) => ({ label: `${file} ${name}`, file, name, write })),
+  );
+
+  it("finds the writes", () => {
+    expect(writes.length).toBeGreaterThan(writeCases.length);
+  });
+
+  it.each(Object.entries(coveredElsewhere))(
+    "%s's own cross-account test still exists",
+    (_, { test, title }) => {
+      expect(readFileSync(test, "utf8"), test).toContain(title);
+    },
+  );
+
+  it.each(writes)(
+    "$label has a cross-account case, or a reason it needs none",
+    ({ file, name, write }) => {
+      const covered =
+        name.startsWith("staff") ||
+        staffOnlyWrites.has(write) ||
+        ownOnlyWrites.has(write) ||
+        `${file.replace(/^\.\.\//, "")} ${name}` in coveredElsewhere ||
+        writeCases.some((c) => c.write === write);
+      expect(covered, `${name} is missing from writeCases`).toBe(true);
+    },
+  );
+});
+
+function nameOf(write: unknown) {
+  return (
+    Object.entries({ ...data, ...claimDrafts }).find(([, value]) => value === write)?.[0] ??
+    "unknown write"
+  );
+}

@@ -86,6 +86,10 @@ function withYoungNamedDriver(journey: Journey): Journey {
 describe("priceCarJourney", () => {
   let warn: ReturnType<typeof vi.spyOn>;
   beforeAll(async () => {
+    // Rating v2 takes effect on 1 Jan 2027, and these prices are v1's: pin a day v1 is in force,
+    // before the reference data loads (it picks the active version by today's date)
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
     await truncateAll();
     clearReferenceCaches();
     await upsertReferenceData(getOwnerDb(), {
@@ -100,7 +104,10 @@ describe("priceCarJourney", () => {
     clearReferenceCaches();
   });
   afterEach(() => warn.mockRestore());
-  afterAll(closeDb);
+  afterAll(async () => {
+    vi.useRealTimers();
+    await closeDb();
+  });
 
   it("prices the fixture journey in the Golf, Comprehensive with IPT", async () => {
     // Car v1 for Alex (35, plumber band C, E band 9, group 14, 1 claim) with Jamie (35) named:

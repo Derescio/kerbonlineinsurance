@@ -277,6 +277,17 @@ describe("Pay to renew", () => {
     expect(updates[1]![1]).toHaveProperty("cancel_at");
   });
 
+  it("won't take another customer's payment for this policy's renewal (8.1a)", async () => {
+    const { policy } = await offered();
+    const other = await boughtCarPolicy();
+    await expect(
+      payMyRenewal(other.actor, { input: { reference: policy.reference } }, ctx, {
+        now: new Date("2027-11-18T09:00:00Z"),
+        stripe,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
   it("isn't another customer's to check", async () => {
     const { actor, policy, quoteId } = await offered();
     await payMyRenewal(actor, { input: { reference: policy.reference } }, ctx, {

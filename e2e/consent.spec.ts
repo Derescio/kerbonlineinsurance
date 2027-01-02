@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./fixtures";
 
 // Cookie consent (3.6): PostHog stores nothing until the visitor accepts. PostHog's requests (all
 // through the /ingest proxy) are answered here, so test runs send no events. A deploy without the

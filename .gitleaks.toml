@@ -1,0 +1,26 @@
+# gitleaks: the default rules, plus the test values the full-history scan flagged (8.1a,
+# security/scans/2026-12-23-gitleaks-history.json). Each value below is a placeholder written into
+# a test, never a real secret; allow the exact value only, never a whole file or folder.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fixed secrets the integration and unit tests stub into the environment"
+regexes = [
+  '''^integration-secret-integration-secret-0123$''',
+  '''^cron-secret-for-the-integration-tests-0123$''',
+  '''^cron-secret-0123456789$''',
+]
+
+[[allowlists]]
+description = "The seed guard tests' made-up staff 2FA secret (the real one is only in .env.local)"
+regexes = ['''^k3Jd9xQ2mP7vL0aR5tY8wE1nB4cZ6hF2$''']
+
+[[allowlists]]
+description = "Not secrets: a sessionStorage key name and Stripe idempotency keys in a test"
+regexes = ['''^kerb\.quote\.v1\.car\.withdrawn$''', '''^kerb-charge-in_month_3-\d$''']
+
+[[allowlists]]
+description = "8.1a: the V11.3.2 note once read 'authenticated ciphers: XChaCha20-Poly1305', which the generic rule takes for a key; reworded in the next commits"
+commits = ["36cc05637d548ad1ad3a2a5f491c40fccb152968"]

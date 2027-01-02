@@ -1,0 +1,30 @@
+Security headers on production, 23 Dec 2026 (8.1a)
+
+Read-only run (grep @readonly): https://github.com/Derescio/kerbonlineinsurance/actions/runs/51419966001 — 5 passed, 1 skipped (fresh nonce: page served from the CDN cache)
+Guard check (no grep, refused): https://github.com/Derescio/kerbonlineinsurance/actions/runs/51419875515
+
+== GET https://kerbonlineinsurance.vercel.app/
+Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-…' https://challenges.cloudflare.com https://js.stripe.com https://*.js.stripe.com; style-src 'self' 'nonce-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://609173ab4c47e5c95844084f992b85f1.r2.cloudflarestorage.com; font-src 'self'; connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://609173ab4c47e5c95844084f992b85f1.r2.cloudflarestorage.com; frame-src https://challenges.cloudflare.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://checkout.stripe.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server: Vercel
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+
+== GET https://kerbonlineinsurance.vercel.app/api/kerbie/status
+Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-…' https://challenges.cloudflare.com https://js.stripe.com https://*.js.stripe.com; style-src 'self' 'nonce-…'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob: https://609173ab4c47e5c95844084f992b85f1.r2.cloudflarestorage.com; font-src 'self'; connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://609173ab4c47e5c95844084f992b85f1.r2.cloudflarestorage.com; frame-src https://challenges.cloudflare.com https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://checkout.stripe.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server: Vercel
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+
+== GET https://kerbonlineinsurance.vercel.app/favicon.ico
+Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+Referrer-Policy: strict-origin-when-cross-origin
+Server: Vercel
+Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY

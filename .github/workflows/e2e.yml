@@ -12,9 +12,19 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: "Deployment URL to test (preview or staging)"
+        description: "Deployment URL to test (preview, staging, or production with grep @readonly)"
         required: true
         type: string
+      grep:
+        description: "Only tests matching this (production needs exactly @readonly)"
+        required: false
+        default: ""
+        type: string
+      zap:
+        description: "Also run the ZAP baseline scan of staging"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -39,6 +49,24 @@ jobs:
         with:
           node-version: "24"
           cache: true
+
+      # The full suite signs up, buys and claims on whatever URL it's given, so production only
+      # ever runs the read-only specs (8.1a). The guard asks the deploy itself: previews and
+      # staging send an anonymous request to Vercel's login, production answers it.
+      - name: Refuse a production run that isn't read-only
+        env:
+          URL: ${{ github.event.client_payload.url || inputs.url }}
+          GREP: ${{ inputs.grep }}
+          EVENT: ${{ github.event_name }}
+        # A deploy of a commit from before 8.1a has no guard script; a deploy event never reaches
+        # production here (the job's `if` skips it), and a run by hand always checks out main's
+        run: |
+          if [ -f scripts/e2e-production-guard.ts ]; then
+            node scripts/e2e-production-guard.ts "$URL" "$GREP"
+          elif [ "$EVENT" != "repository_dispatch" ]; then
+            echo "::error::scripts/e2e-production-guard.ts is missing"
+            exit 1
+          fi
 
       # Same Chromium cache as ci.yml
       - name: Read Playwright version
@@ -72,6 +100,7 @@ jobs:
           # The 6.13 import endpoint's test key (its hash is in the deploy's env), so imports.spec.ts
           # pulls its rows through /api/data/v1/imports; the pull skips without it
           E2E_PIPELINE_KEY: ${{ secrets.E2E_PIPELINE_KEY }}
+          GREP: ${{ inputs.grep }}
           CI: "true"
         run: |
           if [ -z "$VERCEL_AUTOMATION_BYPASS_SECRET" ]; then
@@ -79,7 +108,7 @@ jobs:
             exit 1
           fi
           echo "Testing $BASE_URL"
-          vp exec playwright test
+          vp exec playwright test ${GREP:+--grep "$GREP"}
 
       - name: Upload Playwright report
         if: failure()
@@ -90,3 +119,48 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # OWASP ZAP baseline (passive) scan of staging only (8.1a, security review): never previews, so a
+  # ZAP alert never blocks a slice PR, and never an active scan against a deploy. A rule is ignored
+  # only in .zap/rules.tsv, with its reason in the third column.
+  zap:
+    name: zap
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.zap) ||
+      (github.event_name == 'repository_dispatch' &&
+       contains(github.event.client_payload.url, 'kerbonlineinsurance-staging'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Show the deploy
+        env:
+          ENVIRONMENT: ${{ toJson(github.event.client_payload.environment) }}
+          URL: ${{ github.event.client_payload.url || inputs.url }}
+        run: echo "environment $ENVIRONMENT, url $URL"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: ZAP baseline scan of staging
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: https://kerbonlineinsurance-staging.vercel.app
+          rules_file_name: .zap/rules.tsv
+          fail_action: true
+          allow_issue_writing: false
+          artifact_name: zap-baseline-staging
+          # Vercel Deployment Protection: the bypass header on every request ZAP sends, and the
+          # toolbar skipped, as playwright.config.ts does
+          cmd_options: >-
+            -a -j
+            -z "-config replacer.full_list(0).description=bypass
+            -config replacer.full_list(0).enabled=true
+            -config replacer.full_list(0).matchtype=REQ_HEADER
+            -config replacer.full_list(0).matchstr=x-vercel-protection-bypass
+            -config replacer.full_list(0).regex=false
+            -config replacer.full_list(0).replacement=${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+            -config replacer.full_list(1).description=toolbar
+            -config replacer.full_list(1).enabled=true
+            -config replacer.full_list(1).matchtype=REQ_HEADER
+            -config replacer.full_list(1).matchstr=x-vercel-skip-toolbar
+            -config replacer.full_list(1).regex=false
+            -config replacer.full_list(1).replacement=1"
