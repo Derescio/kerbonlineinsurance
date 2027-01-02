@@ -310,7 +310,7 @@ export const FINDINGS: readonly Finding[] = [
     asvs: ["V16.1.1", "V16.2.3"],
     top10: ["A09"],
     llm: [],
-    status: "open",
+    status: "fixed",
     found: "2026-12-23",
   },
   {
@@ -320,7 +320,7 @@ export const FINDINGS: readonly Finding[] = [
     asvs: ["V16.3.3"],
     top10: ["A09"],
     llm: [],
-    status: "open",
+    status: "fixed",
     found: "2026-12-23",
   },
   {
@@ -330,7 +330,10 @@ export const FINDINGS: readonly Finding[] = [
     asvs: ["V16.4.3"],
     top10: ["A09"],
     llm: [],
-    status: "open",
+    status: "accepted",
+    acceptedReason:
+      "Vercel's log drains need a paid plan. Instead, a daily job emails the operator when failed jobs or failed sign-ins jump, so a spike is noticed within a day.",
+    wouldChange: "Real customers, or a paid Vercel plan: then logs go to a drain with alerting.",
     found: "2026-12-23",
   },
   {
@@ -352,7 +355,7 @@ export const FINDINGS: readonly Finding[] = [
     asvs: ["V16.2.5"],
     top10: ["A09"],
     llm: [],
-    status: "open",
+    status: "fixed",
     found: "2027-01-01",
   },
   {
@@ -362,7 +365,7 @@ export const FINDINGS: readonly Finding[] = [
     asvs: ["V16.3.4"],
     top10: ["A09"],
     llm: [],
-    status: "open",
+    status: "fixed",
     found: "2027-01-01",
   },
 ];
