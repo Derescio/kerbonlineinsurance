@@ -167,7 +167,8 @@
 
 /* Footer (54:2105) */
 .site-footer {
-  padding-block: var(--space-8) var(--space-10);
+  /* The bottom clears the fixed Ask Kerbie launcher (24 px from the corner, about 44 px tall) */
+  padding-block: var(--space-8) calc(var(--space-6) + 44px + var(--space-4));
 }
 .site-footer__row {
   display: flex;
@@ -207,10 +208,30 @@
   text-decoration: underline;
 }
 .site-footer__legal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   margin: var(--space-6) 0 0;
   /* stone-500 was 4.1:1 on the page background; 600 passes AA at 13 px (axe, 3.4) */
   color: var(--stone-600);
   font: 400 13px/20px var(--font-body);
+}
+.site-footer__legal p {
+  margin: 0;
+}
+.site-footer__credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 2px;
+  vertical-align: bottom;
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.site-footer__credit:hover {
+  color: var(--fg-1);
 }
 
 @media (max-width: 767.98px) {

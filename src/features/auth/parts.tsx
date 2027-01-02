@@ -1,10 +1,15 @@
+import photo from "#/assets/auth-driver-morning.jpg?w=480;848&format=avif;webp;jpg&as=picture";
 import { Button } from "#/components/actions/Button";
 import { Icon } from "#/components/display/Icon";
 import { Wordmark } from "#/components/display/Wordmark";
 import { demoNotice } from "#/components/site/links";
+import { ResponsiveImage } from "#/features/landing/ResponsiveImage";
 import { cx } from "#/lib/cx";
 
 import { PASSWORD_MIN } from "./schemas";
+
+// The panel is at most 520px with 48px padding each side
+const photoSizes = "424px";
 
 // Small parts of the auth screens (Figma Local components · Account 177:2851, 4.3).
 
@@ -94,9 +99,13 @@ export function BrandPanel() {
   return (
     <aside className="auth-brand" aria-hidden="true">
       <Wordmark tone="inverse" size={28} />
-      <div className="auth-brand__photo">
-        <span>Photo: driver getting into a car, morning light</span>
-      </div>
+      <ResponsiveImage
+        picture={photo}
+        sizes={photoSizes}
+        className="auth-brand__photo"
+        // The panel is hidden below 1024px; lazy keeps phones from fetching it
+        loading="lazy"
+      />
       <p className="auth-brand__title">Your policy, documents and claims in one place.</p>
       <ul className="auth-brand__list">
         <li>

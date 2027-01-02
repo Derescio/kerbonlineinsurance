@@ -167,6 +167,13 @@ describe("SiteFooter", () => {
       .toHaveAttribute("href", "/insurance/business");
     await expect.element(page.getByRole("contentinfo").getByText(demoNotice)).toBeVisible();
   });
+
+  it("credits Opsed Solutions with a link to its site", async () => {
+    await render(<SiteFooter />);
+    await expect
+      .element(page.getByRole("contentinfo").getByRole("link", { name: "Opsed Solutions" }))
+      .toHaveAttribute("href", "https://www.opsedsolutions.com");
+  });
 });
 
 describe("SiteLayout", () => {
